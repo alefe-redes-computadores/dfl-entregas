@@ -33,13 +33,15 @@ function validateOrder(value:unknown):value is Delivery{
     typeof d.customer_id!=='string'||typeof d.route_id!=='string'||typeof d.address_string!=='string'||typeof d.maps_link!=='string'||
     typeof d.notify_whatsapp!=='boolean'||typeof d.manual_messaging_opt_in_v1!=='boolean')return false;
  if(d.fulfillment_mode==='delivery'?!d.route_id:Boolean(d.route_id))return false;
+ // Recebimento pela loja só existe em entrega pela plataforma e com forma real.
+ if(d.receipt_authority!==undefined&&(d.receipt_authority!=='store'||d.fulfillment_mode!=='external_delivery'||!paymentOk(d.payment_method)))return false;
  if(d.selected_place!==undefined&&(!validDeliveryPlaceSelection(d.selected_place)||d.fulfillment_mode!=='delivery'||d.customer_id!==d.selected_place.customerId||d.address_string!==d.selected_place.addressSnapshot))return false;
  const canonical=deliveryImportDocumentId(d);
  if((d.origin==='food99'||d.origin==='keeta')&&!canonical)return false;
  if(canonical&&canonical!==d.id)return false;
  // A criação não pode conter campos de conclusão, cancelamento, integração
  // externa ou histórico. Um rascunho não é uma atualização de documento.
- const allowed=new Set(['id','route_id','fulfillment_mode','logistics_provider','stop_group_id','origin','manual_commercial_channel','order_id','ifood_id','confirmation_code','customer_id','customer_name','exclude_from_reports','exclude_customer_metrics','developer_test','owner_order_context','value','customer_charge','ifood_subsidy','is_paid','is_urgent','payment_method','payment_splits','payment_state','change_for','address_string','maps_link','phone','notify_whatsapp','manual_order_items','manual_contact_revision','manual_messaging_opt_in_v1','observation','drinks','drinks_catalog_links','selected_place','createdAt','created_at','updated_at']);
+ const allowed=new Set(['id','route_id','fulfillment_mode','logistics_provider','receipt_authority','stop_group_id','origin','manual_commercial_channel','order_id','ifood_id','confirmation_code','customer_id','customer_name','exclude_from_reports','exclude_customer_metrics','developer_test','owner_order_context','value','customer_charge','ifood_subsidy','is_paid','is_urgent','payment_method','payment_splits','payment_state','change_for','address_string','maps_link','phone','notify_whatsapp','manual_order_items','manual_contact_revision','manual_messaging_opt_in_v1','observation','drinks','drinks_catalog_links','selected_place','createdAt','created_at','updated_at']);
  return Object.keys(d).every(k=>allowed.has(k));
 }
 function validInboxLink(value:unknown):value is DeliveryInboxLink{

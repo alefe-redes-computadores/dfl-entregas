@@ -52,6 +52,15 @@ export function hmlAccess(env: Env, uid: string, adminProjectId: string | null):
   const gate = hmlTrackingGate(env, adminProjectId);
   return gate.ok ? { allowed: true, role: 'hml_tester' } : { allowed: false, reason: 'GATE', detail: gate.reason };
 }
+/** Única permissão de servidor da conta de teste: encaminhar as atualizações já gravadas
+ * ao Site de HOMOLOGAÇÃO. Sem mensagens, sem gravar pedido, e nunca com destino produtivo. */
+export function hmlRelayAccess(env: Env, uid: string, adminProjectId: string | null): HmlAccess {
+  const access = hmlAccess(env, uid, adminProjectId);
+  if (!access.allowed) return access;
+  let host = '';
+  try { const url = new URL(env.DFL_SITE_INTEGRATION_URL || ''); if (url.protocol === 'https:') host = url.hostname.toLowerCase().replace(/\.$/, ''); } catch { host = ''; }
+  return host.startsWith('dfl-site-') && host.endsWith('.vercel.app') ? access : { allowed: false, reason: 'GATE', detail: 'Destino não é o Site de homologação.' };
+}
 /** Compatível com o contrato anterior (dono de teste): agora delega à allowlist. */
 export function hmlOwnerAllowed(env: Env, uid: string, adminProjectId: string | null): boolean {
   return hmlAccess(env, uid, adminProjectId).allowed;

@@ -45,6 +45,16 @@ assert.throws(()=>api.listDeliveryAttempts(s,'owner-a'));
 s.setItem(a.key,a.raw);api.finishDeliveryAttempt(s,a);assert.equal(s.getItem(a.key),null);assert.equal(s.getItem(b.key),b.raw);
 assert.throws(()=>api.reserveDeliveryAttempt(s,'owner-a',attempt([order(),order()])));
 assert.throws(()=>api.reserveDeliveryAttempt(s,'owner-a',attempt([{...order(),completed:true}])));
+// Entrega pela plataforma com recebimento da loja precisa sobreviver à tentativa local.
+for(const [patch,accepted] of [
+  [{fulfillment_mode:'external_delivery',logistics_provider:'ifood',receipt_authority:'store',payment_method:'pix',payment_state:'paid',is_paid:true},true],
+  [{fulfillment_mode:'external_delivery',receipt_authority:'store',payment_method:null,payment_state:'platform_managed',is_paid:false},false],
+  [{fulfillment_mode:'counter',receipt_authority:'store'},false],
+  [{fulfillment_mode:'external_delivery',receipt_authority:'platform'},false]]){
+  const memory=new Map(),storage={get length(){return memory.size},key:i=>[...memory.keys()][i]??null,getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,String(v)),removeItem:k=>memory.delete(k)};
+  const reserve=()=>api.reserveDeliveryAttempt(storage,'owner-receipt',attempt([{...order(90),...patch}]));
+  if(accepted)assert.doesNotThrow(reserve,'recebimento pela loja aceito no cadastro');else assert.throws(reserve,/inválida/,JSON.stringify(patch));
+}
 const placeChoice={placeId:'place-'+'a'.repeat(64),bindingId:'destination-'+'b'.repeat(64),unitId:'unit-'+'c'.repeat(64),customerId:'fixture-client',addressId:'addr-secondary',addressSnapshot:'Rua Teste, 2',unitLabel:'Torre B · Apartamento 202'};
 const placeOrder={...order(44),fulfillment_mode:'delivery',route_id:'route-fixture',customer_id:placeChoice.customerId,address_string:placeChoice.addressSnapshot,selected_place:placeChoice};
 const placeAttempt=api.reserveDeliveryAttempt(s,'owner-place',attempt([placeOrder]));assert.deepEqual(api.listDeliveryAttempts(s,'owner-place')[0].attempt.orders[0].selected_place,placeChoice);

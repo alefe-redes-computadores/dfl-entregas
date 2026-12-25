@@ -151,3 +151,12 @@ Texto integral: `docs/ONE-ADENDO-EXECUCAO-CONSOLIDADA-20261224.md`.
 - Várias falhas: investigar, corrigir em conjunto e recertificar uma vez. Risco a segurança, integridade ou dados: tratar na hora.
 - Poucos envios e publicações: não cancelar CI válida, não gastar deploy com candidata intermediária, respeitar os limites do plano.
 - Acelerar nunca autoriza omitir teste, ignorar referência aprovada, aceitar inconsistência conhecida ou declarar conclusão antes da hora.
+
+## Paridade entre criar e editar (determinação do proprietário, 25/12/2026, permanente)
+
+- Criação e edição da mesma entidade formam um par visual, funcional e arquitetural: mesma composição e ordem de campos, componentes e teclados, tipografia, espaçamentos, cores semânticas, progressive disclosure, validações, inteligência contextual, tratamento de erros, responsividade e acessibilidade.
+- Uma implementação compartilhada por entidade, com o contexto (criar ou editar) explícito; não manter dois formulários independentes. Particularidades legítimas da edição (histórico, dados confirmados, pagamentos, vínculos, permissões, proteções) permanecem.
+- A referência mais madura e os desenhos aprovados são o piso: nunca rebaixar a melhor tela para igualar a pior.
+- Antes de mudar, conferir o código atual e os consumidores dos componentes compartilhados; corrigir só divergências reais.
+- Certificar com comparação lado a lado (criar × editar) e evidência funcional de gravação nas duas.
+- Vale para Entregas e Site, em todas as entidades aplicáveis.

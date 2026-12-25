@@ -505,10 +505,15 @@ try{
     for(let previous=-1,current=await page.evaluate(()=>window.scrollY);previous!==current;){previous=current;await page.waitForTimeout(250);current=await page.evaluate(()=>window.scrollY);}
     Object.assign(box,await surface.boundingBox());
     y=box.y+Math.min(70,box.height/2);
+    await page.evaluate(()=>{window.__touches=[];for(const n of ['touchstart','touchmove','touchend','touchcancel'])document.addEventListener(n,e=>window.__touches.push(n.slice(5)+(e.cancelable?'':'!')),{capture:true,passive:true});});
     await touch('touchStart',box.x+24);
     for(let step=1;step<=8;step++)await touch('touchMove',box.x+24+step*20);
     await touch('touchEnd');
-    await surface.getByRole('button',{name:'Minimizar esta parada'}).waitFor({state:'attached'});
+    // Se o arraste não expandir, registra o que o navegador entregou antes de falhar.
+    await surface.getByRole('button',{name:'Minimizar esta parada'}).waitFor({state:'attached'}).catch(async error=>{
+      console.log('SWIPE_DIAGNOSTIC',JSON.stringify({width,box,y,...await page.evaluate(([x,yy])=>{const hit=document.elementFromPoint(x,yy);return {scrollY:window.scrollY,events:window.__touches,inSurface:!!hit?.closest('[data-dfl-op-surface="true"]'),blocked:!!hit?.closest('[data-no-card-swipe="true"],a,input'),hit:hit?.outerHTML.slice(0,200)};},[box.x+24,y])}));
+      throw error;
+    });
     assert.equal(new URL(page.url()).pathname,'/','swipe does not open the order');
     await page.waitForTimeout(400);
     await surface.getByRole('button',{name:'Minimizar esta parada'}).focus();

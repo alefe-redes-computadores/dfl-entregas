@@ -6,6 +6,7 @@ import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { isSyntheticOperationalRoute } from '@/lib/operational-time';
 import { isSuperadminUid } from '@/lib/access/roles';
+import { HmlRelayButton } from '@/components/hml/HmlRelayButton';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { deliveryAttemptLabel } from '@/lib/delivery-attempts';
 import { currentRedeliveryRequest, decideRedelivery } from '@/lib/operation/redelivery-request';
@@ -112,6 +113,7 @@ export default function DeliveryReturnsPage(){
   if (!isSuperadminUid(user?.uid)) return <main className="dfl-page p-5 text-sm text-zinc-400">Esta fila operacional exige autorização do proprietário.</main>;
   return <main className="dfl-page mx-auto max-w-3xl space-y-4 pb-28">
     <PageHeader title="Retornos à loja" subtitle="Gerencie novas tentativas de entrega." to="/entregas" />
+    <HmlRelayButton uid={user?.uid}/>
     {pending.length>0&&<section aria-live="polite" className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4"><AlertTriangle className="text-amber-300" size={24}/><div><b className="text-xl tabular-nums">{pending.length}</b><p className="text-xs text-zinc-400">pendência{pending.length===1?'':'s'} para replanejar; permanecem visíveis após o expediente</p></div></section>}
     {waitingCustomer&&<button type="button" disabled={refreshing} onClick={()=>void refresh()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/30 px-3 text-xs font-bold text-sky-200 disabled:opacity-50"><RotateCcw size={15} className={refreshing?'animate-spin motion-reduce:animate-none':''} aria-hidden="true"/>{refreshing?'Buscando respostas…':'Ver se o cliente já respondeu'}</button>}
     {pending.map(item=>{const returned=item.return_to_store!;const customer=customers.find(c=>c.id===item.customer_id);const lastRoute=routes.find(r=>r.id===returned.route_id);return <article key={item.id} className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">

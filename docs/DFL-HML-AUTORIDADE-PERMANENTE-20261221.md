@@ -47,3 +47,7 @@ A conta aprovada pelo servidor usa o aplicativo real (mesmos componentes e motor
 - Regras: laboratório do Site com 50 verificações antes e depois; 840 decisões comparadas em 28 caminhos, nenhuma diferente; UID revogado negado.
 - Servidor: 62 rotas/métodos chamados com a conta de teste; `2xx` apenas em informações públicas, mensageria desligada (`status: off`), admissão HML e o relatório de configuração do Centro de Acompanhamento.
 - Equivalência: 14 telas, build HML x build no perfil da APK, mesmos dados e relógio, faixa HML oculta: textos iguais, no máximo 0,025% de pixels diferentes.
+
+## Encaminhamento ao Site HML (25/12/2026)
+
+Pedido do proprietário: permissão estritamente necessária para o ensaio de Retornos pela conta de teste. A tela já abre para a conta admitida; faltava o envio das respostas ao Site, que no servidor exige o proprietário (inexistente no `dfl-finance`) e não tem agendador na HML. Única exceção ao "sem privilégio no servidor": `POST /api/internal/hml-relay` reconcilia pedidos do Site e os encaminha **somente** a `dfl-site-*.vercel.app`. Não envia mensagens, não aceita corpo, responde 404 fora da HML e 403 para conta fora da lista ou revogada (mesmas listas e `hml_revoked_uids`). Produção inalterada.
