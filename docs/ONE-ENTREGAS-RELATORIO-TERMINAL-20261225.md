@@ -1,68 +1,43 @@
 # DFL Entregas — relatório terminal (25/12/2026)
 
-Mandato: "Absolute Terminal Engineering & Experience GOLD". Base homologada: `4069aed7`.
+Mandatos: MASTER GOLD, Parallel Homologation, Surface Coverage, Ligeiro (fidelidade e autoridade única), Iconografia semântica, Mais & Loja.
 
-**Situação em uma frase:** os achados funcionais do Muse foram corrigidos e a nova candidata está na homologação; o APK de teste e a conferência visual contra o MASTER GOLD continuam pendentes.
+**Situação em uma frase:** candidata certificada em laboratório e CI, publicada na HML e com APK principal assinado; homologação independente e física, merge e produção continuam pendentes.
 
 ## Identidade
 
 | Item | Valor |
 |---|---|
-| Candidata HML publicada | `7a9a8cad48cbb5fd80cdff6085253f6fec66c3d5` (conferida em `/api/system/release`) |
-| PR #33 | aberta, sem merge |
-| Produção e `main` | não alteradas |
-| APK principal | não gerado |
+| SHA da candidata (Web HML e APK) | `a4c70a87ed6c3d2e3b9995cf22e3d1e8ccdd1ec0` (código igual a `0f77b7b1`) |
+| Web HML | `dfl-entregas-tracking-hml.vercel.app`, SHA conferido em `/api/system/release` |
+| APK | #758, `versionCode` 758, run 51827484205 |
+| Perfil | Epoch1 e FIN01 ligados; servidor de produção |
+| Certificado (SHA-256) | `23EC9C8D4D153AB0F5D99DA3E36519A51BD1D3F116357CFCEE2C7F0826130CFB` (o mesmo dos anteriores) |
+| Tamanho | 28 MB (pacote do GitHub: 27.416.475 bytes, `sha256:ecf19ed8ee8d6624da80867f2b8f2d0cdc3a036057c5c50c42f8bc4a63600a6d`) |
+| SHA-256 do arquivo `.apk` | ainda não calculado: o download é recusado pela rede da sessão |
+| PR #33 | aberta, sem merge; `main` e produção não alteradas |
 
-## Matriz G01–G09
-
-O mandato descreve G01 a G09. Não há texto para G10–G12.
-
-| # | Exigência | Situação | Como ficou |
-|---|---|---|---|
-| G01 | Importação sem perda | Fechado | Lote misto mantém cada pedido; repetido no lote entra e é alertado |
-| G02 | "Pago" nunca vira cobrança | Fechado | "30 reais pago" lê valor e situação; a forma fica pendente até você escolher |
-| G03 | Modalidade não destrói financeiro | Fechado | Divisão do pagamento é guardada quando vai para entrega da plataforma |
-| G04 | Campos não se perdem | Parcial | ID, cliente e endereço corrigidos; item não vira endereço. A rota única em montagem continua pré-selecionada, por regra anterior |
-| G05 | Troca de origem preserva | Fechado | Ao voltar à origem, os dados reaparecem |
-| G06 | Relatórios com fonte única | Fechado com ressalva | Relatórios passou a usar o mesmo dia de Pedidos. Não reproduzi "rascunhos" nos totais: os relatórios só leem pedidos gravados |
-| G07 | Duplicados | Fechado | Alerta por ID da plataforma ou por número e valor; você decide |
-| G08 | Preenchimento ao colar | Fechado | Vale para caixa vazia; não sobrescreve correção manual |
-| G09 | Pagamento dividido visível | Fechado no detalhe, edição e acerto | Histórico e relatórios não foram conferidos tela a tela |
-
-## Demais seções
-
-| § | Situação |
-|---|---|
-| 05 "Avisar no WhatsApp" marcado | Mantido |
-| 06 Motoboy avulso iFood | Não alterado; coberto pelos testes existentes, sem nova conferência em tela |
-| 07 Ligeiro | Responde rotas abertas, retornos, atenção, a receber, queda de canal e aumento de fornecedor |
-| 08 Retorno e nova tentativa | Prévia da mensagem (quem envia é a pessoa) e acesso em "Mais". D01–D05 não foram reauditados um a um |
-| 09 Fidelidade visual | **Pendente.** `DFL-ENTREGAS-MASTER-GOLD.pdf` não está nos anexos, no repositório nem no Drive |
-| 10 Persistência e proteções | Sem migração; banco local, identidade do app e Epoch1 não alterados |
-| 11 APK de homologação | **Bloqueado por configuração** (abaixo). Filtro de estoque: deixou de ser lembrado por decisão de 21/12, não é defeito |
-| 12 Superfícies não verificadas pelo Muse | Continuam sem rodada completa |
+A primeira tentativa do APK falhou antes de compilar (repositório Maven recusou por excesso de pedidos); a repetição do mesmo SHA passou.
 
 ## Evidências
 
-- Suíte local completa e laboratório de navegador a 320 px: aprovados.
-- Conferência em navegador com banco de testes: colar e preencher, aviso de forma, ida e volta de origem, respostas do Ligeiro, parcelas no detalhe, prévia do retorno e item em "Mais", sem erros de tela nem sobra lateral.
-- CI de `6a058367` (mesmo código da candidata): todos aprovados. O commit publicado só altera documentação.
-- Desempenho: não medido nesta rodada.
-- Na HML publicada conferi apenas a revisão servida; os fluxos não foram repetidos lá.
+- Suíte local completa: aprovada.
+- Laboratório de navegador local, 320 a 430 px: aprovado.
+- CI do SHA publicado: verificação de regressão, Chromium, emulador Firestore e export estático aprovados.
+- Capturas a 320 px das telas alteradas; fim da rolagem livre da barra inferior em 20 telas.
+- Assinatura e perfil conferidos pela própria esteira no APK final.
+- Não medido: desempenho. Não feito: aparelho físico.
 
-## Integração, mensagens e dados
+## Instalar para homologar
 
-- Contrato Site × Entregas: sem alteração. A sessão do Site foi avisada da nova revisão.
-- BOT e envio de mensagens: sem alteração. Nenhuma mensagem real foi enviada.
-- Migrações: nenhuma. Registros antigos continuam válidos.
-- Testes antigos atualizados por decisão deste mandato: repetidos no lote deixam de ser descartados; a divisão deixa de ser apagada.
+- Instala por cima do app atual (mesmo identificador e certificado, versão maior); os dados locais permanecem.
+- **Não é ambiente de teste:** usa o banco de produção. O que for lançado ou alterado vale de verdade.
+- Voltar para uma versão anterior exige desinstalar, o que apaga os dados locais do aparelho. Antes de instalar, sincronize e confira que não há operação sem confirmação.
 
-## Arquivos
+## Cobertura e pendências
 
-30 alterados em relação a `4069aed7` (491 inserções, 95 remoções). Novos: `LigeiroAnswerCard.tsx`, `useOriginMemory.ts`, `RedeliveryContact.tsx`, `ligeiro-answers.ts`, `redelivery-message.ts`, `test-terminal-import-gold.cjs`.
-
-## Pendências
-
-1. **APK de homologação:** o GitHub não tem as configurações do Firebase de teste (`DFL_HML_*`). Lista e passo a passo em `docs/DFL-HML-ANDROID-INFRAESTRUTURA-20261221.md`. Também é preciso registrar lá o app Android `com.dfl.entregas.hml`.
-2. **MASTER GOLD:** enviar o arquivo para a conferência visual.
-3. **Certificação independente** da nova candidata, homologação física, merge e APK principal seguem dependendo de você.
+- Telas e estados: `docs/ONE-MATRIZ-COBERTURA-20261225.md` (há modais e um estado sem captura).
+- Ligeiro L01–L28, item a item: `docs/ONE-CONTINUIDADE.md`. L05, L18, L23, L27 e L28 não implementados; vários parciais.
+- Cenários para o Muse: `docs/ONE-MUSE-CENARIOS-CANDIDATA-20261225.md`.
+- APK de homologação (`.hml`): faltam as configurações `DFL_HML_*`.
+- Homologação independente, homologação física, merge e produção dependem de você.
