@@ -32,7 +32,10 @@ const db={collection:()=>({doc:id=>({
  async update(patch){if(!docs.has(id))throw Error('not_exists');docs.set(id,{...docs.get(id),...patch});},
  async get(){const item=docs.get(id);return {exists:!!item,data:()=>item};},
  })})};
+// Isolamento real da homologação: com o ambiente de teste (produção) não recusa nada.
+const real=(file,deps={})=>{const m={exports:{}};new Function('require','module','exports','process',require('typescript').transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9}}).outputText)(id=>deps[id],m,m.exports,{env:{}});return m.exports;};
 const mocked={
+ '@/lib/environment-isolation':real('lib/environment-isolation.ts',{'@/lib/app-variant':real('lib/app-variant.ts')}),
  '@/lib/integration/server/siteFetch':{siteFetch:(url,init)=>global.fetch(url,init)},
  'server-only':{}, 'node:crypto':crypto,
  './publicTrackingReady':{publicTrackingReady:async()=>{domainProbes++;return domainReady;}},
