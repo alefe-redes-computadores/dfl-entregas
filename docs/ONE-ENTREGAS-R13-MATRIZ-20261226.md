@@ -25,6 +25,18 @@ Estados: **corrigido** (código + teste local), **conferido no navegador** (emul
 | Remuneração em agrupamento no mesmo prédio | sem mudança | o app só avisa; depende do proprietário |
 | L23 contato sugerido, reenvio, respostas | externo | depende do BOT |
 
+## Segunda ordem do Guardian R13 (26/12/2026)
+
+| Item | Estado | Evidência |
+|---|---|---|
+| §01 Entradas exatas do Muse | aberto, depende do proprietário | não há arquivo com elas no Drive nem no Gmail conectados |
+| §01 Reinterpretar sem dado obsoleto, preservando o que o operador digitou | corrigido, conferido no navegador (360 px) | releitura troca só o que a anterior preencheu (nome, telefone, endereço, mapa, valor, adicionais); commit `2b5662c4` |
+| §02 Situação × forma × origem × confirmação | corrigido | `payment_method_assumed`, `lib/payment-evidence.ts`, `test-one-payment-evidence.cjs`; commit `2b6d4ef9` |
+| §02 Pix sugerido fora de caixa, relatórios e indicadores | corrigido | não entra em “Pix com baixa”, nem nos totais por forma; aparece como “forma não confirmada” |
+| §02 Regra do iFood (“pago” → Pix) | preservada como sugestão | decisão definitiva continua com o proprietário |
+| §04 Laboratório completo | em execução no código final | resultado na seção Certificação |
+| §04 Desempenho | a medir depois do laboratório | comparação com `main` |
+
 ## Integração Site × Entregas × BOT (§07)
 Situação no projeto Vercel `dfl-entregas-tracking-hml`: as variáveis de integração existem (nomes conferidos; valores não foram lidos). O Muse viu “núcleo desligado” e emissão não liberada. Para liberar, nesta ordem:
 1. Conferir que `DFL_TRACKING_GATE1_ACTIVE` vale `1` na HML (é o “núcleo”).
