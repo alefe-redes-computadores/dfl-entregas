@@ -23,6 +23,11 @@ for(const paid of [paidOnPlatform(),paidOnPlatform({payment_method:'dinheiro'}),
 // Taxa de nova entrega aceita é da loja e continua a receber, separada do pedido.
 const fee=paidOnPlatform({redelivery_request:{attempt_id:'t',version:1,status:'confirmed',fee_state:'accepted',fee_cents:500,requested_at:base.created_at},return_to_store:null});
 assert.ok([0,5].includes(routeOutstandingPayment(fee).amount),'nunca o valor do pedido');
+// A tela da rota conta a mesma história: 110 em pedidos, 50 sem cobrança, 60 a receber.
+const summary=lib('lib/operation/route-money-summary.ts').routeMoneySummary([paidOnPlatform(),collect]);
+assert.deepEqual([summary.ordersCents,summary.prepaidCents,summary.toReceiveCents,summary.methods],[11000,5000,6000,{cash:6000}]);
+assert.match(summary.rows[0].label,/plataforma · não cobrar$/);
+assert.ok(fs.readFileSync(path.join(root,'app/rotas/details/page.tsx'),'utf8').includes('<RouteMoneyPanel deliveries={deliveries}'));
 // Cartão do pedido e Início não podem cair em "Dinheiro"/"pendente" para a plataforma.
 const card=fs.readFileSync(path.join(root,'components/home/DeliveryCard.tsx'),'utf8');
 assert.ok(card.includes("paymentState === 'platform_managed' ? (")&&card.includes("itemPayment === 'platform_managed' ? platformPaymentLabel(item)")&&card.includes('Não cobrar do cliente'));

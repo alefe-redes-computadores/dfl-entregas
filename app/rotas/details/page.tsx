@@ -42,6 +42,7 @@ import { sumDeliveryFinance } from '@/lib/delivery-finance';
 import { RouteDepartureChecklist } from '@/components/routes/RouteDepartureChecklist';
 import { RouteOrganizeEntry } from '@/components/routes/RouteOrganizeEntry';
 import { isRouteDepartureReady, routeDepartureNeedsReview } from '@/lib/operation/route-departure-readiness';
+import { RouteMoneyPanel } from '@/components/routes/RouteMoneyPanel';
 
 const fmt = (...values: TimestampLike[]) => {
   const date = firstValidTimestamp(...values);
@@ -388,6 +389,8 @@ export default function RouteDetailsPage() {
         if (target === 'saida') { setDepartureChecklistOpen(true); return; }
         document.getElementById('paradas-da-rota')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }} />
+
+      <RouteMoneyPanel deliveries={deliveries} hidden={isPrivacyMode} />
 
       <RouteOperationalMemory routeId={route.id} />
 
