@@ -39,6 +39,8 @@ import { NeighborhoodAuditPanel } from '@/components/reports/NeighborhoodAuditPa
 import { PageHeader } from '@/components/layout/PageHeader';
 import { toast } from '@/lib/operational-toast';
 import { exportTextReportPdf } from '@/lib/reports/text-report-pdf';
+import { buildExecutiveReport, executiveReportLines } from '@/lib/reports/executive';
+import { ExecutiveReportCard } from '@/components/reports/ExecutiveReportCard';
 import { FilterSheet } from '@/components/ui/FilterSheet';
 import { ReportDrilldownSheet } from '@/components/reports/ReportDrilldownSheet';
 import { ReportIntelligencePanel } from '@/components/reports/ReportIntelligencePanel';
@@ -166,18 +168,13 @@ export default function RelatoriosPage() {
 
   const topNeighborhood = model.neighborhoods[0];
 
+  const executive = buildExecutiveReport({ model, periodLabel: currentPeriodLabel, money, causes: [revenueWhy, driver && `${driver.title}: ${driver.message}`, feeCoverageFact({ deliveries: model.deliveries, routes, motoboys })] });
+
   const exportSummary=async()=>{
     if(!model.origins.length){toast.info('Não há pedidos neste período para exportar.');return;}
     try{
-      const result=await exportTextReportPdf(`dfl-relatorio-${periodKey}.pdf`,`Relatorio DFL - ${currentPeriodLabel}`,[
-        {text:'Pedidos no periodo',right:String(model.origins.reduce((sum,item)=>sum+item.count,0)),strong:true},
-        {text:'Receita',right:money(model.metrics.totalRevenue),strong:true},
-        {text:'Entregas DFL no período',right:String(model.metrics.totalDeliveries)},
-        {text:'Entregas DFL concluídas',right:String(model.metrics.completedDeliveries)},
-        {text:'Pedidos ainda em aberto',right:String(model.metrics.openOrders)},
-        {text:'Pedidos por origem',strong:true},
-        ...model.origins.map(item=>({text:item.key,right:String(item.count)})),
-      ]);
+      const generatedAt=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
+      const result=await exportTextReportPdf(`dfl-relatorio-${periodKey}.pdf`,'Da Familia Lanches - Relatorio executivo',executiveReportLines(executive,generatedAt));
       toast.success(result==='shared'?'Relatório pronto para enviar.':'Relatório baixado.');
     }catch{toast.error('Não foi possível gerar o relatório.');}
   };
@@ -270,6 +267,8 @@ export default function RelatoriosPage() {
 
         {activeTab === 'geral' && intelligence && (
           <>
+            <ExecutiveReportCard report={executive} onExport={() => void exportSummary()} />
+
             <ReportIntelligencePanel
               snapshot={intelligence}
               periodLabel={currentPeriodLabel}

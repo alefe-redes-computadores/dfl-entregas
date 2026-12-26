@@ -21,3 +21,24 @@ assert.equal(weekHourHeatmap([]).total, 0);
 const team = teamPerformance(list, [{ motoboyName: 'Motoboy A', durationMinutes: 20 }, { motoboyName: 'Motoboy A', durationMinutes: 30 }]);
 assert.deepEqual(team.map(row => [row.name, row.deliveries, row.recovered, row.averageRouteMinutes]), [['Motoboy A', 5, 1, 25], ['Motoboy B', 1, 0, null]]);
 console.log('ONE report analytics PASS');
+
+// Relatório executivo: fatos do período, desconhecido declarado, nada de zero inventado.
+const analytics = load('lib/reports/analytics.ts', { './report-order-status': { reportOrderStatus: () => 'Concluído' } });
+const { buildExecutiveReport, executiveReportLines } = load('lib/reports/executive.ts', {
+  './analytics': analytics, './report-order-status': { reportOrderStatus: () => 'Concluído' },
+  '@/lib/delivery-finance': { deliveryEconomicValue: item => item.value, isPlatformManagedPayment: item => item.receipt_authority === 'platform' },
+});
+const model = { deliveries: [{ value: 50, is_paid: true, customer_id: 'a', completed: true }, { value: 30, receipt_authority: 'platform', customer_id: 'a', completed: true }, { value: 20, customer_id: 'b', delivery_attempts: [{}] }],
+  routeTimings: [], quality: [], logisticsProviders: [{ label: 'DFL Entregas', count: 3 }],
+  metrics: { totalRevenue: 100, revenueVariation: null, newCustomerCount: 1, ignoredDateCount: 0, deliveryFees: { orders: 3, known: 0, total: 0 } } };
+const report = buildExecutiveReport({ model, periodLabel: 'Hoje', money: value => `R$ ${value}` });
+const row = (title, label) => report.sections.find(s => s.title === title).rows.find(r => r.label === label).value;
+assert.equal(row('Taxas de entrega', 'Total informado'), 'Não informado', 'taxa desconhecida não vira zero');
+assert.equal(row('Recebimentos', 'Sob responsabilidade da plataforma'), 'R$ 30 · 1');
+assert.equal(row('Recebimentos', 'Ainda sem baixa'), 'R$ 20 · 1');
+assert.equal(row('Clientes', 'Com mais de um pedido'), '1 · 50%');
+assert.ok(report.limitations.some(t => t.includes('repasse')));
+assert.ok(report.findings.some(f => f.action === 'Decida o destino em Retornos à loja.'));
+assert.ok(executiveReportLines(report, '26/12').some(line => line.heading && line.text === 'Recebimentos'));
+assert.equal(buildExecutiveReport({ model: { ...model, deliveries: [] }, periodLabel: 'Hoje', money: String }).headline, 'Nenhum pedido neste período.');
+console.log('ONE executive report PASS');

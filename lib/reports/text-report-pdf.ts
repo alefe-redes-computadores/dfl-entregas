@@ -3,7 +3,7 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
 /** Relatório em PDF gerado no próprio aparelho: sem janela do navegador e sem rede. */
-export type ReportLine = { text: string; strong?: boolean; right?: string };
+export type ReportLine = { text: string; strong?: boolean; right?: string; heading?: boolean; /** Participação de 0 a 1, desenhada como barra fina. */ bar?: number };
 
 const ascii = (value: string) => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u00a0\u202f]/g, ' ').replace(/[^\x20-\x7e]/g, '-');
 const escape = (value: string) => ascii(value).replace(/([\\()])/g, '\\$1');
@@ -20,15 +20,20 @@ export function buildTextReportPdf(title: string, lines: readonly ReportLine[]):
   const pages: string[][] = [[]];
   let y = 780;
   const put = (font: string, size: number, x: number, text: string) => pages[pages.length - 1].push(`0.1 0.14 0.2 rg BT /${font} ${size} Tf ${x} ${y} Td (${escape(text)}) Tj ET`);
+  const rect = (color: string, x: number, top: number, width: number, height: number) => pages[pages.length - 1].push(`${color} rg ${x} ${top} ${width.toFixed(1)} ${height} re f`);
+  // Faixa de identidade DFL no topo da primeira página.
+  rect('0.06 0.45 0.32', 0, 822, 595, 20);
   put('FB', 16, 42, title);
   y -= 30;
   for (const line of lines) {
-    for (const [index, part] of (wrap(line.text, line.right ? 70 : 90).entries())) {
+    if (line.heading) { if (y < 90) { pages.push([]); y = 800; } y -= 8; put('FB', 12, 42, line.text); rect('0.06 0.45 0.32', 42, y - 6, 511, 1); y -= 22; continue; }
+    for (const [index, part] of (wrap(line.text, line.right ? 60 : 90).entries())) {
       if (y < 50) { pages.push([]); y = 800; }
       put(line.strong ? 'FB' : 'F1', 10, 42, part);
-      if (index === 0 && line.right) put(line.strong ? 'FB' : 'F1', 10, 470, line.right);
+      if (index === 0 && line.right) put(line.strong ? 'FB' : 'F1', 10, 380, line.right);
       y -= 15;
     }
+    if (typeof line.bar === 'number' && y > 50) { rect('0.89 0.91 0.93', 42, y + 6, 511, 4); if (line.bar > 0) rect('0.06 0.62 0.45', 42, y + 6, 511 * Math.min(1, line.bar), 4); y -= 8; }
     y -= 3;
   }
   const objects: string[] = [];
