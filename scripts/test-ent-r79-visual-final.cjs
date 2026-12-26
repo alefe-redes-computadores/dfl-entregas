@@ -73,7 +73,7 @@ ok(r54.includes("router.push(withCurrentOperationalReturnTo('/abastecimentos',tr
 ok(r56.includes('do consentimento do pedido') && r56.includes('controles do Site e Entregas') && !r56.includes('Emissão automática de link permanece OFF'), 'R56 exige consentimento vigente e nao OFF obsoleto');
 ok(r57.includes('<MensageriaDiagnosticPage/>') && r57.includes('<AcompanhamentoAdminPage/>') && r57.includes('router.push'), 'R57 mantem acessos tecnicos premium');
 const r299p7=read('scripts/test-r299-inteligencia-p7.cjs');
-ok(r299p7.includes("router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))") && r299p7.includes("router.push(withCurrentOperationalReturnTo('/confirmacoes',true))") && r299p7.includes('isDiagnosticsAdmin && <section') && !r299p7.includes("more.includes('Inteligência de Clientes')"), 'R299 P7 exige acesso real a inteligencia sem duplicar iFood, nao capitalizacao historica');
+ok(r299p7.includes("router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))") && r299p7.includes("router.push(withCurrentOperationalReturnTo('/confirmacoes',true))") && r299p7.includes('isDiagnosticsAdmin&&<Category id=\"inteligencia') && !r299p7.includes("more.includes('Inteligência de Clientes')"), 'R299 P7 exige acesso real a inteligencia sem duplicar iFood, nao capitalizacao historica');
 ok(!mensageria.includes('fetch("https://wa.me') && !comunicacao.includes('window.localStorage.setItem'), 'Nenhum envio ou guarda de conteudo no hub');
 const tsPaths=[
   'app/loja/page.tsx','app/mais/page.tsx','app/mais/comunicacao/page.tsx',

@@ -201,3 +201,8 @@ Toda leitura e cópia passa por `lib/native/clipboard.ts` (plugin nativo no APK,
 - Com tempo viário disponível, "Entregas mais cedo" compara tempo; distância nunca é apresentada como tempo.
 - A sequência numerada (loja, paradas, retorno) usa `components/routes/RouteSequenceLine.tsx`; as ferramentas, `components/routes/RouteToolsPanel.tsx`.
 - Teste permanente: `scripts/test-one-route-strategies.cjs`.
+
+## Minha Loja e Mais (GOLD 189–190, dono, 26/12/2026)
+
+- Minha Loja é central de gestão: expediente com os números do período (pedidos, em operação, vendas), Ligeiro "Gestão inteligente" com pontos de atenção verdadeiros, Pedidos do Site, pedidos e rotas, gestão e abastecimento, pessoas. Nenhum indicador repetido e nenhuma capacidade removida.
+- Mais é central de recursos por categorias recolhíveis (Operação, Experiência, Inteligência e integrações, Segurança e confiabilidade, Aplicativo e suporte); a escolha de abrir/fechar é lembrada.

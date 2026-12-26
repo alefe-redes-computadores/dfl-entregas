@@ -2,9 +2,10 @@
 
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { readAccordionFlag, writeAccordionFlag } from '@/lib/operation/visual-session';
 import {
-  Activity, BellRing, ChevronDown, ChevronRight, LogOut,
+  Activity, BellRing, Blocks, ChevronDown, ChevronRight, LogOut,
   RefreshCw, ShieldCheck, SlidersHorizontal, UserRound,
   Heart, Palette, RotateCcw, Zap, Lock, FileCheck2, HardDrive, MessageCircle, type LucideIcon,
 } from 'lucide-react';
@@ -24,21 +25,29 @@ import {useOperationalAlerts} from '@/components/operation/OperationalNotificati
 
 type Tone = 'emerald' | 'amber' | 'sky' | 'violet' | 'neutral';
 const tones: Record<Tone, string> = { emerald: 'text-emerald-300', amber: 'text-amber-300', sky: 'text-sky-300', violet: 'text-violet-300', neutral: 'text-zinc-400' };
+const tiles: Record<Tone, string> = { emerald: 'bg-emerald-500/10', amber: 'bg-amber-500/10', sky: 'bg-sky-500/10', violet: 'bg-violet-500/10', neutral: 'bg-zinc-800' };
 
-function SectionHeading({ title }: { title: string }) {
-  return <h2 className="px-1 pb-1 pt-1 text-xs font-medium text-zinc-400">{title}</h2>;
+/** GOLD 190: categoria recolhível; a escolha do operador é lembrada ao voltar. */
+function Category({ id, title, initiallyOpen = true, children }: { id: string; title: string; initiallyOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(initiallyOpen);
+  useEffect(() => { setOpen(readAccordionFlag(`mais:${id}`) ?? initiallyOpen); }, [id, initiallyOpen]);
+  const toggle = () => setOpen(value => { writeAccordionFlag(`mais:${id}`, !value); return !value; });
+  return <section aria-label={title} className="border-b border-zinc-800 pb-1">
+    <h2><button type="button" aria-expanded={open} onClick={toggle} className="flex min-h-12 w-full items-center justify-between px-1 text-left text-sm font-bold text-zinc-400">{title}<ChevronDown size={16} aria-hidden="true" className={open ? 'rotate-180' : ''} /></button></h2>
+    {open && <div>{children}</div>}
+  </section>;
 }
 
-/** Navegação em linhas: ícone semântico, nome e seta. A descrição só aparece quando informa um estado. */
+/** Destino: ícone semântico em bloco, nome, o que há ali e, quando houver, o estado real. */
 function Destination({ icon: Icon, title, description, status, tone = 'neutral', onClick }: {
   icon: LucideIcon; title: string; description: string; status?: string; tone?: Tone; onClick: () => void;
 }) {
   return <button type="button" onClick={onClick}
-    className="flex min-h-14 w-full items-center gap-3.5 px-1 text-left active:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-    <Icon size={20} strokeWidth={1.9} className={`shrink-0 ${tones[tone]}`} aria-hidden="true"/>
+    className="flex min-h-16 w-full items-center gap-3.5 px-1 text-left active:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
+    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${tiles[tone]}`}><Icon size={20} strokeWidth={1.9} className={tones[tone]} aria-hidden="true"/></span>
     <span className="min-w-0 flex-1">
-      <span className="block text-sm font-medium text-zinc-100">{title}</span>
-      {status ? <span className={`block text-[11px] leading-snug ${tones[tone]}`}>{status}</span> : <span className="sr-only">{description}</span>}
+      <span className="block text-sm font-bold text-zinc-100">{title}</span>
+      <span className={`block text-[11px] leading-snug ${status ? tones[tone] : 'text-zinc-500'}`}>{status || description}</span>
     </span>
     <ChevronRight size={16} className="shrink-0 text-zinc-600" aria-hidden="true"/>
   </button>;
@@ -106,7 +115,7 @@ export default function MaisPage() {
       <details className="group overflow-hidden rounded-[20px] bg-zinc-900/60">
         <summary className="flex min-h-[72px] cursor-pointer list-none items-center gap-3.5 px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
           <span className="grid h-11 w-11 shrink-0 overflow-hidden rounded-full bg-emerald-400/10 text-emerald-300"><UserAvatar photoURL={resolveOwnerPhoto(user,profile)} fallbackPhotoURLs={ownerPhotoCandidates(user,profile)} name={user?.displayName} className="h-11 w-11" fallbackClassName="text-sm"/></span>
-          <span className="min-w-0 flex-1"><strong className="block truncate text-[15px] font-semibold text-zinc-100">Minha conta</strong><small className="block truncate text-xs text-zinc-400">{user?.displayName?.trim() || 'Conta conectada'}</small></span>
+          <span className="min-w-0 flex-1"><strong className="block truncate text-[15px] font-semibold text-zinc-100">Minha conta</strong><small className="block truncate text-xs text-zinc-400">{user?.displayName?.trim() ? `Perfil e acesso · ${user.displayName.trim()}` : 'Perfil e acesso'}</small></span>
           <ChevronDown size={16} className="text-zinc-500 transition-transform group-open:rotate-180"/>
         </summary>
         <div className="break-all border-t border-zinc-800 px-4 py-3 text-xs leading-relaxed text-zinc-400">{user?.email || 'Conta operacional'}</div>
@@ -119,33 +128,32 @@ export default function MaisPage() {
       <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-amber-100">Sincronização pede atenção</span><span className="block text-[11px] text-zinc-400">Conferir no diagnóstico</span></span>
       <ChevronRight size={16} className="shrink-0 text-amber-300" aria-hidden="true"/>
     </button>}
-    {isDiagnosticsAdmin&&<section aria-label="Operação" className="divide-y divide-white/[.06]">
-      <SectionHeading title="Operação"/>
-      {isDiagnosticsAdmin&&<Destination tone="amber" icon={RotateCcw} title="Retornos à loja" description="Pedidos que voltaram e novas tentativas" status={returns?`${returns} ${returns===1?'pedido aguarda':'pedidos aguardam'} decisão`:undefined} onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))}/>}
-      {isDiagnosticsAdmin&&<Destination tone="emerald" icon={MessageCircle} title="Comunicação com clientes" description="Canais, histórico e acompanhamento" onClick={()=>router.push('/mais/comunicacao')}/>}
-    </section>}
-    <section aria-label="Experiência do aplicativo" className="divide-y divide-white/[.06] border-t border-zinc-800 pt-3">
-      <SectionHeading title="Experiência"/>
-      <div className="flex min-h-[52px] items-center gap-3.5 px-1 text-sm font-medium"><Palette size={20} strokeWidth={1.9} className="shrink-0 text-violet-300" aria-hidden="true"/><span className="flex-1">Aparência</span><span className="pr-1 text-xs text-zinc-400">Escuro</span></div>
-      <Destination tone="sky" icon={BellRing} title="Notificações e ações" description="Central, preferências e permissões" status={isDiagnosticsAdmin&&actionCount?`${actionCount} ${actionCount===1?'frente de atenção':'frentes de atenção'}`:undefined} onClick={()=>router.push('/mais/notificacoes')}/>
-    </section>
-    {isDiagnosticsAdmin && <section aria-label="Inteligência e integridade" className="divide-y divide-white/[.06] border-t border-zinc-800 pt-3">
-      <SectionHeading title="Inteligência e integridade"/>
-      <Destination tone="violet" icon={Zap} title="Ligeiro e relacionamento" description="Inteligência de clientes, dados e operação" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))}/>
+    {isDiagnosticsAdmin&&<Category id="operacao" title="Operação">
+      <Destination tone="amber" icon={RotateCcw} title="Retornos à loja" description="Entregas e recuperação" status={returns?`${returns} ${returns===1?'pedido aguarda':'pedidos aguardam'} decisão`:undefined} onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))}/>
+      <Destination tone="emerald" icon={MessageCircle} title="Comunicação com clientes" description="Histórico e acompanhamento" onClick={()=>router.push('/mais/comunicacao')}/>
+    </Category>}
+    <Category id="experiencia" title="Experiência">
+      <div className="flex min-h-16 items-center gap-3.5 px-1"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-500/10"><Palette size={20} strokeWidth={1.9} className="text-violet-300" aria-hidden="true"/></span><span className="flex-1"><span className="block text-sm font-bold text-zinc-100">Aparência</span><span className="block text-[11px] text-zinc-500">Tema escuro</span></span></div>
+      <Destination tone="sky" icon={BellRing} title="Notificações e ações" description="Avisos e comportamento" status={isDiagnosticsAdmin&&actionCount?`${actionCount} ${actionCount===1?'frente de atenção':'frentes de atenção'}`:undefined} onClick={()=>router.push('/mais/notificacoes')}/>
+    </Category>
+    {isDiagnosticsAdmin&&<Category id="inteligencia" title="Inteligência e integrações">
+      <Destination tone="emerald" icon={Zap} title="Ligeiro e relacionamento" description="Inteligência de clientes e operação" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))}/>
+      <Destination tone="sky" icon={Blocks} title="Integrações" description="Site, plataformas e serviços" onClick={()=>router.push(withCurrentOperationalReturnTo('/site-admin',true))}/>
+    </Category>}
+    {isDiagnosticsAdmin&&<Category id="seguranca" title="Segurança e confiabilidade" initiallyOpen={false}>
       <Destination tone={health.summary.tone==='amber'?'amber':health.summary.tone==='green'?'emerald':'neutral'} icon={Activity} title="Saúde dos serviços" description={health.summary.title} status={health.summary.tone==='green'?undefined:health.summary.title} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))}/>
       {/* Diagnóstico, sincronização e recuperação abrem a mesma página: uma entrada só. */}
-      <Destination tone={syncError?'amber':'sky'} icon={HardDrive} title="Diagnóstico local" description="Sincronização, recuperação de eventos e armazenamento" status={syncing?'Sincronização em andamento':syncError?'Atenção: confira a sincronização':undefined} onClick={()=>router.push('/mais/diagnostico')}/>
-      <Destination tone="violet" icon={FileCheck2} title="Auditoria e integridade" description="Evidências e verificações operacionais" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/acompanhamento/auditoria',true))}/>
-    </section>}
-    <section aria-label="Aplicativo e segurança" className="divide-y divide-white/[.06] border-t border-zinc-800 pt-3">
-      <SectionHeading title="Configurações"/>
-      {isDiagnosticsAdmin&&<Destination tone="violet" icon={Lock} title="Segurança e privacidade" description="Acessos, permissões e proteção da equipe" onClick={()=>router.push('/mais/acessos')}/>}
+      <Destination tone={syncError?'amber':'sky'} icon={HardDrive} title="Diagnóstico local" description="Sincronização, recuperação e armazenamento" status={syncing?'Sincronização em andamento':syncError?'Atenção: confira a sincronização':undefined} onClick={()=>router.push('/mais/diagnostico')}/>
+      <Destination tone="violet" icon={FileCheck2} title="Auditoria e integridade" description="Evidências e verificações" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/acompanhamento/auditoria',true))}/>
+      <Destination tone="violet" icon={Lock} title="Segurança e privacidade" description="Acessos e proteção da equipe" onClick={()=>router.push('/mais/acessos')}/>
       {isDiagnosticsAdmin&&financialEpochBuild&&user&&<FinancialDeviceAuthorization key={user.uid}/>}
-      <Destination tone="amber" icon={SlidersHorizontal} title="Preferências da operação" description="Rotas, Site e configurações existentes" onClick={()=>router.push('/mais/preferencias')}/>
+    </Category>}
+    <Category id="aplicativo" title="Aplicativo e suporte" initiallyOpen={false}>
+      <Destination tone="amber" icon={SlidersHorizontal} title="Preferências da operação" description="Rotas, Site e regras" onClick={()=>router.push('/mais/preferencias')}/>
       <Destination tone="emerald" icon={RefreshCw} title="Versão e atualizações" description="APK, instalação e segurança" status={revision?`Versão ${revision}`:undefined} onClick={()=>router.push('/mais/atualizacoes')}/>
-      <button type="button" disabled={leaving} onClick={() => void handleLogout()}
-        className="mt-2 flex min-h-[52px] w-full items-center gap-3.5 px-1 text-sm font-medium text-rose-300 active:bg-rose-500/5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"><LogOut size={20} strokeWidth={1.9} aria-hidden="true"/>{leaving ? 'Encerrando sessão…' : 'Sair da conta'}</button>
-    </section>
+    </Category>
+    <button type="button" disabled={leaving} onClick={() => void handleLogout()}
+      className="flex min-h-[52px] w-full items-center gap-3.5 px-1 text-sm font-medium text-rose-300 active:bg-rose-500/5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"><LogOut size={20} strokeWidth={1.9} aria-hidden="true"/>{leaving ? 'Encerrando sessão…' : 'Sair da conta'}</button>
     <p className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">Desenvolvido com <Heart size={12} className="text-rose-400"/> por Álefe Jôhsefe</p>
   </main>;
 }
