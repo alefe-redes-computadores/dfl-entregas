@@ -11,3 +11,6 @@ export function useOriginMemory<T>() {
     return memory.current[to];
   };
 }
+
+/** O que não depende da plataforma acompanha a primeira visita a uma origem. */
+export const carryOver = (current: string, kept: string | undefined) => kept || current;

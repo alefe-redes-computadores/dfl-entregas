@@ -329,6 +329,34 @@ export function createInboxDraft(
   };
 }
 
+/** Trocar a origem relê só o que depende dela: o que já era conhecido e a nova leitura não trouxe permanece. */
+export function reinterpretInboxDraft(previous: DeliveryInboxDraft, next: DeliveryInboxDraft): DeliveryInboxDraft {
+  const parsed = { ...next.parsed };
+  const kept = ['orderId', 'customerName', 'phone', 'address', 'mapsLink', 'customerCharge', 'value', 'changeFor'] as const;
+  for (const field of kept) if (!parsed[field] && previous.parsed[field]) parsed[field] = previous.parsed[field];
+  if (!parsed.drinks.length) parsed.drinks = previous.parsed.drinks;
+  if (!parsed.observations.length) parsed.observations = previous.parsed.observations;
+  const missingFields = missingFieldsFor(next.source, parsed);
+  return { ...next, parsed, missingFields, id: previous.id, createdAt: previous.createdAt, rawText: previous.rawText,
+    distinctFrom: previous.distinctFrom, confidence: missingFields.length ? 0 : 100,
+    status: next.duplicateDeliveryId || missingFields.length ? 'review' : 'ready' };
+}
+
+/** Cada entrada lida tem um destino declarado: pronta, incompleta, repetida ou não interpretada. */
+export function describeInboxImport(unique: readonly DeliveryInboxDraft[], skipped: number): string {
+  const unread = unique.filter(d => d.missingFields.includes('texto não interpretado')).length;
+  const repeated = unique.filter(d => d.duplicateDeliveryId).length;
+  const ready = unique.filter(d => d.status === 'ready').length;
+  const incomplete = unique.length - ready - unread - unique.filter(d => d.duplicateDeliveryId && !d.missingFields.includes('texto não interpretado')).length;
+  const total = unique.length + skipped;
+  return [`${total} ${total === 1 ? 'pedido lido' : 'pedidos lidos'}`,
+    ready && `${ready} ${ready === 1 ? 'pronto' : 'prontos'}`,
+    incomplete > 0 && `${incomplete} para completar`,
+    repeated && `${repeated} possível${repeated === 1 ? ' repetido' : 'is repetidos'}`,
+    skipped && `${skipped} já ${skipped === 1 ? 'estava' : 'estavam'} na Caixa`,
+    unread && `${unread} não ${unread === 1 ? 'interpretado' : 'interpretados'} (texto guardado)`].filter(Boolean).join(' · ');
+}
+
 const UNREADABLE_FIELD = 'leitura do pedido';
 const EMPTY_PARSED: ParsedIfoodOrder = {
   orderId: '', ifoodId: '', confirmationCode: '', customerName: '', phone: '', address: '', mapsLink: '',

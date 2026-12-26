@@ -42,7 +42,7 @@ import { assertClassificationPatch, canCorrectClassification, classificationPatc
 import { DeliveryDestination } from '@/components/deliveries/form/DeliveryDestination';
 import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
 import { platformName } from '@/components/deliveries/form/platform';
-import { useOriginMemory } from '@/components/deliveries/form/useOriginMemory';
+import { useOriginMemory, carryOver } from '@/components/deliveries/form/useOriginMemory';
 import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
 import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields } from '@/components/deliveries/form/DeliveryPayment';
 import { ImportPreview, PlatformImport } from '@/components/deliveries/form/PlatformImport';
@@ -171,8 +171,8 @@ const [routeId, setRouteId] = useState('');
   const swapOrigin = useOriginMemory<{orderId:string;ifoodId:string;confirmationCode:string;fulfillmentMode:FulfillmentMode;routeId:string}>();
   const leaveOrigin = (next: OrderOrigin) => swapOrigin(origin, next, {orderId,ifoodId,confirmationCode,fulfillmentMode,routeId});
   const returnToOrigin = (kept: ReturnType<typeof leaveOrigin>) => {
-    if (!kept) return;
-    setOrderId(kept.orderId);setIfoodId(kept.ifoodId);setConfirmationCode(kept.confirmationCode);setFulfillmentMode(kept.fulfillmentMode);setRouteId(kept.routeId);
+    if (!kept) { setOrderId(orderId); return; }
+    setOrderId(carryOver(orderId,kept.orderId));setIfoodId(kept.ifoodId);setConfirmationCode(kept.confirmationCode);setFulfillmentMode(kept.fulfillmentMode);setRouteId(kept.routeId);
   };
   const [ifoodSubsidy, setIfoodSubsidy] = useState('');
   const [deliveryFee, setDeliveryFee] = useState('');

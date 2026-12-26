@@ -77,7 +77,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { platformName } from '@/components/deliveries/form/platform';
 import { DeliveryDestination } from '@/components/deliveries/form/DeliveryDestination';
 import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
-import { useOriginMemory } from '@/components/deliveries/form/useOriginMemory';
+import { useOriginMemory, carryOver } from '@/components/deliveries/form/useOriginMemory';
 import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
 import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields } from '@/components/deliveries/form/DeliveryPayment';
 import { ImportPreview, PlatformImport } from '@/components/deliveries/form/PlatformImport';
@@ -159,6 +159,9 @@ function NovaEntregaForm() {
   const [keetaMethodKnown,setKeetaMethodKnown] = useState(false);
   /** Texto importado que não informou a forma: nada é gravado sem o operador escolher. */
   const [importedMethodUnknown,setImportedMethodUnknown] = useState(false);
+  /** Pagamento escolhido pela pessoa vale mais que qualquer releitura; o que só a leitura pôs, a releitura pode desfazer. */
+  const paymentByOperator = useRef(false);
+  const importedPayment = useRef({paid:false,changeFor:''});
   const isFood99 = origin === 'food99';
   const isKeeta = origin === 'keeta';
   const [magicText, setMagicText] = useState('');
@@ -573,10 +576,17 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if(parsed.address){setStreetAddress(parsed.address);identified.push('Endereço')}
     if(parsed.mapsLink){setMapsLink(parsed.mapsLink);identified.push('Link Maps')}
     if(parsed.paymentReview){if(isKeeta)setKeetaMethodKnown(false);toast.warning('Pagamento contraditório. Confira o estado antes de salvar.');}
+    if(paymentByOperator.current){if(parsed.paymentMethod||parsed.isPaid)toast.info('O pagamento que você escolheu foi mantido.');}
+    else {
+    // Releitura: situação e troco vindos da leitura anterior não sobrevivem a um texto que não os confirma.
+    if(importedPayment.current.paid&&(!parsed.isPaid||parsed.paymentReview))setIsPaid(false);
+    if(importedPayment.current.changeFor&&!parsed.changeFor){const stale=importedPayment.current.changeFor;setChangeFor(current=>current===stale?'':current);}
+    importedPayment.current={paid:parsed.isPaid&&!parsed.paymentReview,changeFor:parsed.changeFor?formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')):''};
     if(parsed.paymentMethod&&!parsed.paymentReview){setPaymentMethod(parsed.paymentMethod);setIsPaid(parsed.isPaid&&!parsed.paymentReview);if(parsed.paymentMethod!=='dinheiro'||parsed.isPaid)setChangeFor('');identified.push(parsed.isPaid&&!parsed.paymentReview?'Pago no app':'Pagamento')}
     else if (!parsed.paymentReview&&parsed.isPaid) {setIsPaid(true);setChangeFor('');identified.push('Pago · forma não informada');}
     setImportedMethodUnknown(!parsed.paymentMethod||Boolean(parsed.paymentReview));
     if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true);
+    }
     const charge=parsed.customerCharge||parsed.value;
     if(charge&&!parsed.financialReview){setValue(formatCurrencyInput(charge.replace(/\D/g,'')));identified.push(`Cobrança R$ ${charge}`)}
     if(parsed.financialReview){toast.warning('Confira a composição financeira.',{description:'Valores ambíguos; a cobrança já preenchida foi preservada.'});}
@@ -584,7 +594,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if(parsed.deliveryFee)identified.push(parsed.deliveryFee==='0,00'?'Entrega grátis':`Taxa de entrega R$ ${parsed.deliveryFee}`);
     if(parsed.subsidy){setHasIfoodSubsidy(true);setIfoodSubsidy(formatCurrencyInput(parsed.subsidy.replace(/\D/g,'')));identified.push(`Cupom R$ ${parsed.subsidy}`)}else{setHasIfoodSubsidy(false);setIfoodSubsidy('')}
     if ('cashChangeReview' in parsed && parsed.cashChangeReview) {toast.warning('Confira o troco: valor entregue menor que a cobrança.');}
-    else if(parsed.changeFor){setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')));identified.push(`Troco p/ ${parsed.changeFor}`)}
+    else if(parsed.changeFor&&!paymentByOperator.current){setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')));identified.push(`Troco p/ ${parsed.changeFor}`)}
     if(parsed.drinks.length){setDrinks(normalizeBeverageList(parsed.drinks).join(', '));setBeverageLinks([]);identified.push('Bebidas')}
     if(parsed.observations.length){setObservation(current=>{const incoming=parsed.observations.join(' - ');return current&&!current.includes(incoming)?`${current} - ${incoming}`:current||incoming});identified.push('Obs')}
     const routeResolution=resolveParsedRoute(parsed.routeNumber,parsed.motoboyHint);if(routeResolution.routeId&&!routeSelectionTouched.current){setRouteId(routeResolution.routeId);identified.push(`Rota ${routeResolution.candidates[0].name}`)}
@@ -737,8 +747,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const swapOrigin = useOriginMemory<{orderId:string;ifoodId:string;confirmationCode:string;magicText:string;extraIfoodOrders:ExtraIfoodOrderDraft[];activeDraftId:string;hasIfoodSubsidy:boolean;ifoodSubsidy:string;deliveryFee?:string;keetaMethodKnown:boolean;importedMethodUnknown:boolean;fulfillmentMode:FulfillmentMode;routeId:string}>();
   const leaveOrigin = (next: OrderOrigin) => swapOrigin(origin, next, {orderId,ifoodId,confirmationCode,magicText,extraIfoodOrders,activeDraftId,hasIfoodSubsidy,ifoodSubsidy,deliveryFee,keetaMethodKnown,importedMethodUnknown,fulfillmentMode,routeId});
   const returnToOrigin = (kept: ReturnType<typeof leaveOrigin>) => {
-    if (!kept) return;
-    setOrderId(kept.orderId);setIfoodId(kept.ifoodId);setConfirmationCode(kept.confirmationCode);setMagicText(kept.magicText);
+    // Primeira visita: número e texto colado não pertencem à plataforma e permanecem.
+    if (!kept) { setOrderId(orderId); setMagicText(magicText); return; }
+    setOrderId(carryOver(orderId,kept.orderId));setMagicText(carryOver(magicText,kept.magicText));setIfoodId(kept.ifoodId);setConfirmationCode(kept.confirmationCode);
     setExtraIfoodOrders(kept.extraIfoodOrders);setActiveDraftId(kept.activeDraftId);setHasIfoodSubsidy(kept.hasIfoodSubsidy);setIfoodSubsidy(kept.ifoodSubsidy);setDeliveryFee(kept.deliveryFee||'');
     setKeetaMethodKnown(kept.keetaMethodKnown);setImportedMethodUnknown(kept.importedMethodUnknown);setFulfillmentMode(kept.fulfillmentMode);setRouteId(kept.routeId);
   };
@@ -1286,11 +1297,12 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           {externalCourier&&!receiptChoice?null:platformManaged?<PlatformReceiptNotice/>:<>
           <PaymentChoice method={activePaymentMethod} methodKnown={(!isKeeta||keetaMethodKnown)&&!activeMethodUnknown} isPaid={activeIsPaid} keepFormsWhenPaid={isKeeta||activeMethodUnknown} externalCourier={externalCourier}
             splitEnabled={splitActive} canSplit={!externalCourier && !activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid} onToggleSplit={() => setSplitEnabled(current => !current)}
-            onMethod={method => { setActivePaymentMethod(method); if (method !== 'pix' && !isKeeta) setActiveIsPaid(false); }} />
+            onMethod={method => { paymentByOperator.current=true; setActivePaymentMethod(method); if (method !== 'pix' && !isKeeta) setActiveIsPaid(false); }} />
           {!activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid && splitActive && <SplitPaymentFields cash={splitCash} onCash={raw => setSplitCash(formatCurrencyInput(raw))}
             other={splitOther} onOther={raw => setSplitOther(formatCurrencyInput(raw))} otherMethod={splitOtherMethod} onOtherMethod={setSplitOtherMethod} review={splitReview()} total={parseMoney(value)} />}
           {(activePaymentMethod === 'pix' || origin === 'ifood') && !splitActive && <PrepaidSwitch checked={activeIsPaid} hint={origin === 'ifood' ? 'Marque quando o cliente já pagou pelo iFood' : undefined} onToggle={() => {
             // Pago antecipado no iFood sem forma escolhida (ou ainda no padrão Dinheiro) é Pix pago, sem troco.
+            paymentByOperator.current=true;
             if (!activeIsPaid && (activeMethodUnknown || activePaymentMethod === 'dinheiro')) { setActivePaymentMethod('pix'); setActiveChangeFor(''); }
             setActiveIsPaid(!activeIsPaid); }} />}
           {!externalCourier && activePaymentMethod === 'dinheiro' && !activeIsPaid && !splitActive && <ChangeForField value={activeChangeFor} onValue={raw => setActiveChangeFor(formatCurrencyInput(raw))} />}

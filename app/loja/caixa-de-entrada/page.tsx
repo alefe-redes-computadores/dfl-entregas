@@ -44,6 +44,8 @@ import {
   parseInboxMoney,
   confirmDistinctInboxDraft,
   dedupeInboxImport,
+  describeInboxImport,
+  reinterpretInboxDraft,
   flagRepeatedInboxDrafts,
   findInboxDuplicate,
   reconcileInboxDraftsWithDeliveries,
@@ -210,10 +212,6 @@ export default function DeliveryInboxPage() {
         void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => undefined);
       }
 
-      const needsReview = unique.filter(
-        (item) => item.status === "review",
-      ).length;
-
       toast.success(
         `${unique.length} ${
           unique.length === 1
@@ -221,7 +219,8 @@ export default function DeliveryInboxPage() {
             : "rascunhos criados"
         }.`,
         {
-          description: `${needsReview ? `${needsReview} precisam de revisão. ` : "Todos prontos para lançar. "}${skipped ? `${skipped} ${skipped===1?'repetido ignorado':'repetidos ignorados'}.` : ""}`,
+          description: describeInboxImport(unique, skipped),
+          duration: 7000,
         },
       );
     } catch {
@@ -445,7 +444,7 @@ export default function DeliveryInboxPage() {
                    const interpreted=parseUniversalOrders(draft.rawText,source,{knownNeighborhoods:neighborhoods,knownCustomerNames});
                    if(interpreted.length!==1||interpreted[0].source!==source){toast.warning('Confira a origem e o texto original antes de continuar.');return;}
                    const revised=createInboxDraft(interpreted[0].parsed,draft.rawText,today,deliveries,0,source);
-                   try{persist(drafts.map(item=>item.id===draft.id?{...revised,id:item.id,createdAt:item.createdAt,rawText:draft.rawText}:item));}
+                   try{persist(drafts.map(item=>item.id===draft.id?reinterpretInboxDraft(item,revised):item));}
                    catch{toast.error('Não foi possível guardar a revisão. O rascunho anterior foi preservado.');}
                  }}
                 onDiscard={() => discard(draft.id)}
