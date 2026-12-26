@@ -221,7 +221,7 @@ export function Header() {
               type="button"
               aria-label="Abrir perfil"
               onClick={() => {setAssistantOpen(false);setAlertsOpen(false);setIsProfileOpen(true);}}
-              className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 ring-2 ring-zinc-800 active:scale-95 transition-transform"
+              className="relative h-[44px] w-[44px] shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 ring-2 ring-zinc-800 active:scale-95 transition-transform"
             >
               <UserAvatar photoURL={photoURL} fallbackPhotoURLs={ownerPhotoCandidates(user,ownerProfile)} name={user?.displayName} fallbackClassName="text-sm" />
             </button>}
@@ -247,14 +247,14 @@ export function Header() {
 
           <div className="flex shrink-0 items-center gap-1">
             {isSuperadminUid(user?.uid)&&<OperationalAlertBell open={alertsOpen} onOpen={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);}} onClose={()=>setAlertsOpen(false)}/>}
-            {searchAllowed&&<button type="button" aria-label="Abrir busca do Ligeiro" title="Busca do Ligeiro · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAlertsOpen(false); setAssistantInitial(undefined); searchReturn.current=null; setAssistantOpen(true); }} className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
+            {searchAllowed&&<button type="button" aria-label="Abrir busca do Ligeiro" title="Busca do Ligeiro · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAlertsOpen(false); setAssistantInitial(undefined); searchReturn.current=null; setAssistantOpen(true); }} className="grid h-[40px] w-[40px] place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
               <Search size={18} />
             </button>}
             <button
               type="button"
               onClick={() => void refreshNow(true)}
               disabled={isSyncing || !online}
-              className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-800 bg-zinc-900/80 text-zinc-300 transition active:scale-95 disabled:opacity-60"
+              className="grid h-[40px] w-[40px] place-items-center rounded-xl border border-zinc-800 bg-zinc-900/80 text-zinc-300 transition active:scale-95 disabled:opacity-60"
               aria-label={isSyncing ? 'Atualizando operação' : 'Buscar pedidos novos'}
               title="Buscar pedidos novos"
             >

@@ -50,6 +50,7 @@ Nenhuma mensagem real, emissão automática ou serviço produtivo é ativado. BO
 - **Telas:** `DFL R85 Entregas hermetic lab` (execução 51958446952), commit `4a9d388f`, aprovado em 320, 360, 390, 412 e 430 px; emulador do Firestore, busca e regressões, build estático e proteção do Centro de Acompanhamento também aprovados.
 - **Execução local:** aprovada em 320, 360 e 390 px; interrompida em 412 px porque o servidor de desenvolvimento passou do limite de memória da máquina (sem falha de teste).
 - **Testes locais:** tipos e suíte completa aprovados.
+- **Fonte grande e teclado** (360 px, texto em 130%, 10 telas principais): nada estoura a largura; na Nova entrega com 420 px de altura nenhum dos 10 campos fica coberto. Corrigidos: saudação do Início cortada em três linhas e botões do Estoque empilhados. O laboratório completo acima é anterior a esta correção e roda de novo no envio.
 
 ### Desempenho (exportação estática, emuladores, 390 px, processador 4× mais lento, até o conteúdo completo, em ms)
 | Tela | `main` d36a8789 (1ª / 2ª) | candidata (1ª / 2ª) | Aberturas |
