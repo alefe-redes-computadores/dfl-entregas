@@ -31,6 +31,7 @@ Separação obrigatória: **correção interna** e **certificação automatizada
 - Artefato `DFL-Entregas-762-520124e9…` (ID 17935206430), zip `sha256:7d8a8bfd15db6d24d874faa7bb666827086b4ba614cb6e5814f72f100f3976ac`, disponível até 09/01/2027. A soma do arquivo `.apk` isolado não foi calculada (o download é bloqueado nesta sessão).
 - Na compilação: versão 762, certificado `23:EC:9C:…:0C:FB` (o mesmo), Epoch1 e FIN01 ligados, origem `https://dfl-entregas.vercel.app`, perfil conferido no artefato final. Identificador `com.dfl.entregas`.
 - Diferença para o 761: texto sugerido ao operador na nova tentativa de pedido do Site; o restante é documentação. O 761 fica preservado como referência.
+- Publicação na HML: pedida com o commit deste registro (código igual ao de `520124e9`, só documentação depois). Conferir a versão servida antes de homologar.
 - **HML × Android: equivalência ainda não demonstrada.** A HML segue em código anterior pelo limite da Vercel.
 - Não instalado por esta sessão: instalação por cima, dados e sessão são itens da homologação física.
 
