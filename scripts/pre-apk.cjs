@@ -126,6 +126,7 @@ const tests=[
   'scripts/test-one-clipboard.cjs',
   'scripts/test-one-attempt-replay.cjs',
   'scripts/test-one-settlement-divergence.cjs',
+  'scripts/test-one-active-orders.cjs',
   'scripts/test-one-import-integrity.cjs',
   'scripts/test-one-same-building.cjs',
   'scripts/test-one-address-confidence.cjs',

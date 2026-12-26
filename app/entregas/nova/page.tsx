@@ -161,7 +161,7 @@ function NovaEntregaForm() {
   const [importedMethodUnknown,setImportedMethodUnknown] = useState(false);
   /** Pagamento escolhido pela pessoa vale mais que qualquer releitura; o que só a leitura pôs, a releitura pode desfazer. */
   const paymentByOperator = useRef(false);
-  const importedPayment = useRef({paid:false,changeFor:''});
+  const importedPayment = useRef({paid:false,changeFor:'',assumed:false});
   const isFood99 = origin === 'food99';
   const isKeeta = origin === 'keeta';
   const [magicText, setMagicText] = useState('');
@@ -581,7 +581,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     // Releitura: situação e troco vindos da leitura anterior não sobrevivem a um texto que não os confirma.
     if(importedPayment.current.paid&&(!parsed.isPaid||parsed.paymentReview))setIsPaid(false);
     if(importedPayment.current.changeFor&&!parsed.changeFor){const stale=importedPayment.current.changeFor;setChangeFor(current=>current===stale?'':current);}
-    importedPayment.current={paid:parsed.isPaid&&!parsed.paymentReview,changeFor:parsed.changeFor?formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')):''};
+    importedPayment.current={assumed:Boolean(parsed.paymentMethodAssumed),paid:parsed.isPaid&&!parsed.paymentReview,changeFor:parsed.changeFor?formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')):''};
     if(parsed.paymentMethod&&!parsed.paymentReview){setPaymentMethod(parsed.paymentMethod);setIsPaid(parsed.isPaid&&!parsed.paymentReview);if(parsed.paymentMethod!=='dinheiro'||parsed.isPaid)setChangeFor('');identified.push(parsed.isPaid&&!parsed.paymentReview?'Pago no app':'Pagamento')}
     else if (!parsed.paymentReview&&parsed.isPaid) {setIsPaid(true);setChangeFor('');identified.push('Pago · forma não informada');}
     setImportedMethodUnknown(!parsed.paymentMethod||Boolean(parsed.paymentReview));
@@ -748,7 +748,12 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const leaveOrigin = (next: OrderOrigin) => swapOrigin(origin, next, {orderId,ifoodId,confirmationCode,magicText,extraIfoodOrders,activeDraftId,hasIfoodSubsidy,ifoodSubsidy,deliveryFee,keetaMethodKnown,importedMethodUnknown,fulfillmentMode,routeId});
   const returnToOrigin = (kept: ReturnType<typeof leaveOrigin>) => {
     // Primeira visita: número e texto colado não pertencem à plataforma e permanecem.
-    if (!kept) { setOrderId(orderId); setMagicText(magicText); return; }
+    if (!kept) {
+      setOrderId(orderId); setMagicText(magicText);
+      // Pix presumido é regra só do iFood: em outra origem a forma volta a ser perguntada.
+      if (origin === 'ifood' && importedPayment.current.assumed && !paymentByOperator.current) setImportedMethodUnknown(true);
+      return;
+    }
     setOrderId(carryOver(orderId,kept.orderId));setMagicText(carryOver(magicText,kept.magicText));setIfoodId(kept.ifoodId);setConfirmationCode(kept.confirmationCode);
     setExtraIfoodOrders(kept.extraIfoodOrders);setActiveDraftId(kept.activeDraftId);setHasIfoodSubsidy(kept.hasIfoodSubsidy);setIfoodSubsidy(kept.ifoodSubsidy);setDeliveryFee(kept.deliveryFee||'');
     setKeetaMethodKnown(kept.keetaMethodKnown);setImportedMethodUnknown(kept.importedMethodUnknown);setFulfillmentMode(kept.fulfillmentMode);setRouteId(kept.routeId);

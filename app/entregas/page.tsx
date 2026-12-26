@@ -1,5 +1,6 @@
 // app/entregas/page.tsx
 'use client';
+import { isOpenOrder } from '@/lib/operation/active-orders';
 import { unroutedMinutes, waitingLabel } from '@/lib/operation/ligeiro-signals';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
@@ -188,7 +189,7 @@ export default function DeliveriesPage() {
           if (fulfillment !== 'todas' && getFulfillmentMode(delivery) !== fulfillment) return false;
           if (status === 'validas') return !isCancelledSiteDelivery(delivery);
           if (status === 'concluidas') return delivery.completed === true && !isCancelledSiteDelivery(delivery);
-          if (status === 'pendentes') return !delivery.completed && !isCancelledSiteDelivery(delivery);
+          if (status === 'pendentes') return isOpenOrder(delivery);
           if (status === 'canceladas') return isCancelledSiteDelivery(delivery);
           return true;
         })
@@ -238,7 +239,7 @@ export default function DeliveriesPage() {
 
   const renderedRows = useMemo(() => rows.slice(0, progressiveCount(rows.length, visibleLimit)), [rows, visibleLimit]);
 
-  const filteredTotals=useMemo(()=>({all:rows.length,pending:rows.filter(({delivery:d})=>!d.completed&&!isCancelledSiteDelivery(d)).length,completed:rows.filter(({delivery:d})=>d.completed&&!isCancelledSiteDelivery(d)).length}),[rows]);
+  const filteredTotals=useMemo(()=>({all:rows.length,pending:rows.filter(({delivery:d})=>isOpenOrder(d)).length,completed:rows.filter(({delivery:d})=>d.completed&&!isCancelledSiteDelivery(d)).length}),[rows]);
   const totals = useMemo(() => {
     // Uma passagem por entrega; não recalcular classificação quatro vezes a cada atualização.
     const result = {all: dayDeliveries.length, pending: 0, completed: 0, attention: 0, cancelled: 0};
@@ -246,8 +247,8 @@ export default function DeliveriesPage() {
       const cancelled = isCancelledSiteDelivery(delivery);
       if (cancelled) result.cancelled++;
       if (delivery.completed && !cancelled) result.completed++;
-      if (!delivery.completed && !cancelled) result.pending++;
-      if (cancelled) continue;
+      if (isOpenOrder(delivery)) result.pending++;
+      if (cancelled || delivery.operational_dismissed_at) continue;
       const route = routeById.get(delivery.route_id || '');
       if ((isDeliveryFulfillment(delivery) && (!delivery.route_id || !route || !delivery.address_string)) ||
           (delivery.origin === 'ifood' && !delivery.order_id)) result.attention++;

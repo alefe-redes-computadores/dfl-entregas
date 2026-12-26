@@ -81,6 +81,8 @@ export interface ReportModel {
   previousDeliveries: ReportDelivery[];
   metrics: {
     totalDeliveries: number;
+    completedDeliveries: number;
+    openOrders: number;
     totalRevenue: number;
     totalCustomerCharge: number;
     totalIfoodSubsidy: number;

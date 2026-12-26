@@ -391,6 +391,8 @@ export default function LojaPage() {
       {rosterMode&&<ShiftRosterSheet mode={rosterMode} onClose={()=>setRosterMode(null)}/>}
       <section id="dfl-loja-acessos" aria-label="Centro de acessos da Loja" className="scroll-mt-24 space-y-3">
         <h2 className="px-1 font-heading text-sm font-black text-zinc-100">Operação de hoje</h2>
+        {/* Rota esquecida aberta aparece junto das rotas, não no fim da tela. */}
+        {liveContext&&<EarlierOpenRoutesNotice/>}
         {liveContext&&<OperationalAttentionQueue orders={dashboardData.selectedDateOrders} selectedDateKey={dashboardData.selectedDateKey} onFinance={()=>setIsRevenueModalOpen(true)}/>}
         <div className="grid grid-cols-3 gap-2" aria-label="Operação da Loja">
           <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada',true))} className="flex min-h-[84px] flex-col justify-center gap-2.5 rounded-2xl bg-zinc-900/70 p-2.5 text-left"><Inbox size={24} className="text-violet-300"/><b className="text-[11px] leading-tight min-[360px]:whitespace-nowrap">Caixa de Entrada</b></button>
@@ -442,7 +444,6 @@ export default function LojaPage() {
         </button><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))} className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-xs font-bold text-sky-300"><span className="flex-1">Abrir inteligência avançada</span><ChevronRight size={16}/></button></div>}
         </section>}
         <SiteAdminHub selectedDateOrders={dashboardData.selectedDateAllOrders} selectedDateLabel={dashboardData.formattedDateLabel} liveContext={liveContext}/>
-        {liveContext&&<EarlierOpenRoutesNotice/>}
         {liveContext&&<SiteKnowledgeCard onReview={domain=>{if(domain==='platform'){router.push(withCurrentOperationalReturnTo('/mais/preferencias',true));return;}setShowStoreSettings(true);if(domain==='hours'){setIsScheduleEditorOpen(true);setActiveTab('horarios');}setTimeout(()=>document.getElementById(domain==='hours'?'dfl-loja-expediente':'dfl-loja-ajustes')?.scrollIntoView({block:'start'}),50);}}/>}
         <nav aria-label="Acesso rápido a confirmações">
           <StoreRow icon={ShieldCheck} tone="text-red-300" label="Confirmar iFood" ariaLabel="Confirmar códigos pendentes do iFood" onClick={()=>router.push(withCurrentOperationalReturnTo('/confirmacoes',true))}/>

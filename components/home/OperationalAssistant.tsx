@@ -1,12 +1,11 @@
 'use client';
 
+import { isDeliveryInAction } from '@/lib/operation/active-orders';
 import { type FormEvent, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Bike, Boxes, ChevronDown, ChevronRight, Clock3, Inbox, PackageSearch, Search, Sparkles, Star, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useHiddenInsightsToday } from '@/hooks/useHiddenInsightsToday';
-import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { assistantDestinations } from '@/lib/operation/assistant-intent';
 import { ligeiroAnswer } from '@/lib/operation/ligeiro-answers';
 import { LigeiroAnswerCard } from '@/components/assistant/LigeiroAnswerCard';
@@ -80,8 +79,7 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
   }, [found]);
 
   const unrouted = useMemo(() => dayDeliveries.reduce((total, item) => total + Number(
-    !item.completed && !item.route_id && !item.operational_dismissed_at && !item.scheduled_for &&
-    isDeliveryFulfillment(item) && !isCancelledSiteDelivery(item)
+    isDeliveryInAction(item) && !item.route_id
   ), 0), [dayDeliveries]);
   const belowMinimum = useMemo(() => products.reduce((total, p) => total + Number(p.active && Number.isFinite(p.minimum_quantity) && p.minimum_quantity > 0 && p.current_quantity < p.minimum_quantity), 0), [products]);
   // Quando a primeira sugestão é dispensada, uma segunda evidência útil pode assumir.

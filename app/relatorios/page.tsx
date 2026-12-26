@@ -172,7 +172,9 @@ export default function RelatoriosPage() {
       const result=await exportTextReportPdf(`dfl-relatorio-${periodKey}.pdf`,`Relatorio DFL - ${currentPeriodLabel}`,[
         {text:'Pedidos no periodo',right:String(model.origins.reduce((sum,item)=>sum+item.count,0)),strong:true},
         {text:'Receita',right:money(model.metrics.totalRevenue),strong:true},
-        {text:'Entregas em rota',right:String(model.metrics.totalDeliveries)},
+        {text:'Entregas DFL no período',right:String(model.metrics.totalDeliveries)},
+        {text:'Entregas DFL concluídas',right:String(model.metrics.completedDeliveries)},
+        {text:'Pedidos ainda em aberto',right:String(model.metrics.openOrders)},
         {text:'Pedidos por origem',strong:true},
         ...model.origins.map(item=>({text:item.key,right:String(item.count)})),
       ]);
@@ -218,12 +220,11 @@ export default function RelatoriosPage() {
       <main className="flex min-w-0 flex-col gap-4">
         <section className="grid grid-cols-2 gap-3">
           <SummaryCard
-            title="Entregas em rota"
+            title="Entregas DFL"
             value={model.metrics.totalDeliveries}
-            subtitle={variationSubtitle(
-              model.metrics.deliveryVariation,
-              'vs período anterior equivalente',
-            )}
+            subtitle={model.metrics.openOrders>0
+              ? `${model.metrics.completedDeliveries} concluídas · o período inclui ${model.metrics.openOrders} ${model.metrics.openOrders===1?'pedido':'pedidos'} em aberto`
+              : variationSubtitle(model.metrics.deliveryVariation,'vs período anterior equivalente')}
             icon={<PackageOpen size={20} />}
             accentColor="emerald"
           />

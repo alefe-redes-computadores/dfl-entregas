@@ -21,7 +21,7 @@ export function classifyHomeExceptions(pending: readonly Delivery[], customers: 
   for (const item of pending) {
     // R162_LIFECYCLE_GUARD: encerrados nao voltam como pendencias.
     if (item.completed || item.operational_dismissed_at || (item.source_system === 'dfl_site' && /^(cancelad[oa]|cancelled|canceled|pedido_cancelado|pedido_cancelada)$/.test(String(item.site_order_status || '').trim().toLowerCase()))) continue;
-    if (item.source_system === 'dfl_site' && isFutureScheduledForHome(item)) continue;
+    if (isFutureScheduledForHome(item)) continue;
     // R136_SITE_HOME_OWNER: pedidos do Site sem rota pertencem a Caixa; nao sao erro generico da Home.
     if (!item.route_id) {
       if (item.source_system === 'dfl_site') continue;

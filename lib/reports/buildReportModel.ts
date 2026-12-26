@@ -756,6 +756,8 @@ export function buildReportModel(input: {
       // Entrega significa logística executada pela DFL. Pedidos entregues pela
       // plataforma continuam em receita/origem/clientes, mas não inflam motoboy.
       totalDeliveries: dflLogisticsCurrent.length,
+      completedDeliveries: dflLogisticsCurrent.filter((delivery) => delivery.completed === true).length,
+      openOrders: sales.filter((delivery) => delivery.completed !== true && !delivery.operational_dismissed_at).length,
       totalRevenue: Number(currentRevenue.toFixed(2)),
       totalCustomerCharge: Number(currentCustomerCharge.toFixed(2)),
       totalIfoodSubsidy: Number(currentIfoodSubsidy.toFixed(2)),

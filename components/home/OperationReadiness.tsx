@@ -1,5 +1,6 @@
 'use client';
 
+import { isDeliveryInAction } from '@/lib/operation/active-orders';
 import { openRouteSummary } from '@/lib/operation/open-routes';
 import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { useState } from 'react';
@@ -7,8 +8,6 @@ import { AlertTriangle, ChevronDown, ChevronRight, ClipboardCheck, ShieldCheck }
 import { useRouter } from 'next/navigation';
 import type { Delivery, Route } from '@/types';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { isDeliveryFulfillment } from '@/lib/delivery-mode';
-import { isFutureScheduledDelivery } from '@/lib/scheduled-delivery';
 import { LigeiroInsight } from '@/components/assistant/LigeiroNote';
 
 type Highlight = { key: string; label: string; description: string; href: string; tone: 'red'|'amber'|'sky'; icon: typeof AlertTriangle };
@@ -17,12 +16,8 @@ interface Props { routes: Route[]; deliveries: Delivery[]; pendingSettlements: n
 export function OperationReadiness({ routes, deliveries, pendingSettlements, pendingSiteOrders, summaryOnly=false, highlights=[], onOpen }: Props) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
-  const active = deliveries.filter((delivery) =>
-    !delivery.completed && !delivery.operational_dismissed_at &&
-    !isCancelledSiteDelivery(delivery) && isDeliveryFulfillment(delivery) &&
-    // Pedido do Site ainda sem rota pertence à Caixa; já alocado, conta como qualquer entrega.
-    (delivery.source_system !== 'dfl_site' || Boolean(delivery.route_id)) && !isFutureScheduledDelivery(delivery),
-  );
+  // Autoridade única: a mesma conta de "em ação" vale em qualquer tela.
+  const active = deliveries.filter((delivery) => isDeliveryInAction(delivery));
   const validRoutes = new Set(routes.map((route) => route.id));
   const withoutRoute = active.filter((delivery) => !delivery.route_id || !validRoutes.has(delivery.route_id));
   const withoutAddress = active.filter((delivery) => !String(delivery.address_string || '').trim());
@@ -85,10 +80,12 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
             </button>}
           </div>;
         })()}
-        <p className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 px-1 py-1 text-[11px] text-zinc-400">{(quiet
+        {quiet&&!orders.length&&!finished
+          ? <p data-dfl-no-orders-today="true" className="mt-2 px-1 py-1 text-[11px] text-zinc-400">Nenhum pedido hoje.{highlights.length>0?' A pendência acima ficou de antes e continua em aberto.':''}</p>
+          : <p className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 px-1 py-1 text-[11px] text-zinc-400">{(quiet
           ? [[orders.length, orders.length === 1 ? 'pedido' : 'pedidos'], [orders.filter((delivery) => delivery.completed).length, 'concluídos'], [finished, finished === 1 ? 'rota finalizada' : 'rotas finalizadas']]
           : [[active.length, 'em ação'], [openRoutes, openRoutes === 1 ? 'rota aberta' : 'rotas abertas'], [onRoute, 'em rota']]
-        ).map(([value, label]) => <span key={String(label)}><b className="mr-1 font-heading text-base font-black tabular-nums text-zinc-50">{value}</b>{label}</span>)}</p>
+        ).map(([value, label]) => <span key={String(label)}><b className="mr-1 font-heading text-base font-black tabular-nums text-zinc-50">{value}</b>{label}</span>)}</p>}
         {routeSummary.other > 0 && <p className="px-1 pb-1 text-[11px] text-amber-300">Rotas abertas: {routeSummary.scope}.</p>}
         {/* O sino é o acesso à Central; aqui só quando há decisões além das duas à vista. */}
         {highlights.length > 2 && <button type="button" onClick={openAll} aria-label="Ver pendências da operação" className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-zinc-800/70 text-[11px] font-bold text-sky-300">

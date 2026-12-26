@@ -1,4 +1,5 @@
 'use client';
+import { isOpenOrder } from '@/lib/operation/active-orders';
 import { LigeiroInsight } from '@/components/assistant/LigeiroNote';
 import { OrderSummaryRow } from '@/components/deliveries/OrderSummaryRow';
 import { routeContext } from '@/lib/operation/intelligent-route-choice';
@@ -204,9 +205,7 @@ export default function HomePage() {
 
     const totalEntregas = deliveriesDoDia.length;
     const pendingDeliveries =
-      deliveriesDoDia.filter(
-        (delivery) => !delivery.completed,
-      ).length;
+      deliveriesDoDia.filter(isOpenOrder).length;
 
     const completedDeliveries = deliveriesDoDia.filter(delivery => delivery.completed === true).length;
 

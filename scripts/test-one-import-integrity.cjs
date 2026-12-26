@@ -58,6 +58,7 @@ assert.match(inbox.describeInboxImport(repeat.unique,repeat.skipped),/1 já esta
 
 // Trocar de origem nos formulários leva número e texto; escolha manual de pagamento vence a releitura.
 const create=fs.readFileSync(path.join(root,'app/entregas/nova/page.tsx'),'utf8');
-assert.ok(create.includes('if (!kept) { setOrderId(orderId); setMagicText(magicText); return; }'));
+assert.ok(/if \(!kept\) \{\s*setOrderId\(orderId\); setMagicText\(magicText\);/.test(create));
+assert.ok(create.includes("importedPayment.current.assumed && !paymentByOperator.current"),'Pix presumido não atravessa para outra origem');
 assert.ok(create.includes('if(paymentByOperator.current){'));
 console.log('ONE import integrity PASS');

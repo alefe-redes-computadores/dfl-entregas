@@ -150,6 +150,7 @@ export default function DeliveryInboxPage() {
   const deferredInboxSearch=useDeferredValue(inboxSearch);
   const filteredDrafts = useMemo(() => orderInboxByRisk(searchInboxDrafts(viewFilteredDrafts,deferredInboxSearch)), [viewFilteredDrafts,deferredInboxSearch]);
   const attentionCounts = useMemo(() => inboxAttentionCounts(active), [active]);
+  const [blockedRepeats,setBlockedRepeats] = useState(0);
   useEffect(()=>setVisibleLimit(OPERATION_FIRST_BATCH),[inboxSearch]);
   const renderedDrafts = useMemo(
     () => filteredDrafts.slice(0, progressiveCount(filteredDrafts.length, visibleLimit)),
@@ -197,6 +198,7 @@ export default function DeliveryInboxPage() {
       );
 
       const { unique, skipped } = dedupeInboxImport(incoming, drafts);
+      setBlockedRepeats(current=>current+skipped);
 
       if (!unique.length) {
         toast.warning(
@@ -383,11 +385,11 @@ export default function DeliveryInboxPage() {
             {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,name])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl text-[11px] font-black ${importSource===key?importTone[key]:'text-zinc-400'}`}>{name}</button>)}
           </div>} />
         {/* R133_TRIAGEM_CAIXA: UI nao altera rascunhos nem importacao. */}
-        {active.length>1&&<section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
+        {(active.length>1||blockedRepeats>0)&&<section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-amber-300">{attentionCounts.review}</p><p className="text-[9px] text-zinc-400">Revisar</p></div>
             <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-emerald-300">{attentionCounts.ready}</p><p className="text-[9px] text-zinc-400">Prontos</p></div>
-            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-red-300">{attentionCounts.duplicates}</p><p className="text-[9px] text-zinc-400">Duplicados</p></div>
+            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-red-300">{attentionCounts.duplicates+blockedRepeats}</p><p className="text-[9px] text-zinc-400">Repetidos{blockedRepeats>0?` · ${blockedRepeats} barrado${blockedRepeats===1?'':'s'}`:''}</p></div>
           </div>
           <div className="mt-3 flex gap-2">
             <input type="search" aria-label="Buscar rascunhos por cliente pedido ou endereco" value={inboxSearch}
