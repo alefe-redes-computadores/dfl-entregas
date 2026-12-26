@@ -423,3 +423,9 @@ Estes itens estão na branch e **não** estão na APK B759 nem na Web HML (`957c
 | L09 mesma visita | Só o aviso de mesmo prédio. Agrupar numa visita única mudaria a remuneração por parada: decisão do proprietário |
 | L11, L12, L14, L16, L22, L25, L27 | Implementados, com teste; aguardando homologação |
 | L21 sincronização | O diário de gravação guarda só metadados, sem IDs de pedido, de propósito; mantido |
+
+Verificação de 26/12/2026 sobre esses lotes (emuladores, navegador; não é aparelho físico):
+- Laboratório completo aprovado nas larguras 320, 360, 390, 412 e 430.
+- Fonte a 130% em 360 px: início, nova entrega, ficha do pedido, rota, acerto, estoque, despesas, nova compra e comunicação sem transbordo horizontal.
+- Teclado (altura reduzida, tratamento Android do app ativo): campos focados visíveis em nova entrega, despesas e nova compra.
+- Segue com o proprietário conferir teclado e escala de fonte no aparelho.
