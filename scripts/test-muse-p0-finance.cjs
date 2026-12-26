@@ -18,7 +18,7 @@ for(const paid of [paidOnPlatform(),paidOnPlatform({payment_method:'dinheiro'}),
   assert.deepEqual([stop.customerTotal,stop.collectTotal,stop.pixPendingTotal],[110,60,0],'parada: total 110, cobrar 60');
   assert.deepEqual(routeCashFlow(route).cashOrders.map(x=>x.delivery.id),['1043'],'dinheiro físico só do pedido a cobrar');
   assert.equal(deliveryCashCollected(paid),0,'acerto não atribui dinheiro ao pedido da plataforma');
-  assert.doesNotMatch(driverCollectionInstruction(paid),/cobrar|troco|dinheiro|maquininha|pix/i,'mensagem ao motoboy sem instrução de cobrança');
+  assert.doesNotMatch(driverCollectionInstruction(paid),/(?<!não )cobrar|troco|dinheiro|maquininha|pix/i,'mensagem ao motoboy sem instrução de cobrança');
 }
 // Taxa de nova entrega aceita é da loja e continua a receber, separada do pedido.
 const fee=paidOnPlatform({redelivery_request:{attempt_id:'t',version:1,status:'confirmed',fee_state:'accepted',fee_cents:500,requested_at:base.created_at},return_to_store:null});

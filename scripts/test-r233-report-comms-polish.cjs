@@ -105,7 +105,7 @@ const wa = read('lib/whatsapp.ts');
 ok(wa.includes('IFOOD_DRIVER_CONFIRMATION_URL') && wa.includes('ifoodPortalLines('), 'iFood conserva portal e códigos individuais');
 ok(!wa.includes('msg2.push(`💰 *Dinheiro da rota:* conferir a Mensagem 3`)'), 'checklist não repete recado financeiro');
 ok(!wa.includes("msg2.push('   ↳ 🔴 Confirmar pelo portal ao fim do checklist.')"), 'checklist sem aviso portal por parada');
-ok(wa.includes('*Cobrar:* R$ ${valueStr}') && wa.includes("📝 *Referência:* ${delivery.observation}"), 'pagamento e observação com rótulos sem ambiguidade');
+{const M=require('./helpers/driver-message.cjs'),text=M.single({payment_method:'dinheiro',observation:'Portão azul'});ok(/Cobrar R\$ 40,00 · Dinheiro/.test(text)&&text.includes('📝 Portão azul'), 'pagamento e observação sem ambiguidade');}
 const image = read('lib/route-share-card.ts');
 ok(image.includes('requiredChecks') && image.includes('pendingCodes > 0 ?') && !image.includes('Sem códigos ou Pix pendentes'), 'imagem não apresenta falsa pendência de zero códigos nem "sem pendências" ao lado de um ID que falta');
 const settlement = read('app/motoboys/acerto/page.tsx');

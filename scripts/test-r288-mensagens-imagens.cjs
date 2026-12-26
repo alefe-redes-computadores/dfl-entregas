@@ -41,8 +41,8 @@ const card=read('components/home/DeliveryCard.tsx');
 ok(card.includes('message_detail_mode') && card.includes('ifoodConfirmationMode, messageDetailMode'),'mensagens individuais recebem modo da rota');
 const wa=read('lib/whatsapp.ts');
 ok(wa.includes('const compactChecklist: string[] = []')&&wa.includes("messageDetailMode === 'guided' ? msg2 : compactChecklist"),'checklist compacto separado do tutorial');
-ok(wa.includes('driverCollectionInstruction(') && wa.includes('Cobrar ${value} no Pix') && wa.includes('Cobrar ${value} na maquininha'),'cobrança orienta Pix e maquininha');
-ok(wa.includes("messageDetailMode === 'guided'") && wa.includes('Confirme cada ID iFood individualmente no portal:'),'cópia por pedido reduz tutorial para experientes');
+{const M=require('./helpers/driver-message.cjs');ok(/Cobrar R\$ 40,00 · Pix\* · confirmar recebimento/.test(M.single({payment_method:'pix'}))&&/Cartão\* \(levar maquininha\)/.test(M.single({payment_method:'cartao_credito'})),'cobrança orienta Pix e maquininha');}
+{const M=require('./helpers/driver-message.cjs'),text=mode=>M.single({origin:'ifood',ifood_id:'12345678'},'motoboy',mode);ok(!text('compact').includes('CONFIRMAÇÃO IFOOD')&&text('compact').split(M.IFOOD_DRIVER_CONFIRMATION_URL).length===2&&text('guided').includes('CONFIRMAÇÃO IFOOD'),'cópia por pedido reduz tutorial para experientes');}
 ok(!wa.includes('https://wa.me/55${clientPhone}?text=${gateMsg}') && !wa.includes('https://wa.me/${clientPhone.replace'),'URLs de WhatsApp com texto codificado não poluem entrega');
 ok(wa.includes('stopsNeedingCode.push') && wa.includes('ifoodPortalLines(deliveries, true)'),'códigos por pedido e confirmação no portal preservados');
 ok(wa.includes('buildRouteChangePlan(') && wa.includes('changePlan.flow.tenderedCash') && wa.includes('TOTAL BRUTO A TRAZER PARA A LANCHONETE') && read('lib/route-cash-flow.ts').includes('expectedPhysicalReturn'),'caixa usa motor canônico; WhatsApp mostra bruto, acerto retém cálculo físico');

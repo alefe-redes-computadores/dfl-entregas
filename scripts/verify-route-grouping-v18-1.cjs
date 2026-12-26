@@ -11,7 +11,7 @@ ok(!s.includes("{ metadata: { order_locked: false, order_source: 'manual'"),'mov
 ok(c.includes('groupedDeliveries, typeof delivery.order_index'),'cópia individual receb todos os pedidos da parada');
 ok(w.includes('PEDIDOS · 1 PARADA'),'mensagem individual enumera grupo');
 ok(w.includes('groupedPending')&&w.includes('Cobrar na parada'),'mensagem individual resume pago e cobrança');
-ok(w.includes("parts.push('', '🗺️ *Abrir no mapa:*', mapLink)"),'mensagem individual agrupada preserva mapa');
+ok(require('./helpers/driver-message.cjs').group({},{}).includes('https://www.google.com/maps/search/?api=1'),'mensagem individual agrupada preserva mapa');
 ok(w.includes('stopGroup.deliveries.forEach((item) =>'),'mensagem completa enumera todos os pedidos agrupados');
 const r=fs.readFileSync('components/home/RouteAccordion.tsx','utf8');
 ok(!r.includes('Sincronizar Site'),'botão provisório removido da rota');

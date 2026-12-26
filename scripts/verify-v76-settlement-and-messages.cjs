@@ -23,6 +23,6 @@ const whatsapp=fs.readFileSync('lib/whatsapp.ts','utf8');
 ok(page.includes('Caixa separado')&&page.includes('Compensar diária nas vendas')&&page.includes('Conferência manual'),'três estratégias explícitas');
 ok(page.includes('*Rotas e serviços*')&&page.includes('item.groupedOrderCount>0')&&page.includes('receiptCounts(item.orderCount,item.physicalDeliveryCount)'),'comprovante explica pedidos paradas e agrupamentos');
 ok(page.includes('settlementEquation')&&page.includes('settlement_strategy:settlementStrategy'),'equação visível e estratégia auditável');
-ok(whatsapp.includes("groupedPending.length===0?'✅ *Todos os pedidos estão pagos*'")&&whatsapp.includes('const paymentAction ='),'pago não desaparece em grupos');
-ok(whatsapp.includes("parts.push('', '🗺️ *Abrir no mapa:*', mapLink)"),'mensagem agrupada individual preserva mapa');
+{const M=require('./helpers/driver-message.cjs'),text=M.group({is_paid:true,payment_state:'paid'},{is_paid:true,payment_state:'paid'});ok(text.includes('Todos os pedidos estão pagos')&&text.includes('1. *Cliente Teste*')&&text.includes('2. *Cliente Teste*'),'pago não desaparece em grupos');}
+ok(require('./helpers/driver-message.cjs').group({},{}).includes('https://www.google.com/maps/search/?api=1'),'mensagem agrupada individual preserva mapa');
 console.log('\nV76 ACERTO + MENSAGENS COMPLETAS: CONTRATOS OK');

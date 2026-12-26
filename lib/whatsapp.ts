@@ -78,23 +78,49 @@ export function driverCollectionInstruction(item: Delivery): string {
   return fee ? `${orderCollectionInstruction(item)} · cobrar taxa de nova entrega R$ ${formatMoney(fee / 100)}` : orderCollectionInstruction(item);
 }
 
-/** R288: acao financeira, nunca usar metodo de pagamento como prova de quitacao. */
+/** R288: acao financeira, nunca usar metodo de pagamento como prova de quitacao.
+ *  Sem forma informada não se presume dinheiro: a cobrança aparece como forma a confirmar. */
 function orderCollectionInstruction(item: Delivery): string {
-  if(isPlatformManagedPayment(item))return platformPaymentLabel(item);
-  if (deliveryPaid(item)) return 'Pago ✅';
+  if(isPlatformManagedPayment(item))return `${platformPaymentLabel(item)} · não cobrar`;
+  if (deliveryPaid(item)) return item.payment_method === 'pix' ? 'Pix confirmado · não cobrar' : 'Pago · não cobrar';
   const value = `R$ ${formatMoney(deliveryCharge(item))}`;
   const split = deliverySplitStatus(item);
   if (split?.valid) return `Cobrar ${value} · pagamento dividido (conferir formas)`;
-  if (item.payment_method === 'pix') return `Cobrar ${value} no Pix (QR/chave da loja) · confirmar recebimento`;
-  if (item.payment_method?.includes('cartao')) return `Cobrar ${value} na maquininha`;
-  if (item.payment_method === 'dinheiro' || !item.payment_method) {
-    const received = Number(item.change_for) || 0;
-    const change = Math.max(0, received - deliveryCharge(item));
-    return change > 0
-      ? `Cobrar ${value} em dinheiro · cliente entrega R$ ${formatMoney(received)} · troco R$ ${formatMoney(change)}`
-      : `Cobrar ${value} em dinheiro`;
+  if (item.payment_method === 'pix') return `Cobrar ${value} · Pix (QR/chave da loja) · confirmar recebimento`;
+  if (item.payment_method?.includes('cartao')) return `Cobrar ${value} · cartão (levar maquininha)`;
+  if (item.payment_method === 'dinheiro') {
+    const change = changeLine(item);
+    return `Cobrar ${value} · dinheiro${change ? ` · t${change.slice(1)}` : ''}`;
   }
-  return `Cobrar ${value} · ${(item.payment_method || 'a conferir').replace(/_/g,' ')}`;
+  return `Cobrar ${value} · ${item.payment_method ? item.payment_method.replace(/_/g,' ') : 'forma a confirmar'}`;
+}
+
+function changeLine(item: Delivery): string {
+  const received = Number(item.change_for) || 0, change = Math.max(0, received - deliveryCharge(item));
+  return change > 0 ? `Troco para R$ ${formatMoney(received)}: R$ ${formatMoney(change)}` : '';
+}
+
+/** Pagamento e cobrança em uma linha, com destaque; troco e divisão só quando existem. */
+function paymentLines(item: Delivery): string[] {
+  const fee = redeliveryFeeDueCents(item);
+  const feeLine = fee ? [`💵 *Cobrar taxa de nova entrega R$ ${formatMoney(fee / 100)}*`] : [];
+  if (isPlatformManagedPayment(item) || deliveryPaid(item)) return [`✅ *${orderCollectionInstruction(item)}*`, ...feeLine];
+  const value = `R$ ${formatMoney(deliveryCharge(item))}`;
+  const split = deliverySplitStatus(item);
+  if (split?.valid) {
+    const forms = [split.cashCents ? `dinheiro R$ ${formatMoney(split.cashCents / 100)}` : '', split.cardCents ? `cartão R$ ${formatMoney(split.cardCents / 100)} (maquininha)` : '', split.pixCents ? `Pix R$ ${formatMoney(split.pixCents / 100)} (conferir)` : ''].filter(Boolean).join(' + ');
+    return [`💰 *Cobrar ${value}:* ${forms}`, ...(split.changeCents ? [`🔁 Troco: R$ ${formatMoney(split.changeCents / 100)}`] : []), ...feeLine];
+  }
+  if (item.payment_method === 'pix') return [`📱 *Cobrar ${value} · Pix* · confirmar recebimento`, ...feeLine];
+  if (item.payment_method?.includes('cartao')) return [`💳 *Cobrar ${value} · Cartão* (levar maquininha)`, ...feeLine];
+  if (item.payment_method === 'dinheiro') return [`💵 *Cobrar ${value} · Dinheiro*`, ...(changeLine(item) ? [changeLine(item)] : []), ...feeLine];
+  return [`⚠️ *Cobrar ${value} · ${item.payment_method ? item.payment_method.replace(/_/g, ' ') : 'forma a confirmar'}*`, ...feeLine];
+}
+
+/** Destino em uma linha: rua e número, bairro em destaque. */
+function destinationLine(address: string): string {
+  const parts = routeAddressParts(address);
+  return `📍 ${parts.streetWithNumber}${parts.neighborhood ? ` · *${parts.neighborhood}*` : ''}`;
 }
 
 export async function copyDeliveryToClipboard(
@@ -129,129 +155,63 @@ export function deliveryMessageText(
     const parts: string[] = [];
     const isIfood = delivery.origin === 'ifood';
     const driverConfirmsIfood = ifoodConfirmationMode === 'motoboy';
-    const valueStr = formatMoney(deliveryCharge(delivery));
-    // R110 P4: mensagem financeira segmentada; nunca presumir quitacao de parcelas.
-    const paymentSplit = deliverySplitStatus(delivery);
-    const isUrgent = delivery.is_urgent;
     // `savedCustomerCode` é mantido na assinatura por compatibilidade dos chamadores,
     // mas nunca confirma um pedido diferente do histórico do cliente.
     const currentCode = orderConfirmationCode(delivery.confirmation_code);
     const clientPhone = formatOperationalPhone(delivery.phone);
+    const mapLink = delivery.maps_link || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanAddressForMaps(delivery.address_string))}`;
+    const codeLine = (code: string) => code
+      ? `🔑 Código: *${code}*${driverConfirmsIfood ? ' · confirmar no portal' : ''}`
+      : `🔑 *Pedir código de 4 dígitos${driverConfirmsIfood ? ' · confirmar no portal' : ''}*`;
 
     parts.push(`📦 *ENTREGA${stopPosition && stopPosition > 0 ? ` ${getNumberEmoji(stopPosition)}` : ''} · ${deliveryOrigin(delivery)}*`);
-    if (isUrgent) parts.push(`🚨 *ATENÇÃO: ENTREGA URGENTE* 🚨`);
-    parts.push('');
+    if (delivery.is_urgent) parts.push('🚨 *ENTREGA URGENTE*');
 
-    const groupedOrders = Array.from(
-      new Map(relatedDeliveries.map((item) => [item.id, item])).values(),
-    );
+    const groupedOrders = Array.from(new Map(relatedDeliveries.map((item) => [item.id, item])).values());
     if (groupedOrders.length > 1) {
       const groupedPending = groupedOrders.filter(item => hasDirectPaymentPending(item));
       const groupedTotal = groupedPending.reduce((sum, item) => sum + deliveryCharge(item), 0);
-      parts.push(`📦 *${groupedOrders.length} PEDIDOS · 1 PARADA*`);
-      parts.push(groupedPending.length===0?'✅ *Todos os pedidos estão pagos*':groupedPending.length===groupedOrders.length?`💵 *Cobrar na parada: R$ ${formatMoney(groupedTotal)}*`:`⚠️ *Alguns pedidos pagos · cobrar R$ ${formatMoney(groupedTotal)} dos pendentes*`);
+      parts.push(`*${groupedOrders.length} PEDIDOS · 1 PARADA* · entregar cada um separadamente`);
+      parts.push(destinationLine(delivery.address_string));
+      parts.push(groupedPending.length===0?'✅ *Todos os pedidos estão pagos · não cobrar*':groupedPending.length===groupedOrders.length?`💵 *Cobrar na parada: R$ ${formatMoney(groupedTotal)}*`:`⚠️ *Alguns pedidos pagos · cobrar R$ ${formatMoney(groupedTotal)} dos pendentes*`);
       groupedOrders.forEach((item, index) => {
         const itemName = item.customer_name || (item.id === delivery.id ? customerName : '') || 'Cliente';
         const itemOrigin = item.source_system === 'dfl_site' ? 'Site' : item.origin === 'ifood' ? 'iFood' : 'Loja';
         const itemReference = item.origin === 'ifood' && item.ifood_id
           ? `ID *${item.ifood_id}*`
-          : item.order_id ? `pedido *#${item.order_id}*` : '';
-        const itemCode = orderConfirmationCode(item.confirmation_code);
-        const itemSplit = deliverySplitStatus(item);
-        const payment = driverCollectionInstruction(item);
-        parts.push([`${index + 1}. *${itemName}*`, itemOrigin, itemReference].filter(Boolean).join(' · '));
-        if (item.origin === 'ifood') parts.push(driverConfirmsIfood
-          ? itemCode ? `   🔑 Código: *${itemCode}* · confirmar no portal` : '   🔑 *Pedir código de 4 dígitos e confirmar no portal*'
-          : itemCode ? `   🔑 Código: *${itemCode}*` : '   🔑 *Pedir código de 4 dígitos*');
+          : item.order_id ? `#${item.order_id}` : '';
+        parts.push('', [`${index + 1}. *${itemName}*`, itemOrigin, itemReference].filter(Boolean).join(' · '));
+        parts.push(`   ${driverCollectionInstruction(item)}`);
+        const split = deliverySplitStatus(item);
+        if (split?.valid && hasDirectPaymentPending(item)) parts.push(...paymentLines(item).map(line => `   ${line}`));
+        if (item.drinks?.trim()) parts.push(`   🥤 ${item.drinks.trim()}`);
+        if (item.origin === 'ifood') parts.push(`   ${codeLine(orderConfirmationCode(item.confirmation_code))}`);
         if (driverConfirmsIfood && item.origin === 'ifood' && !item.ifood_id) parts.push('   ⚠️ *ID iFood ausente — solicitar à loja*');
-        parts.push(`   ${payment}`);
-        if (itemSplit?.valid && hasDirectPaymentPending(item)) {
-          if (itemSplit.cashCents) parts.push(`   💵 Dinheiro: R$ ${formatMoney(itemSplit.cashCents / 100)}`);
-          if (itemSplit.cardCents) parts.push(`   💳 Cartão: R$ ${formatMoney(itemSplit.cardCents / 100)} · levar maquininha`);
-          if (itemSplit.pixCents) parts.push(`   📱 Pix: R$ ${formatMoney(itemSplit.pixCents / 100)} · conferir recebimento`);
-          if (itemSplit.changeCents) parts.push(`   🔁 Troco: R$ ${formatMoney(itemSplit.changeCents / 100)}`);
-        }
       });
-      parts.push('', '📍 *Uma parada física · entregar cada pedido separadamente*');
-      const address = routeAddressParts(delivery.address_string);
-      parts.push(`📍 *Destino:* ${address.neighborhood} · ${address.streetWithNumber}`);
-      const mapLink=delivery.maps_link||`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanAddressForMaps(delivery.address_string))}`;
-      // Mapa único por parada; não repetir instruções numéricas do portal.
-      parts.push('', '🗺️ *Abrir no mapa:*', mapLink);
+      parts.push('', mapLink);
       if (driverConfirmsIfood && groupedOrders.some(item => item.origin === 'ifood')) {
         if (messageDetailMode === 'guided') parts.push(...ifoodPortalLines(groupedOrders, true));
-        else parts.push('🔴 Confirme cada ID iFood individualmente no portal:', IFOOD_DRIVER_CONFIRMATION_URL);
+        else parts.push(IFOOD_DRIVER_CONFIRMATION_URL);
       }
       return formatOperationalDriverMessage(parts);
     }
 
-    parts.push(`👤 *${customerName || delivery.customer_name || 'Cliente'}*${isIfood && delivery.ifood_id ? ` · ID *${delivery.ifood_id}*` : ''}`);
-
+    const reference = isIfood && delivery.ifood_id ? `ID *${delivery.ifood_id}*` : delivery.order_id ? `#${delivery.order_id}` : '';
+    parts.push([`*${customerName || delivery.customer_name || 'Cliente'}*`, reference].filter(Boolean).join(' · '));
+    parts.push(destinationLine(delivery.address_string));
+    if (delivery.manual_order_items && delivery.origin === 'loja') parts.push(`🛍️ ${oneLine(delivery.manual_order_items)}`);
+    if (delivery.drinks?.trim()) parts.push(`🥤 ${delivery.drinks.trim()}`);
+    if (delivery.observation) parts.push(/\b(?:urgente|cuidado|aten[cç][aã]o|perigo|endere[cç]o incompleto)\b/i.test(delivery.observation) ? `⚠️ *ATENÇÃO:* ${delivery.observation}` : `📝 ${delivery.observation}`);
+    parts.push(...paymentLines(delivery));
     if (isIfood) {
-      if (!delivery.ifood_id && delivery.order_id) parts.push(`🧾 *Pedido #${delivery.order_id}*`);
-
-      if (currentCode) {
-        parts.push(driverConfirmsIfood ? `🔑 *Código iFood:* \`${currentCode}\` · *CONFIRMAR NO PORTAL*` : `🔑 *Código iFood:* \`${currentCode}\` ✅`);
-      } else {
-        parts.push(driverConfirmsIfood ? `🔑 *Pedir código de 4 dígitos · confirmar no portal*` : `🔑 *Pedir código de 4 dígitos ao cliente*`);
-      }
+      parts.push(codeLine(currentCode));
       if (driverConfirmsIfood && !delivery.ifood_id) parts.push('⚠️ *ID iFood ausente — pedir à loja antes de confirmar*');
-    } else {
-      if (delivery.order_id) parts.push(`🧾 *Pedido #${delivery.order_id}*`);
     }
-
-    const individualAddress = routeAddressParts(delivery.address_string);
-    parts.push(`📍 *Destino:* ${individualAddress.streetWithNumber} · *${individualAddress.neighborhood}*`);
-    if (delivery.manual_order_items && delivery.origin === 'loja') parts.push(`🛍️ *Pedido:* ${oneLine(delivery.manual_order_items)}`);
-    if (delivery.observation) parts.push(/\b(?:urgente|cuidado|aten[cç][aã]o|perigo|endere[cç]o incompleto)\b/i.test(delivery.observation) ? `⚠️ *ATENÇÃO:* ${delivery.observation}` : `📝 *Referência:* ${delivery.observation}`);
-
-    if (clientPhone) {
-      parts.push(`📲 *Contato:* *${clientPhone}*`);
-    }
-
-    if (isPlatformManagedPayment(delivery)) {parts.push(platformPaymentLabel(delivery)+' · sem cobrança DFL');}
-    else if (deliveryPaid(delivery)) {
-      parts.push(`✅ *Pagamento:* Pago`);
-    } else if (paymentSplit?.valid) {
-      parts.push(`💰 *Pagamento dividido · cobrar R$ ${valueStr}*`);
-      if (paymentSplit.cashCents) parts.push(`💵 *Dinheiro:* R$ ${formatMoney(paymentSplit.cashCents / 100)}`);
-      if (paymentSplit.cardCents) parts.push(`💳 *Cartão:* R$ ${formatMoney(paymentSplit.cardCents / 100)} · *levar maquininha*`);
-      if (paymentSplit.pixCents) parts.push(`📱 *Pix:* R$ ${formatMoney(paymentSplit.pixCents / 100)} · *conferir recebimento*`);
-      if (paymentSplit.changeCents) parts.push(`🔁 *Troco:* R$ ${formatMoney(paymentSplit.changeCents / 100)}`);
-    } else {
-      const pMethod = delivery.payment_method?.toUpperCase().replace('_', ' ') || 'PAGAMENTO';
-      if (delivery.payment_method === 'dinheiro') {
-        if (delivery.change_for) {
-          const troco = Math.max(0, delivery.change_for - deliveryCharge(delivery));
-          parts.push(`💵 *Cobrar:* R$ ${valueStr} · dinheiro`);
-          parts.push(`↳ Cliente paga com R$ ${formatMoney(delivery.change_for)}`);
-          parts.push(`↳ 🔁 *Troco: R$ ${formatMoney(troco)}*`);
-        } else {
-          parts.push(`💵 *Cobrar:* R$ ${valueStr} · dinheiro`);
-        }
-      } else if (delivery.payment_method?.includes('cartao') || (delivery.payment_method as string) === 'cartao') {
-        parts.push(`💳 *Cobrar R$ ${valueStr} na maquininha*`);
-      } else if (delivery.payment_method === 'pix') {
-        parts.push(`📱 *Cobrar R$ ${valueStr} no Pix (QR/chave da loja)*`);
-        parts.push(`✅ Confirmar recebimento antes de marcar como pago`);
-      } else {
-        parts.push(`💵 *Pagamento:* ${pMethod} - R$ ${valueStr}`);
-      }
-    }
-
-    if (delivery.drinks) parts.push(`🥤 *Bebida:* *${delivery.drinks.trim()}*`);
-    parts.push('');
-
-    if (delivery.maps_link) {
-      parts.push(`🗺️ *Mapa:*`); parts.push(delivery.maps_link);
-    } else {
-      const cleanAddress = cleanAddressForMaps(delivery.address_string);
-      parts.push(`🗺️ *Mapa:*`); parts.push(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanAddress)}`);
-    }
-
+    if (clientPhone) parts.push(`📲 *Contato:* ${clientPhone}`);
+    parts.push('', mapLink);
     if (driverConfirmsIfood && isIfood) {
       if (messageDetailMode === 'guided') parts.push(...ifoodPortalLines([delivery], true));
-      else parts.push('🔴 Confirme este ID iFood no portal:', IFOOD_DRIVER_CONFIRMATION_URL);
+      else parts.push(IFOOD_DRIVER_CONFIRMATION_URL);
     }
     return formatOperationalDriverMessage(parts);
   } catch {
@@ -427,7 +387,6 @@ export async function generateRouteMessages(
     }
 
     msg1.push(`──────────────`);
-    msg1.push(`📍 *PARADAS · ORDEM DE ENTREGA*`);
     // R148 R2: classificar canais sem introduzir dependencias no gerador,
     // preservando os contratos legados de mensagens e de codigo individual iFood.
     const channelCounts = { ifood: 0, food99: 0, keeta: 0, site: 0, store: 0, unknown: 0 };
@@ -577,8 +536,6 @@ export async function generateRouteMessages(
     msg1.push(`*${routeOrganizationLabel(deliveries,route.id)}*`);
     if(deliveries.some(d=>d.is_urgent)) msg1.push('🚨 Respeite as paradas urgentes indicadas na sequência.');
     if(storeAddress.trim()) msg1.push(`📍 Saída do mapa: ${storeAddress}`);
-    msg1.push('Confira trânsito e endereços. Abra o link para iniciar a rota:');
-    msg1.push('');
 
     if (routeMapAddresses.length > 0) {
       const mapUrl = buildGoogleMapsRouteUrl(storeAddress, routeMapAddresses);
