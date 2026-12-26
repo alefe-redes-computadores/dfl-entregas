@@ -39,6 +39,7 @@ function load(file, mocks = {}) {
   let mockResponse = () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
   const reverse = load('lib/integration/server/reverseRelay.ts', {
     'server-only': {},
+    '@/lib/integration/server/siteFetch': { siteFetch: (url, init) => global.fetch(url, init) },
     './reverseConfig': { assertReverseRelayConfigured: () => ({ batchSize: 5, lockMs: 10000, timeoutMs: 1000, targetUrl: 'https://example.invalid/events', signingSecret: 'test' }) },
     './reverseOutboxRepository': {
       claimReverseOutboxBatch: async () => [{ event: deliverable, refId: 'ref-1', attempts: 1 }],

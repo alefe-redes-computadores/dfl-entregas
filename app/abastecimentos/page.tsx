@@ -1,5 +1,6 @@
 // app/abastecimentos/page.tsx
 'use client';
+import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
@@ -17,18 +18,19 @@ import {
   PackageOpen,
 
   Search,
-  SlidersHorizontal,
   X,
   UserRound,
   Wallet,
   Boxes,
 } from 'lucide-react';
+import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
+import { receivingContextSignals } from '@/lib/operation/contextual-signals';
 import { useAppStore } from '@/store/useAppStore';
 import { StockSupplierIcon } from '@/components/stock-supplies/StockSupplierIcon';
 import {
   buildStockSupplyMetrics,
   money,
-  SUPPLY_STATUS_LABELS,
+  supplyStatusLabel,
   supplyDate,
   supplyTotal,
 } from '@/lib/stock-supply';
@@ -183,9 +185,10 @@ export default function StockSuppliesPage() {
 
   return (
     <div className="dfl-page">
-      <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace('/loja')} action={<CreateAction label="Nova compra" href="/abastecimentos/novo" tone="amber" kind="purchase"/>}/>
+      <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace('/loja')} globalSearch={false} action={<div className="flex items-center gap-2"><button type="button" aria-label="Estoque" title="Estoque" onClick={()=>router.push('/estoque')} className="grid h-11 w-11 place-items-center rounded-xl border border-emerald-500/25 text-emerald-300"><Boxes size={17}/></button><CreateAction compact label="Nova compra" href="/abastecimentos/novo" tone="amber" kind="purchase"/></div>}/>
 
-      <button type="button" onClick={()=>router.push('/estoque')} className="self-end flex min-h-10 items-center gap-2 rounded-xl border border-emerald-500/20 px-3 text-xs font-bold text-emerald-300"><Boxes size={16}/> Estoque</button>
+      <ContextualAssistantCard scope="compras" signals={receivingContextSignals({awaiting:supplies.filter(s=>s.status==='recebido'&&!s.stock_integrated_at&&!s.stock_reversed_at).length})} onAction={()=>selectMetric(true)}/>
+
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800 bg-zinc-900/50 px-3 py-2">
         <button
           onClick={() => moveMonth(-1)}
@@ -214,73 +217,63 @@ export default function StockSuppliesPage() {
       </section>
 
       <div className="flex gap-2" role="group" aria-label="Período das compras"><button type="button" aria-pressed={!allHistory} onClick={()=>setAllHistory(false)} className={`min-h-10 flex-1 rounded-xl border text-xs font-bold ${!allHistory?'border-amber-500/35 text-amber-300':'border-zinc-700 text-zinc-400'}`}>Mês selecionado</button><button type="button" aria-pressed={allHistory} onClick={()=>setAllHistory(true)} className={`min-h-10 flex-1 rounded-xl border text-xs font-bold ${allHistory?'border-amber-500/35 text-amber-300':'border-zinc-700 text-zinc-400'}`}>Todo histórico</button></div>
-      <section className="grid grid-cols-2 gap-2 rounded-[24px] border border-zinc-800/70 bg-zinc-900/25 p-2">
-        <CompactMetric
-          label={allHistory?'Gasto no histórico':'Gasto no mês'}
-          value={money(metrics.totalAmount)}
-          onClick={() => selectMetric(false)}
-        />
+      {(metrics.count > 0 || actionOnly) && (
+        <section className="grid grid-cols-2 gap-2 rounded-[24px] border border-zinc-800/70 bg-zinc-900/25 p-2">
+          <CompactMetric
+            label={allHistory?'Gasto no histórico':'Gasto no mês'}
+            value={money(metrics.totalAmount)}
+            onClick={() => selectMetric(false)}
+          />
 
-        <CompactMetric
-          label="Compras"
-          value={String(metrics.count)}
-          onClick={() => selectMetric(false)}
-        />
+          <CompactMetric
+            label="Compras"
+            value={String(metrics.count)}
+            onClick={() => selectMetric(false)}
+          />
 
-        <CompactMetric
-          label="Itens"
-          value={String(metrics.itemCount)}
-          onClick={() => selectMetric(false)}
-        />
+          <CompactMetric
+            label="Itens"
+            value={String(metrics.itemCount)}
+            onClick={() => selectMetric(false)}
+          />
 
-        <CompactMetric
-          label="Aguardando ação"
-          value={String(
-            metrics.pendingCount +
-            metrics.uncheckedCount
-          )}
-          alert={
-            metrics.pendingCount +
-              metrics.uncheckedCount >
-            0
-          }
-          active={actionOnly}
-          onClick={() => selectMetric(!actionOnly)}
-        />
-      </section>
-
-      <div className="relative">
-        <Search
-          size={19}
-          className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600"
-        />
-        <input
-          value={query}
-          onChange={(event) => {setQuery(event.target.value);setExpandedDays({});}}
-          placeholder="Buscar produto, fornecedor ou comprador"
-          className="dfl-search pl-11 pr-4 focus:border-amber-500/50"
-        />
-      </div>
+          <CompactMetric
+            label="Aguardando ação"
+            value={String(
+              metrics.pendingCount +
+              metrics.uncheckedCount
+            )}
+            alert={
+              metrics.pendingCount +
+                metrics.uncheckedCount >
+              0
+            }
+            active={actionOnly}
+            onClick={() => selectMetric(!actionOnly)}
+          />
+        </section>
+      )}
+      {metrics.pendingCount + metrics.uncheckedCount > 0 && <p className="px-1 text-[11px] leading-relaxed text-zinc-400">
+        {[metrics.pendingCount ? `${metrics.pendingCount} ${metrics.pendingCount === 1 ? 'compra futura ou em andamento' : 'compras futuras ou em andamento'} (ainda fora do estoque)` : '', metrics.uncheckedCount ? `${metrics.uncheckedCount} ${metrics.uncheckedCount === 1 ? 'recebida por conferir' : 'recebidas por conferir'}` : ''].filter(Boolean).join(' · ')}
+      </p>}
 
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={filterDraft.begin}
-          className={`flex h-11 items-center gap-2 rounded-[14px] border px-3.5 text-[10px] font-black ${
-            activeFilterCount
-              ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-              : 'border-zinc-800 bg-zinc-900/45 text-zinc-500'
-          }`}
-        >
-          <SlidersHorizontal size={15} />
-          Filtros
-          {activeFilterCount > 0 && (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[10px] text-zinc-950">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
-        {(activeFilterCount > 0 || actionOnly) && (
+        <div className="relative min-w-0 flex-1">
+          <Search
+            size={19}
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600"
+          />
+          <input
+            value={query}
+            onChange={(event) => {setQuery(event.target.value);setExpandedDays({});}}
+            placeholder="Buscar compra" aria-label="Buscar por produto, fornecedor ou comprador"
+            className="dfl-search pl-11 pr-4 focus:border-amber-500/50"
+          />
+        </div>
+        <FilterTrigger label="Filtros" count={activeFilterCount} onClick={filterDraft.begin} />
+      </div>
+      <SearchEverywhere query={query} />
+      {(activeFilterCount > 0 || actionOnly) && (
           <button
             type="button"
             onClick={() => {
@@ -289,15 +282,14 @@ export default function StockSuppliesPage() {
               setSupplierFilter('todos');
               setActionOnly(false);
             }}
-            className="h-11 rounded-[14px] px-3 text-[10px] font-black text-zinc-600"
+            className="min-h-10 self-start rounded-[16px] px-3 text-[10px] font-black text-zinc-600"
           >
             Limpar
           </button>
         )}
-      </div>
 
       {filtersOpen && (
-        <FilterSheet title="Filtrar compras" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' compra(s)'}>
+        <FilterSheet title="Filtrar compras" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' '+(draftPreview===1?'compra':'compras')}>
             <PurchaseFilter label="Situação" value={filterDraft.value.status} setValue={value=>filterDraft.patch({status:value as StockSupplyStatus|'todos'})} options={[
               ['todos','Todas'],['solicitado','Solicitado'],['em_compra','Em compra'],['recebido','Recebido'],['conferido','Conferido']
             ]} />
@@ -306,13 +298,13 @@ export default function StockSuppliesPage() {
 
             <div className="mt-5 grid grid-cols-2 gap-2">
               <button type="button" onClick={()=>filterDraft.patch({status:'todos',buyer:'todos',supplierFilter:'todos'})} className="h-12 rounded-xl border border-zinc-800 text-xs font-black text-zinc-500">Limpar</button>
-              <button type="button" onClick={()=>filterDraft.apply(next=>{setStatus(next.status);setBuyer(next.buyer);setSupplierFilter(next.supplierFilter);setExpandedDays({});scrollResults();})} className="h-12 rounded-xl bg-amber-500 text-xs font-black text-zinc-950">Aplicar</button>
+              <button type="button" onClick={()=>filterDraft.apply(next=>{setStatus(next.status);setBuyer(next.buyer);setSupplierFilter(next.supplierFilter);setExpandedDays({});scrollResults();})} className="h-12 text-xs rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60">Aplicar</button>
             </div>
         </FilterSheet>
       )}
 
       <section ref={resultsRef} className="space-y-3 scroll-mt-24">
-        <div role="status" aria-live="polite" className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300">{allHistory?'Histórico disponível':'Mês selecionado'} · {filtered.length} compras{actionOnly?' · Aguardando ação':''}{status!=='todos'?` · ${status}`:''}{buyer!=='todos'?' · Comprador filtrado':''}{supplierFilter!=='todos'?' · Fornecedor filtrado':''}{normalizedQuery?' · Busca ativa':''}</div>
+        <div role="status" aria-live="polite" className={activeFilterCount || actionOnly || query.trim() ? "rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300" : "sr-only"}>{allHistory?'Histórico disponível':'Mês selecionado'} · {filtered.length} {filtered.length===1?'compra':'compras'}{actionOnly?' · Aguardando ação':''}{status!=='todos'?` · ${status}`:''}{buyer!=='todos'?' · Comprador filtrado':''}{supplierFilter!=='todos'?' · Fornecedor filtrado':''}{normalizedQuery?' · Busca ativa':''}</div>
         {days.map(([key, items]) => {
           const pending = items.filter(
             (item) => ['solicitado','em_compra','recebido'].includes(item.status),
@@ -352,12 +344,12 @@ export default function StockSuppliesPage() {
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  <h2 className={`font-heading text-sm font-black capitalize ${
+                  <h2 className={`font-heading text-sm font-black first-letter:uppercase ${
                     isToday ? 'text-emerald-300' : 'text-zinc-200'
                   }`}>
                     {dayLabel(key)}
                     {isToday && (
-                      <span className="ml-2 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-emerald-400">
+                      <span className="ml-2 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-400">
                         atual
                       </span>
                     )}
@@ -400,7 +392,7 @@ export default function StockSuppliesPage() {
                             {item.supplier || 'Compra de estoque'}
                           </p>
                           <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-black text-amber-400">
-                            {SUPPLY_STATUS_LABELS[item.status]}
+                            {supplyStatusLabel(item.status)}
                           </span>
                         </div>
 
@@ -512,7 +504,7 @@ function Metric({
   icon: typeof Wallet;
 }) {
   return (
-    <div className="rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-4">
+    <div className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
       <Icon size={15} className="text-amber-400" />
       <p className="mt-3 truncate font-heading text-lg font-black text-zinc-100">
         {value}
@@ -525,5 +517,5 @@ function Metric({
 }
 
 function PurchaseFilter({label,value,setValue,options}:{label:string;value:string;setValue:(value:string)=>void;options:[string,string][]}) {
-  return <div className="mt-4"><span className="mb-1.5 block text-[11px] font-black uppercase tracking-[.14em] text-zinc-600">{label}</span><PremiumChoicePicker label={label} value={value} onChange={setValue} options={options.map(([key,name])=>({value:key,label:name}))}/></div>;
+  return <div className="mt-4"><span className="mb-1.5 block text-[11px] font-black text-zinc-600">{label}</span><PremiumChoicePicker label={label} value={value} onChange={setValue} options={options.map(([key,name])=>({value:key,label:name}))}/></div>;
 }

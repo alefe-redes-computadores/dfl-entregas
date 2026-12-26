@@ -58,6 +58,7 @@ import {
   normalizeStockQuantityInput,
   parseStockQuantityInput,
   quantityInputHint,
+  stepStockQuantity,
 } from '@/lib/stock-quantity';
 
 import { useAppStore } from '@/store/useAppStore';
@@ -152,6 +153,8 @@ function Content() {
   const [quantity, setQuantity] = useState('');
 
   const [presentationId, setPresentationId] = useState('base');
+  // DS21: fardos fechados e unidades avulsas na mesma digitação.
+  const [looseUnits, setLooseUnits] = useState('');
   const operationalPresentations = product?.unit === 'kg'
     ? [{ id: '__input-g', label: 'Digitar em gramas', purchase_unit: 'g' as const, conversion_quantity: 0.001, active: true }]
     : product?.unit === 'l'
@@ -165,6 +168,7 @@ function Content() {
   ];
   const selectedPresentation = presentations.find((item) => item.id === presentationId);
   const conversion = selectedPresentation ? Number(selectedPresentation.conversion_quantity) : 1;
+  const inputUnit=selectedPresentation?.purchase_unit??product?.unit??'un';
 
   const [mode, setMode] =
     useState<
@@ -200,7 +204,7 @@ function Content() {
     setSubmitIntent('return');
     setType('saida');
     setMode('moved');
-    setQuantity('');
+    setQuantity('');setLooseUnits('');
     setPresentationId('base');
     setCost('R$ 0,00');
     setReason('');
@@ -208,11 +212,25 @@ function Content() {
   }, [product?.id]);
 
   if (!product) {
+    // Entrada sem produto (atalho, endereço antigo): escolher aqui em vez de parar num beco sem saída.
     return (
-      <PageHeader
-        title="Produto não encontrado"
-        to="/estoque"
-      />
+      <div>
+        <PageHeader title="Movimentar estoque" subtitle={id ? 'Esse produto não está disponível. Escolha outro.' : 'Escolha o produto'} to="/estoque" />
+        {activeProducts.length === 0 ? (
+          <div role="status" className="rounded-2xl bg-zinc-900/50 p-5 text-center text-sm text-zinc-400"><p>Nenhum produto ativo no estoque.</p><button type="button" onClick={()=>router.push('/estoque/novo')} className="mt-2 min-h-11 px-4 text-sm font-bold text-emerald-300">Cadastrar produto</button></div>
+        ) : (
+          <ul className="divide-y divide-zinc-800/70 pb-28">
+            {[...activeProducts].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((item) => (
+              <li key={item.id}>
+                <button type="button" onClick={() => router.replace(`/estoque/movimentar?id=${item.id}&from=estoque`)} className="flex min-h-14 w-full items-center justify-between gap-3 px-1 text-left">
+                  <span className="min-w-0 break-words text-sm font-bold text-zinc-100">{item.name}</span>
+                  <span className="shrink-0 text-xs text-zinc-400">{formatStockQuantity(item.current_quantity, item.unit)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     );
   }
 
@@ -225,10 +243,15 @@ function Content() {
     type === 'saida' ||
     type === 'perda';
 
-  const baseTyped = stockMovementBaseQuantity(typed, conversion, product.current_quantity, {
+  const acceptsLoose = Boolean(selectedPresentation) && !selectedPresentation!.id.startsWith('__') && conversion > 1 && mode === 'moved';
+  const loose = acceptsLoose && looseUnits.trim() ? parseStockQuantityInput(looseUnits) || 0 : 0;
+
+  const packageTyped = stockMovementBaseQuantity(typed, conversion, product.current_quantity, {
     loose: selectedPresentation?.id === '__loose-unit',
     direction: canUseRemaining && mode === 'moved' ? 'remove' : canUseRemaining ? 'set' : 'add',
   });
+  const baseTyped = loose > 0 ? roundStockQuantity(packageTyped + loose) : packageTyped;
+
   const rawAmount = canUseRemaining && mode === 'remaining'
     ? roundStockQuantity(product.current_quantity - baseTyped)
     : baseTyped;
@@ -373,9 +396,18 @@ function Content() {
       return;
     }
 
-    // Contagem/ajuste com saldo idêntico é conferência, não movimentação.
-    if ((type === 'contagem' || type === 'ajuste') && !quantityInvalid &&
-        Math.abs(resultingBalance - product.current_quantity) <= stockQuantityTolerance(product.unit)) {
+    // Zero em qualquer operação, ou saldo idêntico na contagem/ajuste, é conferência, não movimentação.
+    const nothingMoved = loose <= 0 && /^0+([.,]0*)?$/.test(quantity.trim()) && type !== 'contagem' && type !== 'ajuste';
+    if (nothingMoved && from === 'estoque' && submitIntent === 'next') {
+      if (savingRef.current) return;
+      savingRef.current = true;
+      setBusy(true);
+      try { await skipUnchangedAndNext(); }
+      finally { savingRef.current = false; setBusy(false); }
+      return;
+    }
+    if (nothingMoved || ((type === 'contagem' || type === 'ajuste') && !quantityInvalid &&
+        Math.abs(resultingBalance - product.current_quantity) <= stockQuantityTolerance(product.unit))) {
       toast.success('Saldo conferido sem alteração. Nenhuma movimentação criada.');
       router.replace(from === 'estoque' ? '/estoque' : `/estoque/detalhes?id=${product.id}`);
       return;
@@ -449,7 +481,7 @@ function Content() {
         // Do not duplicate private thumbnail data across operational records.
         team_member_photo_url: safePhotoURL(memberId ? resolveMemberPhoto(useAppStore.getState().teamMembers.find(m=>m.id===memberId),useAppStore.getState().user,useOwnerProfile.getState().profile) : googlePhoto(useAppStore.getState().user)),
         presentation_id: selectedPresentation?.id?.startsWith('__') ? undefined : selectedPresentation?.id,
-        presentation_label: selectedPresentation?.label,
+        presentation_label: loose > 0 ? `${selectedPresentation?.label} + ${formatStockQuantity(loose, product.unit)} avulso` : selectedPresentation?.label,
         presentation_quantity: typed,
         presentation_unit: selectedPresentation?.purchase_unit || product.unit,
         conversion_quantity: conversion,
@@ -545,14 +577,14 @@ function Content() {
         }
       />
 
-      <section className="relative mb-3 overflow-hidden rounded-[22px] border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[.11] via-zinc-950 to-zinc-950 p-3 shadow-[0_12px_35px_rgba(16,185,129,.05)]">
+      <section className="relative mb-3 overflow-hidden rounded-[24px] border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[.11] via-zinc-950 to-zinc-950 p-3 shadow-[0_12px_35px_rgba(16,185,129,.05)]">
         <div className="absolute -right-8 -top-10 h-28 w-28 rounded-full bg-emerald-500/10 blur-2xl" />
         <div className="relative flex items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400">
             <PackageOpen size={20} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-400">
+            <p className="text-[9px] font-black text-emerald-400">
               Movimentando agora
             </p>
             <h1 className="mt-0.5 break-words font-heading text-lg font-black leading-tight text-zinc-50">
@@ -573,7 +605,7 @@ function Content() {
 
         <div className="relative mt-2.5 flex items-end justify-between gap-3 border-t border-white/[.06] pt-2.5">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-wider text-zinc-600">Saldo atual</p>
+            <p className="text-[9px] font-black text-zinc-600">Saldo atual</p>
             <p className="mt-1 font-heading text-2xl font-black text-zinc-100">
               {formatStockQuantity(product.current_quantity, product.unit)}
             </p>
@@ -604,7 +636,7 @@ function Content() {
                 onClick={() => {
                   setType(key);
                   setMode('moved');
-                  setQuantity('');
+                  setQuantity('');setLooseUnits('');
                   setAttempted(
                     false,
                   );
@@ -636,7 +668,7 @@ function Content() {
                 type="button"
                 onClick={() => {
                   setMode('moved');
-                  setQuantity('');
+                  setQuantity('');setLooseUnits('');
                   setAttempted(
                     false,
                   );
@@ -656,7 +688,7 @@ function Content() {
                   setMode(
                     'remaining',
                   );
-                  setQuantity('');
+                  setQuantity('');setLooseUnits('');
                   setAttempted(
                     false,
                   );
@@ -675,10 +707,10 @@ function Content() {
         )}
 
         <section className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3">
-          <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Como você vai informar?</p><p className="mt-1 text-[9px] text-zinc-600">Escolha a unidade usada na digitação.</p></div>{(()=>{try{const q=JSON.parse(sessionStorage.getItem('dfl-stock-review-queue')||'[]') as string[];const i=q.indexOf(product.id);return q.length&&i>=0?<span className="text-[10px] font-black text-sky-400">{i+1}/{q.length}</span>:null}catch{return null}})()}</div>
+          <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black text-zinc-400">Como você vai informar?</p><p className="mt-1 text-[9px] text-zinc-600">Escolha a unidade usada na digitação.</p></div>{(()=>{try{const q=JSON.parse(sessionStorage.getItem('dfl-stock-review-queue')||'[]') as string[];const i=q.indexOf(product.id);return q.length&&i>=0?<span className="text-[10px] font-black text-sky-400">{i+1}/{q.length}</span>:null}catch{return null}})()}</div>
           <div className="mt-2 flex gap-2 overflow-x-auto overscroll-x-contain pb-1" role="group" aria-label="Unidade ou embalagem de movimentação">
-            <button type="button" aria-pressed={presentationId==='base'} onClick={()=>{setPresentationId('base');setQuantity('');setAttempted(false)}} className={`min-w-[148px] max-w-[205px] shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-black ${presentationId==='base'?'border-sky-500/40 bg-sky-500/10 text-sky-300':'border-zinc-800 text-zinc-500'}`}>Direto em {quantityLabel(product.unit)}<span className="mt-0.5 block text-[9px] font-medium leading-tight">Baixa direta na unidade-base, sem precisar fracionar pacote</span></button>
-            {presentations.map((item)=><button type="button" key={item.id} aria-pressed={presentationId===item.id} onClick={()=>{setPresentationId(item.id);setQuantity('');setAttempted(false)}} className={`min-w-[148px] max-w-[205px] shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-black ${presentationId===item.id?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 text-zinc-500'}`}>{humanPresentation(item,product.unit)}<span className="mt-0.5 block text-[9px] font-medium leading-tight">{Math.abs(Number(item.conversion_quantity)-1)<1e-9?`Formato de compra · mesma quantidade`:commercialPresentationEquation(item,product.unit)}</span></button>)}
+            <button type="button" aria-pressed={presentationId==='base'} onClick={()=>{setPresentationId('base');setQuantity('');setLooseUnits('');setAttempted(false)}} className={`min-w-[148px] max-w-[205px] shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-black ${presentationId==='base'?'border-sky-500/40 bg-sky-500/10 text-sky-300':'border-zinc-800 text-zinc-500'}`}>Direto em {quantityLabel(product.unit)}<span className="mt-0.5 block text-[9px] font-medium leading-tight">Baixa direta na unidade-base, sem precisar fracionar pacote</span></button>
+            {presentations.map((item)=><button type="button" key={item.id} aria-pressed={presentationId===item.id} onClick={()=>{setPresentationId(item.id);setQuantity('');setLooseUnits('');setAttempted(false)}} className={`min-w-[148px] max-w-[205px] shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-black ${presentationId===item.id?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 text-zinc-500'}`}>{humanPresentation(item,product.unit)}<span className="mt-0.5 block text-[9px] font-medium leading-tight">{Math.abs(Number(item.conversion_quantity)-1)<1e-9?`Formato de compra · mesma quantidade`:commercialPresentationEquation(item,product.unit)}</span></button>)}
           </div>
         </section>
 
@@ -699,42 +731,52 @@ function Content() {
 
           <span className="mt-1 block text-[9px] font-normal text-zinc-600">
             {quantityInputHint(
-              product.unit,
+              inputUnit,
             )}
           </span>
 
-          <input
-            inputMode="decimal"
-            value={quantity}
-            onChange={(event) =>
-              setQuantity(
-                event.target.value.replace(
-                  /[^0-9.,]/g,
-                  '',
-                ),
-              )
-            }
-            onBlur={() =>
-              quantity.trim() &&
-              setQuantity(
-                canUseRemaining && mode === 'moved' && presentationId === 'base' &&
-                quantity === fullStockQuantityInput(product.current_quantity)
-                  ? quantity // R225-R2: manter todas as 4 casas do saldo integral.
-                  : normalizeStockQuantityInput(quantity),
-              )
-            }
-            aria-invalid={
-              attempted &&
-              quantityInvalid
-            }
-            className={`mt-2 h-12 w-full rounded-xl border bg-zinc-900 px-3 text-lg font-black text-zinc-100 outline-none ${
-              attempted &&
-              quantityInvalid
-                ? 'border-red-500/70 focus:border-red-500'
-                : 'border-zinc-800 focus:border-emerald-500'
-            }`}
-            placeholder="0"
-          />
+          <div className="mt-2 flex items-center gap-2">
+            <button type="button" aria-label="Diminuir quantidade" title={inputUnit==='kg'||inputUnit==='l'?'Diminuir 0,1 '+inputUnit:'Diminuir 1 '+inputUnit} disabled={busy} onClick={()=>{setQuantity(value=>stepStockQuantity(value,inputUnit,-1));setAttempted(false);}} className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-800/60 text-lg font-black text-zinc-200 active:scale-[.98] disabled:opacity-40">−</button>
+            <input
+              inputMode="decimal"
+              value={quantity}
+              onChange={(event) =>
+                setQuantity(
+                  event.target.value.replace(
+                    /[^0-9.,]/g,
+                    '',
+                  ),
+                )
+              }
+              onBlur={() =>
+                quantity.trim() &&
+                setQuantity(
+                  canUseRemaining && mode === 'moved' && presentationId === 'base' &&
+                  quantity === fullStockQuantityInput(product.current_quantity)
+                    ? quantity // R225-R2: manter todas as 4 casas do saldo integral.
+                    : normalizeStockQuantityInput(quantity),
+                )
+              }
+              aria-invalid={
+                attempted &&
+                quantityInvalid
+              }
+              className={`h-12 min-w-0 flex-1 rounded-xl border bg-zinc-900 px-3 text-lg font-black text-zinc-100 outline-none ${
+                attempted &&
+                quantityInvalid
+                  ? 'border-red-500/70 focus:border-red-500'
+                  : 'border-zinc-800 focus:border-emerald-500'
+              }`}
+              placeholder="0"
+            />
+            <button type="button" aria-label="Aumentar quantidade" title={inputUnit==='kg'||inputUnit==='l'?'Aumentar 0,1 '+inputUnit:'Aumentar 1 '+inputUnit} disabled={busy} onClick={()=>{setQuantity(value=>stepStockQuantity(value,inputUnit,1));setAttempted(false);}} className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-800/60 text-lg font-black text-zinc-200 active:scale-[.98] disabled:opacity-40">+</button>
+          </div>
+
+          {acceptsLoose && <span className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900 px-3">
+            <span className="text-[11px] font-bold text-zinc-300">Unidades avulsas</span>
+            <input inputMode="decimal" aria-label="Unidades avulsas além das embalagens" value={looseUnits} onChange={event => setLooseUnits(event.target.value.replace(/[^0-9.,]/g, ''))} placeholder="0" className="h-11 w-24 bg-transparent text-right text-base font-black text-zinc-100 outline-none" />
+          </span>}
+          {loose > 0 && Number.isFinite(baseTyped) && <span role="status" className="mt-1.5 block text-[11px] font-semibold text-sky-300">Total: {formatStockQuantity(baseTyped, product.unit)}</span>}
 
           {attempted &&
             quantityInvalid && (
@@ -778,11 +820,11 @@ function Content() {
         {/* R128_ATALHOS_DE_QUANTIDADE — unidade selecionada sempre governa a conversao. */}
         <section aria-label="Atalhos de quantidade" className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Quantidade rápida</p>
+            <p className="text-[10px] font-black text-zinc-400">Quantidade rápida</p>
             <p className="text-[10px] text-zinc-500">{selectedPresentation ? humanPresentation(selectedPresentation, product.unit) : quantityLabel(product.unit)}</p>
           </div>
-          <div className={`mt-2 grid gap-1.5 ${canShortcutAllStock(type, mode, product.current_quantity) ? 'grid-cols-5' : 'grid-cols-4'}` }>
-            {(selectedPresentation ? [0.25, 0.5, 1, 2] : [1, 2, 5, 10]).map((preset) => {
+          <div className={`mt-2 grid gap-1.5 ${({4:'grid-cols-4',5:'grid-cols-5',6:'grid-cols-6'} as Record<number,string>)[(selectedPresentation ? 4 : 5) + (canShortcutAllStock(type, mode, product.current_quantity) ? 1 : 0)]}`}>
+            {(selectedPresentation ? [0.25, 0.5, 1, 2] : [1, 2, 6, 12, 24]).map((preset) => {
               const base = stockMovementBaseQuantity(preset, conversion, product.current_quantity, {
                 loose: selectedPresentation?.id === '__loose-unit',
                 direction: canUseRemaining && mode === 'moved' ? 'remove' : canUseRemaining ? 'set' : 'add',
@@ -801,10 +843,13 @@ function Content() {
           {quantity.trim() && Number.isFinite(typed) && typed >= 0 && Number.isFinite(baseTyped) && !quantityInvalid && (
             <div aria-live="polite" className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3">
               <p className="text-[10px] font-black text-emerald-300">Prévia — nenhuma movimentação registrada ainda</p>
-              <p className="mt-1 text-xs text-zinc-200">
-                {type === 'entrada' ? 'Entrada' : canUseRemaining ? 'Retirada' : 'Novo saldo'}: <b>{formatStockQuantity(amount, product.unit)}</b>
-              </p>
-               <p className="mt-1 text-xs text-zinc-400">Saldo após confirmar: <b className="text-zinc-100">{formatStockQuantity(resultingBalance, product.unit)}</b></p>
+              <div className="mt-2 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1.5 text-center" aria-label="Prévia antes, movimento e depois">
+                <div className="min-w-0"><p className="text-[9px] font-bold text-zinc-500">Antes</p><p className="truncate text-sm font-black text-zinc-200">{formatStockQuantity(product.current_quantity, product.unit)}</p></div>
+                <span className="text-zinc-600" aria-hidden="true">→</span>
+                <div className="min-w-0"><p className="text-[9px] font-bold text-zinc-500">Movimento</p><p className={`truncate text-sm font-black ${resultingBalance-product.current_quantity>=0?'text-emerald-300':'text-amber-300'}`}>{resultingBalance-product.current_quantity>=0?'+':'−'}{formatStockQuantity(Math.abs(resultingBalance-product.current_quantity), product.unit)}</p></div>
+                <span className="text-zinc-600" aria-hidden="true">→</span>
+                <div className="min-w-0"><p className="text-[9px] font-bold text-zinc-500">Depois</p><p className="truncate text-sm font-black text-zinc-100">{formatStockQuantity(resultingBalance, product.unit)}</p></div>
+              </div>
                {movementStockSignal(type, resultingBalance, product.minimum_quantity) && <p role="status" className="mt-2 flex items-center gap-1.5 text-[10px] font-bold text-amber-300"><AlertTriangle size={13} className="shrink-0"/>{movementStockSignal(type, resultingBalance, product.minimum_quantity)} · mínimo {formatStockQuantity(product.minimum_quantity, product.unit)}</p>}
              </div>
           )}
@@ -812,7 +857,7 @@ function Content() {
 
         {quantity.trim() && insufficientStock && (
           <section className="rounded-2xl border border-red-500/25 bg-red-500/[.055] p-4">
-            <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wide text-red-400">
+            <p className="flex items-center gap-2 text-[10px] font-black text-red-400">
               <AlertCircle size={14} /> Saldo insuficiente
             </p>
             <p className="mt-2 text-xs leading-relaxed text-zinc-300">
@@ -833,7 +878,7 @@ function Content() {
         {quantity.trim() &&
           !quantityInvalid && (
             <details aria-label="Calculo completo da movimentacao" className="rounded-2xl border border-sky-500/20 bg-sky-500/[.035] px-3 py-2.5"><summary className="cursor-pointer text-[11px] font-bold text-sky-300">Ver cálculo completo e conversões</summary><div className="mt-2">
-              <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wide text-sky-400">
+              <p className="flex items-center gap-2 text-[10px] font-black text-sky-400">
                 <Calculator
                   size={14}
                 />

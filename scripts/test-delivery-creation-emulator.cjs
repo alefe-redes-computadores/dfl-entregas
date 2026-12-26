@@ -47,7 +47,7 @@ function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false,routes=[
   return saved;
  };
  const globals={...firestore,...api,...identity,...load('lib/operation/shift-context.ts'),...load('lib/operation/optimisticRollback.ts'),...load('lib/operation/snapshot-sync-safety.ts'),...load('lib/operation/route-departure-readiness.ts'),...load('lib/operation/route-sparse-order.ts'),...load('lib/operational-time.ts'),...load('lib/delivery-mode.ts'),...load('lib/customer-identity-360.ts'),...load('lib/operation/beverage-normalization.ts'),...load('lib/store/atomicDeliveryWriteQueue.ts'),...load('lib/store/guardedEntityUpdate.ts'),
-  ...load('lib/operation/next-route-name.ts'),...load('lib/operation/remoteOperationGuards.ts'),...load('lib/scheduled-delivery.ts'),...load('lib/integration/site-order.ts'),routeOperationKey:r=>r.id,routeCreateLocks:new Set(),firestoreLimit:firestore.limit,
+  ...load('lib/operation/next-route-name.ts'),...load('lib/operation/remoteOperationGuards.ts'),...load('lib/operation/returned-handover.ts'),...load('lib/scheduled-delivery.ts'),...load('lib/integration/site-order.ts'),...load('lib/manual-order-number.ts'),...load('lib/device-slot.ts'),routeOperationKey:r=>r.id,routeCreateLocks:new Set(),firestoreLimit:firestore.limit,
   db,runTransaction:transaction,queueEntityWrite:queue,deliveryMutationLocks:new Set(),sanitizeForFirebase:sanitize,
   get:()=>state,set:patch=>{const value=typeof patch==='function'?patch(state):patch;state={...state,...value};if(failCache&&value.deliveries?.length)throw Error('synthetic cache quota');},
   beginOperationalWrite:()=>('receipt-'+receipts.length),finishOperationalWrite:(_uid,_token,status)=>receipts.push(status),
@@ -141,7 +141,7 @@ async function main(){
   const drafts=['Centro','Brasil',undefined,'Centro','Brasil'].map((neighborhood,i)=>({
     address:i===4?street+' - Brasil, Patos de Minas - MG':street,neighborhood,
     ifoodId:String(930010+i),orderId:String(6010+i),customerName:'Teste '+i,customerCharge:'30',
-    observation:'',drinks:'',notifyWhatsapp:false
+    observation:'',drinks:'',notifyWhatsapp:false,deliveryFee:['gratis','R:5,50','','R:','R:5,50'][i]
   }));
   const expected=[street+' - Centro',street+' - Brasil',street,street+' - Centro',street+' - Brasil'];
   const contacts=[];
@@ -149,9 +149,10 @@ async function main(){
     crypto:globalThis.crypto,origin:'ifood',fulfillmentMode:'delivery',routeId:batchRoute.id,now:stamp,
     parseMoney:Number,explicitBrazilPhone:()=>'',resolvedMapsLink:'',cleanObservation:'',selectedCustomerId:'',
     temporaryCustomerId:'',stopSource:null,placeSelection:null,excludeFromReports:false,excludeCustomerMetrics:false,
-    isUrgent:false,platformManaged:true,platformPaymentRecord:()=>({is_paid:true,payment_method:'pix'}),
+    isUrgent:false,platformManaged:true,externalCourier:true,storeReceipt:false,platformPaymentRecord:()=>({is_paid:true,payment_method:'pix'}),
     recordActionLatency:()=>{},deliveryImportDocumentId:identity.deliveryImportDocumentId,
     reconcileBeverageCatalogLinks:()=>[],ownerOrderContext:null,
+    feeField:load('lib/operation/delivery-fee.ts').feeField,
     findOrCreateCustomer:async(name,fields)=>{contacts.push(fields.address);return ''}};
   const code=ts.transpileModule('(async()=>{'+page.slice(start,end)+'return deliveriesToCreate;})()',
     {compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
@@ -170,6 +171,7 @@ async function main(){
     assert.equal(stored.ifood_id,drafts[i].ifoodId);
     assert.equal(stored.address_string,expected[i]);
     assert.equal(stored.stop_group_id,item.stop_group_id);
+    assert.equal(stored.charged_delivery_fee,[0,5.5,undefined,undefined,5.5][i],'taxa: grátis é zero, não informada fica ausente');
   }
   console.log('MASTER-R02b PASS: customer inputs, separate neighborhoods, missing neighborhood, batch readback');
   const raw99={...order(99),origin:'food99',order_id:'0535',fulfillment_mode:'pickup',customer_name:'Cliente de teste',value:50,customer_charge:50};

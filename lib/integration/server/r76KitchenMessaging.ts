@@ -3,6 +3,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
 import { r76KitchenPlan, r76KitchenAudienceAllowed, type KitchenStage } from '@/lib/integration/r76KitchenPolicy';
 import { confirmedDelivery } from '@/lib/tracking/gate1/storage';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
 export type KitchenNotice = {status:'off'|'skipped'|'queued'|'duplicate'|'review_required';reason?:string};
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 const enabled=()=>process.env.DFL_R76_KITCHEN_ENABLED==='true'&&process.env.DFL_R76_KITCHEN_KILL_SWITCH==='false'&&
@@ -46,7 +47,7 @@ export async function notifyR76KitchenStage(deliveryId:string,stage:KitchenStage
     const signature=createHmac('sha256',target.secret).update(`${timestamp}.${body}`,'utf8').digest('hex');
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),14000);
     try{
-      const reply=await fetch(target.url,{method:'POST',headers:{'content-type':'application/json','x-dfl-timestamp':timestamp,
+      const reply=await siteFetch(target.url,{method:'POST',headers:{'content-type':'application/json','x-dfl-timestamp':timestamp,
         'x-dfl-event-id':eventId,'x-dfl-signature':signature},body,signal:controller.signal,cache:'no-store',redirect:'error'});
       const json=await reply.json().catch(()=>null) as {ok?:boolean;queued?:boolean;duplicate?:boolean}|null;
       if(reply.ok&&json?.ok===true&&json.queued===true){await settle('queued');return {status:'queued'};}

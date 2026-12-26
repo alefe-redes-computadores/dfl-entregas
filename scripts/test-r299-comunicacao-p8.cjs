@@ -34,8 +34,8 @@ ok(hub.includes('Materiais da operação')&&hub.includes("router.push(withCurren
 ok(hub.includes('A emissão automática depende das permissões efetivas')&&hub.includes('do consentimento do pedido')&&hub.includes('O código por si só não comprova o recebimento do WhatsApp.'),'regras reais de ativação sem alegar mensagem entregue');
 ok(!/fetch\(|onSnapshot\(|getDocs\(|runTransaction\(/.test(hub),'hub não cria backend ou leituras extras');
 const settlement=read('app/motoboys/acerto/page.tsx');
-ok(settlement.includes('image(shareFormat)')&&settlement.includes('Imagem resumida')&&settlement.includes('Imagem detalhada'),'dois botões reais');
-ok(settlement.includes('settlementImagePolicy(mode)')&&settlement.includes('exportPolicy.summaryCanvasHeight'),'política integrada à imagem');
+ok(settlement.includes("image('summary')")&&settlement.includes("image('detailed')")&&settlement.includes('Resumo visual')&&settlement.includes('Demonstrativo completo')&&settlement.includes('OneShareSheet'),'formatos reais no compartilhamento canônico');
+ok(settlement.includes('settlementImagePolicy(mode)')&&settlement.includes('exportPolicy.detailed'),'política integrada à imagem');
 ok(settlement.includes('settlementVisualLines(payableAdjustments)')&&settlement.includes('const payableAdjustments=displayAdjustments.filter(item=>!includedCollectionIds.has(item.id))')&&settlement.includes('collectionLabel(item)')&&settlement.includes('settlementOperationalStopsByRoute(settlementRouteRows,data.completedStops)')&&settlement.includes('stops.flatMap'),'detalhado com ajustes e pedidos por parada');
 ok(settlement.includes('deliveryCustomerCharge(delivery)')&&settlement.includes('payment_method'),'valores individuais usam origem financeira existente');
 const pagePolicy={exports:{}};new Function('module','exports',ts.transpileModule(read('lib/settlement-receipt-presentation.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(pagePolicy,pagePolicy.exports);
@@ -43,9 +43,9 @@ const pageApi=pagePolicy.exports, longRows=Array.from({length:145},(_,i)=>({type
 assert.deepEqual(pageGroups.flat(),longRows);
 ok(pageGroups.length>2&&pageGroups.every(page=>page.length<=72&&Math.ceil((1340+pageApi.receiptDetailHeight(page)+84)*pageApi.RECEIPT_DETAIL_SCALE)*864<=3000000),'limite legado por página e memória, todos os registros conservados');
 ok(settlement.includes('const visibleImageRows=settlementImageRows;')&&settlement.includes('receiptDetailHeight(visibleImageRows)')&&!settlement.includes('linhas omitidas na imagem'),'renderizador não descarta linhas silenciosamente');
-ok(settlement.includes('const caption=summary()')&&settlement.includes('files:savedUris')&&settlement.includes('text:caption')&&settlement.includes('writeText(caption)')&&!settlement.includes('summaryCompact')&&settlement.includes('navigator.clipboard.writeText(summary())'),'legado: texto curto e cópia integral preservados');
-ok(settlement.includes("exportPolicy.detailed?1340+settlementDetailHeight+84:exportPolicy.summaryCanvasHeight"),'canvas curto separado de detalhado');
-ok(settlement.includes('compartilhar não significa recebido no WhatsApp.'),'envio por share não confunde entrega');
+ok(settlement.includes('const caption=summary()')&&settlement.includes('files:savedUris')&&settlement.includes('text:caption')&&settlement.includes('writeClipboardText(caption)')&&!settlement.includes('summaryCompact')&&settlement.includes('writeClipboardText(summary())'),'legado: texto curto e cópia integral preservados');
+ok(settlement.includes("const settlementDetailHeight=exportPolicy.detailed?receiptDetailHeight(visibleImageRows):0")&&settlement.includes("const imageHeight=bodyBottom+112"),'canvas curto separado de detalhado');
+ok(settlement.includes('Compartilhar não confirma pagamento nem recebimento pelo destinatário.'),'envio por share não confunde entrega nem pagamento');
 ok(!/\b(setDoc|updateDoc|runTransaction|onSnapshot)\s*\(/.test(settlement),'exportação não grava dados');
 const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r299-comunicacao-p8.cjs'")&&pre.includes("'scripts/test-r299-inteligencia-p7.cjs'")&&pre.includes("'scripts/test-r299-integridade-site-p6.cjs'"),'gates preservados');

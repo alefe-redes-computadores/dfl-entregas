@@ -134,7 +134,7 @@ function Content() {
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[.18em] text-sky-400">
+          <p className="text-[10px] font-black text-sky-400">
             Ficha do entregador
           </p>
           <h1 className="break-words font-heading text-lg leading-tight font-black text-zinc-100">
@@ -144,7 +144,7 @@ function Content() {
 
         <button
           onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/editar?id=${encodeURIComponent(motoboy.id)}`,true))}
-          className="flex h-10 items-center gap-2 rounded-xl bg-amber-500 px-3 text-xs font-black text-zinc-950 active:scale-95"
+          className="flex h-10 items-center gap-2 px-3 text-xs rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
         >
           <Edit3 size={15} />
           Editar
@@ -159,14 +159,14 @@ function Content() {
             <p className="text-base font-black text-zinc-100">
               {motoboy.active ? 'Ativo' : 'Inativo'}
             </p>
-            <p className="mt-0.5 text-[10px] font-black uppercase tracking-wider text-zinc-600">
+            <p className="mt-0.5 text-[10px] font-black text-zinc-600">
               {motoboy.type || 'Tipo não informado'}
             </p>
           </div>
 
           {ledger.lastSettlement && (
             <div className="text-right">
-              <p className="text-[8px] font-black uppercase tracking-wide text-zinc-700">
+              <p className="text-[8px] font-black text-zinc-700">
                 Último acerto
               </p>
               <p className="mt-1 text-xs font-black text-emerald-400">
@@ -175,13 +175,14 @@ function Content() {
               <p className="mt-0.5 text-[9px] text-zinc-600">
                 {new Date(ledger.lastSettlement.occurred_at).toLocaleDateString(
                   'pt-BR',
+                  { timeZone: 'America/Sao_Paulo' },
                 )}
               </p>
             </div>
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-zinc-800 [&>div:nth-child(even)]:border-l [&>div:nth-child(even)]:border-zinc-800 [&>div:nth-child(n+3)]:border-t sm:[&>div:nth-child(n+3)]:border-t-0">
+        <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-zinc-800 [&>div:nth-child(even)]:border-l [&>div:nth-child(even)]:border-zinc-800 [&>div:nth-child(n+3)]:border-t [&>div:nth-child(n+3)]:border-zinc-800 sm:[&>div:nth-child(n+3)]:border-t-0">
           <Stat value={String(ledger.linkedRoutes.length)} label="Rotas" />
           <Stat
             value={String(ledger.completedDeliveries.length)}
@@ -196,14 +197,14 @@ function Content() {
       </section>
 
       {ledger.carriedBalance && (
-        <button type="button" onClick={() => setBalanceOpen((value) => !value)} className={`w-full rounded-[22px] border p-4 text-left ${ledger.carriedBalance.direction === 'store_credit' ? 'border-amber-500/25 bg-amber-500/[.06]' : 'border-sky-500/25 bg-sky-500/[.06]'}`}>
+        <button type="button" onClick={() => setBalanceOpen((value) => !value)} className={`w-full rounded-[24px] border p-4 text-left ${ledger.carriedBalance.direction === 'store_credit' ? 'border-amber-500/25 bg-amber-500/[.06]' : 'border-sky-500/25 bg-sky-500/[.06]'}`}>
           <div className="flex items-center gap-3">
             <CircleDollarSign size={20} className={ledger.carriedBalance.direction === 'store_credit' ? 'text-amber-400' : 'text-sky-400'} />
-            <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.15em] text-zinc-500">Saldo para o próximo acerto</p><p className="mt-1 text-lg font-black text-zinc-100">{money(ledger.carriedBalance.amount)}</p></div>
+            <div className="min-w-0 flex-1"><p className="text-[9px] font-black text-zinc-500">Saldo para o próximo acerto</p><p className="mt-1 text-lg font-black text-zinc-100">{money(ledger.carriedBalance.amount)}</p></div>
             <ChevronDown size={17} className={`text-zinc-500 transition ${balanceOpen ? 'rotate-180' : ''}`} />
           </div>
           <p className="mt-2 text-xs text-zinc-400">{ledger.carriedBalance.direction === 'store_credit' ? `${motoboy.name} está com crédito da loja.` : `A loja deve este valor a ${motoboy.name}.`}</p>
-          {balanceOpen && <div className="mt-3 border-t border-white/10 pt-3 text-[11px] leading-relaxed text-zinc-500">Origem: acerto de {new Date(ledger.carriedBalance.source.occurred_at).toLocaleDateString('pt-BR')}. Só o saldo marcado para transporte entra no próximo acerto; valores quitados não acumulam.</div>}
+          {balanceOpen && <div className="mt-3 border-t border-white/10 pt-3 text-[11px] leading-relaxed text-zinc-500">Origem: acerto de {new Date(ledger.carriedBalance.source.occurred_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}. Só o saldo marcado para transporte entra no próximo acerto; valores quitados não acumulam.</div>}
         </button>
       )}
 
@@ -215,23 +216,24 @@ function Content() {
         Abrir acerto de caixa
       </button>
 
-      <section className="rounded-[22px] border border-sky-500/15 bg-sky-500/[.035] p-4">
-        <p className="text-[9px] font-black uppercase tracking-[.15em] text-sky-400">
+      <section className="rounded-[24px] border border-sky-500/15 bg-sky-500/[.035] p-4">
+        <p className="text-[9px] font-black text-sky-400">
           Regra de pagamento
         </p>
         <p className="mt-2 text-sm font-black leading-relaxed text-zinc-200">
           {paymentRule}
         </p>
-        <p className="mt-2 text-[10px] leading-relaxed text-zinc-600">
-          A ficha mostra somente a regra cadastrada. O valor do acerto é calculado
-          por dia no fluxo de caixa, nunca usando o histórico acumulado.
-        </p>
+        <details className="mt-1 text-[10px] leading-relaxed text-zinc-500">
+          <summary className="flex min-h-9 cursor-pointer items-center font-bold text-sky-300">Como o acerto é calculado</summary>
+          <p>A ficha mostra somente a regra cadastrada. O valor do acerto é calculado
+          por dia no fluxo de caixa, nunca usando o histórico acumulado.</p>
+        </details>
       </section>
 
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[.17em] text-zinc-600">
+            <p className="text-[9px] font-black text-zinc-600">
               Histórico financeiro
             </p>
             <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">
@@ -249,7 +251,7 @@ function Content() {
 
             <div className="min-w-[105px] text-center">
               <CalendarDays size={13} className="mx-auto text-sky-400" />
-              <p className="mt-0.5 text-[10px] font-black capitalize text-zinc-300">
+              <p className="mt-0.5 text-[10px] font-black first-letter:uppercase text-zinc-300">
                 {month.toLocaleDateString('pt-BR', {
                   month: 'short',
                   year: 'numeric',
@@ -281,10 +283,17 @@ function Content() {
           <MonthMetric icon={CalendarDays} label="Coletas pendentes" value={String(monthDays.reduce((sum,day)=>sum+day.collections.filter(s=>s.status!=='recebido'&&s.status!=='conferido').length,0))}/>
           <MonthMetric
             icon={CircleDollarSign}
-            label="Bruto registrado"
+            label="Bruto já acertado"
             value={money(monthSettlement)}
             tone="green"
           />
+          {/* Sem acerto registrado o total fica em zero: dizer quantos dias ainda faltam, sem estimar valor. */}
+          {motoboy.settlement_required!==false&&<MonthMetric
+            icon={CalendarDays}
+            label="Dias a acertar"
+            value={String(monthDays.filter(day=>!day.settlement&&day.deliveries.some(delivery=>delivery.completed)).length)}
+            tone="amber"
+          />}
           <MonthMetric
             icon={ReceiptText}
             label="Ajustes registrados"
@@ -304,7 +313,7 @@ function Content() {
               return (
                 <article
                   key={day.key}
-                  className="overflow-hidden rounded-[22px] border border-zinc-800/80 bg-zinc-900/35"
+                  className="overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/35"
                 >
                   <button
                     type="button"
@@ -321,7 +330,7 @@ function Content() {
                     </span>
 
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-black capitalize text-zinc-200">
+                      <p className="text-sm font-black first-letter:uppercase text-zinc-200">
                         {new Date(`${day.key}T12:00:00-03:00`).toLocaleDateString(
                           'pt-BR',
                           {
@@ -333,7 +342,7 @@ function Content() {
                       </p>
                       <p className="mt-1 text-[9px] font-bold text-zinc-600">
                         {day.routes.length} rota{day.routes.length === 1 ? '' : 's'} ·{' '}
-                        {completed} entrega{completed === 1 ? '' : 's'}{day.collections.length>0?' · '+day.collections.length+' coleta(s)':''}
+                        {completed} entrega{completed === 1 ? '' : 's'}{day.collections.length>0?' · '+day.collections.length+' '+(day.collections.length===1?'coleta':'coletas'):''}
                       </p>
                     </div>
 
@@ -392,7 +401,7 @@ function Content() {
 
                       {day.collections.length>0&&<section aria-label="Coletas do dia" className="mb-2 space-y-2 rounded-xl border border-sky-500/20 p-2.5"><h3 className="text-xs font-black text-sky-300">Rota 0 · Coletas</h3>{day.collections.map(supply=>{const compensation=collectionCompensationContext(supply,motoboy,expenses);return <button key={supply.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/detalhes?id='+encodeURIComponent(supply.id)+'&collection=1',true))} className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-zinc-950/40 p-2 text-left"><PackageOpen size={16} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><strong className="block break-words text-xs">{supply.supplier}</strong><span className="block text-[10px] text-zinc-400">{supply.freight_posted_at?'Registrada':'Pendente'} · {compensation.value}</span></span><ChevronRight size={15}/></button>})}</section>}
                       <div className="space-y-1.5">
-                        {day.routes
+                        {[...day.routes]
                           .sort(
                             (a, b) =>
                               new Date(routeOperationalDate(a) || 0).getTime() -
@@ -412,9 +421,9 @@ function Content() {
                                 type="button"
                                 onClick={() =>
                                   router.push(
-                                    `/rotas/details?id=${route.id}&date=${encodeURIComponent(
+                                    withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}&date=${encodeURIComponent(
                                       day.key,
-                                    )}`,
+                                    )}`,true),
                                   )
                                 }
                                 className="flex w-full items-center gap-3 rounded-[16px] border border-zinc-800/70 bg-zinc-950/30 px-3 py-2.5 text-left active:bg-zinc-900"
@@ -481,10 +490,10 @@ function Content() {
         )}
       </section>
 
-      <section className="rounded-[22px] border border-zinc-800/70 bg-zinc-900/30 p-4">
+      <section className="rounded-[24px] border border-zinc-800/70 bg-zinc-900/30 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[.15em] text-zinc-600">Movimentações financeiras</p>
+            <p className="text-[9px] font-black text-zinc-600">Movimentações financeiras</p>
             <p className="mt-1 text-[11px] text-zinc-500">Acertos e demais lançamentos ligados ao entregador</p>
           </div>
           <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/despesas?motoboy=${encodeURIComponent(motoboy.id)}`,true))} className="rounded-xl border border-sky-500/20 bg-sky-500/[.05] px-3 py-2 text-[9px] font-black text-sky-300">Ver movimentações</button>
@@ -500,7 +509,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   return (
     <div className="px-2 py-3 text-center">
       <p className="text-sm font-black text-zinc-200">{value}</p>
-      <p className="mt-0.5 text-[9px] text-zinc-600">{label}</p>
+      <p className="mt-0.5 text-[11px] text-zinc-400">{label}</p>
     </div>
   );
 }

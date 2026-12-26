@@ -45,7 +45,7 @@ export function CustomerHistory360Panel({deliveries,routes,motoboys}:{
           <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-left">
             <Package size={16} className="shrink-0 text-amber-300"/>
             <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-zinc-100">Pedido {code}</p>
-              <p className="text-[10px] text-zinc-500">{delivery.completed?'Concluído':'Em andamento'} · {events.length} registro(s)</p></div>
+              <p className="text-[10px] text-zinc-500">{delivery.completed?'Concluído':'Em andamento'} · {events.length} {events.length===1?'registro':'registros'}</p></div>
             <ChevronDown size={16} className="shrink-0 text-zinc-500 transition-transform group-open:rotate-180"/>
           </summary>
           <div className="mt-3 space-y-3 border-t border-zinc-800 pt-3">

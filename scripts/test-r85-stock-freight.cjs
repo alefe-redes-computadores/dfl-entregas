@@ -44,14 +44,16 @@ assert(!paidText.includes('Pagar ao fornecedor'));
 const collectionUI=fs.readFileSync('components/stock-supplies/StockPickupRoutes.tsx','utf8');
 assert(collectionUI.includes('rows.filter(row=>!row.received)')&&collectionUI.includes('rows.filter(row=>row.received)'));
 const shareUI=fs.readFileSync('components/stock-supplies/StockCollectionShareActions.tsx','utf8');
-assert(shareUI.includes('!row.received&&!row.posted')&&shareUI.includes('Share.share')&&shareUI.includes('navigator.clipboard.writeText'));
+assert(shareUI.includes('!row.received&&!row.posted')&&shareUI.includes('Share.share')&&shareUI.includes('writeClipboardText'));
 assert(collectionUI.includes('Ver detalhes da coleta')&&collectionUI.includes('Conferir recebimento')&&shareUI.includes('Copiar rota')&&shareUI.includes('Corrigir coleta'));
 assert(!collectionUI.includes('Consultar ou corrigir coleta')&&!shareUI.includes('updateStockSupply')&&!shareUI.includes('addDelivery'));
 const optionalText=freight.pickupDispatchMessage(collection,{address:'Rua Teste, 123',items:[{name:'Pão sintético',quantity:2,unit:'un'}],observation:'Retirar no balcão',reference:'Entrada lateral'});
 assert.match(optionalText,/Pão sintético/);assert.match(optionalText,/Retirar no balcão/);assert(!orderText.includes('Retirar no balcão'));
 assert.throws(()=>freight.pickupHistoryMessage(collection,{}),/ainda não/);
 assert(!collectionUI.includes('updateStockSupply')&&!collectionUI.includes('addDelivery'));
-assert(fs.readFileSync('app/page.tsx','utf8').includes(') : pickupRows.length===0 ? ('));
+assert(fs.readFileSync('app/page.tsx','utf8').includes(') : pickupRows.length===0&&!(dayState&&isOwner) ? ('));
+// Dia só com coleta nunca se declara vazio nem em dia.
+assert(fs.readFileSync('app/page.tsx','utf8').includes('!anyOpenRoute&&pickupRows.length===0'));
 const received=planPurchaseFreight({...pending.supply,status:'recebido'},driver,now);
 assert.equal(received.adjustment.amount,25);
 assert.equal(received.adjustment.direction,'addition');
@@ -65,6 +67,21 @@ assert(!planPurchaseFreight(received.supply,driver,now).adjustment);
 assert.throws(()=>assertPostedFreightUnchanged(received.supply,{...received.supply,transport_amount:30,total_amount:130}),/Frete já lançado/);
 assert.throws(()=>assertPostedFreightUnchanged(received.supply,{...received.supply,status:'solicitado'}),/Frete já lançado/);
 assert.throws(()=>planPurchaseFreight({...base,total_amount:124},driver,now),/total/);
+for(const invalid of [
+ {...base,products_amount:NaN,total_amount:25},
+ {...base,products_amount:undefined,total_amount:25},
+ {...base,products_amount:-10,total_amount:15},
+ {...base,other_costs:-5,total_amount:120},
+ {...base,other_costs:NaN},
+ {...base,products_amount:100.001,total_amount:125.001},
+ {...base,products_amount:Number.MAX_SAFE_INTEGER,total_amount:Number.MAX_SAFE_INTEGER+25},
+]){
+ assert.throws(()=>planPurchaseFreight({...invalid,status:'recebido'},driver,now),/total/);
+ assert.equal(freight.collectionReceiptReady({...invalid,items:physical.items}),false);
+}
+const optionalLegacy=planPurchaseFreight({...base,other_costs:undefined},driver,now);
+assert(!optionalLegacy.adjustment);
+
 assert.throws(()=>planPurchaseFreight(base,{...driver,active:false},now),/ativo/);
 assert.throws(()=>planPurchaseFreight({...base,supplier_id:''},driver,now),/fornecedor/);
 assert.throws(()=>planPurchaseFreight({...base,transport_amount:0,total_amount:100},driver,now),/valor/);

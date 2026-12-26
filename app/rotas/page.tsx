@@ -1,22 +1,28 @@
 // app/rotas/page.tsx
 'use client';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
+import {LigeiroNote} from '@/components/assistant/LigeiroNote';
+import {routeBalanceFact} from '@/lib/operation/ligeiro-signals';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
-import {GlobalSearchTrigger} from '@/components/layout/GlobalSearchTrigger';
+import {PageHeader} from '@/components/layout/PageHeader';
+import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 
 import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
 import { pickupRouteProjection } from '@/lib/operation/stock-freight';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { datedOperationKey, datedOperationHref } from '@/lib/operation/dated-operation-navigation';
 import { Bike, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, MapPin, Search, User, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
-import { operationalBackTarget } from '@/lib/native/navigation';
+import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { matchesOperationSearch } from '@/lib/operation/searchR99';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
+import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { routeContextSignals } from '@/lib/operation/contextual-signals';
+import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { OPERATION_BATCH, OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
@@ -72,6 +78,9 @@ export default function RoutesPage() {
   };
   const [calendarMonth, setCalendarMonth] = useState(() => operationalDateFromKey(initialDateKey));
   const [calendarOpen, setCalendarOpen] = useState(false);
+  // Calendário é diálogo modal: Escape fecha, o foco fica dentro e volta ao botão de origem.
+  const calendarPanel = useRef<HTMLDivElement>(null);
+  useOperationalDialog(calendarPanel, () => setCalendarOpen(false), { enabled: calendarOpen, priority: 400 });
   const initialFilter=searchParams.get('filter');
   const filter:Filter=initialFilter==='abertas'||initialFilter==='montando'||initialFilter==='pronta-saida'||initialFilter==='na-rua'||initialFilter==='prontas'||initialFilter==='finalizadas'?initialFilter:'todas';
   const setFilter=(next:Filter)=>{const params=new URLSearchParams(searchParams.toString());if(next==='todas')params.delete('filter');else params.set('filter',next);router.replace('/rotas?'+params.toString(),{scroll:false});};
@@ -82,11 +91,13 @@ export default function RoutesPage() {
   const [visibleLimit, setVisibleLimit] = useState(OPERATION_FIRST_BATCH);
   useEffect(() => { setVisibleLimit(OPERATION_FIRST_BATCH); }, [selectedDate, filter, query]);
 
+  const pendingReturns = useMemo(() => deliveries.filter(isAwaitingRedelivery).length, [deliveries]);
   const deliveriesByRoute = useMemo(() => {
     const map = new Map<string, typeof deliveries>();
 
     for (const delivery of deliveries) {
-      if (!delivery.route_id || isCancelledSiteDelivery(delivery)) continue;
+      // Devolvido à loja saiu da rota: não conta como parada, entrega ou dinheiro dela.
+      if (!delivery.route_id || isCancelledSiteDelivery(delivery) || isAwaitingRedelivery(delivery)) continue;
 
       const bucket = map.get(delivery.route_id) || [];
       bucket.push(delivery);
@@ -136,6 +147,7 @@ export default function RoutesPage() {
     return { route, linked, completed, state, sortedAt };
   }), [searchedDayRoutes, deliveriesByRoute]);
   const selectRows=useCallback((filter:Filter)=>classifiedRows.filter(({state})=>filter==='todas'||(filter==='abertas'&&state!=='finalizadas')||state===filter),[classifiedRows]);
+  const isPrivacyMode = useAppStore((state) => state.isPrivacyMode);
   const rows = useMemo(() => selectRows(filter).sort((a, b) => {
     if (!Number.isFinite(a.sortedAt)) return Number.isFinite(b.sortedAt) ? 1 : 0;
     if (!Number.isFinite(b.sortedAt)) return -1;
@@ -159,6 +171,7 @@ export default function RoutesPage() {
     return { ...row, stops, amount, customerCharge, pendingCharge, pendingPayments };
   }), [rows, visibleLimit]);
 
+  const changeShortfalls = useMemo(() => departureChangeShortfalls(dayRoutes, deliveries), [dayRoutes, deliveries]);
   const counts = useMemo(() => {
     // O contador percorre rotas uma vez; as paradas são consultadas no índice da R40.
     const result = {montando: 0, rua: 0, prontas: 0, finalizadas: 0, 'pronta-saida': 0};
@@ -202,14 +215,11 @@ export default function RoutesPage() {
 
   return <div className="dfl-page dfl-v27-routes">
     {driverId&&<div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 p-3"><Bike size={16}/><span className="flex-1 text-xs font-bold">{motoboys.find(m=>m.id===driverId)?.name||'Motoboy não localizado'}</span><button type="button" onClick={()=>{const params=new URLSearchParams(searchParams.toString());params.delete('motoboy');router.replace('/rotas?'+params.toString(),{scroll:false});}} className="min-h-10 text-xs text-zinc-400">Remover filtro</button></div>}
-    <header className="flex items-center justify-between">
-      <div className="flex min-w-0 items-center gap-3"><button onClick={() => router.replace(operationalBackTarget('/rotas',searchParams.toString())||'/loja')} aria-label="Voltar para Minha Loja" className="dfl-icon-button"><ChevronLeft size={20}/></button><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-emerald-500">Operação diária</p><h1 className="font-heading text-2xl font-bold text-zinc-50">Rotas</h1></div></div>
-      <div className="flex shrink-0 items-center gap-1.5"><GlobalSearchTrigger/><CreateAction label="Nova rota" href="/rotas/nova" kind="route"/></div>
-    </header>
+    <PageHeader globalSearch={false} title="Rotas" eyebrow="Operação diária" tone="sky" to="/loja" backLabel="Voltar para Minha Loja" action={<CreateAction tone="sky" label="Nova rota" href="/rotas/nova" kind="route"/>}/>
 
-    <div className="flex items-center gap-2 rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-2">
+    <div className="flex items-center gap-2 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-2">
       <button type="button" aria-label="Dia anterior" onClick={() => setSelectedDate(value => shiftOperationalDateKey(value, -1))} className="flex h-11 w-11 items-center justify-center rounded-2xl text-zinc-500 active:bg-zinc-800"><ChevronLeft size={21}/></button>
-      <button type="button" aria-label="Escolher data das rotas" onClick={() => { setCalendarMonth(operationalDateFromKey(selectedDate)); setCalendarOpen(true); }} className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-zinc-800/75 px-3"><CalendarDays size={17} className="text-emerald-400"/><span className="truncate text-sm font-black capitalize text-zinc-100">{operationalDayLabel(selectedDate)}</span></button>
+      <button type="button" aria-label="Escolher data das rotas" onClick={() => { setCalendarMonth(operationalDateFromKey(selectedDate)); setCalendarOpen(true); }} className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-zinc-800/75 px-3"><CalendarDays size={17} className="text-emerald-400"/><span className="truncate text-sm font-black first-letter:uppercase text-zinc-100">{operationalDayLabel(selectedDate)}</span></button>
       <button type="button" aria-label="Próximo dia" onClick={() => setSelectedDate(value => shiftOperationalDateKey(value, 1))} className="flex h-11 w-11 items-center justify-center rounded-2xl text-zinc-500 active:bg-zinc-800"><ChevronRight size={21}/></button>
       {selectedDate !== today && <button type="button" onClick={() => selectDate(today)} aria-label="Voltar para hoje" className="h-11 shrink-0 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 text-[11px] font-black text-emerald-300 active:bg-emerald-500/20">Hoje</button>}
     </div>
@@ -223,15 +233,17 @@ export default function RoutesPage() {
       </div>
     </section>
 
-    {counts['pronta-saida'] > 0 && <p className="rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-[11px] font-bold text-amber-100">{counts['pronta-saida']} rota(s) conferida(s) aguardando saída real.</p>}
-    <ContextualAssistantCard scope="rotas" signals={routeContextSignals({ dateKey: selectedDate, montando: counts.montando, rua: counts.rua, prontas: counts.prontas })}
-      onAction={target => { if(target === 'prontas' || target === 'montando' || target === 'na-rua') { setQuery(''); setFilter(target); } }} />
-    <div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar rota ou entregador" className="dfl-search pl-11 pr-16"/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de rotas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div>
-    <FilterTrigger label="Filtros" count={Number(filter!=='todas')} onClick={filterDraft.begin}/>
-    {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview.routes+' rota(s) · '+draftPreview.pickups+' retirada(s) de compras'}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['abertas','Abertas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value==='abertas'?dayRoutes.filter(r=>r.status==='aberta').length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[10px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
+    {counts['pronta-saida'] > 0 && <p className="rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-[11px] font-bold text-amber-100">{counts['pronta-saida']} {counts['pronta-saida']===1?'rota conferida':'rotas conferidas'} aguardando saída real.</p>}
+    <ContextualAssistantCard scope="rotas" signals={routeContextSignals({ dateKey: selectedDate, montando: counts.montando, rua: counts.rua, prontas: counts.prontas, retornos: pendingReturns, troco: changeShortfalls })}
+      onAction={target => { if(target === 'troco') { if(changeShortfalls.length === 1) router.push('/rotas/details?id=' + encodeURIComponent(changeShortfalls[0].id)); else { setQuery(''); setFilter('montando'); } return; } if(target === 'retornos') { router.push('/entregas/retornos'); return; } if(target === 'prontas' || target === 'montando' || target === 'na-rua') { setQuery(''); setFilter(target); } }} />
+    <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Rota ou entregador" aria-label="Buscar rota ou entregador" className={'dfl-search pl-11 ' + (query ? 'pr-16' : 'pr-3')}/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de rotas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div><FilterTrigger label="Filtros" count={Number(filter!=='todas')} onClick={filterDraft.begin}/></div>
+    <SearchEverywhere query={query} />
+    {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview.routes+' '+(draftPreview.routes===1?'rota':'rotas')+' · '+draftPreview.pickups+' '+(draftPreview.pickups===1?'retirada':'retiradas')+' de compras'}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['abertas','Abertas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value==='abertas'?dayRoutes.filter(r=>r.status==='aberta').length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[10px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
 
-    <p aria-live="polite" className="px-1 text-[10px] text-zinc-500">{rows.length} rota{rows.length === 1 ? '' : 's'} neste filtro · {renderedRows.length} exibida{renderedRows.length === 1 ? '' : 's'}</p>
+    <p aria-live="polite" className={rows.length !== renderedRows.length || query.trim() || filter !== 'todas' ? 'px-1 text-[10px] text-zinc-500' : 'sr-only'}>{rows.length} rota{rows.length === 1 ? '' : 's'} neste filtro · {renderedRows.length} exibida{renderedRows.length === 1 ? '' : 's'}</p>
     <div className="flex flex-col gap-3">
+      {!isPrivacyMode&&(()=>{const fact=routeBalanceFact(routes,deliveries);return fact?<LigeiroNote domain="rotas" text={fact}/>:null;})()}
+
       {renderedRows.map(({ route, linked, completed, stops, amount, customerCharge, pendingCharge, pendingPayments, state }) => {
         const progress = linked.length ? Math.round((completed / linked.length) * 100) : 0;
         const pending = Math.max(0, linked.length - completed);
@@ -249,7 +261,7 @@ export default function RoutesPage() {
         return (
           <button
             key={route.id}
-            onClick={() => router.push(`/rotas/details?id=${route.id}&date=${encodeURIComponent(selectedDate)}`)}
+            onClick={() => router.push(withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}&date=${encodeURIComponent(selectedDate)}`,true))}
             className={`w-full rounded-[20px] border text-left transition-colors hover:border-zinc-600 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${state === 'finalizadas' ? 'p-3' : 'p-3.5'} ${
               state === 'na-rua'
                 ? 'border-sky-500/20 bg-sky-500/[.035]'
@@ -260,52 +272,31 @@ export default function RoutesPage() {
                     : 'border-zinc-800 bg-zinc-900/45'
             }`}
           >
-            <div className="flex items-start gap-3">
-              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                state === 'na-rua'
-                  ? 'bg-sky-500/15 text-sky-400'
-                  : state === 'finalizadas'
-                    ? 'bg-emerald-500/15 text-emerald-400'
-                    : 'bg-zinc-800 text-zinc-400'
-              }`}>
-                <Bike size={20}/>
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="truncate font-heading text-base font-black text-zinc-100">
-                    {route.name}
-                  </p>
-                  <span className={`shrink-0 rounded-md px-2 py-0.5 text-[9px] font-black uppercase ${
-                    state === 'na-rua'
-                      ? 'bg-sky-500/10 text-sky-400'
-                      : state === 'finalizadas'
-                        ? 'bg-emerald-500/10 text-emerald-400'
-                        : 'bg-zinc-800 text-zinc-500'
-                  }`}>
-                    {stateLabel}
-                  </span>
-                </div>
-                <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-500">
-                  <User size={12}/>
-                  {route.motoboy_name || 'Sem motoboy'}
-                  {state === 'finalizadas' && <span className="ml-1 text-zinc-600">· {completed}/{linked.length} pedidos · {stops} paradas</span>}
-                </p>
-              </div>
-
-              <ChevronRight size={17} className="mt-1 shrink-0 text-zinc-700"/>
+            <div className="flex items-center gap-2">
+              <Bike size={18} className={`shrink-0 ${state === 'na-rua' ? 'text-sky-400' : state === 'finalizadas' ? 'text-emerald-400' : 'text-zinc-400'}`}/>
+              <p className="min-w-0 break-words font-heading text-base font-black leading-tight text-zinc-100">{route.name}</p>
+              <span className={`shrink-0 text-[11px] font-bold ${state === 'na-rua' ? 'text-sky-400' : state === 'finalizadas' || state === 'prontas' ? 'text-emerald-400' : 'text-zinc-400'}`}>{stateLabel}</span>
+              <ChevronRight size={16} className="ml-auto shrink-0 text-zinc-600"/>
             </div>
+            <p className="mt-1 break-words text-[11px] leading-snug text-zinc-400">
+              {route.motoboy_name || 'Sem motoboy'}
+              {(() => {
+                const createdAt = canonicalRouteDate(route);
+                return createdAt ? <span className="text-zinc-500"> · criada {new Date(createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span> : null;
+              })()}
+            </p>
 
+            {state === 'finalizadas' && <p className="mt-0.5 text-[11px] text-zinc-500">{completed}/{linked.length} {linked.length===1?'pedido concluído':'pedidos concluídos'} · {stops} {stops===1?'parada':'paradas'}</p>}
             {state !== 'finalizadas' && <div className="mt-3">
-              <div className="flex items-center justify-between text-[10px] font-bold">
-                <span className="text-zinc-500">{stops} parada{stops === 1 ? "" : "s"} · {completed}/{linked.length} pedidos</span>
-                <span className={pending ? 'text-amber-400' : 'text-emerald-400'}>
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                <span className="text-zinc-400">{stops} parada{stops === 1 ? "" : "s"} · {completed}/{linked.length} {linked.length===1?'pedido':'pedidos'}</span>
+                {!(pending && completed === 0) && <span className={pending ? 'text-amber-400' : 'text-emerald-400'}>
                   {pending
                     ? `${pending} pendente${pending === 1 ? '' : 's'}`
                     : linked.length > 0 ? 'Pronta para finalizar' : 'Sem pedidos'}
-                </span>
+                </span>}
               </div>
-              <div role="progressbar" aria-label={`Entregas concluídas da rota ${route.name}`} aria-valuemin={0} aria-valuemax={linked.length || 1} aria-valuenow={completed} className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+              <div role="progressbar" aria-label={`Entregas concluídas da rota ${route.name}`} aria-valuemin={0} aria-valuemax={linked.length || 1} aria-valuenow={completed} className="mt-1.5 h-1 overflow-hidden rounded-full bg-zinc-800">
                 <div
                   className={`h-full rounded-full ${pending ? 'bg-sky-500' : 'bg-emerald-500'}`}
                   style={{ width: `${progress}%` }}
@@ -313,39 +304,24 @@ export default function RoutesPage() {
               </div>
             </div>}
 
-            <div className={`${state === 'finalizadas' ? 'mt-2' : 'mt-3'} grid grid-cols-2 gap-2 border-t border-zinc-800/70 pt-2.5`}>
-              <div>
-                <p className="text-[9px] font-black uppercase tracking-wide text-zinc-600">Valor dos pedidos</p>
-                <p className="mt-1 text-sm font-black text-emerald-400">
+            {/* Operação (acima) e dinheiro (abaixo) são leituras separadas: rota finalizada não significa pedido recebido. */}
+            <div className="mt-2 flex items-end justify-between gap-3 border-t border-zinc-800/70 pt-2">
+              <div className="shrink-0">
+                <p className="text-[10px] font-bold text-zinc-500">Valor dos pedidos</p>
+                <p className="whitespace-nowrap text-sm font-black tabular-nums text-emerald-400">
                   R$ {amount.toLocaleString('pt-BR',{minimumFractionDigits:2})}
                 </p>
                 {Math.abs(amount - customerCharge) > 0.009 && (
-                  <p className="mt-1 text-[9px] font-bold text-zinc-600">
+                  <p className="text-[10px] font-bold text-zinc-500">
                     Cliente: R$ {customerCharge.toLocaleString('pt-BR',{minimumFractionDigits:2})}
                   </p>
                 )}
-                <p className={`mt-1 text-[10px] font-bold ${pendingPayments ? 'text-amber-300' : 'text-emerald-500/80'}`}>
-                  {pendingPayments
-                    ? `A receber: R$ ${pendingCharge.toLocaleString('pt-BR',{minimumFractionDigits:2})} · ${pendingPayments} pedido${pendingPayments === 1 ? '' : 's'}`
-                    : linked.length > 0 ? 'Pagamentos registrados' : 'Sem pedidos'}
-                </p>
               </div>
-              <div className="text-right">
-                <p className="text-[9px] font-black uppercase tracking-wide text-zinc-600">Criada</p>
-                <p className="mt-1 text-sm font-bold text-zinc-300">
-                  {(() => {
-                    const createdAt = canonicalRouteDate(route);
-
-                    return createdAt
-                      ? new Date(createdAt).toLocaleTimeString('pt-BR', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          timeZone: 'America/Sao_Paulo',
-                        })
-                      : 'Sem horário';
-                  })()}
-                </p>
-              </div>
+              <p className={`min-w-0 text-right text-[11px] font-bold leading-snug ${pendingPayments ? 'text-amber-300' : 'text-emerald-500/80'}`}>
+                {pendingPayments
+                  ? <>{state === 'finalizadas' && <span className="block">Recebimento a conferir</span>}{`A receber: R$ ${pendingCharge.toLocaleString('pt-BR',{minimumFractionDigits:2})} · ${pendingPayments} pedido${pendingPayments === 1 ? '' : 's'}`}</>
+                  : linked.length > 0 ? 'Pagamentos registrados' : 'Sem pedidos'}
+              </p>
             </div>
           </button>
         );
@@ -353,7 +329,7 @@ export default function RoutesPage() {
 
       {rows.length > renderedRows.length && (
         <button type="button" onClick={() => setVisibleLimit(current => nextProgressiveCount(rows.length, current))} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-xs font-black text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-          Mostrar mais {Math.min(OPERATION_BATCH, rows.length - renderedRows.length)} rotas · {renderedRows.length} de {rows.length}
+          Mostrar mais {Math.min(OPERATION_BATCH, rows.length - renderedRows.length)} {(Math.min(OPERATION_BATCH, rows.length - renderedRows.length))===1?'rota':'rotas'} · {renderedRows.length} de {rows.length}
         </button>
       )}
       <StockPickupRoutes rows={pickupRows}/>
@@ -382,8 +358,8 @@ export default function RoutesPage() {
       )}
     </div>
 
-    {calendarOpen && <div className="fixed inset-0 z-50 flex items-end bg-black/75 p-3 backdrop-blur-sm sm:items-center sm:justify-center" onClick={() => setCalendarOpen(false)}><div className="w-full max-w-sm rounded-[30px] border border-zinc-800 bg-zinc-950 p-5 shadow-2xl" onClick={event => event.stopPropagation()}>
-      <div className="mb-5 flex items-center justify-between"><CalendarButton onClick={() => setCalendarMonth(value => new Date(value.getFullYear(), value.getMonth() - 1, 1))} icon={ChevronLeft}/><div className="text-center"><p className="font-heading text-base font-black capitalize text-zinc-100">{calendarMonth.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</p><button onClick={() => selectDate(today)} className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Ir para hoje</button></div><CalendarButton onClick={() => setCalendarMonth(value => new Date(value.getFullYear(), value.getMonth() + 1, 1))} icon={ChevronRight}/></div>
+    {calendarOpen && <div className="fixed inset-0 z-50 flex items-end bg-black/75 p-3 backdrop-blur-sm sm:items-center sm:justify-center" onClick={() => setCalendarOpen(false)}><div ref={calendarPanel} role="dialog" aria-modal="true" aria-label="Escolher data das rotas" className="w-full max-w-sm rounded-[30px] border border-zinc-800 bg-zinc-950 p-5 shadow-2xl" onClick={event => event.stopPropagation()}>
+      <div className="mb-5 flex items-center justify-between"><CalendarButton onClick={() => setCalendarMonth(value => new Date(value.getFullYear(), value.getMonth() - 1, 1))} icon={ChevronLeft}/><div className="text-center"><p className="font-heading text-base font-black first-letter:uppercase text-zinc-100">{calendarMonth.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</p><button onClick={() => selectDate(today)} className="text-[10px] font-bold text-emerald-400">Ir para hoje</button></div><CalendarButton onClick={() => setCalendarMonth(value => new Date(value.getFullYear(), value.getMonth() + 1, 1))} icon={ChevronRight}/></div>
       <div className="grid grid-cols-7 text-center text-[10px] font-bold text-zinc-600">{['D','S','T','Q','Q','S','S'].map((label,index) => <span key={`${label}-${index}`} className="pb-2">{label}</span>)}</div>
       <div className="grid grid-cols-7 gap-1">{calendarDays.map(day => { const key=dateKey(day); const active=key===selectedDate; const current=day.getMonth()===calendarMonth.getMonth(); return <button key={key} onClick={() => selectDate(key)} className={`relative flex aspect-square items-center justify-center rounded-xl text-xs font-bold ${active?'bg-emerald-500 text-zinc-950':key===today?'bg-emerald-500/10 text-emerald-400':current?'text-zinc-300':'text-zinc-700'}`}>{day.getDate()}{datesWithRoutes.has(key)&&<span className={`absolute bottom-1 h-1 w-1 rounded-full ${active?'bg-zinc-950':'bg-emerald-400'}`}/>}</button>})}</div>
       <button onClick={() => setCalendarOpen(false)} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 text-xs font-bold text-zinc-400"><X size={15}/>Fechar calendário</button>

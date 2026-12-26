@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
@@ -10,6 +11,7 @@ import { auth } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { toast } from '@/lib/operational-toast';
+import { trackingBaseUrl } from '@/lib/tracking/client-origin';
 import { OwnerTrackingCard } from '@/components/tracking/OwnerTrackingCard';
 import { OwnerTrackingInspection } from '@/components/tracking/OwnerTrackingInspection';
 import type { TrackingInspection } from '@/lib/tracking/gate1/readiness';
@@ -20,8 +22,6 @@ import { OperationalDatePicker } from '@/components/home/OperationalDatePicker';
 import { trackingTodayKey, trackingShiftKey, trackingDeliveryDayKey, matchingTrackingDate, type TrackingDateScope } from '@/lib/tracking/gate1/tracking-date-filter';
 import { maskedMessagePhone, siteOrderDisplayReference, shortTechnicalReference } from '@/lib/operation/site-order-presentation';
 
-const ORIGIN = 'https://dfl-entregas.vercel.app';
-const baseUrl=()=>Capacitor.isNativePlatform()?(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||ORIGIN).replace(/\/+$/,''):'';
 const BASE = '/api/integration/tracking/v1';
 // Pinned public host; never accept operator-supplied URLs or forwarded host headers.
 const CUSTOMER_TRACKING_ORIGIN = 'https://dafamilialanches.com.br';
@@ -41,7 +41,7 @@ const filterVisual:Record<Filter,string>={
   manual:'border-emerald-500/45 bg-emerald-500/10 text-emerald-300',
   ifood:'border-red-500/45 bg-red-500/10 text-red-300',
   food99:'border-amber-500/45 bg-amber-500/10 text-amber-300',
-  keeta:'border-violet-500/45 bg-violet-500/10 text-violet-300',
+  keeta:'border-keeta/45 bg-keeta/10 text-keeta-soft',
 };
 const deliveryOrigin=(d:{source_system?:string;origin?:string})=>d.source_system==='dfl_site'||d.origin==='site'?'site':d.origin==='ifood'?'ifood':d.origin==='food99'?'food99':d.origin==='keeta'?'keeta':'manual';
 function ControlPanel(){
@@ -112,7 +112,7 @@ function ControlPanel(){
     const active=auth.currentUser;
     if(!active||!isSuperadminUid(active.uid))throw new Error('Acesso restrito ao proprietário.');
     const token=await active.getIdToken();
-    const url=baseUrl()+BASE+path;
+    const url=trackingBaseUrl()+BASE+path;
     const response=await fetch(url,{
       method:body?'POST':'GET',
       headers:{authorization:`Bearer ${token}`,...(body?{'content-type':'application/json'}:{})},
@@ -157,7 +157,7 @@ function ControlPanel(){
     setAutoTrackingBusy(true);setAutoTrackingStatus('');
     try{
       const token=await active.getIdToken();
-      const response=await fetch(`${baseUrl()}/api/integration/manual-tracking?deliveryId=${encodeURIComponent(id)}`,{
+      const response=await fetch(`${trackingBaseUrl()}/api/integration/manual-tracking?deliveryId=${encodeURIComponent(id)}`,{
         headers:{authorization:`Bearer ${token}`},cache:'no-store',credentials:'omit'});
       const info=await response.json() as {ok?:boolean;status?:string};
       if(!response.ok||info.ok!==true)throw Error('Consulta indisponível.');
@@ -184,7 +184,7 @@ function ControlPanel(){
     }catch(e){if(certificateRequest===lastCertificateRequest.current)toast.error(e instanceof Error?e.message:'Não foi possível certificar o pedido.');}
     finally{if(certificateRequest===lastCertificateRequest.current)setCertifying(false);}
   };
-  const copy=(text:string)=>{void navigator.clipboard.writeText(text).then(()=>toast.success('Prévia copiada, sem dados privados.')).catch(()=>toast.error('Cópia não disponível neste aparelho.'));};
+  const copy=(text:string)=>{void writeClipboardText(text).then(()=>toast.success('Prévia copiada, sem dados privados.')).catch(()=>toast.error('Cópia não disponível neste aparelho.'));};
   const canIssueLink=Boolean(inspection && ['site','manual','ifood','food99','keeta'].includes(inspection.delivery.origin) &&
     inspection.delivery.state!=='delivered' && inspection.delivery.state!=='cancelled' &&
     inspection.gate.code_enabled && inspection.gate.customer_access_certified && !inspection.gate.kill_switch &&
@@ -241,7 +241,7 @@ function ControlPanel(){
     if(!issuedLink||issuedLink.deliveryId!==selectedId)return;
     const url=issuedLink.url;
     // Clipboard call occurs directly in a user gesture; no token appears in rendered text.
-    void navigator.clipboard.writeText(url).then(()=>{
+    void writeClipboardText(url).then(()=>{
       setIssuedLink(null);
       toast.success('Link copiado. Envie somente ao cliente autorizado.');
     }).catch(()=>setActionError('Cópia indisponível. Tente novamente ou revogue o acesso.'));
@@ -310,7 +310,7 @@ function ControlPanel(){
       }}/>}
     <header className="flex items-start gap-3 pb-1">
       {!embedded && <button type="button" onClick={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais/comunicacao?tab=acompanhamento',{scroll:false})} aria-label="Voltar" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-900/70"><ArrowLeft size={18}/></button>}
-      <div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[.13em] text-emerald-300"><ShieldCheck size={13}/> Acesso privado · {inspection ? inspection.gate.mode==='AUTOMATIC_CERTIFIED' ? 'Modo automático certificado' : inspection.gate.mode==='MANUAL' ? 'Modo manual' : 'Acompanhamento restrito' : 'Conferindo modo'}</p>{embedded?<h2 className="mt-0.5 font-heading text-lg font-black text-zinc-100">Acompanhamento</h2>:<h1 className="mt-0.5 font-heading text-xl font-black text-zinc-100">Acompanhamento</h1>}<p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Confira pedidos e gerencie links de acesso, um de cada vez.</p></div>
+      <div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-[9px] font-black text-emerald-300"><ShieldCheck size={13}/> Acesso privado · {inspection ? inspection.gate.mode==='AUTOMATIC_CERTIFIED' ? 'Modo automático certificado' : inspection.gate.mode==='MANUAL' ? 'Modo manual' : 'Acompanhamento restrito' : 'Conferindo modo'}</p>{embedded?<h2 className="mt-0.5 font-heading text-lg font-black text-zinc-100">Acompanhamento</h2>:<h1 className="mt-0.5 font-heading text-xl font-black text-zinc-100">Acompanhamento</h1>}<p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Confira pedidos e gerencie links de acesso, um de cada vez.</p></div>
     </header>
     <section className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><button type="button" onClick={()=>setListOpen(v=>!v)} className="flex w-full items-center justify-between text-left"><span className="flex items-center gap-2 text-sm font-black text-zinc-100"><Search size={17}/> Selecionar pedido</span><ChevronDown className={`text-zinc-500 transition-transform ${listOpen?'rotate-180':''}`} size={17}/></button>
       {listOpen&&<>
@@ -323,10 +323,10 @@ function ControlPanel(){
       {dayScope==='day'&&<OperationalDatePicker selectedDate={new Date(`${selectedDay}T12:00:00-03:00`)} selectedDateKey={selectedDay} datesWithOperation={datesWithOperation}
         onPrevious={()=>setSelectedDay(key=>trackingShiftKey(key,-1))} onNext={()=>setSelectedDay(key=>trackingShiftKey(key,1))}
         onSelect={date=>setSelectedDay(trackingTodayKey(date))}/>}
-      <div className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-3 focus-within:border-emerald-500/40"><Search size={16} className="text-zinc-500"/><input aria-label="Buscar pedido" value={query} onChange={e=>setQuery(e.target.value.slice(0,100))} placeholder="ID ou cliente" className="min-h-11 w-full min-w-0 appearance-none border-0 bg-transparent text-sm text-zinc-100 outline-none ring-0 focus:outline-none focus:ring-0 placeholder:text-zinc-600"/></div><div className="flex gap-2 overflow-x-auto pb-1" aria-label="Filtrar origem">{([['todas','Todos'],['site','Site'],['manual','Loja'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>setFilter(key)} className={`min-h-9 shrink-0 rounded-xl border px-3 text-[11px] font-bold transition-colors ${filter===key?filterVisual[key]:'border-zinc-800 bg-zinc-950/40 text-zinc-500'}`}>{label}</button>)}</div><p className="text-[10px] text-zinc-400" role="status">{listed.length} pedidos neste filtro · horário de Brasília. Sem data registrada: visível em Todos.</p><div className="max-h-[360px] space-y-2 overflow-y-auto overscroll-contain">{listed.map(d=><OwnerTrackingCard key={d.id} delivery={d} active={selectedId===d.id} onClick={()=>choose(d.id)}/>)}{listed.length===0&&<p className="p-4 text-center text-xs text-zinc-500">Nenhum pedido neste período. Escolha outra data ou toque em Todos.</p>}</div><p className="text-[10px] text-zinc-600">Até 80 pedidos sincronizados no período escolhido. Nenhuma consulta extra ou envio de mensagens.</p></>}
+      <div className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-3 focus-within:border-emerald-500/40"><Search size={16} className="text-zinc-500"/><input aria-label="Buscar pedido" value={query} onChange={e=>setQuery(e.target.value.slice(0,100))} placeholder="ID ou cliente" className="min-h-11 w-full min-w-0 appearance-none border-0 bg-transparent text-sm text-zinc-100 outline-none ring-0 focus:outline-none focus:ring-0 placeholder:text-zinc-600"/></div><div className="flex gap-2 overflow-x-auto pb-1" aria-label="Filtrar origem">{([['todas','Todos'],['site','Site'],['manual','Loja'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>setFilter(key)} className={`min-h-9 shrink-0 rounded-xl border px-3 text-[11px] font-bold transition-colors ${filter===key?filterVisual[key]:'border-zinc-800 bg-zinc-950/40 text-zinc-500'}`}>{label}</button>)}</div><p className="text-[10px] text-zinc-400" role="status">{listed.length} {listed.length===1?'pedido':'pedidos'} neste filtro · horário de Brasília. Sem data registrada: visível em Todos.</p><div className="max-h-[360px] space-y-2 overflow-y-auto overscroll-contain">{listed.map(d=><OwnerTrackingCard key={d.id} delivery={d} active={selectedId===d.id} onClick={()=>choose(d.id)}/>)}{listed.length===0&&<p className="p-4 text-center text-xs text-zinc-500">Nenhum pedido neste período. Escolha outra data ou toque em Todos.</p>}</div><p className="text-[10px] text-zinc-600">Até 80 pedidos sincronizados no período escolhido. Nenhuma consulta extra ou envio de mensagens.</p></>}
     </section>
     {selected&&<section aria-label="Pedido selecionado" className="flex items-center gap-2 rounded-2xl border border-emerald-500/20 bg-zinc-900/55 p-3">
-      <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.13em] text-emerald-400">Pedido selecionado</p><p className="mt-1 truncate text-sm font-black text-zinc-100">{deliveryOrigin(selected)==='site'?siteOrderDisplayReference(selected):deliveryOrigin(selected)==='ifood'?'Pedido iFood':deliveryOrigin(selected)==='food99'?'Pedido 99Food':'Pedido da Loja'} · {shortTechnicalReference(selected.id)}</p><div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-zinc-400"><span className="truncate">{selected.customer_name||'Cliente'}</span><span className={`rounded-md border px-1.5 py-0.5 font-bold ${filterVisual[deliveryOrigin(selected)]}`}>{deliveryOrigin(selected)==='site'?'Site':deliveryOrigin(selected)==='ifood'?'iFood':deliveryOrigin(selected)==='food99'?'99Food':'Loja'}</span><span>{selected.completed?'Finalizado':selected.route_id?'Em rota':'Aguardando'}</span><span>{maskedMessagePhone(selected.phone)}</span></div></div>
+      <div className="min-w-0 flex-1"><p className="text-[9px] font-black text-emerald-400">Pedido selecionado</p><p className="mt-1 truncate text-sm font-black text-zinc-100">{deliveryOrigin(selected)==='site'?siteOrderDisplayReference(selected):deliveryOrigin(selected)==='ifood'?'Pedido iFood':deliveryOrigin(selected)==='food99'?'Pedido 99Food':'Pedido da Loja'} · {shortTechnicalReference(selected.id)}</p><div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-zinc-400"><span className="truncate">{selected.customer_name||'Cliente'}</span><span className={`rounded-md border px-1.5 py-0.5 font-bold ${filterVisual[deliveryOrigin(selected)]}`}>{deliveryOrigin(selected)==='site'?'Site':deliveryOrigin(selected)==='ifood'?'iFood':deliveryOrigin(selected)==='food99'?'99Food':'Loja'}</span><span>{selected.completed?'Finalizado':selected.route_id?'Em rota':'Aguardando'}</span><span>{maskedMessagePhone(selected.phone)}</span></div></div>
       <button type="button" disabled={loading} onClick={()=>void inspect(selectedId)} className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 text-[11px] font-bold text-emerald-200 disabled:opacity-50"><RefreshCw size={14} className={loading?'animate-spin':''}/> Conferir</button>
     </section>}
     {selected&&deliveryOrigin(selected)==='manual'&&<section aria-label="Link automático da Loja" className="space-y-2 rounded-2xl border border-emerald-500/20 bg-zinc-900/40 p-3">

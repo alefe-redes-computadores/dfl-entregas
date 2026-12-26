@@ -13,7 +13,7 @@ const db={collection:(name)=>({doc:(key)=>{
   };
 }})};
 const phone={normalizeManualMessagePhone:v=>{const n=String(v||'').replace(/\D/g,'');return /^\d{10,11}$/.test(n)?'55'+n:null}};
-const load=(p,deps,context={})=>{const exports={};vm.runInNewContext(transpile(p),{exports,require:x=>{if(x in deps)return deps[x];throw Error('import nao previsto '+x)},Date,Math,Number,String,Set,Map,RegExp,console,process:{env},URL,AbortController,setTimeout,clearTimeout,fetch:async(url,options)=>{
+const load=(p,deps,context={})=>{const exports={};vm.runInNewContext(transpile(p),{exports,require:x=>{if(x in deps)return deps[x];if(x==='@/lib/integration/server/siteFetch')return load('lib/integration/server/siteFetch.ts',{},context);throw Error('import nao previsto '+x)},Date,Math,Number,String,Set,Map,RegExp,console,process:{env},URL,AbortController,setTimeout,clearTimeout,fetch:async(url,options)=>{
   sends.push({url,options});if(shouldThrow)throw Error('network unknown');return {ok:true,status:200,json:async()=>({ok:true,queued:true})};},...context},{filename:p,timeout:4500});return exports;};
 const env={DFL_MANUAL_PICKUP_ENABLED:'true',DFL_MANUAL_PICKUP_KILL_SWITCH:'false',DFL_MANUAL_PICKUP_SCOPE:'canary',
  DFL_MANUAL_MESSAGING_ENABLED:'true',DFL_MANUAL_MESSAGING_KILL_SWITCH:'false',DFL_MANUAL_MESSAGING_SCOPE:'canary',

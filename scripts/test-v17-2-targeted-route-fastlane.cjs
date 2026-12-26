@@ -13,6 +13,8 @@ const store = fs.readFileSync(
   "utf8",
 );
 
+const kick = fs.readFileSync("lib/integration/client/routeKick.ts", "utf8");
+
 const ok = (value, message) => {
   if (!value) throw new Error("V17.2: " + message);
 };
@@ -48,7 +50,7 @@ ok(
 );
 
 ok(
-  store.includes("body: JSON.stringify({ routeId })"),
+  store.includes("kickSiteRoute(routeId") && kick.includes("routeId: safeRouteId,"),
   "startRoute não envia routeId",
 );
 

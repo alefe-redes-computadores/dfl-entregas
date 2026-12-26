@@ -1,5 +1,6 @@
 'use client';
-import {Suspense,useRef,useState} from 'react';
+import {Suspense,useEffect,useRef,useState} from 'react';
+import {isHmlOperator} from '@/lib/access/roles';
 import {useRouter,useSearchParams} from 'next/navigation';
 import {MessageCircle,RefreshCw,ShieldCheck,ChevronRight} from 'lucide-react';
 import {PageHeader} from '@/components/layout/PageHeader';
@@ -27,6 +28,8 @@ function HistoryContent({delivery,uid}:{delivery:Delivery;uid:string}){
    setResult(next);
   }catch{setError(true);}finally{lock.current=false;setBusy(false);}
  };
+ useEffect(()=>{if(!isHmlOperator(uid))void inspect();// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[uid,delivery.id]);
  return <div className="space-y-3">
   <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3"><p className="flex items-center gap-2 text-xs font-black"><MessageCircle size={18} className="text-sky-300"/> {deliveryReferenceLabel(delivery)}</p><p className="mt-1 text-xs text-zinc-400">{deliveryChannelLabel(delivery)} · {orderConsent(delivery)}</p><button type="button" disabled={busy||kind==='unsupported'} onClick={()=>void inspect()} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 text-xs font-bold text-sky-200 disabled:opacity-50"><RefreshCw size={16} className={busy?'animate-spin':''}/>{busy?'Consultando…':'Consultar histórico'}</button></section>
   {error&&<p role="alert" className="rounded-xl border border-amber-500/20 bg-amber-500/[.06] p-3 text-xs text-amber-200">Consulta indisponível. {result?'Exibindo a evidência anterior, não uma confirmação atual. ':''}Não reenviar com base nessa ausência de resposta.</p>}

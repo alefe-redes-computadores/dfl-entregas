@@ -33,7 +33,7 @@ export interface TrackingEvent {
 export interface PublicProjection {
   contract: typeof TRACKING_PUBLIC_CONTRACT;
   version: typeof TRACKING_PUBLIC_VERSION;
-  order: { label: string; origin_label: string; fulfillment: 'delivery' | 'pickup' };
+  order: { label: string; origin_label: string; fulfillment: 'delivery' | 'pickup'; scheduled_for?: string };
   status: TrackingStatus;
   as_of: string;
   freshness: 'fresh' | 'stale' | 'reconciling' | 'unknown';
@@ -82,6 +82,18 @@ export function mayIssueNewTrackingGrant(d: Raw): boolean {
   if (d.fulfillment_mode != null && !['delivery','pickup'].includes(String(d.fulfillment_mode))) return false;
   return true;
 }
+/** D05 (dono, 23/12/2026): o link vale por todo o ciclo do pedido e mais 48 h, só consulta, após o encerramento
+ * definitivo. Sem teto enquanto o pedido está aberto; desfazer a baixa reabre. Encerrado sem horário confiável: vencido. */
+export const REUSABLE_AFTER_CLOSE_MS = 48 * 60 * 60_000;
+/** Teto de cada credencial (dono, 23/12/2026), mesmo com o pedido aberto. Renovar é emitir outra, sempre por ação da loja. */
+export const REUSABLE_CREDENTIAL_MS = 30 * 24 * 60 * 60_000;
+export function reusableAccessEndsAt(d: Raw): number {
+  const cancelled = commercialState(d.site_order_status) === 'cancelled';
+  if (d.completed !== true && d.operational_dismissed_at == null && !cancelled) return Infinity;
+  const closedAt = [d.completed === true ? d.completed_at : null, d.operational_dismissed_at, cancelled ? d.site_order_status_updated_at : null]
+    .map(iso).filter((v): v is string => Boolean(v)).sort()[0];
+  return closedAt ? Date.parse(closedAt) + REUSABLE_AFTER_CLOSE_MS : 0;
+}
 export function commercialState(v: unknown): TrackingStatus | null {
   const s = text(v, 60).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_');
   if (['pendente', 'recebido'].includes(s)) return 'received';
@@ -126,11 +138,20 @@ export interface ConfirmedSnapshot {
   showCourier?: boolean;
   showPosition?: boolean;
 }
+/** Tentativa superada: o pedido saiu da fila de retorno ou mudou de rota. Sem devolução e na mesma rota, ela continua valendo. */
+export function hasCurrentAttempt(d: Raw): boolean {
+  if (d.completed === true || !Array.isArray(d.delivery_attempts)) return false;
+  const latest = (d.delivery_attempts as Raw[]).slice().sort((a, b) => text(a.at).localeCompare(text(b.at))).pop();
+  if (!latest) return false;
+  if (isReturnedToStore(d)) return true;
+  if (latest.returned_to_store === true) return false;
+  return !text(latest.route_id) || text(latest.route_id) === text(d.route_id);
+}
 function statusFromSnapshot(s: ConfirmedSnapshot, events: TrackingEvent[]): TrackingStatus {
   const d = s.delivery;
   if (isCancelled(d)) return 'cancelled';
   if (d.completed === true && iso(d.completed_at)) return 'delivered';
-  if (Array.isArray(d.delivery_attempts) && d.delivery_attempts.length > 0 && d.completed !== true) return 'delivery_issue';
+  if (hasCurrentAttempt(d)) return 'delivery_issue';
   const commercial = commercialState(d.site_order_status);
   const pickup = d.fulfillment_mode === 'pickup';
   const started = !pickup && Boolean(iso(s.route?.started_at) || iso(s.route?.departure_time));
@@ -222,9 +243,11 @@ export function projectPublicTracking(s: ConfirmedSnapshot): PublicProjection {
     typeof s.route.motoboy_name === 'string'
     ? s.route.motoboy_name.trim().split(/\s+/)[0].replace(/[^\p{L}\p{M}'-]/gu, '').slice(0, 40)
     : '';
+  // Horário agendado: só em pedido agendado e ainda aberto; o Site mostra "Agendado para …".
+  const scheduledFor = terminal ? null : iso(s.delivery.scheduled_for);
   return {
     contract: TRACKING_PUBLIC_CONTRACT, version: TRACKING_PUBLIC_VERSION,
-    order: { label, origin_label, fulfillment }, status, as_of: asOf, freshness,
+    order: { label, origin_label, fulfillment, ...(scheduledFor ? { scheduled_for: scheduledFor } : {}) }, status, as_of: asOf, freshness,
     timeline, progress: freshness === 'fresh' ? computeProgress(s, status) : null,
     courier: courier ? { first_name: courier } : null,
     terminal,
@@ -259,7 +282,9 @@ export function validateStrictPublicProjection(value: unknown): value is PublicP
     Object.keys(v as Record<string,unknown>).every(k=>names.includes(k)) &&
     names.every(k=>Object.prototype.hasOwnProperty.call(v,k)));
   if (!shape(record,['contract','version','order','status','as_of','freshness','timeline','progress','courier','terminal'])) return false;
-  if (!shape(record.order,['label','origin_label','fulfillment'])) return false;
+  const withSchedule = Boolean(record.order && typeof record.order === 'object' && 'scheduled_for' in record.order);
+  if (!shape(record.order,['label','origin_label','fulfillment',...(withSchedule?['scheduled_for']:[])])) return false;
+  if (withSchedule && !iso((record.order as Record<string,unknown>).scheduled_for)) return false;
   if (typeof record.status!=='string' || !EVENT_KINDS.includes(record.status as TrackingKind) || record.status==='reorganized')return false;
   if (typeof record.terminal!=='boolean' || record.terminal !== (record.status==='delivered'||record.status==='cancelled'))return false;
   const order=record.order as Record<string,unknown>;

@@ -25,7 +25,7 @@ check(store.includes('if (deliveryCommitCompleted)')&&store.includes('if (deleti
 const card=read(paths[1]);
 check(card.includes("if (actionType === 'complete' && completionBusyRef.current) return;"),'bloqueio sincrono de acionamento repetido');
 check(card.includes('disabled={completionBusy}')&&card.includes('aria-busy={completionBusy}')&&card.includes('LoaderCircle size={16} className="shrink-0 animate-spin"'),'botao compacto oferece feedback e trava de baixa');
-check(card.includes('disabled={isRecoveryRoute || completionBusy}')&&card.includes("completionBusy ? 'Confirmando no servidor…'"),'botao expandido nao permite duplo toque');
+check(card.includes('disabled={isRecoveryRoute || completionBusy || routeNotStarted}')&&card.includes("completionBusy ? 'Confirmando no servidor…'"),'botao expandido nao permite duplo toque');
 check(card.includes('completionWriteMs.push(')&&card.includes('completionLatencyNote'),'medicao de latencia R220 mantida');
 for(const path of [paths[2],paths[3]]){
   const src=read(path);

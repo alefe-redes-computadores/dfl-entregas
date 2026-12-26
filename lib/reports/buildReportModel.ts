@@ -1,11 +1,14 @@
+import { deliveryFeeSummary } from '@/lib/operation/delivery-fee';
+import { isPaymentMethodSuggested } from '@/lib/payment-evidence';
 import type { Customer, Delivery, Route, StockSupply, Motoboy } from '@/types';
 import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
 import { SUPPLY_STATUS_LABELS, supplyTotal } from '@/lib/stock-supply';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isInternalOperationalCustomer, isInternalOperationalRoute } from '@/lib/operational-exclusions';
+import { orderOperationalDate } from '@/lib/operation/contextual-orders';
 import { excludedFromReports } from '@/lib/operation/report-eligibility';
 import { reportOrderStatus } from './report-order-status';
-import { deliveryCustomerCharge, deliveryEconomicValue, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
+import { isPlatformManagedPayment, deliveryCustomerCharge, deliveryEconomicValue, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
 import {
   deliveryOperationalTimestamp,
   trustedRouteDurationMinutes,
@@ -42,6 +45,10 @@ const PERIOD_DAYS: Partial<Record<ReportPeriodKey, number>> = {
 
 const PERIOD_LABELS: Record<ReportPeriodKey, string> = {
   today: 'Hoje',
+  yesterday: 'Ontem',
+  month: 'Este mês',
+  lastMonth: 'Mês anterior',
+  custom: 'Período escolhido',
   '7d': 'Últimos 7 dias',
   '14d': 'Últimos 14 dias',
   '30d': 'Últimos 30 dias',
@@ -65,7 +72,7 @@ function normalizeOrigin(delivery: Delivery): ReportDelivery['originLabel'] {
 }
 
 function normalizePayment(delivery: Delivery): string {
-  if(delivery.fulfillment_mode==='external_delivery')return 'Recebimento pela plataforma';
+  if(isPlatformManagedPayment(delivery))return 'Recebimento pela plataforma';
   const raw = (delivery as Delivery & { payment_method?: string }).payment_method;
   const map: Record<string, string> = {
     dinheiro: 'Dinheiro',
@@ -74,6 +81,7 @@ function normalizePayment(delivery: Delivery): string {
     cartao_credito: 'Cartão de crédito',
     cartao_debito: 'Cartão de débito',
   };
+  if (isPaymentMethodSuggested(delivery)) return 'Pago · forma não confirmada';
   return raw ? (map[raw] ?? raw) : 'Não informado';
 }
 
@@ -95,12 +103,55 @@ function normalizeNeighborhood(customer: Customer | null): string | null {
   return neighborhoodForReport(customer?.neighborhood);
 }
 
+const brDay = (key: string) => key.split('-').reverse().slice(0, 2).join('/');
+
+/** Recortes de calendário (DS04); a janela anterior tem a mesma duração, para a comparação ser justa. */
+function calendarRange(key: ReportPeriodKey, today: string, custom?: { startKey: string; endKey: string }) {
+  const firstOfMonth = (day: string) => `${day.slice(0, 8)}01`;
+  if (key === 'yesterday') {
+    const day = shiftDateKey(today, -1), before = shiftDateKey(today, -2);
+    return { startKey: day, endKey: day, previousStartKey: before, previousEndKey: before };
+  }
+  if (key === 'month') {
+    const startKey = firstOfMonth(today);
+    const lastPrevious = shiftDateKey(startKey, -1), previousStartKey = firstOfMonth(lastPrevious);
+    const sameDay = `${lastPrevious.slice(0, 8)}${today.slice(8)}`;
+    return { startKey, endKey: today, previousStartKey, previousEndKey: sameDay < lastPrevious ? sameDay : lastPrevious };
+  }
+  if (key === 'lastMonth') {
+    const endKey = shiftDateKey(firstOfMonth(today), -1), startKey = firstOfMonth(endKey);
+    const previousEndKey = shiftDateKey(startKey, -1);
+    return { startKey, endKey, previousStartKey: firstOfMonth(previousEndKey), previousEndKey };
+  }
+  if (key === 'custom' && custom?.startKey && custom.endKey) {
+    const [startKey, endKey] = [custom.startKey, custom.endKey].sort();
+    let previousStartKey = shiftDateKey(startKey, -1);
+    const previousEndKey = previousStartKey;
+    for (let day = startKey; day < endKey; day = shiftDateKey(day, 1)) previousStartKey = shiftDateKey(previousStartKey, -1);
+    return { startKey, endKey, previousStartKey, previousEndKey };
+  }
+  return null;
+}
+
 function buildPeriod(
   key: ReportPeriodKey,
   normalized: ReportDelivery[],
+  custom?: { startKey: string; endKey: string },
 ): ReportPeriod {
   const endKey = todayKey();
   const days = PERIOD_DAYS[key];
+
+  const range = calendarRange(key, endKey, custom);
+  if (range) {
+    return {
+      key,
+      label: key === 'custom' ? `${brDay(range.startKey)} a ${brDay(range.endKey)}` : PERIOD_LABELS[key],
+      start: dateFromKey(range.startKey),
+      end: dateFromKey(range.endKey),
+      previousStart: dateFromKey(range.previousStartKey),
+      previousEnd: dateFromKey(range.previousEndKey),
+    };
+  }
 
   if (days) {
     const startKey = shiftDateKey(endKey, -(days - 1));
@@ -473,8 +524,9 @@ function buildStockReport(
 function buildQuality(
   deliveries: ReportDelivery[],
   suspiciousRoutes: number,
+  undatedCount?: number,
 ): DataQualityIssue[] {
-  const missingDate = deliveries.filter((delivery) => !delivery.reportDate).length;
+  const missingDate = undatedCount ?? deliveries.filter((delivery) => !delivery.reportDate).length;
   const missingOrigin = deliveries.filter(
     (delivery) => delivery.originLabel === 'Origem não registrada',
   ).length;
@@ -539,6 +591,7 @@ export function buildReportModel(input: {
   ownerUid?: string;
   stockSupplies: StockSupply[];
   periodKey: ReportPeriodKey;
+  customRange?: { startKey: string; endKey: string };
 }): ReportModel {
   const routeMap = new Map(input.routes.map((route) => [route.id, route]));
   const customerMap = new Map(
@@ -554,7 +607,9 @@ export function buildReportModel(input: {
       return {
         ...delivery,
         reportDate,
-        reportDateKey: reportDate ? saoPauloDateKey(reportDate) : null,
+        // Mesmo dia operacional da tela Pedidos (a rota manda na data do pedido roteirizado),
+        // para os dois números fecharem no mesmo período.
+        reportDateKey: orderOperationalDate(delivery, routeMap) || null,
         reportHour: reportDate ? saoPauloHour(reportDate) : null,
         route,
         customer,
@@ -577,7 +632,8 @@ export function buildReportModel(input: {
         ) // Vendas reais em rotas internas continuam elegiveis
     );
 
-  const period = buildPeriod(input.periodKey, normalized);
+  const period = buildPeriod(input.periodKey, normalized, input.customRange);
+  const undatedCount = normalized.filter((delivery) => !delivery.reportDate).length;
 
   // Itens sem data não são incluídos em filtros temporais. Em "Todo período",
   // eles continuam nas métricas não temporais para que não desapareçam.
@@ -600,54 +656,59 @@ export function buildReportModel(input: {
         )
       : [];
 
+  // Pedido cancelado no Site não é venda nem entrega: fica só no recorte de situação (statuses),
+  // igual ao acerto do motoboy (activeRouteDeliveries/isCancelledSiteDelivery).
+  const notCancelled = (delivery: ReportDelivery) => reportOrderStatus(delivery) !== 'Cancelado';
+  const sales = current.filter(notCancelled);
+  const previousSales = previous.filter(notCancelled);
   // totalRevenue preserva o nome do contrato de ReportModel por
   // compatibilidade, mas representa VALOR ECONÔMICO DOS PEDIDOS.
-  const currentRevenue = current.reduce(
+  const currentRevenue = sales.reduce(
     (sum, delivery) => sum + deliveryEconomicValue(delivery),
     0,
   );
-  const previousRevenue = previous.reduce(
+  const previousRevenue = previousSales.reduce(
     (sum, delivery) => sum + deliveryEconomicValue(delivery),
     0,
   );
-  const currentCustomerCharge = current.reduce(
+  const currentCustomerCharge = sales.reduce(
     (sum, delivery) => sum + deliveryCustomerCharge(delivery),
     0,
   );
-  const currentIfoodSubsidy = current.reduce(
+  const currentIfoodSubsidy = sales.reduce(
     (sum, delivery) => sum + deliveryIfoodSubsidy(delivery),
     0,
   );
 
   const daily = buildDaily(
-    current.filter((delivery) => Boolean(delivery.reportDate)),
+    sales.filter((delivery) => Boolean(delivery.reportDate)),
     period,
   );
 
-  const payments = aggregate(current, (delivery) => delivery.paymentLabel).sort(
+  const payments = aggregate(sales, (delivery) => delivery.paymentLabel).sort(
     (a, b) => b.count - a.count,
   );
-  const origins = aggregate(current, (delivery) => delivery.originLabel).sort(
+  const origins = aggregate(sales, (delivery) => delivery.originLabel).sort(
     (a, b) => b.count - a.count,
   );
   const statuses = aggregate(current, (delivery) => reportOrderStatus(delivery)).sort((a,b) => b.count - a.count);
-  const logisticsProviders = aggregate(current, normalizeLogisticsProvider).sort(
+  const logisticsProviders = aggregate(sales, normalizeLogisticsProvider).sort(
     (a, b) => b.count - a.count,
   );
   const hours = aggregate(
-    current,
+    sales,
     (delivery) =>
       delivery.reportHour == null ? null : String(delivery.reportHour),
     (key) => `${String(Number(key)).padStart(2, '0')}h`,
   ).sort((a, b) => Number(a.key) - Number(b.key));
 
-  const weekdays = buildWeekdays(current, period);
+  const weekdays = buildWeekdays(sales, period);
 
   // Compatibilidade nominal: este conjunto alimenta os recortes comerciais
   // de clientes. A logística DFL possui um recorte próprio logo abaixo.
-  const logisticsCurrent = current;
-  const dflLogisticsCurrent = current.filter((delivery) => isDeliveryFulfillment(delivery) && (!delivery.route || !isInternalOperationalRoute(delivery.route, input.motoboys || [])));
-  const dflLogisticsPrevious = previous.filter((delivery) => isDeliveryFulfillment(delivery) && (!delivery.route || !isInternalOperationalRoute(delivery.route, input.motoboys || [])));
+  const logisticsCurrent = sales;
+  const dflLogisticsCurrent = sales.filter((delivery) => isDeliveryFulfillment(delivery) && (!delivery.route || !isInternalOperationalRoute(delivery.route, input.motoboys || [])));
+  const dflLogisticsPrevious = previousSales.filter((delivery) => isDeliveryFulfillment(delivery) && (!delivery.route || !isInternalOperationalRoute(delivery.route, input.motoboys || [])));
 
   // O conjunto `normalized` já remove perfis internos antes de qualquer
   // agregação. Estes aliases deixam explícito que os recortes abaixo usam
@@ -697,23 +758,42 @@ export function buildReportModel(input: {
       // Entrega significa logística executada pela DFL. Pedidos entregues pela
       // plataforma continuam em receita/origem/clientes, mas não inflam motoboy.
       totalDeliveries: dflLogisticsCurrent.length,
+      completedDeliveries: dflLogisticsCurrent.filter((delivery) => delivery.completed === true).length,
+      openOrders: sales.filter((delivery) => delivery.completed !== true && !delivery.operational_dismissed_at).length,
       totalRevenue: Number(currentRevenue.toFixed(2)),
       totalCustomerCharge: Number(currentCustomerCharge.toFixed(2)),
       totalIfoodSubsidy: Number(currentIfoodSubsidy.toFixed(2)),
+      // Taxa de entrega informada: parte do valor dos pedidos, nunca somada a ele.
+      deliveryFees: deliveryFeeSummary(sales),
+      // Taxa de nova tentativa efetivamente recebida: fica fora do valor dos pedidos.
+      totalRedeliveryFees: sales.reduce((sum, delivery) =>
+        sum + (delivery.redelivery_fee_receipts || []).reduce((cents, receipt) => cents + receipt.amount_cents, 0), 0) / 100,
+      // Reembolso registrado ao encerrar um retorno: informado à parte, sem cancelar a venda (D04).
+      totalRefunds: current.reduce((sum, delivery) => sum + (delivery.redelivery_closure?.refund?.amount_cents || 0), 0) / 100,
+      // Contagem e valor das duas janelas, sobre a mesma população do total.
+      sales: {
+        current: { count: sales.length, revenue: Number(currentRevenue.toFixed(2)) },
+        previous: { count: previousSales.length, revenue: Number(previousRevenue.toFixed(2)) },
+      },
       averageTicket:
-        current.length > 0
-          ? Number((currentRevenue / current.length).toFixed(2))
+        sales.length > 0
+          ? Number((currentRevenue / sales.length).toFixed(2))
           : 0,
       deliveryVariation:
         period.key === 'all'
           ? null
           : variation(dflLogisticsCurrent.length, dflLogisticsPrevious.length),
+      deliveryOrigins: {
+        current: dflLogisticsCurrent.map((delivery) => ({ origin: delivery.origin })),
+        previous: dflLogisticsPrevious.map((delivery) => ({ origin: delivery.origin })),
+      },
       revenueVariation:
         period.key === 'all'
           ? null
           : variation(currentRevenue, previousRevenue),
       validDateCount: current.filter((delivery) => delivery.reportDate).length,
-      ignoredDateCount: current.filter((delivery) => !delivery.reportDate).length,
+      // Janela de período já descarta pedidos sem data: a contagem vem da população limpa inteira.
+      ignoredDateCount: undatedCount,
       newCustomerCount,
     },
     dailyVolume: daily,
@@ -728,6 +808,6 @@ export function buildReportModel(input: {
     motoboys,
     routeTimings: routeTiming.trusted,
     stock,
-    quality: buildQuality(customerOperationalCurrent, routeTiming.suspicious),
+    quality: buildQuality(customerOperationalCurrent, routeTiming.suspicious, undatedCount),
   };
 }

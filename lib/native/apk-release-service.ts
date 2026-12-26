@@ -1,4 +1,5 @@
 /** Metadados públicos do GitHub. Jamais usar token ou URL da API para instalar APK. */
+import { isHmlVariant } from '@/lib/app-variant';
 import { APK_REPOSITORY, APK_WORKFLOW, parseCertifiedAndroidRelease, classifyAndroidRun, type AndroidBuildStatus, type CertifiedApk } from './apk-release-policy';
 const API = `https://api.github.com/repos/${APK_REPOSITORY}`;
 const CACHE_MS = 20 * 60 * 1000;
@@ -17,6 +18,8 @@ async function readGithub(url: string, allow404 = false): Promise<unknown> {
 }
 
 export async function checkCertifiedAndroidApk(force = false): Promise<{ apk: CertifiedApk | null; status: AndroidBuildStatus }> {
+  // A variante HML não se atualiza pelo canal certificado da produção (outro applicationId, outra assinatura de release).
+  if (isHmlVariant) return { apk: null, status: { kind: 'unknown', build: null, url: '' } };
   if (inFlight) return inFlight;
   if (!force && cache && Date.now() - cache.at < CACHE_MS) return { apk: cache.apk, status: cache.status };
   inFlight = (async () => {

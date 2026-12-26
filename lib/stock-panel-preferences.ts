@@ -23,3 +23,16 @@ export function parseStockPanelPreferences(input: StockPanelPrefsInput): StockPa
   } catch { /* Preferências locais antigas podem estar corrompidas. */ }
   return { filter, planningTab, collapsed };
 }
+
+/** Fresh entries never inherit a restrictive filter or search from a previous visit. */
+export function resolveStockEntry(search:string, readPreviousQuery:()=>string|null) {
+  const params=new URLSearchParams(search);
+  const returning=params.get('stockReturn')==='1';
+  const filter=parseStockPanelPreferences({filter:params.get('filter')}).filter;
+  return {
+    returning,
+    filter,
+    query:(params.get('q')??(returning?readPreviousQuery():null)??'').slice(0,110),
+    alertReview:params.get('review')==='1'&&filter==='baixo',
+  };
+}

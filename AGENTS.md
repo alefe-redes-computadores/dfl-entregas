@@ -1,0 +1,186 @@
+# AGENTS.md — padrão permanente ONE (Álefe) · fonte canônica
+
+Governança V2 (22/12/2026), determinada pelo proprietário (Álefe). Vale para todos os executores e sessões. `CLAUDE.md` é carregado pelo Claude Code e aponta para este arquivo; não duplicar texto entre os dois. Estado corrente e índice de autoridade: `docs/ONE-CONTINUIDADE.md`.
+
+## Hierarquia de autoridade
+1. Determinações expressas do proprietário.
+2. Segurança, integridade de dados e contratos operacionais legítimos.
+3. Design DNA ONE e referências de experiência aprovadas.
+4. Arquitetura e implementações evolutivas vigentes.
+5. Testes compatíveis com os contratos e padrões atuais.
+6. Estruturas e expectativas legadas.
+
+Nenhuma área é imutável por ter sido declarada concluída: só determinação expressa do proprietário cria restrição, e decisão de executor não se atribui a ele. Estrutura, navegação, jornadas, mensagens, imagens, comprovantes, Ligeiro, arquitetura, contratos e modelos de dados podem evoluir de forma segura e compatível, preservando resultados corretos, integridade, histórico, segurança e os gates de homologação, assinatura, merge e publicação (retificação do proprietário, 22/12/2026).
+
+Expectativa visual legada não impede evolução autorizada. Documentos de rodada (`docs/DFL-R*`, `docs/E01*`, "Freeze Design" e similares) são registro histórico: informam, não mandam; em conflito vale este arquivo. Decisões comerciais e operacionais são do proprietário; decisão estética coberta pelo Design DNA não é devolvida a ele.
+
+Aprovação (22/12/2026, "Evolution Authority & Approval Semantics"): elogio, aprovação de direção, aprovação funcional e aprovação integral são coisas distintas; não presumir a maior. Nem a integral expressa congela: é piso, nunca teto. Inconsistência pertinente conhecida é corrigida mesmo em área já aprovada, sem novo pedido, preservando capacidades, contratos, dados, testes, segurança e restrições expressas. Evoluir não autoriza publicar. Registro histórico que sugira congelamento está superado por esta regra.
+
+Anti-congelamento (determinação do proprietário, 23/12/2026): aprovação histórica, testes verdes, funcionamento correto, melhorias anteriores, componentes compartilhados ou certificação passada **não dispensam** uma área de evoluir. Não basta somar requisitos novos à estrutura antiga: perguntar se a estrutura ainda é a melhor e, quando não for, substituir a arquitetura de apresentação, preservando capacidades e proteções. Testes visuais e estruturais incompatíveis são atualizados sem enfraquecer contratos funcionais. *Approval is a quality floor, never an evolution ceiling.*
+
+Maturidade transversal (determinação do proprietário, 23/12/2026): tipografia pesada, negrito indiscriminado, bordas evidentes, superfícies rígidas e gerações visuais misturadas são defeito em qualquer área, pedida ou não; corrigir na origem (tokens e componentes compartilhados) sem sacrificar legibilidade. Autorizado trocar fontes. Detalhe em `docs/ONE-PREMIUM-DESIGN-DNA.md` §14.
+
+## Continuidade
+Retomar do último estado persistido, consultando o repositório antes de prosseguir. Não reiniciar, não reconstruir módulos, não repetir investigações válidas, não abrir engenharia ou branch concorrente. Preservar o patrimônio válido dos executores GPT, Claude e Gemini: integrar e resolver sobreposições semanticamente, sem autoridades concorrentes de dados ou inteligência, na sequência de integração e certificação do Guardian.
+
+## Regras
+1. **Fazer funcionar não é suficiente.** Excelência funcional e visual, inteligência contextual, integridade dos dados, performance, usabilidade e consistência são critérios de conclusão equivalentes. Teste funcional verde não comprova excelência visual.
+2. **Autonomia proativa.** Identificar e resolver inadequações sem o proprietário apontar print a print: refatorar/criar/consolidar/remover componentes e bibliotecas (com benefício concreto), reorganizar fluxos, modernizar telas não desenhadas, criar testes. Ausência de desenho não é aprovação do estado atual. Causa compartilhada se resolve na origem. A autonomia inclui **descobrir**: cada correção ou desenho aprovado vira aprendizado para as manifestações equivalentes, sem esperar print ou pedido; ausência de apontamento não aprova uma área, e o Guardian verifica a evolução em vez de precisar descobri-la. Sem auditoria interminável nem reconstrução indiscriminada.
+3. **Referências aprovadas são parâmetro, não coleção de telas.** Extrair linguagem, hierarquia, densidade, composição e comportamento; avaliar toda interface, existente ou futura, contra elas. Desenho aprovado é referência executiva (implementar, não só documentar), com a correspondência registrada no Design DNA e conferida na tela renderizada. A composição do Acerto e da conferência de saída é referência interna de maturidade (indicadores integrados, listas no lugar de caixas aninhadas, seletores compactos, ação proporcional, detalhe sob demanda), sem cópia literal nem teto; ambas seguem abertas a melhorias. Antes de apresentar candidata, fazer a própria comparação visual com as referências (`docs/ONE-PREMIUM-DESIGN-DNA.md` §8).
+4. **Gate visual** antes de dar uma superfície por concluída: parece produto moderno? hierarquia clara? ação principal proporcional? informação relevante ao contexto? sem redundância, truncamento, bordas/cartões aninhados em excesso? há informação ou controle repetido, desperdício de espaço, cartão sem necessidade, mensagem mal formatada? há solução estruturalmente superior? Vale sem o proprietário apontar, inclusive em imagens geradas, mensagens, estados de carregamento, erro, vazio e sem conexão, e telas administrativas. Estados, contadores, barras, alertas, rodapés e botões contam a mesma história (nada de total completo com barra parcial, aviso repetido ou ação disponível quando bloqueada). Aprovação automatizada não é excelência visual.
+5. **Progressive Disclosure** em vez de expor complexidade; linguagem humana e operacional; sem termos técnicos ao usuário final.
+6. **Eficiência.** Elevar a régua não aumenta o consumo: aplicar o padrão já ao escrever, para não refatorar a cada semana. Qualidade na primeira implementação, componentes canônicos (`components/ui/premium`), sem segunda engenharia estética, sem repetir auditorias ou laboratórios válidos, sem ampliar escopo indefinidamente. Concluir quando os critérios objetivos forem satisfeitos.
+7. **Registrar** problema, melhoria, justificativa e evidência visual (`docs/ONE-PREMIUM-DESIGN-DNA.md` §6.1); manter reversibilidade. Não atualizar referência de teste só para aceitar regressão; ao evoluir contrato legado, trocar por asserção equivalente.
+8. **Persistência:** o padrão vive no código, neste arquivo, nos testes e nos componentes, não só na memória de uma conversa.
+9. **Sem identificadores técnicos na interface.** Códigos de engenharia (R72, R35, EN, UX, BM, DV, "Gate N") e fases/cirurgias não aparecem em texto visível, rótulos ou mensagens de erro ao usuário; ficam só em documentação, testes, logs e diagnósticos. Guarda automática: `scripts/test-one-experience-polish-20261221.cjs` (no pré-APK).
+10. **Estados vazios e alertas.** Um único bloco compacto por estado vazio (sem card, contador e mensagem redundantes); ausência de pendência nunca usa cor de alerta (verde/neutro); cabeçalho de tela via `PageHeader`.
+11. **Inteligência operacional (Ligeiro, nome conceitual).** Evoluir Busca 360, Assistente Operacional, DFL Intelligence e `lib/delivery-intelligence` de forma coesa; não criar assistente concorrente nem motor redundante; consultar o patrimônio GPT antes de reconstruir. Mapa em `docs/DFL-INTELIGENCIA-OPERACIONAL-MAPA-20261221.md`; convergência GPT em `docs/ONE-CONVERGENCIA-GPT-20261222.md` (nenhuma capacidade é descartada em silêncio).
+12. **Design DNA é autoridade sistêmica (ABSOLUTE DESIGN DNA GOLD).** Referências aprovadas (PDFs, cadernos visuais, protótipos, capturas comentadas e adendos) valem para todas as interfaces pertinentes, não só para as telas apontadas; uma única autoridade visual compartilhada (`docs/ONE-PREMIUM-DESIGN-DNA.md`); imagens e mensagens compartilhadas têm qualidade de documento comercial; nenhum refinamento visual esconde inconsistência financeira, comercial ou operacional. Certificar com capturas comparadas às referências em cenários representativos (vazio/preenchido, valores pequenos/grandes, textos curtos/longos, singular/plural, vários pedidos/rotas, carregamento/erro/sucesso, larguras diferentes); TypeScript, ausência de overflow e CI verde não certificam visual. O padrão aprovado é piso.
+13. **Linguagem e estado.** Contadores com singular e plural reais (nunca "(s)"); prévia não afirma no passado o que ainda não aconteceu nem declara quitação; limitação técnica de aparelho fica sob divulgação progressiva.
+14. **Componentes transversais primeiro.** Compartilhamento, imagens, mensagens, checklists e comprovantes, rotas, demonstrativos, botões, cabeçalhos, cartões, indicadores, seletores, diálogos, feedback e formatação evoluem em componentes compartilhados efetivamente consumidos, sem uniformização forçada nem sistema concorrente. Compartilhamento: `components/ui/premium/OneShare.tsx`; seletor de recorte ou seção: `components/ui/premium/Segmented.tsx`.
+
+## Governança de testes
+
+**Testes protegem qualidade e contratos. Não congelam implementações legadas.**
+
+- Preservar ou fortalecer: proteções funcionais, financeiras, relacionais, operacionais e de segurança; contratos de integração, persistência, sincronização, idempotência e integridade.
+- Obsoleto é o teste que, depois de uma evolução autorizada, ainda exige estrutura HTML, classe CSS, dimensão, espaçamento, disposição, texto, rótulo, nomenclatura, cartão, painel, marcador, componente sem utilidade ou seletor de implementação antiga. Atualizá-lo para verificar comportamento, contrato semântico, acessibilidade, responsividade ou experiência. Usar `scripts/lib/design-contracts.cjs`.
+- Proibido: regredir a interface para obter verde; manter ou ocultar estrutura inútil para satisfazer seletor; enfraquecer proteção; transformar falha real em exceção; tratar ausência de overflow ou CI verde como homologação.
+- Todo contrato novo deve reprovar quando a finalidade se perde. Justificar no commit as alterações relevantes de teste.
+
+- **Identidade comercial:** iFood vermelho, 99Food âmbar, Keeta amarelo (como no Site), DFL verde; a plataforma nunca depende só da cor (nome ou selo sempre visível) e não se confunde com modalidade, estado operacional ou financeiro. Autoridade: `DeliveryOriginBadge` e o token `keeta`; guarda em `test-one-channel-identity`.
+
+## Ligeiro (inteligência contextual transversal)
+Ligeiro é a inteligência do DFL Entregas, não uma tela nem um chatbot: um conhecimento, várias manifestações (linha no próprio bloco, comportamento de componente, busca, cartão contextual, conteúdo compartilhado). Descobrir oportunidades em todos os domínios sem esperar pedido; os exemplos são o piso. Cada funcionalidade nova avalia que conhecimento produz, onde ele serve e o que o atualiza.
+
+- Compor sobre os módulos existentes (mapa em `docs/DFL-INTELIGENCIA-OPERACIONAL-MAPA-20261221.md`; regra 11). Sinais novos seguem o contrato `ContextualSignal`; sem motor concorrente nem segunda base de verdade.
+- Informar conforme a fase e o estado real, com fundamento verificável e ação pertinente. Sem evidência, silêncio. Sem painel zerado, comparação sem amostra, repetição do que já está visível ou cartão decorativo.
+- Sugestão não vira ação automática; nada escreve, envia, cobra, nem muda regra comercial, financeira ou permissão. Sem custo ou serviço externo novo.
+- ONE SHARE materializa o mesmo fato em tela, mensagem, imagem e exportação, sem recalcular regra por formato.
+- Evoluir o componente que já mostra o fato (`LigeiroNote` dentro dele) antes de criar aviso separado.
+- Cor por área, em uma autoridade (`components/assistant/domain-identity.ts`) e nos cabeçalhos: financeiro verde, rotas azul, clientes lilás, estoque âmbar. Sucesso, alerta, erro e pendência seguem o significado, não a área.
+
+**Autoridade única (determinação do proprietário, 25/12/2026, vinculante).** Diagnósticos, interpretações, oportunidades e recomendações de qualquer tela (destaques, compras, preços, integridade, diagnóstico, sincronização, saúde) são do Ligeiro e usam a mesma fundação (`lib/operation/ligeiro-*`, `components/assistant/`); nenhuma tela cria motor próprio. Indicador objetivo, informação operacional e notificação comum continuam sendo o que são, sem a marca. Cada leitura segue diagnóstico, evidência, recomendação e ação contextual, diz o que foi e o que não foi verificado, em linguagem de operação. Ação destrutiva pede confirmação, diz o que não é afetado e não compete com a ação principal.
+
+**Absorção, não camada paralela (determinação do proprietário, 22/12/2026).** A inteligência nasce potencializando o que já existe (importar, busca, cadastro, saída, rotas, acerto, estoque, compras, relatórios, clientes), com os motores, contratos e autoridades atuais. A funcionalidade continua protagonista e a decisão é humana. Integrar não é repetir nome, ícone, aviso ou painel: "Importar com Ligeiro" é o exemplo de direção, não um padrão de rótulo para todos os botões. Endereço nunca perde apartamento, bloco, unidade, portão, interfone ou referência em nenhuma projeção.
+
+## Mensagens e materiais gerados
+Comunicação com clientes e motoboys, mensagens individuais e unificadas de rota, checklist, conferência, acertos, resumos e comprovantes têm a mesma exigência das telas: linguagem humana, hierarquia clara, só o necessário, sem termo técnico. Valores, estados financeiros e contratos de mensageria mandam. Nenhuma mensagem real em laboratório ou homologação fictícia.
+
+## Certificação de experiência
+Larguras 320, 360, 390, 412 e 430 px na janela real do aparelho: cabeçalhos, valores sem quebra, nomes extensos, alvos de toque, teclado e formulários, barras fixas e safe areas, rolagem até o último elemento, vazios proporcionais, sem margem duplicada, hierarquia e densidade, continuidade de navegação, dados controlados. Distinguir defeito real de artefato de captura. Declarar o que não foi verificado.
+
+## Proteções permanentes (não relaxar)
+Local First, persistência e sincronização; idempotência e proteção contra concorrência e duplicidade; integridade financeira, histórico e rastreabilidade; conclusão operacional independente de recebimento financeiro; numeração de pedidos e identidade de registros; contratos Site × Entregas; segurança e autorização; isolamento de homologação; compatibilidade de assinatura e armazenamento Android. Nenhuma melhoria visual as enfraquece. Dados locais e sessão; Epoch1/FIN01; assinatura do APK; certificação independente antes do APK; homologação física antes do merge; aprovação do proprietário antes da publicação; nunca push em `main`; nunca enviar mensagens reais a clientes; Guardian ONE é dono de textos, políticas e envio de mensagens ao cliente (aqui só UX).
+
+ZERO FALSE GREEN · ZERO DATA LOSS · ZERO VISUAL FRAGMENTATION · ZERO UNNECESSARY REWORK · ZERO LEGACY-DRIVEN REGRESSION · LEVEL UP, NEVER DOWN.
+
+## Persistência local (22/12/2026)
+
+Estado operacional em IndexedDB (Dexie). Regras, migração e limites: `docs/ONE-PERSISTENCIA-LOCAL-20261222.md`.
+
+## Desempenho e experiência (permanente, 22/12/2026)
+Reduzir complexidade é meio, não objetivo. Todo ganho alegado de desempenho exige medição antes e depois, em cenário representativo e móvel; menos linhas não é evidência. Eliminar renderizações, consultas, processamento e carregamentos desnecessários, preservando capacidades; ampliar código é aceito quando melhora comprovadamente. Estado em `docs/ONE-DESEMPENHO-CONVERSAO-20261222.md`.
+
+## Percepção autônoma e evolução contínua (determinação do proprietário, 22/12/2026)
+
+A autonomia inclui perceber. Ao navegar, implementar, testar ou revisar, observar criticamente a experiência inteira, inclusive o que é vizinho da tarefa: visual abaixo do Design DNA, redundância, jornada complexa, inteligência contextual ausente, lentidão, inconsistência ou oportunidade fundamentada.
+
+- Compatível com o bloco corrente: resolver já.
+- Intervenção maior: registrar em `docs/ONE-CONTINUIDADE.md` e tratar na sequência, sem abandonar prioridades críticas e sem virar lista sem implementação.
+- Não inventar política comercial, financeira ou operacional; segurança, publicação e autoridade continuam valendo.
+- Referências aprovadas são princípios de qualidade, não teto. O proprietário não descobre problemas e o Guardian não desenha cada solução.
+
+## Especificações aprovadas (determinação do proprietário, 23/12/2026)
+
+"Absolute Approved Specification Governance Gold". Vale para todo executor, auditor e sucessor.
+
+1. Sprints, desenhos, protótipos, cadernos, contratos e critérios de aceite aprovados são requisitos vinculantes: patamar mínimo, nunca teto. Pode superar; não pode reduzir, simplificar tirando capacidade ou descaracterizar.
+2. Fidelidade é de hierarquia, proporção, identidade, comportamento, interação, navegação, inteligência contextual, clareza e acessibilidade. Adaptação responsiva ou técnica é permitida sem perder a intenção; divergência material exige justificativa, evidência e autorização.
+3. Superfície sem desenho herda os princípios das referências; não autoriza qualidade inferior.
+4. Cada requisito aplicável recebe um estado: implementado e certificado; implementado, aguardando certificação; parcial; não implementado; bloqueado por dependência comprovada; substituído por decisão posterior expressa. Nenhum desaparece em refatoração, sucessão, integração ou troca de contexto.
+5. Muse homologa contra essas especificações (requisito não exercitado = não certificado; ausência de defeito não prova conformidade). O Guardian não certifica com requisito obrigatório ausente ou sem prova.
+6. Especificação vigora até substituição expressa; pareceres e mandatos novos complementam. Limite temporário de ferramenta, franquia ou contexto não reduz o escopo.
+
+## Identidade visual ONE R06 (determinação do proprietário, 23/12/2026)
+
+Masters são autoridade visual obrigatória: não redesenhar nem reinterpretar. Regras de uso, variantes e recursos substituídos em `docs/ONE-IDENTIDADE-R06.md`; masters em `brand/r06/`. Nunca moldura branca; nunca alterar `appId`, assinatura, sessão ou dados por causa de identidade.
+
+## Aceleração sem redução de escopo (determinação do proprietário, 24/12/2026)
+
+Autorização para acelerar otimiza a execução e nunca reduz o que já foi autorizado.
+
+1. Requisitos, correções, desenhos, contratos e critérios autorizados continuam obrigatórios. Não postergar por conta própria, não simplificar para menos, não apresentar parte como conclusão, não empurrar pendência para fase futura, não suprimir teste necessário.
+2. Durante a aceleração, não ampliar o escopo sem autorização. Correções, dependências e fundações necessárias para concluir o que está vigente não são ampliação.
+3. Acelerar com paralelização segura, reaproveitamento, menos trabalho repetido, correções relacionadas em lote, laboratórios otimizados, menos paradas, evidência válida reaproveitada e dependências resolvidas antes.
+4. Só se posterga com bloqueio técnico comprovado, dependência externa incontornável, decisão que é só do proprietário ou risco concreto a dados ou produção; o resto é concluído mesmo assim.
+5. Nenhum executor reduz escopo; redução só com autorização expressa do proprietário.
+
+Vale para executores, auditores e sucessores. As demais determinações continuam.
+
+## Gate de evolução perceptível (determinação do proprietário, 24/12/2026)
+
+Obrigatório antes de cada homologação (Muse ou proprietário).
+
+1. Identidade: comprovar que HEAD certificado, artefato construído, deploy HML e versão exibida na tela são o mesmo commit. O selo de homologação mostra a revisão.
+2. Antes × depois: para cada superfície já reprovada, evidência comparando com o desenho GOLD e os pareceres do Muse.
+3. Alteração interna, mais código, troca de componente ou CI verde não comprovam evolução; ela precisa ser funcional, visual, contextual e performática.
+4. Sem reduzir escopo por aceleração e sem perder o que já foi reconhecido como bom.
+5. Não encaminhar como pronta uma candidata com divergência conhecida e solucionável; o homologador não redescobre problema já registrado.
+
+## Execução cumulativa e fiscalização preventiva (determinação do proprietário, 24/12/2026)
+
+Toda determinação complementar é cumulativa, salvo indicação expressa do proprietário: adendo não muda a rota, não substitui o mandato principal nem autoriza abandonar ou reduzir o que já foi autorizado. Haverá fiscalização independente durante a engenharia; achados são incorporados à trajetória vigente. Consultar desenhos, imagens aprovadas, pareceres e documentos GOLD deve resultar em implementação conforme, não em mera verificação documental.
+
+## Rastreabilidade das decisões do proprietário (determinação do proprietário, 24/12/2026)
+
+Nenhuma aprovação, recusa ou restrição é atribuída ao proprietário sem evidência rastreável da manifestação dele. Cadernos, documentos e memórias distinguem: decisão expressa do proprietário, interpretação do executor, recomendação do Guardian, parecer do Muse e decisão técnica autônoma. Quem usar uma decisão para preservar, excluir ou limitar algo cita a evidência original e o alcance exato. Recusa de um desenho não cancela a evolução autorizada. Sem evidência conclusiva, vale o escopo vigente.
+
+## Autonomia proativa e autoverificação (determinação permanente do dono, 24/12/2026)
+
+1. Antes de implementar uma superfície, recuperar e identificar as referências aprovadas, decisões e contratos aplicáveis, sem esperar que o dono ou o Guardian apontem.
+2. Antes de declarar conclusão, confrontar o resultado renderizado com essas referências e corrigir as divergências. CI verde não substitui essa verificação.
+3. As referências são piso: evoluir arquitetura, componentes, bibliotecas, tipografia, iconografia e experiência é autorizado, preservados contratos e proteções permanentes.
+4. A fiscalização do Guardian é complementar. Um apontamento dispara a busca do mesmo problema nas demais superfícies; não corrigir só o exemplo.
+5. Não repetir auditorias válidas, não reconstruir o que está correto, manter rastreabilidade.
+6. Pedir intervenção apenas por bloqueio real, decisão reservada ao dono ou risco além da autonomia concedida.
+
+## Execução consolidada e eficiência de laboratório (determinação do proprietário, 24/12/2026)
+Texto integral: `docs/ONE-ADENDO-EXECUCAO-CONSOLIDADA-20261224.md`.
+- Adendos são cumulativos: entram na execução vigente, sem fase nova, sem reiniciar e sem reduzir escopo.
+- Lotes coerentes e grandes, com commits pequenos e reversíveis. Durante o desenvolvimento: verificações rápidas e dirigidas (tipos, contratos, testes afetados). Laboratório e suítes extensas uma vez por lote consolidado.
+- Com laboratório rodando, avançar em outra frente, sem alterar o objeto em certificação nem interromper execução válida.
+- Várias falhas: investigar, corrigir em conjunto e recertificar uma vez. Risco a segurança, integridade ou dados: tratar na hora.
+- Poucos envios e publicações: não cancelar CI válida, não gastar deploy com candidata intermediária, respeitar os limites do plano.
+- Acelerar nunca autoriza omitir teste, ignorar referência aprovada, aceitar inconsistência conhecida ou declarar conclusão antes da hora.
+
+## Paridade entre criar e editar (determinação do proprietário, 25/12/2026, permanente)
+
+- Criação e edição da mesma entidade formam um par visual, funcional e arquitetural: mesma composição e ordem de campos, componentes e teclados, tipografia, espaçamentos, cores semânticas, progressive disclosure, validações, inteligência contextual, tratamento de erros, responsividade e acessibilidade.
+- Uma implementação compartilhada por entidade, com o contexto (criar ou editar) explícito; não manter dois formulários independentes. Particularidades legítimas da edição (histórico, dados confirmados, pagamentos, vínculos, permissões, proteções) permanecem.
+- A referência mais madura e os desenhos aprovados são o piso: nunca rebaixar a melhor tela para igualar a pior.
+- Antes de mudar, conferir o código atual e os consumidores dos componentes compartilhados; corrigir só divergências reais.
+- Certificar com comparação lado a lado (criar × editar) e evidência funcional de gravação nas duas.
+- Vale para Entregas e Site, em todas as entidades aplicáveis.
+
+## Fidelidade de campos e formulários — DS08 (determinação do proprietário, 25/12/2026, permanente)
+
+- Referência mínima de acabamento: a caixa "Importar com Ligeiro" (ocioso e em edição) e os campos de identificação do pedido. É piso, não limite.
+- Todo campo tem moldura com canto arredondado e respiro interno; o foco acompanha a forma. Campo "só com linha embaixo", texto encostado na borda, contorno retangular e moldura sobreposta são reprovados.
+- A fundação fica em `app/globals.css` (bloco DS08). Campo novo usa moldura própria ou fica dentro de uma caixa arredondada que mostra o foco; não desenhar foco paralelo por tela.
+- Seletores relacionais e componentes especializados aprovados permanecem; padronizar não é simplificar. Indicador de foco acessível nunca é removido.
+
+## Experiência de rota — GOLD ROTA 01/02 (determinação do proprietário, 25/12/2026, permanente)
+
+- Preservar o alerta contextual do Ligeiro no cartão principal da rota.
+- "Ferramentas da rota": uma superfície só, sem caixas aninhadas: Organizar paradas, bloco do Ligeiro (analisar, histórico recolhido), Enviar rota / Abrir trajeto / Detalhes, Conferência das paradas e a ação principal.
+- "Sequência da rota": identidade do Ligeiro, comparação objetiva, lista vertical, mover manualmente, "da loja" separado de "do ponto anterior", cálculo recolhido, recálculo a cada mudança e confirmação antes de aplicar.
+- Otimização não é só quilometragem: comparar "Menor percurso" e "Entregas mais cedo" (`lib/operation/route-strategies.ts`), mostrar o que se ganha e o que custa, sem inventar tempo, economia ou precisão. Sugestão aplicada não trava posições.
+
+## Comunicação do pedido — GOLD MSG 01/02
+
+A ficha do pedido é a central de comunicação: consulta somente leitura ao abrir a aba, estados distintos (consultando, indisponível, sem registro, resultado desconhecido) e recuperação oferecida pelo Ligeiro, sempre conferida no servidor e autorizada pelo operador. Nada é reenviado às cegas; o envio automático das etapas futuras não muda; a revisão de contato já existente é reaproveitada para o banco de mensagens recusar duplicatas.
+
+## Área de transferência e importação
+
+Toda leitura e cópia passa por `lib/native/clipboard.ts` (plugin nativo no APK, API do navegador na Web/PWA). Colar nunca apaga o que foi escrito sem aviso: a Caixa de Entrada acrescenta; os campos de um só pedido oferecem Desfazer. Sem leitura automática, orientar a colagem manual. "Importar com Ligeiro" é um componente só (`PlatformImport`). Emulação no navegador não certifica o comportamento nativo do Android.

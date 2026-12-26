@@ -1,5 +1,8 @@
 // app/equipe/page.tsx
 'use client';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
+import { buildPeople } from '@/lib/people';
+import { PeopleViews } from '@/components/team/PeopleViews';
 import {RelatedPurchases} from '@/components/stock-supplies/RelatedPurchases';
 import {CreateAction} from '@/components/layout/CreateAction';
 
@@ -27,6 +30,7 @@ import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { selectedShiftContext } from '@/lib/operation/shift-context';
 import { saoPauloDateKey } from '@/lib/reports/time';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 const roles: Array<[TeamMemberRole, string]> = [
   ['administracao', 'Administração'],
@@ -43,6 +47,7 @@ const empty = {
   observation: '',
   role: 'compras' as TeamMemberRole,
   avatar:'',
+  motoboy_id:'',
 };
 
 const normalize = (value: string) =>
@@ -111,10 +116,9 @@ export default function TeamPage() {
     () => filteredMotoboys.reduce((count, motoboy) => count + (motoboy.active ? 0 : 1), 0),
     [filteredMotoboys],
   );
-  const activePeople = useMemo(() => ({
-    members: members.reduce((n, person) => n + (person.active ? 1 : 0), 0),
-    couriers: motoboys.reduce((n, person) => n + (person.active ? 1 : 0), 0),
-  }), [members, motoboys]);
+  const people = useMemo(() => buildPeople(members, motoboys), [members, motoboys]);
+  const linkPerson = (member: TeamMember, motoboyId: string) =>
+    withWriteLock('interno:' + member.id, async () => { await update(member.id, { motoboy_id: motoboyId }); toast.success(motoboyId ? 'Cadastros ligados à mesma pessoa.' : 'Vínculo desfeito. Os dois cadastros continuam.'); }, 'Não foi possível atualizar o vínculo.');
 
   const displayedMotoboys =
     filteredMotoboys.filter(
@@ -136,6 +140,7 @@ export default function TeamPage() {
       observation: member.observation || '',
       role: member.role,
       avatar:member.avatar||'',
+      motoboy_id:member.motoboy_id||'',
     });
     setEditing(member);
   };
@@ -157,6 +162,7 @@ export default function TeamPage() {
           observation: form.observation.trim() || undefined,
           role: form.role,
           avatar:form.avatar,
+          motoboy_id:form.motoboy_id,
         });
         toast.success('Integrante atualizado.');
       } else {
@@ -168,6 +174,7 @@ export default function TeamPage() {
           observation: form.observation.trim() || undefined,
           role: form.role,
           avatar:form.avatar,
+          motoboy_id:form.motoboy_id||undefined,
           active: true,
           created_at: now,
           updated_at: now,
@@ -207,30 +214,33 @@ export default function TeamPage() {
 
   return (
     <div className="dfl-page gap-4">
-      <PageHeader
+      <PageHeader globalSearch={false}
         title="Equipe"
         action={<CreateAction label="Novo integrante" onClick={openNew} tone="violet" kind="team"/>}
         subtitle={selectedMemberId?'Integrante vinculado à operação':'Pessoas da loja e entregadores'}
         to="/loja"
       />
 
-      <div className="rounded-2xl border border-violet-500/15 bg-violet-500/[.035] px-3 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold text-zinc-200">Acessos e permissões</p><button type="button" onClick={()=>router.push('/mais/acessos')} className="min-h-9 rounded-xl border border-violet-500/25 bg-violet-500/10 px-3 text-[11px] font-black text-violet-200">Gerenciar acessos</button></div><p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Cadastro de pessoas não concede acesso ao app. Convites e regras de produção continuam em homologação.</p></div>
+      {!selectedMemberId&&<PeopleViews current="todas"/>}
+      <div className="rounded-2xl border border-violet-500/15 bg-violet-500/[.035] px-3 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold text-zinc-200">Acessos e permissões</p><button type="button" onClick={()=>router.push('/mais/acessos')} className="min-h-9 rounded-xl border border-violet-500/25 bg-violet-500/10 px-3 text-[11px] font-black text-violet-200">Gerenciar acessos</button></div><p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Cadastro de pessoas não concede acesso ao app. Os convites de acesso ainda estão em preparação.</p></div>
+      {(()=>{const missing=selectedMemberId?[]:members.filter(m=>m.active&&!m.phone?.trim());return missing.length?<LigeiroNote domain="clientes" text={`${missing.length} ${missing.length===1?'integrante ativo está':'integrantes ativos estão'} sem telefone cadastrado.`} action={`Completar ${missing[0].name}`} onAction={()=>router.push(`/equipe?id=${encodeURIComponent(missing[0].id)}`)}/>:null;})()}
+      {!selectedMemberId&&people.suggestions.slice(0,3).map(({member,motoboy})=><div key={member.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-zinc-900/70 p-3"><p className="min-w-0 flex-1 text-xs text-zinc-300"><b className="text-zinc-100">{member.name}</b> está na equipe e nos motoboys.</p><button type="button" disabled={activeWrites.has('interno:'+member.id)} onClick={()=>linkPerson(member,motoboy.id)} className="min-h-10 rounded-xl bg-sky-500/15 px-3 text-xs font-bold text-sky-300">É a mesma pessoa</button></div>)}
       <div className="grid grid-cols-3 gap-1.5">
         <Metric
-          value={activePeople.members}
+          value={people.counts.internal}
           label="Internos ativos"
         />
         <Metric
-          value={activePeople.couriers}
+          value={people.counts.couriers}
           label="Entregadores"
         />
         <Metric
-          value={activePeople.members + activePeople.couriers}
-          label="Cadastros ativos"
+          value={people.counts.people}
+          label="Pessoas ativas"
         />
       </div>
 
-      <p className="rounded-xl border border-zinc-800 p-3 text-[11px] text-zinc-400">{roster?`Equipe confirmada no expediente: ${roster.teamMemberIds.length} internos e ${roster.motoboyIds.length} motoboys.`:'Presença do expediente não registrada.'} Cadastro ativo não equivale a presença.</p>
+      <p className="rounded-xl border border-zinc-800 p-3 text-[11px] text-zinc-400">{roster?`Equipe confirmada no expediente: ${roster.teamMemberIds.length} internos e ${roster.motoboyIds.length} ${roster.motoboyIds.length===1?'motoboy':'motoboys'}.`:'Presença do expediente não registrada.'} Cadastro ativo não equivale a presença.</p>
       <div className="relative">
         <Search
           size={16}
@@ -248,7 +258,7 @@ export default function TeamPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[.18em] text-violet-400">
+            <p className="text-[10px] font-black text-violet-400">
               Lanchonete
             </p>
             <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">
@@ -272,7 +282,7 @@ export default function TeamPage() {
                 <TeamMemberAvatar member={member}/>
 
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-black text-zinc-100">
+                  <p className="break-words text-sm font-black leading-tight text-zinc-100">
                     {member.name}
                   </p>
                   <p className="mt-0.5 text-[10px] text-zinc-500">
@@ -304,6 +314,7 @@ export default function TeamPage() {
                   <Edit3 size={14} />
                 </button>
               </div>
+              {(()=>{const courier=people.motoboyByMember.get(member.id);return courier?<div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/[.06] pt-3"><span className="text-[11px] font-bold text-sky-300">Também é motoboy</span><button type="button" onClick={() => toggleMotoboy(courier.id, courier.active)} disabled={activeWrites.has('motoboy:' + courier.id)} aria-label={`Alterar escala de ${courier.name}`} className={`min-h-9 rounded-lg px-2.5 text-[11px] font-black ${courier.active?'bg-amber-500/10 text-amber-400':'bg-zinc-800 text-zinc-500'}`}>{courier.active?'Escalado':'Fora'}</button><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${courier.id}`,true))} className="ml-auto flex min-h-9 items-center gap-1 text-[11px] font-bold text-zinc-200">Acerto e histórico<ChevronRight size={14} aria-hidden="true"/></button></div>:null;})()}
               {selectedMemberId===member.id&&<div className="mt-3"><RelatedPurchases kind="buyer" entityId={member.id}/></div>}
             </article>
           ))}
@@ -317,7 +328,7 @@ export default function TeamPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[.18em] text-sky-400">
+            <p className="text-[10px] font-black text-sky-400">
               Entregas
             </p>
             <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">
@@ -328,7 +339,7 @@ export default function TeamPage() {
         </div>
 
         <div className="space-y-2">
-          {displayedMotoboys.map((motoboy) => (
+          {displayedMotoboys.filter(motoboy=>!filteredMembers.some(member=>people.motoboyByMember.get(member.id)?.id===motoboy.id)).map((motoboy) => (
             <article
               key={motoboy.id}
               className={`rounded-[20px] border p-3.5 ${
@@ -337,45 +348,49 @@ export default function TeamPage() {
                   : 'border-zinc-800 bg-zinc-900/35 opacity-65'
               }`}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-start gap-3">
                 <ProfileAvatar value={motoboy.avatar} fallbackIcon="bike" fallbackTone="sky" inactive={!motoboy.active}/>
 
-                <button
-                  type="button"
-                  onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${motoboy.id}`,true))}
-                  className="min-w-0 flex-1 text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-black text-zinc-100">
+                <div className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${motoboy.id}`,true))}
+                    className="block w-full text-left"
+                  >
+                    <p className="break-words text-sm font-black leading-tight text-zinc-100">
                       {motoboy.name}
                     </p>
-                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[10px] font-black uppercase text-zinc-500">
+                    <p className="mt-0.5 text-[10px] text-zinc-500">
+                      Cadastro, regra de pagamento, histórico e acerto
+                    </p>
+                  </button>
+
+                  {/* Vínculo e escala abaixo do nome: o nome usa a largura do cartão. */}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[10px] font-black uppercase text-zinc-400">
                       {motoboy.type || 'fixo'}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleMotoboy(motoboy.id, motoboy.active)}
+                      disabled={activeWrites.has('motoboy:' + motoboy.id)}
+                      aria-label={`Alterar escala de ${motoboy.name}`}
+                      className={`min-h-9 rounded-lg px-2.5 py-1.5 text-[11px] font-black ${
+                        motoboy.active
+                          ? 'bg-amber-500/10 text-amber-400'
+                          : 'bg-zinc-800 text-zinc-500'
+                      }`}
+                    >
+                      {motoboy.active ? 'Escalado' : 'Fora'}
+                    </button>
                   </div>
-                  <p className="mt-0.5 text-[10px] text-zinc-500">
-                    Cadastro, regra de pagamento, histórico e acerto
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => toggleMotoboy(motoboy.id, motoboy.active)}
-                  disabled={activeWrites.has('motoboy:' + motoboy.id)}
-                  aria-label={`Alterar escala de ${motoboy.name}`}
-                  className={`rounded-lg px-2.5 py-1.5 text-[11px] font-black ${
-                    motoboy.active
-                      ? 'bg-amber-500/10 text-amber-400'
-                      : 'bg-zinc-800 text-zinc-500'
-                  }`}
-                >
-                  {motoboy.active ? 'Escalado' : 'Fora'}
-                </button>
+                </div>
 
                 <button
                   type="button"
                   onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${motoboy.id}`,true))}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800 text-zinc-500"
+                  aria-label={`Abrir cadastro de ${motoboy.name}`}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-zinc-500"
                 >
                   <ChevronRight size={15} />
                 </button>
@@ -383,8 +398,8 @@ export default function TeamPage() {
             </article>
           ))}
 
-          {displayedMotoboys.length === 0 && (
-            <Empty text="Nenhum entregador neste filtro." />
+          {displayedMotoboys.filter(motoboy=>!filteredMembers.some(member=>people.motoboyByMember.get(member.id)?.id===motoboy.id)).length === 0 && (
+            <Empty text={displayedMotoboys.length?'Os entregadores deste filtro aparecem junto da equipe interna.':'Nenhum entregador neste filtro.'} />
           )}
         </div>
 
@@ -425,7 +440,7 @@ export default function TeamPage() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[.16em] text-violet-400">
+                <p className="text-[10px] font-black text-violet-400">
                   Equipe interna
                 </p>
                 <h2 className="mt-1 text-lg font-black text-zinc-100">
@@ -443,6 +458,7 @@ export default function TeamPage() {
             </div>
 
             <div className="mt-5 space-y-3">
+              {!editing&&<button type="button" disabled={busy} onClick={()=>router.push(withCurrentOperationalReturnTo('/motoboys/novo',true))} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.07] px-4 text-left text-xs font-bold text-sky-200"><span>É motoboy? Cadastrar com diária e acerto</span><ChevronRight size={16} aria-hidden="true"/></button>}
               <input
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
@@ -460,6 +476,9 @@ export default function TeamPage() {
               <PremiumChoicePicker label="Função da equipe" value={form.role}
                 onChange={value => setForm(previous => ({...previous, role:value as TeamMemberRole}))}
                 options={roles.map(([value,label])=>({value,label}))} />
+              {motoboys.length>0&&<PremiumChoicePicker label="Também é motoboy" value={form.motoboy_id}
+                onChange={motoboy_id => setForm(previous => ({...previous, motoboy_id}))}
+                options={[{value:'',label:'Não é motoboy'},...motoboys.filter(item=>!people.memberByMotoboy.has(item.id)||people.memberByMotoboy.get(item.id)?.id===editing?.id).map(item=>({value:item.id,label:item.name}))]} />}
 
               <ProfileAvatarPicker value={form.avatar} fallbackTone="violet" onChange={avatar=>setForm(v=>({...v,avatar}))}/>
               <textarea
@@ -477,7 +496,7 @@ export default function TeamPage() {
               type="button"
               disabled={busy}
               onClick={save}
-              className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-500 font-black text-zinc-950 disabled:opacity-50"
+              className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 font-black text-zinc-950 disabled:opacity-50"
             >
               <Save size={16} />
               {busy ? 'Salvando...' : 'Salvar integrante'}
@@ -493,7 +512,7 @@ function Metric({ value, label }: { value: number; label: string }) {
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 px-3 py-2.5">
       <p className="text-xl font-black text-zinc-100">{value}</p>
-      <p className="mt-0.5 truncate text-[11px] font-bold text-zinc-600">
+      <p className="mt-0.5 text-[11px] font-bold leading-tight text-zinc-500">
         {label}
       </p>
     </div>
@@ -502,9 +521,6 @@ function Metric({ value, label }: { value: number; label: string }) {
 
 function Empty({ text }: { text: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-zinc-800 py-8 text-center">
-      <UserRound size={21} className="mx-auto text-zinc-700" />
-      <p className="mt-2 text-xs font-bold text-zinc-600">{text}</p>
-    </div>
+    <PremiumEmptyState compact icon={<UserRound size={21}/>} title={text}/>
   );
 }

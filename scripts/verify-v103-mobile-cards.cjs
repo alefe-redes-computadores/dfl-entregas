@@ -20,7 +20,7 @@ assert.match(card, /reorderBusyRef\.current = true/);
 assert.match(card, /finally \{\s*reorderBusyRef\.current = false/);
 assert.match(card, /disabled=\{reorderBusy \|\| \(position \|\| 1\) <= 1\}/, 'Seta subir respeita operação concorrente e limite');
 assert.match(card, /disabled=\{reorderBusy \|\| \(position \|\| 1\) >= pendingCount\}/, 'Seta descer respeita operação concorrente e limite');
-assert.match(card, /role="group" aria-label="Subir ou descer parada" className="flex/, 'Reordenação visível no Android');
+assert.ok(require('./lib/design-contracts.cjs').visibleGroup(card,'Subir ou descer parada'), 'Reordenação visível no Android');
 assert.match(card, /moveDeliveryToIndex\(route.id, delivery.id, boundedTarget\)/, 'Uma escrita central de ordem por parada');
 assert.match(card, /Detalhes da parada/);
 assert.match(card, /groupedToCollect/);
@@ -31,7 +31,7 @@ assert.match(card, /Última entrega salva\. Fechamento da rota depende de confir
 assert.match(card, /remainingPending===0\?'Última entrega salva/);
 assert.match(card, /feedbackWithDetails\('success',result.title/);
 assert.doesNotMatch(card, /toast\.info\('Última entrega salva/, 'Não duplicar o resultado terminal');
-assert.match(route, /pendingStopGroups\.map\(\(group, index\)/);
+assert.match(route, /const sequenceRows = useMemo\(\(\) => optimizerRows\.map/);
 assert.match(route, /const byId = new Map\(pendingStopGroups\.map/);
 assert.match(route, /Resumo operacional da rota/);
 assert.match(route, /isNotStarted && !isVirtualRoute/);

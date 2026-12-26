@@ -1,4 +1,5 @@
 import { NextRequest,NextResponse } from 'next/server';
+import { provenPaymentMethod } from '@/lib/payment-evidence';
 import { timingSafeEqual } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
 import { botManualEvents,botManualRecipientAuthority } from '@/lib/integration/botManualRecipientAuthority';
@@ -60,6 +61,6 @@ export async function POST(req:NextRequest){
      if(!current||current.completedAt!==txt(p.previousStopCompletedAt)||
         !current.nextDeliveries.some(item=>item.id===deliveryId))reason='NEXT_STOP_CHANGED';
    }
-   return reply({ok:true,allowed:!reason,...(reason?{reason}:{payment_confirmed:delivery.is_paid===true||delivery.payment_state==='paid',payment_method:txt(delivery.payment_method).slice(0,40),...(type==='order.payment_confirmed'?{pix_confirmed_at:delivery.manual_pix_confirmed_at,pix_amount_cents:Math.round(Number(delivery.customer_charge??delivery.value)*100),pix_fulfillment:delivery.fulfillment_mode}:{})})});
+   return reply({ok:true,allowed:!reason,...(reason?{reason}:{payment_confirmed:delivery.is_paid===true||delivery.payment_state==='paid',payment_method:txt(provenPaymentMethod(delivery)).slice(0,40),...(type==='order.payment_confirmed'?{pix_confirmed_at:delivery.manual_pix_confirmed_at,pix_amount_cents:Math.round(Number(delivery.customer_charge??delivery.value)*100),pix_fulfillment:delivery.fulfillment_mode}:{})})});
  }catch{return reply({ok:false},503);}
 }

@@ -17,7 +17,7 @@ function loadModule(path) {
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}});
   ok(!(built.diagnostics||[]).some(d=>d.category===ts.DiagnosticCategory.Error), `transpile ${path}`);
   const module = {exports:{}};
-  vm.runInNewContext(built.outputText, {module,exports:module.exports,require:(name)=>{throw Error('import runtime bloqueado: '+name);}});
+  vm.runInNewContext(built.outputText, {module,exports:module.exports,require:(name)=>{if(name==='@/lib/format-money')return loadModule('lib/format-money.ts');throw Error('import runtime bloqueado: '+name);}});
   return module.exports;
 }
 const v3 = loadModule('lib/integration/site-combo-v3-certification.ts');

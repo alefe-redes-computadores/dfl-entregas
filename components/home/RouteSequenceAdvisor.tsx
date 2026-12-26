@@ -218,12 +218,7 @@ export function RouteSequenceAdvisor({
         suggestion.proposedIds,
         {
           metadata: {
-            /*
-             * A sugestão só vira sequência operacional depois da
-             * confirmação do usuário. Nesse momento persistimos a
-             * mesma trava usada pelo Organizador principal.
-             */
-            order_locked: true,
+            // Aplicar uma sugestão não fixa posições: travar é escolha separada do operador.
             order_source: 'smart',
             order_updated_at: new Date().toISOString(),
           },
@@ -245,18 +240,16 @@ export function RouteSequenceAdvisor({
   };
 
   return (
-    <section className="overflow-hidden rounded-[18px] border border-violet-500/15 bg-violet-500/[0.035]">
+    <section aria-label="Sugestão pelo histórico">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-3 px-3.5 py-3 text-left"
+        className="flex min-h-12 w-full items-center gap-3 text-left"
       >
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-400">
-          <BrainCircuit size={16} />
-        </span>
+        <BrainCircuit size={15} className="shrink-0 text-violet-300" aria-hidden="true" />
 
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-black uppercase tracking-[0.15em] text-violet-400">
+          <p className="text-[9px] font-black text-violet-400">
             Sugestão de sequência
           </p>
           <p className="mt-0.5 truncate text-[11px] font-black text-zinc-200">
@@ -277,7 +270,7 @@ export function RouteSequenceAdvisor({
       </button>
 
       {open && (
-        <div className="border-t border-violet-500/10 px-3.5 pb-3.5 pt-3">
+        <div className="pb-2 pt-1">
           <p className="text-[11px] leading-relaxed text-zinc-400">
             Depois de{' '}
             <strong className="text-zinc-200">

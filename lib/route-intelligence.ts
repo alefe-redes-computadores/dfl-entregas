@@ -154,7 +154,7 @@ export function buildReturnAwareRoutePreview(origin: LatLngPoint, stops: RouteSt
 /** The provider matrix is directional, in meters, with origin at index 0.
  * Only explicit preview actions call the provider; never use an incomplete matrix.
  * 10 physical stops + origin bounds a request to 121 cells. */
-export type RoadMatrix = { ids: string[]; distances: number[][] };
+export type RoadMatrix = { ids: string[]; distances: number[][]; times?: number[][] };
 export function parseRoadMatrix(ids: string[], value: unknown): RoadMatrix | null {
   const n=ids.length+1;
   if(!ids.length||ids.length>10||new Set(ids).size!==ids.length)return null;
@@ -172,7 +172,9 @@ export function parseRoadMatrix(ids: string[], value: unknown): RoadMatrix | nul
     }
     distances.push(parsed);
   }
-  return {ids:[...ids],distances};
+  // Tempo de direção (segundos) só quando o provedor informa todas as células; nunca é deduzido.
+  const times=(payload.sources_to_targets as unknown[][]).map(row=>row.map(cell=>(cell as {time?:unknown}).time));
+  return times.every(row=>row.every(t=>typeof t==='number'&&Number.isFinite(t)&&t>=0))?{ids:[...ids],distances,times:times as number[][]}:{ids:[...ids],distances};
 }
 export function roadCircuitMeters(matrix:RoadMatrix, ids:readonly string[]):number|null{
   if(ids.length!==matrix.ids.length||new Set(ids).size!==ids.length)return null;

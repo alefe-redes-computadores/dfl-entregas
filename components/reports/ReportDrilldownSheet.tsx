@@ -24,6 +24,7 @@ import type {
   ReportDelivery,
   ReportModel,
 } from '@/lib/reports/types';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 interface ReportDrilldownSheetProps {
   selection: DrilldownSelection | null;
@@ -301,7 +302,7 @@ export function ReportDrilldownSheet({
                           #{delivery.order_id || 'Sem código'}
                         </span>
                         {delivery.completed && (
-                          <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-emerald-300">
+                          <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-[9px] font-bold text-emerald-300">
                             <CheckCircle2 size={10} />
                             Concluída
                           </span>
@@ -358,7 +359,7 @@ function MiniStat({
 }) {
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
-      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+      <div className="flex items-center gap-1.5 text-[10px] font-bold text-zinc-600">
         {icon}
         {label}
       </div>
@@ -369,8 +370,6 @@ function MiniStat({
 
 function Empty({ label }: { label: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-zinc-800 px-4 py-10 text-center text-sm text-zinc-600">
-      {label}
-    </div>
+    <PremiumEmptyState compact title={label}/>
   );
 }

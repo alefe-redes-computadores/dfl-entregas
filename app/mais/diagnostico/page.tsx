@@ -1,4 +1,7 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
+import { LigeiroMark } from '@/components/assistant/LigeiroNote';
+import { syncDiagnosisFact } from '@/lib/operation/ligeiro-signals';
 import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -9,6 +12,7 @@ import { Activity, BellRing, ChevronLeft, ChevronRight, Clipboard, Database, Ref
 import { toast, operationalErrorExplanation } from '@/lib/operational-toast';
 import {operationalBackTarget,withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import { useAppStore } from '@/store/useAppStore';
+import { restoreWebCopy } from '@/lib/store/operationalPersistStorage';
 import { ReportMaintenanceCard } from '@/components/reports/ReportMaintenanceCard';
 import {
   clearSyncDiagnostics,
@@ -25,6 +29,7 @@ import { ACTION_LATENCY_EVENT, actionLatencyDiagnosticText, clearActionLatencies
 import { MessageTraceCard } from '@/components/diagnostics/MessageTraceCard';
 import { RelationalEvidence } from '@/components/diagnostics/RelationalEvidence';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { DiagnosticRunner } from '@/components/diagnostics/DiagnosticRunner';
 import { useLiveHealth } from '@/lib/operation/client/live-health-client';
 import { LegacyImportAuditCard } from '@/components/diagnostics/LegacyImportAuditCard'; // DFL_R202_LEGACY_AUDIT
 
@@ -32,6 +37,7 @@ import { isSuperadminUid } from '@/lib/access/roles';
 const SERVER_ORIGIN = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim() || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
 
 import {parseRecoveryEvidence, confirmsRecoveryEvent} from '@/lib/operation/recovery-evidence';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 type RecoveryIssue = {
   eventId: string; eventType: string; entityId: string; routeId: string;
@@ -139,6 +145,7 @@ export default function OperationalDiagnosticsPage() {
   }, [entries]);
 
   const localHealth = useMemo(() => summarizeSyncHealth(entries), [entries]);
+  const syncFact = syncDiagnosisFact({unverified:writeHealth.unverified,pending:writeHealth.pending,failed:Boolean(syncError)||localHealth.latestFailed,lastSuccessAt:localHealth.latestSuccessAt});
   const collectionHotspots = useMemo(() => rankSyncCollectionVolumes(entries), [entries]);
   const actionLatencyGroups = useMemo(() => summarizeActionLatencies(latencies), [latencies]);
   useEffect(() => {
@@ -173,7 +180,7 @@ export default function OperationalDiagnosticsPage() {
       if(auth.currentUser!==currentUser||useAppStore.getState().user?.uid!==currentUser.uid)return;
       const response = await fetch(recoveryUrl, {
         headers: { authorization: `Bearer ${token}` },
-        cache: 'no-store', credentials: 'omit',
+        cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(20000),
       });
       const payload = await response.json();
       if (!response.ok || payload.ok !== true) throw new Error('Consulta remota não confirmada.');
@@ -210,7 +217,7 @@ export default function OperationalDiagnosticsPage() {
       const response = await fetch(recoveryUrl, {
         method: 'POST',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ eventId }), cache: 'no-store', credentials: 'omit',
+        body: JSON.stringify({ eventId }), cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(20000),
       });
       const payload = await response.json();
       if (!sameRecoverySession()) return;
@@ -232,14 +239,15 @@ export default function OperationalDiagnosticsPage() {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(syncDiagnosticText(entries) + '\n\n' + actionLatencyDiagnosticText(latencies));
+      await writeClipboardText(syncDiagnosticText(entries) + '\n\n' + actionLatencyDiagnosticText(latencies));
       toast.success('Diagnóstico copiado.');
     } catch {
       toast.error('Não foi possível copiar o diagnóstico.');
     }
   };
 
-  const clear = () => {
+  const clear = async () => {
+    if(!(await confirmOperationalAction({title:'Limpar o histórico técnico?',description:'Apaga só os registros de diagnóstico deste aparelho. Lançamentos, operações sem confirmação e dados da loja não são afetados.',confirmLabel:'Limpar histórico',danger:true})))return;
     if(!ownerUid||useAppStore.getState().user?.uid!==ownerUid||!clearSyncDiagnostics(ownerUid)){toast.warning('Não foi possível limpar o histórico desta conta.');return;}
     clearActionLatencies();
     setEntries([]);
@@ -283,22 +291,34 @@ export default function OperationalDiagnosticsPage() {
     }
   };
 
+  const prepareRollback=async()=>{
+    if(!(await confirmOperationalAction({title:'Preparar retorno?',description:'Guarda neste aparelho uma cópia dos dados atuais no formato antigo. Nada é enviado nem apagado.',confirmLabel:'Guardar cópia'})))return;
+    try{
+      const name=useAppStore.persist.getOptions().name!;
+      const result=await restoreWebCopy(window.localStorage,name);
+      if(result==='restored')toast.success('Cópia guardada.',{description:'Instale a versão anterior antes de fazer novas operações.'});
+      else toast.warning(result==='full'?'Não há espaço para a cópia antiga.':'Não há cópia local para guardar.',{description:'Volte de versão somente com internet.'});
+    }catch{toast.error('Não foi possível guardar a cópia.');}
+  };
+
   if (!user || !isAdmin) return null;
 
   return (
     <div className="pb-28">
       <PageHeader title="Diagnóstico local" eyebrow="Confiabilidade operacional" subtitle="Evidências, causas e recuperação" to="/mais" tone="sky" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})}/>
-      <section aria-label="Panorama do diagnóstico" className="mb-3 rounded-[22px] border border-zinc-700 bg-gradient-to-br from-zinc-900 via-zinc-900 to-sky-950/25 p-4">
-        <p className="text-[10px] font-black uppercase tracking-[.16em] text-sky-300">Investigar e resolver</p>
-        <h2 className="mt-1 font-heading text-lg font-black text-zinc-50">{writeHealth.unverified||writeHealth.pending?'Confirmações a conferir':syncError||localHealth.latestFailed?'Atenção à sincronização':'Evidências da operação'}</h2>
-        <p className="mt-1 text-xs leading-relaxed text-zinc-400">Os resultados abaixo têm escopos independentes. Uma sessão conectada não confirma mensagens, backup ou todos os dados.</p>
-        <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3"><b className="block text-lg tabular-nums text-amber-200">{writeHealth.unverified+writeHealth.pending}</b><p className="text-xs text-zinc-400">Confirmações pendentes</p></div><div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3"><b className="block text-xs text-zinc-100">{serviceHealth.summary.title}</b><p className="mt-1 text-[11px] text-zinc-400">Serviços · evidência compartilhada</p></div></div>
-        <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))} className="mt-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-sky-500/25 px-3 text-left text-xs font-bold text-sky-200">Consultar disponibilidade e cobertura <ChevronRight size={16}/></button>
+      <section aria-label="Panorama do diagnóstico" className="mb-3 rounded-[24px] border border-sky-500/20 bg-sky-500/[.06] p-4">
+        <div className="flex items-center gap-3"><LigeiroMark domain="rotas"/><div><p className="text-[13px] font-semibold text-sky-300">Ligeiro</p><p className="text-xs text-zinc-400">Sincronização e confirmações</p></div></div>
+        <h2 data-ligeiro-diagnosis className="mt-3 font-heading text-lg font-black leading-snug text-zinc-50">{syncFact.title}</h2>
+        <p className="mt-1 text-xs leading-relaxed text-zinc-400">{syncFact.detail}</p>
+        <p className="mt-2 text-[11px] text-zinc-500">{localHealth.latestSuccessAt?'Último sucesso: '+dateTime(localHealth.latestSuccessAt)+' · ':''}Serviços: {serviceHealth.summary.title}</p>
+        <button type="button" disabled={syncFact.action==='sync'&&(isSyncing||syncChecking)} onClick={()=>{if(syncFact.action==='sync')void handleSync();else router.push(withCurrentOperationalReturnTo(syncFact.action==='confirm'?'/mais/sincronizacao':'/mais/saude',true));}} className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-white/[.07] pt-2 text-left text-[13px] font-semibold text-sky-300">{syncFact.action==='confirm'?'Conferir operações':syncFact.action==='sync'?'Atualizar agora':'Ver o que foi verificado'}<ChevronRight size={16} aria-hidden="true"/></button>
       </section>
+      <DiagnosticRunner />
+
       <section aria-label="Aparelho e armazenamento" className="mb-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3.5">
         <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-300"><Database size={19}/></span><div className="min-w-0 flex-1"><h2 className="text-sm font-black text-zinc-100">Aparelho e armazenamento</h2><p className="mt-1 text-xs text-zinc-400">{storage?'Observação em '+dateTime(new Date(storage.at).toISOString()):'Capacidade ainda não verificada nesta tela.'}</p></div></div>
         {storage&&<div className="mt-3 space-y-1 text-xs text-zinc-300"><p>Uso estimado: {storage.usage===null?'Não informado':(storage.usage/1048576).toFixed(1)+' MiB'}</p><p>Cota estimada: {storage.quota===null?'Não informada':(storage.quota/1048576).toFixed(1)+' MiB'}</p><p>Persistência: {storage.persistent===null?'Não informada':storage.persistent?'Concedida':'Não concedida pela WebView/navegador'}</p></div>}
-        <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Fonte: Storage API da origem atual. A estimativa não representa todo o aparelho, nem comprova backup ou recuperação. É uma observação pontual.</p>
+        <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Fonte: estimativa do próprio aparelho. A estimativa não representa todo o aparelho, nem comprova backup ou recuperação. É uma observação pontual.</p>
         <button type="button" disabled={storageBusy} onClick={()=>void storageCheck()} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 text-xs font-bold text-sky-200 disabled:opacity-50"><RefreshCw size={15}/>{storageBusy?'Verificando…':'Verificar armazenamento'}</button>
         <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/atualizacoes',true))} className="mt-2 flex min-h-11 w-full items-center justify-between px-2 text-left text-xs font-bold text-zinc-300">Conferir versão e instalação Android <ChevronRight size={15}/></button>
       </section>
@@ -314,7 +334,8 @@ export default function OperationalDiagnosticsPage() {
       </section>
       <section aria-label="Diário de confirmação operacional" className="mb-3 rounded-2xl border border-amber-500/20 bg-zinc-900/60 p-4">
         <h2 className="text-sm font-bold text-zinc-100">Confirmações de operações neste aparelho</h2>
-        <p className="mt-1 text-xs text-zinc-400">{writeHealth.pending} aguardando · {writeHealth.unverified} com confirmação pendente · {writeHealth.failed} falhas · {writeHealth.confirmed} confirmadas.</p>
+        <dl aria-label="Caminho das alterações" className="mt-3 divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 text-xs">{([['Aguardando envio',writeHealth.pending,'text-sky-300'],['Sem confirmação do servidor',writeHealth.unverified,'text-amber-300'],['Confirmadas pelo servidor',writeHealth.confirmed,'text-emerald-300'],['Falharam',writeHealth.failed,'text-rose-300']] as const).map(([label,value,tone])=><div key={label} className="flex min-h-11 items-center justify-between gap-2"><dt className="text-zinc-300">{label}</dt><dd className={'text-sm font-bold tabular-nums '+(value?tone:'text-zinc-500')}>{value}</dd></div>)}</dl>
+        <button type="button" onClick={()=>router.push('/mais/sincronizacao')} className="mt-2 min-h-11 w-full rounded-xl border border-sky-500/25 text-xs font-bold text-sky-300">Ver cada ação na Sincronização</button>
         <p className="mt-2 text-[11px] text-zinc-500">Somente metadados locais: sem cliente, valor ou número de pedido. Não é fila de reenvio. Uma operação sem resposta confirmada precisa ser conferida no histórico antes de repetir. A falta de resposta não prova falha.</p>
         {writeHealth.unverified > 0 && <button type="button" className="mt-3 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-200" onClick={async () => {
           if (!user?.uid || !(await confirmOperationalAction({title:'Reconhecer avisos?',description:'Confirme que já conferiu essas operações no histórico. Este botão apenas reconhece os avisos; não envia nem altera pedidos no servidor.',confirmLabel:'Reconhecer avisos'}))) return;
@@ -324,6 +345,10 @@ export default function OperationalDiagnosticsPage() {
       </section>
 
       <details className="mt-3 space-y-2 rounded-2xl border border-zinc-800 p-3"><summary className="min-h-11 cursor-pointer text-sm font-bold text-zinc-200">Informações técnicas do aparelho</summary>
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3">
+        <p className="text-xs leading-relaxed text-zinc-400">Se for preciso instalar uma versão anterior, guarde antes uma cópia que ela consiga ler sem internet.</p>
+        <button type="button" onClick={()=>void prepareRollback()} className="mt-2 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200">Preparar retorno à versão anterior</button>
+      </div>
       <section className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4">
           <Database size={18} className="text-cyan-400" />
@@ -344,7 +369,7 @@ export default function OperationalDiagnosticsPage() {
           <div className="rounded-xl bg-zinc-950/70 p-2"><b className="block text-rose-400">{localHealth.errors}</b><span className="text-zinc-500">Falhas</span></div>
           <div className="rounded-xl bg-zinc-950/70 p-2"><b className="block text-cyan-400">{localHealth.averageReturnedDocuments}</b><span className="text-zinc-500">Docs/média</span></div>
         </div>
-        {localHealth.recentHighVolume && <p className="mt-2 text-[11px] text-amber-300">Retornos altos recorrentes. Conferir intervalo e volume de dados; isto não mede o faturamento do Firestore.</p>}
+        {localHealth.recentHighVolume && <p className="mt-2 text-[11px] text-amber-300">Retornos altos recorrentes. Conferir intervalo e volume de dados; isto não mede a cobrança da nuvem.</p>}
         {localHealth.latestFailed && <p className="mt-2 text-[11px] text-rose-300">Última tentativa falhou. Dados locais podem estar desatualizados.</p>}
         {localHealth.consecutiveFailures > 1 && (
           <p role="status" className="mt-2 text-[11px] text-amber-300">
@@ -366,7 +391,7 @@ export default function OperationalDiagnosticsPage() {
             <span className="shrink-0 text-[10px] font-black tabular-nums text-sky-300">média {item.average} · último {item.latest}</span>
           </div>
         ))}</div>
-        <p className="mt-2 text-[10px] text-zinc-600">Documentos retornados não equivalem a leituras faturadas. Examine picos antes de mudar índices ou regras do Firestore.</p>
+        <p className="mt-2 text-[10px] text-zinc-600">Documentos retornados não equivalem a leituras faturadas. Examine os picos antes de mudar a configuração da nuvem.</p>
       </details>}
 
       <details aria-label="Tempos das confirmações operacionais" className="mt-3 rounded-2xl border border-cyan-500/20 bg-zinc-900/45 p-3" data-dfl-action-latency="true">
@@ -374,7 +399,7 @@ export default function OperationalDiagnosticsPage() {
         <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Últimas 60 medições neste aparelho. Nenhum nome, ID, valor ou endereço. Os tempos não provam a origem exata da lentidão.</p>
         {actionLatencyGroups.length > 0 ? <div className="mt-3 space-y-2">{actionLatencyGroups.map((item) => <div key={item.kind} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[11px] text-zinc-200">{item.label}</b><span className="text-[10px] font-black tabular-nums text-cyan-300">{item.confirmed ? <>P50 {((item.p50Ms ?? 0) / 1000).toFixed(2)}s · P90 {(item.p90Ms / 1000).toFixed(2)}s{item.p95Ms !== null && ` · P95 ${(item.p95Ms / 1000).toFixed(2)}s`}</> : 'Sem confirmação medida'}</span></div>
-          <p className="mt-1 text-[9px] text-zinc-500">{item.confirmed} confirmados · {item.failures} falhas/parciais · {item.slow} acima de 4s</p>
+          <p className="mt-1 text-[9px] text-zinc-500">{item.confirmed} {item.confirmed===1?'confirmado':'confirmados'} · {item.failures} falhas/parciais · {item.slow} acima de 4s</p>
         </div>)}</div> : <p className="mt-3 text-[11px] text-zinc-500">Sem medições. Inicie uma rota ou conclua uma entrega para começar.</p>}
       </details>
 
@@ -398,10 +423,12 @@ export default function OperationalDiagnosticsPage() {
           </div>
           <p className="mt-2 text-[9px] leading-relaxed text-zinc-600">Documentos retornados não são uma medição exata de leituras faturadas. Sem consulta extra ao banco.</p>
         </details>}
-        {summary.errors > 0 && <p className="mt-1 text-[10px] text-red-400">{summary.errors} falha(s) no histórico local.</p>}
+        {summary.errors > 0 && <p className="mt-1 text-[10px] text-red-400">{summary.errors} {summary.errors===1?'falha':'falhas'} no histórico local.</p>}
         {summary.repeatedHighVolume && <p className="mt-2 rounded-xl bg-amber-500/10 p-2 text-[10px] leading-relaxed text-amber-400">Volume alto repetido: duas ou mais sincronizações recentes retornaram pelo menos 300 documentos. Copie o diagnóstico para investigação.</p>}
       </section>
 
+      <div className="mt-3"><RelationalEvidence /></div>
+      <details className="mt-3 rounded-2xl border border-zinc-800 p-3"><summary className="min-h-11 cursor-pointer text-sm font-bold text-zinc-200"><span className="min-w-0">Ferramentas avançadas<span className="block text-[11px] font-normal text-zinc-400">Envios ao Site, rastreio do bot e pedidos importados</span></span></summary>
       <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4">
         <div className="flex items-start justify-between gap-3">
           <div><div className="flex items-center gap-2"><Send size={17} className="text-violet-400"/><b className="text-sm text-zinc-100">Recuperação de eventos do Site</b></div><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Confirma apenas o relay Entregas → Site. Não prova envio de WhatsApp. Consulta sob demanda; sem polling.</p></div>
@@ -426,13 +453,14 @@ export default function OperationalDiagnosticsPage() {
             {!orderHref&&!routeHref&&<p className="mt-2 text-[11px] text-zinc-400">Entidade não localizada nos dados carregados. Nenhum vínculo foi inferido.</p>}
             <button type="button" disabled={Boolean(recoveryBusy)||recoveryError} onClick={()=>void retryEvent(issue.eventId)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/20 bg-violet-500/[.07] text-xs font-bold text-violet-300 disabled:opacity-50"><RotateCcw size={15} className={recoveryBusy===issue.eventId?'animate-spin':''}/>{recoveryBusy===issue.eventId?'Reprocessando…':'Reprocessar este evento'}</button></article>;
           })}</div>
-          {!recovery.issues.length&&<p className="mt-3 rounded-xl border border-dashed border-zinc-800 p-4 text-center text-[10px] text-zinc-300">Nenhuma pendência retornada nesta amostra do relay. WhatsApp não verificado.</p>}
+          {!recovery.issues.length&&<PremiumEmptyState compact title="Nenhuma pendência retornada nesta amostra de envios ao Site. WhatsApp não verificado."/>}
         </>}
       </section>
 
-      <div className="mt-3"><RelationalEvidence /></div>
       <MessageTraceCard />
       <details className="mt-3 rounded-2xl border border-zinc-800 p-3"><summary className="min-h-11 cursor-pointer text-xs font-bold text-zinc-200">Integridade dos pedidos importados</summary><LegacyImportAuditCard /></details>
+
+      </details>
 
       {pendingPreview.length > 0 && (
         <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/35 p-4">
@@ -461,12 +489,12 @@ export default function OperationalDiagnosticsPage() {
             </p>
           </article>
         ))}
-        {!entries.length && <div className="rounded-2xl border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-600">Sincronize o aplicativo para iniciar o histórico.</div>}
+        {!entries.length && <PremiumEmptyState compact title="Sincronize o aplicativo para iniciar o histórico."/>}
       </details>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <button type="button" onClick={copy} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-cyan-500 font-black text-zinc-950"><Clipboard size={16} />Copiar</button>
-        <button type="button" onClick={clear} className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-red-500/20 bg-red-500/10 font-black text-red-400"><Trash2 size={16} />Limpar local</button>
+        <button type="button" onClick={copy} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200"><Clipboard size={15} />Copiar diagnóstico</button>
+        <button type="button" onClick={()=>void clear()} className="flex min-h-11 items-center justify-center gap-2 rounded-xl text-xs font-bold text-zinc-400"><Trash2 size={15} />Limpar histórico</button>
       </div>
     </div>
   );

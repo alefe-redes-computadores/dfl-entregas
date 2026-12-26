@@ -11,6 +11,7 @@ import { planManualMessage, normalizeManualMessagePhone, type ManualDeliveryReco
 import { planManualPickup, manualPickupRecipientAccess } from '@/lib/integration/manualPickupPolicy';
 import type { Delivery } from '@/types';
 import { canonicalOrderKey, mayIssueNewTrackingGrant } from '@/lib/tracking/gate1/core';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
 import { capabilities, belongsToTenant, canAccessCustomer, confirmedDelivery,
   confirmInternalDelivery, issueGrant } from '@/lib/tracking/gate1/storage';
 
@@ -129,7 +130,7 @@ export async function sendManualTrackingInitial(deliveryId:string,ownerUid:strin
     const signature=createHmac('sha256',target.secret).update(`${timestamp}.${body}`,'utf8').digest('hex');
     let outcome:Response;
     try {
-      outcome=await fetch(target.url,{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
+      outcome=await siteFetch(target.url,{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
         signal:AbortSignal.timeout(8500),headers:{'content-type':'application/json',
           'x-dfl-event-id':envelope.event_id,'x-dfl-timestamp':timestamp,'x-dfl-signature':signature},body});
     }catch {

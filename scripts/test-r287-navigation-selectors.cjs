@@ -33,21 +33,20 @@ for(const [p,path] of [['app/entregas/page.tsx','/entregas'],['app/rotas/page.ts
 }
 const home=read('app/page.tsx');
 ok(home.includes('href={orderHref({status:summaryStatus})}')&&home.includes("new URLSearchParams({date:selectedDateKey,status:'validas'")&&home.includes('{motoboy:globalMotoboy}'),'card de pedidos preserva dia selecionado');
-ok(home.includes("'/rotas?'+new URLSearchParams({date:selectedDateKey,filter:liveContext?'abertas':'finalizadas'")&&home.includes('{motoboy:globalMotoboy}'),'card de rotas preserva dia selecionado');
+ok(home.includes("'/rotas?'+new URLSearchParams({date:selectedDateKey,filter:liveContext&&openRoutes.length?'abertas':'finalizadas'")&&home.includes('{motoboy:globalMotoboy}'),'card de rotas preserva dia selecionado');
 const mais=read('app/mais/page.tsx');
 ok(mais.includes('Inteligência e integridade')&&mais.includes('Comunicação com clientes')&&mais.includes("router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))"),'Mais organizado com Mensageria 360');
 ok(mais.includes("router.push('/mais/comunicacao')")&&mais.includes('isDiagnosticsAdmin')&&read('app/mais/comunicacao/page.tsx').includes('<MensageriaDiagnosticPage/>')&&read('app/mais/comunicacao/page.tsx').includes('isSuperadminUid'),'mensageria continua admin-only');
 ok(!mais.includes('Configurar na Minha Loja')&&read('app/mais/inteligencia/page.tsx').includes('<OperationalRadar />'),'atalho redundante removido sem excluir radar');
 ok(mais.includes('/mais/notificacoes')&&mais.includes('/mais/diagnostico'),'ferramentas preservadas');
 const picker=read('components/ui/PremiumChoicePicker.tsx');
-for(const term of ['useId()', 'aria-haspopup="listbox"','role="option"','aria-selected={option.value === value}','max-h-56','onChange(option.value)','type="button"'])ok(picker.includes(term),'seletor premium '+term);
+for(const term of ['useId()', 'aria-haspopup="listbox"','role="option"','const selected = option.value === (confirm ? pending : value)','aria-selected={selected}','confirm = false','max-h-','onChange(option.value)','type="button"'])ok(picker.includes(term),'seletor premium '+term);
 const uses={
  'components/home/DeliveryCard.tsx':2,
  'components/stock/StockPurchaseIntelligencePanel.tsx':1,
- 'app/equipe/page.tsx':1,
+ 'app/equipe/page.tsx':2,
  'app/despesas/page.tsx':1,
- 'app/despesas/novo/page.tsx':1,
- 'app/despesas/editar/page.tsx':1,
+ 'components/expenses/ExpenseForm.tsx':1,
  'app/abastecimentos/page.tsx':1,
 };
 let count=0;
@@ -59,7 +58,8 @@ for(const [p,n] of Object.entries(uses)){
  eq(occurrences,n,'número de seletores premium '+p);
  count+=n;
 }
-eq(count,8,'oito áreas substituídas');
+eq(count,8,'áreas substituídas (despesa criar/editar em um formulário) e o vínculo de motoboy na equipe');
+for(const p of ['app/despesas/novo/page.tsx','app/despesas/editar/page.tsx'])ok(read(p).includes('<ExpenseForm ')&&!/<select\b/.test(read(p)),'despesa usa o formulário compartilhado '+p);
 const card=read('components/home/DeliveryCard.tsx');
 ok(card.includes('attemptTargetId')&&card.includes('pendingGroupedDeliveries.map(item => ({value:item.id')&&card.includes('setAttemptTargetId'),'pedido agrupado preserva ID individual');
 ok(card.includes('DELIVERY_ATTEMPT_REASONS.map(item => ({value:item.value')&&card.includes('setAttemptReason(value as DeliveryAttemptReason)'),'motivo de tentativa preservado');

@@ -13,7 +13,7 @@ assert.ok(stock.includes('stockActionLock.current = true'), 'toque duplicado blo
 assert.ok(stock.includes('await integrate(supply.id,supply.updated_at??null)'), 'commit preservado com revisão observada');
 assert.ok(stock.includes('integrationAck!==reviewSignature') && stock.includes('!review.ready'), 'integração exige conferência material e confirmação da revisão');
 assert.ok(stock.includes("confirmAction !== 'reverse'"), 'estorno exige intencao explicita');
-assert.ok(stock.includes('Ações avançadas do estoque') && stock.includes('<details className='), 'estorno oculto no fluxo normal');
+assert.ok(stock.includes('Ações avançadas do estoque') && stock.includes('<details'), 'estorno oculto no fluxo normal');
 assert.ok(stock.includes('Conferindo estoque…') && stock.includes('aria-busy={busy}'), 'feedback de conferência imediato');
 assert.ok(route.includes('void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined)'), 'helper nao espera vibracao nativa');
 for(const path of ['app/entregas/editar/page.tsx','lib/ui-feedback.ts']){
@@ -27,7 +27,7 @@ assert.ok(read('components/routes/RouteDepartureChecklist.tsx').includes('docume
 assert.ok(read('components/routes/RouteDepartureChecklist.tsx').includes('data-dfl-checklist-scroll'), 'rolagem interna isolada');
 assert.ok(read('components/routes/RouteDepartureChecklist.tsx').includes('data-dfl-checklist-footer'), 'botao de inicio em rodape visivel');
 assert.ok(read('components/routes/RouteDepartureChecklist.tsx').includes('100dvh'), 'altura real do viewport mobile');
-assert.ok(route.includes('max-h-[calc(100dvh-12px)]'), 'otimizador usa viewport dinamico');
+assert.ok(read('components/home/RouteSequenceSheet.tsx').includes('max-h-[calc(100dvh-env(safe-area-inset-top)-12px)]'), 'otimizador usa viewport dinamico');
 assert.ok(read('scripts/pre-apk.cjs').includes("'scripts/test-r220-urgent-ux.cjs'"), 'regressao registrada');
 assert.ok(card.includes("{copyBusy ? 'Copiando...' : 'Copiar'}"), 'texto curto Copiar cabe no card');
 const actions=card.slice(card.indexOf('aria-label="Ações rápidas da parada"'),card.indexOf('VISUALIZAÇÃO EXPANDIDA'));
@@ -35,13 +35,13 @@ const waPos=actions.indexOf('{normalizedWhatsappPhone && <a href=');
 const pencilPos=actions.indexOf('aria-label="Editar pedido sem expandir o card"');
 const arrowsPos=actions.indexOf('aria-label="Subir ou descer parada"');
 const expandPos=card.indexOf('aria-label="Expandir detalhes da parada"');
-assert.ok(waPos>=0 && pencilPos>waPos && arrowsPos>pencilPos && expandPos>=0 && expandPos<card.indexOf('aria-label="Ações rápidas da parada"'), 'WhatsApp junto de Copiar; lápis antes de setas; ampliar acessível na linha de resumo');
+assert.ok(waPos>=0 && pencilPos>waPos && arrowsPos===-1 && card.includes('aria-label="Subir ou descer parada"') && expandPos>=0 && expandPos<card.indexOf('aria-label="Ações rápidas da parada"'), 'WhatsApp junto de Copiar; lápis por último na fila; setas consolidadas em Ferramentas; expansão visível antes das ações rápidas');
 assert.ok(card.includes('completionWriteMs.push(') && card.includes('completionLatencyNote'), 'baixa registra tempos sem perder transacao');
 assert.ok(route.includes('Inicio de rota confirmado') && route.includes('const startedMs = Date.now()'), 'inicio cronometra confirmacao real');
 assert.ok(card.includes('const completionIconOnly = canManageStop && Boolean(routeStartedAt(route));'), 'baixa na rua usa icone padronizado em todos os clientes');
-assert.ok(card.includes("completionIconOnly ? 'min-w-[40px] flex-1 px-0' : 'min-w-[40px] flex-1 gap-1 px-1.5'") && card.includes('flex min-w-0 flex-wrap items-stretch gap-1.5'), 'botao de baixa adapta largura e ocupa espaco disponivel sem quebrar atalhos');
+assert.ok(require('./lib/design-contracts.cjs').completionRowAdapts(card), 'botao de baixa adapta largura e ocupa espaco disponivel sem quebrar atalhos');
 assert.ok(card.includes('aria-label="Dar baixa nesta parada"') && card.includes('title="Dar baixa nesta parada"'), 'icone de baixa tem identificacao acessivel');
-assert.ok(card.includes('{!completionIconOnly && <span>Dar baixa</span>}'), 'texto condicionado ao estado operacional sem variar pelo nome');
+assert.ok(card.includes('{completionIconOnly ? <span className="text-[11px] font-black">Baixa</span> : <span>Dar baixa</span>}'), 'texto condicionado ao estado operacional sem variar pelo nome');
 assert.ok(card.includes("handleTriggerAction('complete')"), 'operacao de baixa continua com o handler seguro');
 const home = read('app/page.tsx');
 const details = read('app/entregas/details/page.tsx');

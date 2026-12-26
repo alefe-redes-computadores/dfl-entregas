@@ -1,6 +1,10 @@
+/* Uma família só, hospedada no próprio app (sem rede, inclusive no APK). Sem isto o aparelho caía na fonte do sistema. */
+@font-face { font-family: 'Figtree'; font-style: normal; font-weight: 300 900; font-display: swap; src: url('../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2-variations'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Figtree'; font-style: normal; font-weight: 300 900; font-display: swap; src: url('../node_modules/@fontsource-variable/figtree/files/figtree-latin-ext-wght-normal.woff2') format('woff2-variations'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2113; }
+
 :root {
-  --font-poppins: "Poppins", "Arial Rounded MT Bold", "Segoe UI", Arial, sans-serif;
-  --font-inter: "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-poppins: "Figtree", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-inter: "Figtree", "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 @tailwind base;
@@ -171,7 +175,7 @@ nav[data-dfl-bottom-nav] {
 
 .dfl-toast-title {
   font-family: var(--font-poppins), sans-serif;
-  font-weight: 800 !important;
+  font-weight: 650 !important;
   line-height: 1.25 !important;
 }
 
@@ -216,7 +220,7 @@ nav[data-dfl-bottom-nav] {
 }
 
 @layer components {
-  .dfl-page { @apply flex flex-col gap-5; }
+  .dfl-page { @apply flex flex-col gap-4; }
   .dfl-section-title {
     @apply px-1 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-600;
   }
@@ -232,6 +236,8 @@ nav[data-dfl-bottom-nav] {
   .dfl-card { @apply rounded-[22px] border border-zinc-800/80 bg-zinc-900/45 shadow-[0_10px_26px_rgba(0,0,0,0.12)]; }
   .dfl-card-interactive { @apply rounded-[22px] border border-zinc-800/80 bg-zinc-900/45 shadow-[0_10px_26px_rgba(0,0,0,0.12)] transition duration-150 active:scale-[0.985] active:bg-zinc-900/75; }
   .dfl-search { @apply h-12 w-full rounded-[16px] border border-zinc-800/80 bg-zinc-900/55 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 transition focus:border-emerald-500/50 focus:bg-zinc-900; }
+  /* Mesma superfície de .dfl-search para as buscas com ícone embutido. */
+  .dfl-searchbox { @apply flex min-h-12 items-center gap-2 rounded-[16px] border border-zinc-800/80 bg-zinc-900/55 px-3 text-zinc-500 transition focus-within:border-emerald-500/50 focus-within:bg-zinc-900; }
   .dfl-icon-button { @apply grid h-10 w-10 shrink-0 place-items-center rounded-[14px] border border-zinc-800/80 bg-zinc-900/70 text-zinc-400 transition active:scale-90 active:bg-zinc-800; }
   .dfl-empty { @apply rounded-[24px] border border-dashed border-zinc-800/80 bg-zinc-900/20 px-5 py-12 text-center; }
   .dfl-bottom-sheet { @apply rounded-t-[30px] border-t border-zinc-800 bg-zinc-950 shadow-[0_-24px_70px_rgba(0,0,0,0.48)]; }
@@ -414,11 +420,11 @@ html[data-dfl-platform="android"] header.safe-top {
   margin-top: 4px;
   color: #a1a1aa;
   font-size: 10px;
-  font-weight: 750;
+  font-weight: 600;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
-.dfl-r196-route-metrics strong { color: #e4e4e7; font-weight: 800; }
+.dfl-r196-route-metrics strong { color: #e4e4e7; font-weight: 650; }
 .dfl-r196-route-dot {
   width: 6px;
   height: 6px;
@@ -471,8 +477,7 @@ html[data-dfl-platform="android"] header.safe-top {
   position: relative;
   isolation: isolate;
 }
-.dfl-assistant-premium::before,
-.dfl-assistant-contextual::before {
+.dfl-assistant-premium::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -487,7 +492,6 @@ html[data-dfl-platform="android"] header.safe-top {
   pointer-events: none;
   animation: dfl-assistant-border-orbit 11s linear infinite;
 }
-.dfl-assistant-contextual::before { opacity: .48; animation-duration: 17s; }
 @keyframes dfl-assistant-border-orbit { to { --dfl-assistant-angle: 360deg; } }
 @keyframes dfl-assistant-arrive {
   from { opacity: .6; transform: translateY(4px); }
@@ -496,7 +500,6 @@ html[data-dfl-platform="android"] header.safe-top {
 .dfl-assistant-contextual { animation: dfl-assistant-arrive .26s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .dfl-assistant-premium::before,
-  .dfl-assistant-contextual::before,
   .dfl-assistant-contextual { animation: none !important; }
 }
 
@@ -533,6 +536,7 @@ html[data-dfl-platform="android"] header.safe-top {
 /* Keyboard viewport: only actual occlusion adds temporary breathing room. */
 html[data-dfl-keyboard=open] .dfl-main{padding-bottom:calc(var(--dfl-keyboard-occlusion,0px) + var(--dfl-safe-bottom) + 24px)!important;}
 html[data-dfl-keyboard=open] nav[data-dfl-bottom-nav]{visibility:hidden;pointer-events:none;}
+html[data-dfl-keyboard=open] [data-dfl-hide-on-keyboard]{visibility:hidden;pointer-events:none;}
 html[data-dfl-keyboard=open] .dfl-parser-guide{position:relative;top:auto;max-height:none;overflow:visible;}
 html[data-dfl-keyboard=open] :is(input,textarea,[contenteditable=true]){scroll-margin-block:16px;}
 
@@ -568,7 +572,7 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
 .dfl-toast[data-type=error] [data-icon]{color:#fda4af;background:rgba(244,63,94,.12);}
 .dfl-toast[data-type=warning] [data-icon]{color:#fcd34d;background:rgba(245,158,11,.12);}
 .dfl-toast[data-type=info] [data-icon]{color:#7dd3fc;background:rgba(14,165,233,.12);}
-.dfl-toast [data-title]{font-weight:750!important;letter-spacing:-.015em;}
+.dfl-toast [data-title]{font-weight: 600!important;letter-spacing:-.015em;}
 .dfl-toast [data-description]{color:#b4b4be!important;}
 @keyframes dfl-splash-stage{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @keyframes dfl-splash-progress{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
@@ -613,7 +617,7 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
   box-sizing:border-box!important;min-width:44px!important;max-width:76px;height:46px!important;min-height:46px!important;max-height:46px!important;transform:none!important;
   white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;
   margin:0!important;padding:0 5px!important;border-radius:10px!important;
-  font-size:11px!important;font-weight:700!important;
+  font-size:11px!important;font-weight:600!important;
   color:#7dd3fc!important;background:transparent!important;border:0!important;
 }
 .dfl-toast[data-sonner-toast] [data-cancel]{order:3;color:#d4d4d8!important;}
@@ -636,11 +640,11 @@ html[data-dfl-platform="android"] header.dfl-root-header.safe-top { padding-top:
 .dfl-focused-inset{flex:none;height:max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback));}
 .dfl-focused-inset::before{content:"";position:fixed;z-index:39;top:0;left:0;right:0;height:max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback));background:#09090b;pointer-events:none;}
 .dfl-experience-filterbar{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;}
-.dfl-experience-filter{display:flex;flex:1 1 auto;min-height:44px;min-width:0;align-items:center;justify-content:center;gap:6px;border:1px solid #27272a;border-radius:12px;padding:5px 8px;background:rgba(24,24,27,.6);color:#a1a1aa;font-size:11px;font-weight:700;line-height:1.25;}
+.dfl-experience-filter{display:flex;flex:1 1 auto;min-height:44px;min-width:0;align-items:center;justify-content:center;gap:6px;border:1px solid #27272a;border-radius:12px;padding:5px 8px;background:rgba(24,24,27,.6);color:#a1a1aa;font-size:11px;font-weight:600;line-height:1.25;}
 .dfl-experience-filter strong{font-variant-numeric:tabular-nums;color:#e4e4e7;}
 .dfl-experience-filter[aria-pressed=true]{border-color:rgba(52,211,153,.35);background:rgba(16,185,129,.10);color:#a7f3d0;}
 .dfl-experience-filter[aria-pressed=true] strong{color:#6ee7b7;}
-.dfl-experience-more{display:flex;min-height:44px;width:100%;align-items:center;justify-content:center;gap:6px;border:1px solid #27272a;border-radius:12px;color:#a1a1aa;font-size:12px;font-weight:700;}
+.dfl-experience-more{display:flex;min-height:44px;width:100%;align-items:center;justify-content:center;gap:6px;border:1px solid #27272a;border-radius:12px;color:#a1a1aa;font-size:12px;font-weight:600;}
 .dfl-experience-filter:focus-visible,.dfl-experience-more:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px;}
 /* Native disclosure retains keyboard, expanded state and existing DOM.
    Only supply a chevron where an authored one is absent. */
@@ -658,3 +662,47 @@ input[type=checkbox]:indeterminate:not(.sr-only):not(.hidden):not(.appearance-no
 input[type=radio]:checked:not(.sr-only):not(.hidden):not(.appearance-none):not([hidden]){border-color:#34d399;background:radial-gradient(circle,#34d399 0 42%,#18181b 46%);}
 input:is([type=checkbox],[type=radio]):focus-visible{outline:2px solid #7dd3fc;outline-offset:3px;}
 input:is([type=checkbox],[type=radio]):disabled{opacity:.45;}
+
+/* Abertura ONE R06: entrada curta da marca; a barra da assinatura indica carregamento real. */
+.r06-opening { overflow: visible; }
+.r06-mark, .r06-name { animation: r06-rise .5s cubic-bezier(.2,.8,.2,1) both; }
+.r06-name { animation-delay: .12s; }
+.r06-draw { animation: r06-draw .7s ease-out both; }
+.r06-track { opacity: 0; }
+.r06-bar { transform-box: fill-box; transform-origin: center; animation: r06-grow .45s .18s ease-out both; }
+.r06-opening[data-loading="true"] .r06-track { opacity: .22; }
+.r06-opening[data-loading="true"] .r06-bar { animation: r06-grow .45s .18s ease-out both, r06-breathe 1.3s .63s ease-in-out infinite; }
+@keyframes r06-rise { from { opacity: 0; transform: translateY(5px); } }
+@keyframes r06-draw { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; } 99% { stroke-dasharray: 1 1; stroke-dashoffset: 0; } to { stroke-dasharray: none; } }
+@keyframes r06-grow { from { transform: scaleX(0); } }
+@keyframes r06-breathe { 50% { transform: scaleX(.34); } }
+@media (prefers-reduced-motion: reduce) { .r06-mark, .r06-name, .r06-draw, .r06-bar, .r06-opening[data-loading="true"] .r06-bar { animation: none; } }
+
+/* Leveza transversal: a superfície separa o conteúdo; contorno fica para controle, seleção, alerta e vazio. */
+.dfl-page :is(section,article,div,a,details,summary,label,p,button.text-left,button[class*="w-full"]):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"],[class*="rounded-["]):is([class~="border"],[class*=" border "]):not([class*="border-dashed"]):not([role="alert"]):not([aria-pressed]):not([aria-selected]):not([class*="focus"]){border-color:transparent;}
+.dfl-page :is(section,article,details,a,button.text-left,button[class*="w-full"]):is([class*="rounded-2xl"],[class*="rounded-["])[class~="border"]:not([class*="bg-"]):not([class*="border-dashed"]):not([aria-pressed]){background-color:rgba(24,24,27,.55);}
+
+/* Autoridade cromática: controle marcado é verde; atenção usa a própria classe accent-amber. */
+input[type="checkbox"], input[type="radio"] { accent-color: #10b981; }
+
+/* DS08 — fundação única dos campos (referência do dono: caixa "Importar com Ligeiro").
+   Vale para qualquer campo novo: canto arredondado, respiro interno e foco que acompanha a forma. */
+:root { --dfl-field-focus: rgba(52,211,153,.72); }
+[data-dfl-r78-form="edit"] { --dfl-field-focus: rgba(125,211,252,.8); }
+:is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea)::placeholder { color: #85858f; }
+/* Campo com moldura própria. */
+:is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea):not([class*="rounded-full"]):not([class*="rounded-[2"]) { border-radius: 16px; }
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]):is([class~="h-10"], [class~="h-11"], [class~="min-h-11"]):is([class~="border"]) { min-height: 3rem; }
+:is(input, textarea):is([class~="border"]):is([class~="px-1"], [class~="px-2"]) { padding-inline: .75rem; }
+:is(input, textarea):is([class~="border"]):is([class~="text-xs"], [class~="text-[11px]"], [class~="text-[12px]"]) { font-size: .875rem; }
+:is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea):focus-visible { outline: 2px solid var(--dfl-field-focus); outline-offset: 2px; }
+:is(input, textarea):disabled { opacity: .55; }
+:is(input, textarea):read-only:not(:disabled) { border-style: dashed; }
+:is(input, textarea)[aria-invalid="true"] { border-color: rgba(248,113,113,.75); }
+/* Campo dentro de uma caixa: quem mostra o foco é a caixa, nunca um segundo retângulo por dentro. */
+[class*="rounded"] > :is(input, textarea):is([class~="bg-transparent"]:not([class~="border"]), [class~="border-0"]):focus-visible:not(#_) { outline: none; box-shadow: none; }
+:is(div, label, span, form)[class*="rounded"]:has(> :is(input, textarea):is([class~="bg-transparent"]:not([class~="border"]), [class~="border-0"]):focus-visible) { outline: 2px solid var(--dfl-field-focus); outline-offset: 2px; }
+/* Componentes que já desenham o próprio foco no contêiner. */
+.dfl-temporal-field input:focus-visible:not(#_) { outline: none; box-shadow: none; }
+.dfl-temporal-field:has(input:focus-visible) { outline: none; }
+.dfl-r237-command-sheet [role="search"] input[type="search"]:focus-visible:not(#_) { outline: none; }

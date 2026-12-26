@@ -1,12 +1,15 @@
 // app/entregas/page.tsx
 'use client';
+import { isOpenOrder } from '@/lib/operation/active-orders';
+import { unroutedMinutes, waitingLabel } from '@/lib/operation/ligeiro-signals';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
-import {GlobalSearchTrigger} from '@/components/layout/GlobalSearchTrigger';
+import {PageHeader} from '@/components/layout/PageHeader';
+import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
-import {deliveryChannel} from '@/lib/delivery-presentation';
+import {deliveryChannel,deliveryCommercialNumber} from '@/lib/delivery-presentation';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -20,17 +23,17 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
-  Filter,
   MapPin,
   Package,
   Search,
   ShoppingBag,
   Smartphone,
   Store,
-  UserRound,
   X,
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
+import { BatchRouteBar } from '@/components/deliveries/BatchRouteBar';
+import { batchRoutable } from '@/lib/operation/batch-route';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { deliveryCustomerCharge, deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryIfoodSubsidy, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import { fulfillmentLabel, fulfillmentOperationalLabel, getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
@@ -105,6 +108,7 @@ export default function DeliveriesPage() {
   const initialDateKey = datedOperationKey(initialDate, dateKey(globalSelectedDate));
   const deliveries = useAppStore((state) => state.deliveries);
   const routes = useAppStore((state) => state.routes);
+  const privacyMode = useAppStore((state) => state.isPrivacyMode);
   const customers = useAppStore((state) => state.customers);
   const motoboys=useAppStore(state=>state.motoboys);
   const driverId=searchParams.get('motoboy')||'';
@@ -185,7 +189,7 @@ export default function DeliveriesPage() {
           if (fulfillment !== 'todas' && getFulfillmentMode(delivery) !== fulfillment) return false;
           if (status === 'validas') return !isCancelledSiteDelivery(delivery);
           if (status === 'concluidas') return delivery.completed === true && !isCancelledSiteDelivery(delivery);
-          if (status === 'pendentes') return !delivery.completed && !isCancelledSiteDelivery(delivery);
+          if (status === 'pendentes') return isOpenOrder(delivery);
           if (status === 'canceladas') return isCancelledSiteDelivery(delivery);
           return true;
         })
@@ -230,9 +234,12 @@ export default function DeliveriesPage() {
   const rows = useMemo(() => selectRows({status,origin,fulfillment,date:selectedDate}).sort((a,b) => allDatesForCustomer ? b.sortAt - a.sortAt : a.sortAt - b.sortAt), [selectRows,status,origin,fulfillment,allDatesForCustomer,selectedDate]);
   const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectRows(filterDraft.value).length:rows.length,[filterDraft.open,filterDraft.dirty,filterDraft.value,selectRows,rows.length]);
 
+  // O lote segue a lista filtrada que o operador está vendo.
+  const batchRows = useMemo(() => allDatesForCustomer ? [] : rows.map(row => row.delivery).filter(d => batchRoutable(d, selectedDate, routeById)), [rows, selectedDate, routeById, allDatesForCustomer]);
+
   const renderedRows = useMemo(() => rows.slice(0, progressiveCount(rows.length, visibleLimit)), [rows, visibleLimit]);
 
-  const filteredTotals=useMemo(()=>({all:rows.length,pending:rows.filter(({delivery:d})=>!d.completed&&!isCancelledSiteDelivery(d)).length,completed:rows.filter(({delivery:d})=>d.completed&&!isCancelledSiteDelivery(d)).length}),[rows]);
+  const filteredTotals=useMemo(()=>({all:rows.length,pending:rows.filter(({delivery:d})=>isOpenOrder(d)).length,completed:rows.filter(({delivery:d})=>d.completed&&!isCancelledSiteDelivery(d)).length}),[rows]);
   const totals = useMemo(() => {
     // Uma passagem por entrega; não recalcular classificação quatro vezes a cada atualização.
     const result = {all: dayDeliveries.length, pending: 0, completed: 0, attention: 0, cancelled: 0};
@@ -240,8 +247,8 @@ export default function DeliveriesPage() {
       const cancelled = isCancelledSiteDelivery(delivery);
       if (cancelled) result.cancelled++;
       if (delivery.completed && !cancelled) result.completed++;
-      if (!delivery.completed && !cancelled) result.pending++;
-      if (cancelled) continue;
+      if (isOpenOrder(delivery)) result.pending++;
+      if (cancelled || delivery.operational_dismissed_at) continue;
       const route = routeById.get(delivery.route_id || '');
       if ((isDeliveryFulfillment(delivery) && (!delivery.route_id || !route || !delivery.address_string)) ||
           (delivery.origin === 'ifood' && !delivery.order_id)) result.attention++;
@@ -272,25 +279,8 @@ export default function DeliveriesPage() {
 
   return (
     <div className="dfl-page">
-      {customerFilterId && <section className="mb-2 flex items-center justify-between gap-3 rounded-2xl border border-indigo-500/25 bg-indigo-500/[.06] px-3 py-2.5"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-300">Histórico por cliente</p><p className="truncate text-sm font-bold text-zinc-100">{selectedCustomer?.name || 'Cliente não encontrado'} · {allDatesForCustomer ? 'Todo o período' : 'Data selecionada'}</p></div><button type="button" onClick={() => router.replace('/entregas')} className="min-h-10 shrink-0 rounded-xl border border-zinc-700 px-3 text-[10px] font-black text-zinc-300">Limpar filtro</button></section>}
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            onClick={() => router.replace(operationalBackTarget('/entregas', searchParams.toString()) || '/loja')}
-            aria-label="Voltar para Minha Loja"
-            className="dfl-icon-button"
-          >
-            <ChevronLeft size={20} />
-          </button>
-          <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-500">
-              Operação diária
-            </p>
-            <h1 className="font-heading text-2xl font-bold text-zinc-50">Pedidos</h1>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5"><GlobalSearchTrigger/><CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/></div>
-      </header>
+      {customerFilterId && <section className="mb-2 flex items-center justify-between gap-3 rounded-2xl border border-indigo-500/25 bg-indigo-500/[.06] px-3 py-2.5"><div className="min-w-0"><p className="text-[10px] font-black text-indigo-300">Histórico por cliente</p><p className="truncate text-sm font-bold text-zinc-100">{selectedCustomer?.name || 'Cliente não encontrado'} · {allDatesForCustomer ? 'Todo o período' : 'Data selecionada'}</p></div><button type="button" onClick={() => router.replace('/entregas')} className="min-h-10 shrink-0 rounded-xl border border-zinc-700 px-3 text-[10px] font-black text-zinc-300">Limpar filtro</button></section>}
+      <PageHeader globalSearch={false} title="Pedidos" eyebrow="Operação diária" tone="amber" to="/loja" backLabel="Voltar para Minha Loja" action={<CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/>}/>
 
       {driverId&&<section className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3"><Bike size={16}/><span className="flex-1 text-xs font-bold">{driverName||'Motoboy não localizado'}</span><button type="button" onClick={()=>{const params=new URLSearchParams(searchParams.toString());params.delete('motoboy');router.replace('/entregas?'+params.toString(),{scroll:false});}} className="min-h-10 text-xs text-zinc-400">Remover filtro</button></section>}
       {!allDatesForCustomer && (
@@ -324,68 +314,39 @@ export default function DeliveriesPage() {
       </div>
       )}
 
-      <section className="rounded-[18px] border border-zinc-800 bg-zinc-900/35 px-3 py-2.5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-4">
-            <div>
-              <p className="text-lg font-black text-zinc-100">{filteredTotals.all}</p>
-              <p className="text-[8px] font-bold uppercase tracking-wide text-zinc-600">Pedidos</p>
-            </div>
-            <div>
-              <p className="text-lg font-black text-amber-400">{filteredTotals.pending}</p>
-              <p className="text-[8px] font-bold uppercase tracking-wide text-zinc-600">Pendentes</p>
-            </div>
-            <div>
-              <p className="text-lg font-black text-emerald-400">{filteredTotals.completed}</p>
-              <p className="text-[8px] font-bold uppercase tracking-wide text-zinc-600">Concluídos</p>
-            </div>
-          </div>
-
-          {totals.attention > 0 && (
-            <button
-              type="button"
-              onClick={() => setStatus('incompletas')}
-              className="shrink-0 rounded-xl bg-amber-500/10 px-2.5 py-2 text-[9px] font-black text-amber-300"
-            >
-              {totals.attention} atenção
-            </button>
-          )}
-        </div>
-
-        <div className="mt-2 h-1 overflow-hidden rounded-full bg-zinc-800">
-          <div
-            className="h-full rounded-full bg-emerald-500"
-            style={{
-              width: `${filteredTotals.all ? Math.round((filteredTotals.completed / filteredTotals.all) * 100) : 0}%`,
-            }}
+      {/* Mesma estrutura de busca + filtros de Rotas e Motoboys. */}
+      <div className="flex items-center gap-2">
+      <div className="relative min-w-0 flex-1">
+          <Search
+            size={17}
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"
+          />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={paymentPending ? "Somente pagamentos a conferir" : "Buscar neste dia"}
+            className="dfl-search pl-11 pr-4 focus:border-amber-500/50"
           />
         </div>
-      </section>
-
-      <div className="relative">
-        <Search
-          size={17}
-          className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"
-        />
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={paymentPending ? "Somente pagamentos a conferir" : "Buscar neste dia"}
-          className="dfl-search pl-11 pr-4 focus:border-amber-500/50"
-        />
+        <FilterTrigger label="Filtros" count={Number(fulfillment !== 'todas') + Number(origin !== 'todas') + Number(status === 'incompletas')} onClick={filterDraft.begin} />
       </div>
+      <SearchEverywhere query={query} />
 
       <section className="space-y-2">
+        {(query.trim() || origin !== 'todas' || fulfillment !== 'todas') && (
+          <p aria-live="polite" className="px-1 text-[11px] font-bold text-zinc-400">{filteredTotals.all} {filteredTotals.all === 1 ? 'pedido' : 'pedidos'} neste recorte · {filteredTotals.pending} {filteredTotals.pending === 1 ? 'pendente' : 'pendentes'} · {filteredTotals.completed} {filteredTotals.completed === 1 ? 'concluído' : 'concluídos'}</p>
+        )}
         <div className="dfl-filter-row">
+          {/* A contagem mora no próprio filtro; "Válidos"/"Cancelados" só aparecem quando há cancelamento. */}
           {(
             [
-              ['todas', 'Todos'],
-              ['validas','Válidos'],
-              ['pendentes', 'Pendentes'],
-              ['concluidas', 'Concluídos'],
-              ['canceladas', `Cancelados (${totals.cancelled})`],
+              ['todas', `Todos (${totals.all})`, true],
+              ['validas', `Válidos (${totals.all - totals.cancelled})`, totals.cancelled > 0],
+              ['pendentes', `Pendentes (${totals.pending})`, true],
+              ['concluidas', `Concluídos (${totals.completed})`, true],
+              ['canceladas', `Cancelados (${totals.cancelled})`, totals.cancelled > 0],
             ] as const
-          ).map(([value, label]) => (
+          ).filter(([value,,relevant]) => relevant || status === value).map(([value, label]) => (
             <button
               key={value}
               onClick={() => setStatus(value)}
@@ -399,31 +360,15 @@ export default function DeliveriesPage() {
             </button>
           ))}
 
-          <button
-            type="button"
-            onClick={() =>
-              advancedFiltersOpen?filterDraft.cancel():filterDraft.begin()
-            }
-            className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold ${
-              advancedFiltersOpen ||
-              fulfillment !== 'todas' ||
-              origin !== 'todas' ||
-              status === 'incompletas'
-                ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                : 'border-zinc-800 bg-zinc-900/40 text-zinc-500'
-            }`}
-          >
-            <Filter size={12} className="mr-1 inline" />
-            Filtros
-            {(fulfillment !== 'todas' ||
-              origin !== 'todas' ||
-              status === 'incompletas') &&
-              ' •'}
-          </button>
+          {totals.attention > 0 && (
+            <button type="button" aria-pressed={status === 'incompletas'} onClick={() => setStatus('incompletas')} className="shrink-0 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-300">
+              Atenção ({totals.attention})
+            </button>
+          )}
         </div>
 
         {advancedFiltersOpen && (
-          <FilterSheet title="Filtrar pedidos" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' pedido(s)'}>
+          <FilterSheet title="Filtrar pedidos" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' '+(draftPreview===1?'pedido':'pedidos')}>
             {!allDatesForCustomer&&<PremiumDateField label="Data operacional" value={filterDraft.value.date} onChange={date=>{if(validDatedOperationKey(date))filterDraft.patch({date});}}/>}
             <p className="text-[11px] font-bold text-zinc-400">Situação</p><div className="grid grid-cols-3 gap-2">{STATUS_FILTERS.map(value=><button type="button" key={value} onClick={()=>filterDraft.patch({status:value})} aria-pressed={filterDraft.value.status===value} className={'min-h-11 rounded-xl border text-xs font-bold '+(filterDraft.value.status===value?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 text-zinc-400')}>{{todas:'Todos',validas:'Válidos',pendentes:'Pendentes',concluidas:'Concluídos',incompletas:'Atenção',canceladas:'Cancelados'}[value]}</button>)}</div>
             <div className="grid grid-cols-2 gap-2">
@@ -450,7 +395,7 @@ export default function DeliveriesPage() {
               </button>
             </div>
 
-            <p className="mb-2 mt-3 text-[8px] font-black uppercase tracking-wider text-zinc-600">
+            <p className="mb-2 mt-3 text-[8px] font-black text-zinc-600">
               Modalidade
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -479,7 +424,7 @@ export default function DeliveriesPage() {
               ))}
             </div>
 
-            <p className="mb-2 mt-3 text-[8px] font-black uppercase tracking-wider text-zinc-600">
+            <p className="mb-2 mt-3 text-[8px] font-black text-zinc-600">
               Origem
             </p>
             <div className="grid grid-cols-3 gap-2">
@@ -507,9 +452,9 @@ export default function DeliveriesPage() {
       </section>
 
       <div className="flex flex-col gap-3">
+        <BatchRouteBar eligible={batchRows} routes={routes} day={selectedDate} privacy={privacyMode} />
         {renderedRows.map(({ delivery, route, customer, incomplete, mode, logistics }) => {
           const meta = fulfillmentMeta(mode);
-          const ModeIcon = meta.Icon;
           const operationalCharge = isCancelledSiteDelivery(delivery) ? 0 : deliveryCustomerCharge(delivery);
           const paymentState = deriveDeliveryPaymentState(delivery);
 
@@ -518,102 +463,59 @@ export default function DeliveriesPage() {
               key={delivery.id}
               href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`, `/entregas?${searchParams.toString()}`)}
               onClick={()=>rememberOperationalDeparture(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`,query,contextOwner)}
-              className={`w-full rounded-[18px] border px-3 py-2.5 text-left transition-colors hover:border-zinc-700 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                isCancelledSiteDelivery(delivery)
-                  ? 'border-zinc-700/50 bg-zinc-900/25 opacity-70'
-                  : incomplete
-                  ? 'border-amber-500/30 bg-amber-500/[.045]'
-                  : delivery.completed
-                    ? 'border-emerald-500/15 bg-emerald-500/[.025]'
-                    : 'border-zinc-800 bg-zinc-900/45'
-              }`}
+              className={`w-full border-b border-zinc-800 px-1 py-3 text-left transition-colors active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${isCancelledSiteDelivery(delivery) ? 'opacity-70' : ''}`}
             >
+              {/* Sem etiquetas: texto, ícone e cor. Ordem: cliente/identificação, valor/situação financeira, endereço, rota, situação operacional. */}
               <div className="flex items-start gap-2.5">
                 {contextualCommercialOrigin(delivery)==='unknown'?<span aria-label="Origem não informada" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-zinc-800 text-zinc-400"><Package size={18}/></span>:<DeliveryOriginBadge channel={deliveryChannel(delivery)} square/>}
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate font-bold text-zinc-100">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 break-words font-bold leading-tight text-zinc-100">
                       {customer?.name || delivery.customer_name || 'Cliente não informado'}
                     </p>
-                    {delivery.order_id && (
-                      <span className="shrink-0 rounded-md bg-zinc-800 px-1.5 py-0.5 font-mono text-[9px] font-black text-zinc-500">
-                        #{delivery.order_id}
-                      </span>
-                    )}
-                    {incomplete && (
-                      <AlertTriangle size={14} className="shrink-0 text-amber-400" />
-                    )}
+                    <p className={`shrink-0 whitespace-nowrap text-sm font-black leading-tight tabular-nums ${isCancelledSiteDelivery(delivery) ? 'text-zinc-600' : paymentState === 'paid' ? 'text-emerald-400' : 'text-amber-300'}`}>
+                      {isCancelledSiteDelivery(delivery)
+                        ? 'Cancelado'
+                        : `R$ ${operationalCharge.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
+                    </p>
+                  </div>
+                  {deliveryCommercialNumber(delivery) && <p className="mt-0.5 break-all text-[11px] font-semibold tabular-nums text-zinc-400">Pedido #{deliveryCommercialNumber(delivery)}</p>}
+                  <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] font-bold">
+                    <p className="flex min-w-0 items-center gap-1 text-zinc-500">
+                      {incomplete && <AlertTriangle size={12} aria-label="Cadastro incompleto" className="shrink-0 text-amber-400" />}
+                      <span className="min-w-0 break-words">{meta.compact}</span>
+                    </p>
+                    {!isCancelledSiteDelivery(delivery) && <p className={`shrink-0 ${paymentState === 'paid' ? 'text-emerald-500/80' : 'text-amber-400/80'}`}>
+                      {paymentState==='platform_managed'?'Pela plataforma':paymentState === 'paid' ? 'Recebido' : 'A receber'}
+                    </p>}
                   </div>
 
-                  {logistics ? (
-                    <p className="mt-1 truncate text-xs text-zinc-500">
-                      <MapPin size={11} className="mr-1 inline" />
-                      {delivery.address_string || 'Endereço ausente'}
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-xs text-zinc-500">
-                      {mode === 'pickup'
-                        ? 'Cliente retira o pedido na loja'
-                        : fulfillmentOperationalLabel(delivery)}
+                  <p className="mt-1.5 line-clamp-2 break-words text-xs leading-snug text-zinc-400">
+                    <MapPin size={11} className="mr-1 inline text-zinc-500" />
+                    {logistics ? delivery.address_string || 'Endereço ausente' : mode === 'pickup' ? 'Cliente retira o pedido na loja' : fulfillmentOperationalLabel(delivery)}
+                  </p>
+
+                  {logistics && (
+                    <p className="mt-1 break-words text-[11px] font-semibold leading-snug text-sky-300/90">
+                      <Bike size={11} className="mr-1 inline" />
+                      {route?.name || 'Sem rota'}{route?.motoboy_name ? ` · ${route.motoboy_name}` : ''}
+                      {(()=>{const waiting=unroutedMinutes(delivery,Date.now());return waiting===null?null:<span data-ligeiro-waiting className="text-amber-300"> · {waitingLabel(waiting)}</span>;})()}
                     </p>
                   )}
-
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${meta.badge}`}
-                    >
-                      <ModeIcon size={10} />
-                      {meta.compact}
-                    </span>
-
-                    {logistics && (
-                      <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[10px] font-bold text-zinc-400">
-                        {route?.name || 'Sem rota'}
-                      </span>
-                    )}
-
-                    {logistics && route?.motoboy_name && (
-                      <span className="rounded-md bg-sky-500/10 px-2 py-0.5 text-[10px] text-sky-400">
-                        <UserRound size={10} className="mr-1 inline" />
-                        {route.motoboy_name}
-                      </span>
-                    )}
-
-                    <span
-                      className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                        isCancelledSiteDelivery(delivery)
-                          ? 'bg-zinc-800 text-zinc-400'
-                          : delivery.completed
-                            ? 'bg-emerald-500/10 text-emerald-400'
-                            : 'bg-amber-500/10 text-amber-400'
-                      }`}
-                    >
-                      {isCancelledSiteDelivery(delivery) ? 'Cancelado' : delivery.completed ? 'Concluído' : 'Pendente'}
-                    </span>
-                    {!isCancelledSiteDelivery(delivery) && (
-                      <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                        paymentState === 'paid'
-                          ? 'bg-emerald-500/10 text-emerald-400'
-                          : 'bg-amber-500/10 text-amber-300'
-                      }`}>
-                        {deliveryPaymentStateLabel(delivery)}
-                      </span>
-                    )}
-                  </div>
                 </div>
+              </div>
 
-                <div className="shrink-0 text-right">
-                  <p className={`text-sm font-black ${isCancelledSiteDelivery(delivery) ? 'text-zinc-600' : paymentState === 'paid' ? 'text-emerald-400' : 'text-amber-300'}`}>
-                    {isCancelledSiteDelivery(delivery)
-                      ? 'Cancelado'
-                      : `R$ ${operationalCharge.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
-                  </p>
-                  {!isCancelledSiteDelivery(delivery) && <p className={`mt-0.5 text-[9px] font-bold ${paymentState === 'paid' ? 'text-emerald-500/80' : 'text-amber-400/80'}`}>
-                    {paymentState==='platform_managed'?'Pela plataforma':paymentState === 'paid' ? 'Recebido' : 'A receber'}
-                  </p>}
-                  <ChevronRight size={16} className="ml-auto mt-3 text-zinc-600" />
-                </div>
+              <div className="mt-1.5 flex items-center justify-between gap-2 pl-[50px] text-[11px] font-semibold">
+                <p className="min-w-0 break-words">
+                  <span className={isCancelledSiteDelivery(delivery) ? 'text-zinc-400' : delivery.completed ? 'text-emerald-400' : 'text-amber-400'}>
+                    <span aria-hidden="true">● </span>{isCancelledSiteDelivery(delivery) ? 'Cancelado' : delivery.completed ? 'Concluído' : 'Pendente'}
+                  </span>
+                  {!isCancelledSiteDelivery(delivery) && (
+                    <span className={paymentState === 'paid' ? 'text-emerald-400/90' : 'text-amber-300/90'}> · {deliveryPaymentStateLabel(delivery)}</span>
+                  )}
+                </p>
+                <ChevronRight size={15} className="shrink-0 text-zinc-600" />
               </div>
             </Link>
           );
@@ -621,7 +523,7 @@ export default function DeliveriesPage() {
 
         {rows.length > renderedRows.length && (
           <button type="button" onClick={() => setVisibleLimit(current => nextProgressiveCount(rows.length, current))} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-xs font-black text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
-            Mostrar mais {Math.min(OPERATION_BATCH, rows.length - renderedRows.length)} pedidos · {renderedRows.length} de {rows.length}
+            Mostrar mais {Math.min(OPERATION_BATCH, rows.length - renderedRows.length)} {(Math.min(OPERATION_BATCH, rows.length - renderedRows.length))===1?'pedido':'pedidos'} · {renderedRows.length} de {rows.length}
           </button>
         )}
         {rows.length === 0 && (
@@ -633,7 +535,7 @@ export default function DeliveriesPage() {
               Nenhum pedido encontrado
             </p>
             <p className="mx-auto mt-1 max-w-[260px] text-[11px] leading-relaxed text-zinc-600">
-              {allDatesForCustomer ? 'Não há pedidos desse cliente que correspondam aos filtros.' : 'Não há pedidos que correspondam à data e aos filtros atuais.'}
+              {allDatesForCustomer ? 'Não há pedidos desse cliente que correspondam aos filtros.' : dayDeliveries.length>0 ? (dayDeliveries.length===1?'Há 1 pedido nesta data fora dos filtros atuais.':`Há ${dayDeliveries.length} pedidos nesta data fora dos filtros atuais.`) : 'Nenhum pedido lançado nesta data.'}
             </p>
             <div className="mt-4 flex items-center justify-center gap-2">
               {(status !== 'todas' || fulfillment !== 'todas' || origin !== 'todas' || query.trim()) && (
@@ -689,7 +591,7 @@ export default function DeliveriesPage() {
                 </p>
                 <button
                   onClick={() => selectDate(today)}
-                  className="text-[10px] font-bold uppercase tracking-wider text-amber-400"
+                  className="text-[10px] font-bold text-amber-400"
                 >
                   Ir para hoje
                 </button>

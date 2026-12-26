@@ -121,7 +121,7 @@ export function buildIfoodParseGuide(text: string, order?: ParsedIfoodOrder): If
       key: 'payment', label: 'Pagamento',
       state: order?.paymentMethod ? 'complete' : hasPaymentCue ? 'partial' : 'missing',
       value: order?.paymentMethod ? (order.isPaid ? 'Pago no app' : order.paymentMethod) : '',
-      hint: hasPaymentCue ? 'Informe valor/estado' : 'Pago, Pix, dinheiro ou cartão',
+      hint: order?.isPaid && !order.paymentMethod ? 'Pago · escolha a forma' : hasPaymentCue ? 'Informe valor/estado' : 'Pago, Pix, dinheiro ou cartão',
     },
   ];
 }

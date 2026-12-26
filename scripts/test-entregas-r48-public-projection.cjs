@@ -24,5 +24,13 @@ const manual=project({...delivery,source_system:'dfl_entregas',order_id:'manual-
 eq(manual.order.origin_label,'Loja','manual source original');
 const unknown=project({...delivery,order_id:'site_1234'});
 eq(unknown.order.label,'#site_1234','no 8 digit inference without 40 hex id');
+eq('scheduled_for' in p.order,false,'unscheduled order keeps the old shape');
+const later=new Date(now+3600_000).toISOString();
+const scheduled=project({...delivery,scheduled_for:later});
+eq(scheduled.order.scheduled_for,later,'scheduled order informs the time');
+eq(core.validateStrictPublicProjection(scheduled),true,'strict validator accepts the optional time');
+eq(core.validateStrictPublicProjection({...scheduled,order:{...scheduled.order,scheduled_for:'amanhã'}}),false,'invalid time rejected');
+eq(core.validateStrictPublicProjection({...p,order:{...p.order,phone:'0'}}),false,'other fields still rejected');
+eq('scheduled_for' in project({...delivery,scheduled_for:later,completed:true,completed_at:when}).order,false,'closed order drops the time');
 const text=JSON.stringify(p);for(const sensitive of ['customer_name','phone','address_string','opaque_token']){eq(text.includes(sensitive),false,'no sensitive '+sensitive)}
 console.log(`R48 ENTREGAS: ${n} public-projection checks OK`);

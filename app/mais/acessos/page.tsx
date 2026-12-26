@@ -7,7 +7,7 @@ import {
   Search, Shield, ShieldCheck, ShieldOff, ShoppingBasket, SlidersHorizontal,
   UsersRound, X,
 } from 'lucide-react';
-import { toast } from '@/lib/operational-toast';
+import { toast, readableError } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import {
   ACCESS_AREAS, STAFF_ROLES, isSuperadminUid, permissionsForRole,
@@ -22,6 +22,7 @@ import { StaffPermissionPreview } from '@/components/access/StaffPermissionPrevi
 import { requiresMotoboyBinding } from '@/lib/access/staffInvitePolicy';
 import { reviewStaffInvitation } from '@/lib/access/staffInvitationReview';
 import { staffTouch } from '@/lib/access/staffTouch';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 const GROUPS = ['Geral', 'Logistica', 'Loja', 'Gestao'] as const;
 const roleIcons = { motoboy: Bike, compras: ShoppingBasket, operacao: UsersRound, personalizado: SlidersHorizontal };
@@ -60,7 +61,7 @@ export default function StaffAccessPage() {
     if (!owner) return;
     setLoading(true);
     try { setItems(await loadStaffDrafts()); }
-    catch (err) { toast.error(err instanceof Error ? err.message : 'Não foi possível consultar os acessos.'); }
+    catch (err) { toast.error(readableError(err,'Não foi possível consultar os acessos.')); }
     finally { setLoading(false); }
   }, [owner]);
 
@@ -119,7 +120,7 @@ export default function StaffAccessPage() {
       setEditing(false); setEditingId(null); setForm(emptyForm());
       toast.success('Permissões preparadas. Acesso ainda não ativado.');
       await refresh();
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Falha ao salvar as permissões.'); }
+    } catch (error) { toast.error(readableError(error,'Falha ao salvar as permissões.')); }
     finally { setSaving(false); }
   };
   const changeStatus = async (item: StaffAccessDraft) => {
@@ -130,18 +131,18 @@ export default function StaffAccessPage() {
       await saveStaffDraft({ ...item, status: suspend ? 'suspenso' : 'rascunho' }, suspend ? 'suspend' : 'resume');
       toast.success(suspend ? 'Cadastro suspenso.' : 'Cadastro retornou aos rascunhos.');
       await refresh();
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível alterar o cadastro.'); }
+    } catch (error) { toast.error(readableError(error,'Não foi possível alterar o cadastro.')); }
     finally { setSaving(false); }
   };
 
   return <div className="dfl-page space-y-5 pb-8">
     <div className="flex items-center gap-3">
       <button type="button" onClick={() => router.push('/mais')} aria-label="Voltar" className="grid h-11 w-11 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/70 text-zinc-400"><ArrowLeft size={19}/></button>
-      <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.18em] text-emerald-400">Administração</p><h1 className="font-heading text-xl font-black text-zinc-50">Equipe e permissões</h1></div>
+      <div className="min-w-0"><p className="text-[10px] font-black text-emerald-400">Administração</p><h1 className="font-heading text-xl font-black text-zinc-50">Equipe e permissões</h1></div>
     </div>
 
     <section className="space-y-2" aria-label="Acessos e administracao da equipe">
-      <div className="px-1"><p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-300">Central de equipe</p><h2 className="mt-1 text-xs font-black uppercase tracking-wide text-zinc-300">Pessoas e acessos</h2><p className="mt-1 text-[11px] text-zinc-500">Cadastros operacionais na Loja; permissões e segurança neste painel.</p></div>
+      <div className="px-1"><p className="text-[9px] font-black text-emerald-300">Central de equipe</p><h2 className="mt-1 text-xs font-black text-zinc-300">Pessoas e acessos</h2><p className="mt-1 text-[11px] text-zinc-500">Cadastros operacionais na Loja; permissões e segurança neste painel.</p></div>
       <StaffNavRow tone="sky" icon={ClipboardList} label="Solicitações da equipe" detail="Revisar pedidos de colaboradores, sem executar silenciosamente" onClick={()=>router.push('/mais/acessos/solicitacoes')}/>
       <StaffNavRow tone="neutral" icon={LockKeyhole} label="Segurança e revogação" detail="Conferir vínculos e suspender contas" onClick={()=>router.push('/mais/acessos/seguranca')}/>
       <details open={advancedOpen} onToggle={event=>{const open=event.currentTarget.open;setAdvancedOpen(open);try{window.sessionStorage.setItem('dfl:r79:acessos:advanced',open?'1':'0');}catch{}}} className="rounded-[18px] border border-zinc-800 bg-zinc-950/40">
@@ -154,8 +155,8 @@ export default function StaffAccessPage() {
       </details>
     </section>
 
-    <section className="relative overflow-hidden rounded-[26px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.09] via-zinc-900/85 to-zinc-950 p-4">
-      <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-400"><ShieldCheck size={22}/></span><div><p className="text-base font-black text-zinc-50">Seu controle, suas regras.</p><p className="mt-1 text-xs leading-relaxed text-zinc-400">Prepare quem pode acessar logística, estoque e compras. O acesso real só será liberado depois de concluir a proteção das consultas e das regras do Firebase.</p></div></div>
+    <section className="relative overflow-hidden rounded-[24px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.09] via-zinc-900/85 to-zinc-950 p-4">
+      <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-400"><ShieldCheck size={22}/></span><div><p className="text-base font-black text-zinc-50">Seu controle, suas regras.</p><p className="mt-1 text-xs leading-relaxed text-zinc-400">Prepare quem pode acessar logística, estoque e compras. O acesso real só será liberado depois que a proteção dos dados da equipe for concluída.</p></div></div>
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-2xl bg-zinc-950/65 px-2 py-3"><div className="text-xl font-black tabular-nums">{items.length}</div><p className="text-[9px] text-zinc-500">Preparados</p></div>
         <div className="rounded-2xl bg-zinc-950/65 px-2 py-3"><div className="text-xl font-black tabular-nums">{items.filter((item) => item.status === 'suspenso').length}</div><p className="text-[9px] text-zinc-500">Suspensos</p></div>
@@ -169,11 +170,11 @@ export default function StaffAccessPage() {
       <div className="flex items-center justify-between gap-3"><h2 className="font-heading text-base font-black">Contas de funcionários</h2><button type="button" onClick={startNew} className="flex h-10 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-xs font-black text-zinc-950"><Plus size={16}/> Preparar acesso</button></div>
       <div className="relative"><Search size={16} className="absolute left-4 top-3.5 text-zinc-500"/><input value={search} onChange={(event)=>setSearch(event.target.value)} placeholder="Buscar por nome, e-mail ou perfil" className={`${token} pl-11`}/></div>
       {loading && <p className="py-7 text-center text-xs text-zinc-500">Consultando seus cadastros…</p>}
-      {!loading && !filtered.length && <div className="rounded-3xl border border-dashed border-zinc-800 p-7 text-center"><UsersRound className="mx-auto text-zinc-600" size={26}/><p className="mt-3 text-sm font-black text-zinc-300">{items.length ? 'Nenhum resultado neste filtro.' : 'Nenhum funcionário preparado.'}</p><p className="mt-1 text-xs text-zinc-500">Você pode configurar tudo antes de convidar a equipe.</p></div>}
-      <div className="space-y-2">{!loading && filtered.map((item) => {const Icon=roleIcons[item.role];return <article key={item.id} className="rounded-[21px] border border-zinc-800 bg-zinc-900/45 p-3.5"><div className="flex items-start gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-zinc-800/65 text-zinc-300"><Icon size={20}/></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-black">{item.name}</p><p className="mt-0.5 truncate text-[11px] text-zinc-500">{item.email || 'E-mail ainda não definido'}</p><div className="mt-2 flex flex-wrap gap-1.5"><span className="rounded-lg bg-zinc-800 px-2 py-1 text-[10px] font-bold text-zinc-300">{roleLabel(item.role)}</span><span className="rounded-lg bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-400">{item.status === 'suspenso'?'Suspenso':'Não ativado'}</span><span className="rounded-lg bg-zinc-800/60 px-2 py-1 text-[10px] text-zinc-400">{item.permissions.length} permissões</span></div></div></div><div className="mt-3 flex gap-2"><button type="button" onClick={()=>startEdit(item)} className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-200"><SlidersHorizontal size={14}/> Editar</button><button type="button" disabled={saving} onClick={()=>{staffTouch();setPendingStatus(item)}} className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-bold text-zinc-400 disabled:opacity-50">{item.status === 'suspenso'?<Shield size={14}/>:<ShieldOff size={14}/>} {item.status === 'suspenso'?'Retomar':'Suspender'}</button></div></article>;})}</div>
+      {!loading && !filtered.length && <PremiumEmptyState icon={<UsersRound size={20}/>} title={items.length ? 'Nenhum resultado neste filtro.' : 'Nenhum funcionário preparado.'} description="Você pode configurar tudo antes de convidar a equipe."/>}
+      <div className="space-y-2">{!loading && filtered.map((item) => {const Icon=roleIcons[item.role];return <article key={item.id} className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-3.5"><div className="flex items-start gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-zinc-800/65 text-zinc-300"><Icon size={20}/></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-black">{item.name}</p><p className="mt-0.5 truncate text-[11px] text-zinc-500">{item.email || 'E-mail ainda não definido'}</p><div className="mt-2 flex flex-wrap gap-1.5"><span className="rounded-lg bg-zinc-800 px-2 py-1 text-[10px] font-bold text-zinc-300">{roleLabel(item.role)}</span><span className="rounded-lg bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-400">{item.status === 'suspenso'?'Suspenso':'Não ativado'}</span><span className="rounded-lg bg-zinc-800/60 px-2 py-1 text-[10px] text-zinc-400">{item.permissions.length} permissões</span></div></div></div><div className="mt-3 flex gap-2"><button type="button" onClick={()=>startEdit(item)} className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-200"><SlidersHorizontal size={14}/> Editar</button><button type="button" disabled={saving} onClick={()=>{staffTouch();setPendingStatus(item)}} className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-bold text-zinc-400 disabled:opacity-50">{item.status === 'suspenso'?<Shield size={14}/>:<ShieldOff size={14}/>} {item.status === 'suspenso'?'Retomar':'Suspender'}</button></div></article>;})}</div>
     </>}
 
-    {editing && <form onSubmit={(event)=>void submit(event)} className="space-y-4 rounded-[26px] border border-zinc-800 bg-zinc-900/35 p-4">
+    {editing && <form onSubmit={(event)=>void submit(event)} className="space-y-4 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
       <div className="flex items-center justify-between"><h2 className="font-heading text-lg font-black">{editingId?'Editar permissões':'Preparar funcionário'}</h2><button type="button" onClick={()=>setEditing(false)} aria-label="Fechar" className="grid h-9 w-9 place-items-center rounded-xl bg-zinc-800 text-zinc-400"><X size={17}/></button></div>
       <label className="block space-y-1.5"><span className="text-xs font-bold text-zinc-300">Nome do funcionário</span><input required maxLength={120} value={form.name} onChange={(event)=>setForm((v)=>({...v,name:event.target.value}))} placeholder="Nome completo" className={token}/></label>
       <label className="block space-y-1.5"><span className="text-xs font-bold text-zinc-300">E-mail Google (para vínculo futuro)</span><input type="email" maxLength={160} value={form.email} onChange={(event)=>setForm((v)=>({...v,email:event.target.value}))} placeholder="pessoa@gmail.com" className={token}/></label>

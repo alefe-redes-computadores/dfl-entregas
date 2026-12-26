@@ -35,7 +35,7 @@ check(route.includes("import { createPortal } from 'react-dom';"), 'route accord
 for (const name of ['optimizerOpen','isCopyMenuOpen','isDispatchModalOpen','isReopenModalOpen','fuzzyModalOpen']) {
   check(route.includes(`{${name} && typeof document !== 'undefined' && createPortal(`), 'modal de rota acima da navegacao: '+name);
 }
-check(route.includes('max-h-[calc(100dvh-12px)]') && route.includes('overscroll-contain'), 'sheet de rota usa viewport real');
+check(read('components/home/RouteSequenceSheet.tsx').includes('max-h-[calc(100dvh-env(safe-area-inset-top)-12px)]') && read('components/home/RouteSequenceSheet.tsx').includes('overscroll-contain'), 'sheet de rota usa viewport real');
 check(whatsapp.includes("const ifoodPortalLines = (items: readonly Delivery[], alreadyListed = false)"), 'helper permite nao repetir dados do pedido');
 for(const call of ['ifoodPortalLines(groupedOrders, true)','ifoodPortalLines([delivery], true)','ifoodPortalLines(deliveries, true)']) {
   check(whatsapp.includes(call), 'portal unico abaixo das informacoes: '+call);
@@ -45,6 +45,6 @@ check(whatsapp.includes('Abrir o link não confirma') === false || whatsapp.incl
 check(whatsapp.includes('Pedir código de 4 dígitos') && whatsapp.includes('ifood_id'), 'ID e coleta individual preservados');
 check(pre.includes("'scripts/test-r221-mobile-route-ux.cjs'"), 'R221 integrada ao PRE-APK');
 const semantics = read('scripts/verify-action-semantics-v24-2.cjs');
-check(semantics.includes("route.includes('safe-bottom') && route.includes('max-h-[calc(100dvh-12px)]') && route.includes('overscroll-contain')"), 'V24.2 valida altura responsiva, rolagem e safe-bottom');
+check(semantics.includes("['safe-bottom','max-h-[calc(100dvh-12px)]','overscroll-contain'].every(c=>share.includes(c))"), 'V24.2 valida altura responsiva, rolagem e safe-bottom');
 check(!semantics.includes("route.includes('max-h-[88dvh]')"), 'V24.2 nao exige altura antiga');
 console.log(`R221: ${passed} contratos estruturais aprovados`);

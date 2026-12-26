@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useEffect, useState } from 'react';
-import { Bike, CheckCircle2, ChevronDown } from 'lucide-react';
+import { CheckCircle2, ChevronDown } from 'lucide-react';
 import type { Route } from '@/types';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { RouteAccordion } from '@/components/home/RouteAccordion';
@@ -12,7 +12,7 @@ import { readAccordionFlag, writeAccordionFlag } from '@/lib/operation/visual-se
  * deliveries ou memória de inteligência. O accordion real só monta por ação
  * explícita e volta a liberar seus recursos quando o usuário recolhe.
  */
-export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, orderCount, hideMotoboyActions=false }: { route: Route; orderCount?:number; hideMotoboyActions?: boolean }) {
+export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, orderCount, orderValue, grouped=false, hideMotoboyActions=false }: { route: Route; orderCount?:number; orderValue?:number; grouped?:boolean; hideMotoboyActions?: boolean }) {
   const [showDetails, setShowDetails] = useState(false);
   const visualKey=`closed-route:${route.id}`;
   useEffect(()=>setShowDetails(readAccordionFlag(visualKey) ?? false),[visualKey]);
@@ -34,19 +34,15 @@ export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, or
       aria-expanded={false}
       aria-label={`Consultar histórico da ${route.name}, entregador ${route.motoboy_name}`}
       onClick={() => changeDetails(true)}
-      className="flex min-h-14 w-full items-center gap-3 rounded-[18px] border border-zinc-800/80 bg-zinc-900/35 px-3.5 py-3 text-left transition-colors active:bg-zinc-800/70"
+      className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left transition-colors active:bg-zinc-800/70"
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-emerald-500/15 bg-emerald-500/[.06] text-emerald-400">
-        <CheckCircle2 size={17} />
-      </span>
+      <CheckCircle2 size={18} aria-hidden="true" className="shrink-0 text-emerald-400" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs font-black text-zinc-200">{route.name}</span>
-        <span className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-zinc-500">
-          <Bike size={11} className="shrink-0" /><span className="truncate">{route.motoboy_name}</span>
-        </span>
-        <span className="mt-1 block text-[10px] text-zinc-400">{orderCount===undefined?'':`${orderCount} pedido(s) · `}{minutes===null?'Duração não registrada':minutes>=60?`${Math.floor(minutes/60)}h ${minutes%60}min`:`${minutes}min`}</span>
+        {/* Só fatos conhecidos: o título da seção já diz que está concluída. */}
+        <span className="mt-0.5 block truncate text-[11px] text-zinc-400">{[orderCount===undefined?'':`${orderCount} ${orderCount===1?'pedido':'pedidos'}`,end?end.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'',minutes===null?'':minutes>=60?`${Math.floor(minutes/60)}h ${minutes%60}min`:`${minutes}min`,grouped?'':route.motoboy_name].filter(Boolean).join(' · ')}</span>
       </span>
-      <span className="shrink-0 text-[10px] font-bold text-emerald-400">Concluída</span>
+      {orderValue!==undefined&&<span className="shrink-0 text-right"><span className="block text-xs font-black tabular-nums text-zinc-100">{orderValue.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</span><span className="block text-[10px] text-zinc-500">Valor dos pedidos</span></span>}
       <ChevronDown size={15} className="shrink-0 text-zinc-500" />
     </button>
   );

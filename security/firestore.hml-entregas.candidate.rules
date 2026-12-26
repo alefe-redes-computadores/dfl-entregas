@@ -1,0 +1,18 @@
+// DFL ENTREGAS HML - BLOCO A MESCLAR nas regras HML do Site (firestore.hml.rules), nunca publicar sozinho.
+// Projeto Firebase: dfl-finance (homologação, somente dados fictícios). Produção não usa este arquivo.
+// Depende de isAdmin() do Site: proprietário (e-mail verificado) ou conta de teste Google liberada em hml_admins
+// (revogação: active=false em hml_admins/{email}). O bloco vai ANTES do "match /{document=**}" final (deny).
+// --- INICIO ENTREGAS ---
+    match /{colecao}/{caminho=**} {
+      allow read, write: if isAdmin()
+        && !exists(/databases/$(database)/documents/hml_revoked_uids/$(request.auth.uid))
+        && colecao in [
+        'deliveries', 'routes', 'customers', 'motoboys', 'motoboy_adjustments', 'team_members', 'worker_schedule_v72',
+        'operational_expenses', 'fuelings', 'store', 'store_settings', 'owner_profile', 'device_slots', 'route_sequence_claims',
+        'stock_products', 'stock_supplies', 'stock_suppliers', 'stock_movements', 'stock_catalog',
+        'customer_places', 'customer_place_destinations', 'customer_place_orders', 'customer_identity_decisions',
+        'ifood_pending_confirmations', 'integration_outbox', 'integration_checkpoints',
+        'manual_next_stop_transitions_v2', 'manual_pickup_events_v2', 'r76_kitchen_stage_events_v1',
+        'reverse_terminal_r18', 'reverse_recovery_v3'];
+    }
+// --- FIM ENTREGAS ---

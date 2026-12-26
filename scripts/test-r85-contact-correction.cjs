@@ -1,11 +1,11 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
 function load(path,deps={}){const m={exports:{}};const js=ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','module','exports',js)(id=>{if(Object.hasOwn(deps,id))return deps[id];throw Error('unexpected import '+id)},m,m.exports);return m.exports;}
-const policy=load('lib/integration/contactCorrectionPolicy.ts',{'../phone':load('lib/phone.ts')}),identity=load('lib/integration/identity.ts'),contracts=load('lib/integration/contracts.ts');
+const policy=load('lib/integration/contactCorrectionPolicy.ts',{'../phone':load('lib/phone.ts')}),identity=load('lib/integration/identity.ts'),contracts=load('lib/integration/contracts.ts'),receipt=load('lib/integration/server/receiptIntegrity.ts',{'node:crypto':require('node:crypto')});
 const docs=new Map(),writes=[];
 const db={collection:name=>({doc:id=>({path:name+'/'+id})}),runTransaction:async fn=>{const staged=[];const res=await fn({get:async r=>({exists:docs.has(r.path),data:()=>structuredClone(docs.get(r.path))}),update:(r,v)=>staged.push(['update',r.path,v]),create:(r,v)=>staged.push(['create',r.path,v])});for(const [op,p] of staged){if(op==='create'&&docs.has(p))throw Error('duplicate');}for(const [op,p,v] of staged){docs.set(p,op==='update'?{...docs.get(p),...v}:v);writes.push([op,p]);}return res;}};
 const siteDeliveryId=id=>'site-order-v1__'+encodeURIComponent(id.trim());
-const {consumeSiteContactCorrection}=load('lib/integration/server/contactCorrection.ts',{'server-only':{},'./admin':{adminDb:db},'../identity':identity,'../site-order':{siteDeliveryId},'../contactCorrectionPolicy':policy});
+const {consumeSiteContactCorrection}=load('lib/integration/server/contactCorrection.ts',{'server-only':{},'./admin':{adminDb:db},'./receiptIntegrity':receipt,'../identity':identity,'../site-order':{siteDeliveryId},'../contactCorrectionPolicy':policy});
 const oid='SITE_SYNTHETIC_01',did=siteDeliveryId(oid),path='deliveries/'+did,rev=n=>'contact-r85-'+String(n).repeat(64);
 const at='2026-11-29T15:00:00.000Z';
 const event=(n,previousRevision,phone,consent)=>contracts.buildIntegrationEvent({event_id:'fixture-mirror-'+n,event_type:'order.contact_corrected',source_system:'dfl_site',entity_type:'order',entity_id:oid,occurred_at:at,causation_id:rev(n),payload:{orderId:oid,deliveryId:did,revision:rev(n),previousRevision,phoneE164:phone,consent,correctedAt:at}});
@@ -28,7 +28,7 @@ const linkPath='integration_external_identities/'+link.id;docs.set(linkPath,link
  docs.set(linkPath,{...link,local_entity_id:'other'});
  await assert.rejects(()=>consumeSiteContactCorrection(event(3,rev(2),'+5534999999277',false)),/inconsistente/);
  const edit=fs.readFileSync('app/entregas/editar/page.tsx','utf8');assert(edit.includes('siteContactBaseline')&&edit.includes('kickSiteContactCorrection')&&edit.includes('...(siteOwned?{}:{phone:rawPhone||\'\'})'));
- const pix=load('lib/integration/server/sitePixConfirmation.ts',{'node:crypto':require('node:crypto'),'server-only':{},'./admin':{adminDb:db},'../identity':identity,'../site-order':{siteDeliveryId},'@/lib/delivery-finance':load('lib/delivery-finance.ts')});
+ const pix=load('lib/integration/server/sitePixConfirmation.ts',{'node:crypto':require('node:crypto'),'server-only':{},'./admin':{adminDb:db},'./receiptIntegrity':receipt,'../identity':identity,'../site-order':{siteDeliveryId},'@/lib/delivery-finance':load('lib/delivery-finance.ts')});
  docs.set(linkPath,link);
  docs.set(path,{...docs.get(path),payment_method:'pix',payment_state:'pending',is_paid:false,customer_charge:50});
  const proof=contracts.buildIntegrationEvent({event_id:'pix-site-v1-'+ 'a'.repeat(64),event_type:'order.payment_confirmed',source_system:'dfl_site',entity_type:'order',entity_id:oid,occurred_at:new Date().toISOString(),causation_id:'pix-entregas-v1-'+'b'.repeat(64),payload:{orderId:oid,deliveryId:did,confirmedAt:new Date().toISOString(),amountCents:5000,method:'pix',paid:true}});

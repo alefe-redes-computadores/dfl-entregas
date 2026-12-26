@@ -13,6 +13,7 @@ function load(file,mocks={}){
  return out.exports;
 }
 const {assertRemoteDeliveryTransition:transition,assertRouteClosureStable:close,assertRemoteSettlementAdjustment:adjust,isRevisionOnlyAdvance,isDeliveryRevisionOnlyAdvance}=load('lib/operation/remoteOperationGuards.ts',{
+ './returned-handover':load('lib/operation/returned-handover.ts'),
  '@/lib/integration/site-order':{isCancelledSiteDelivery:d=>d.source_system==='dfl_site'&&['cancelado','cancelada','cancelled','canceled'].includes(d.site_order_status)}
 });
 const delivery={id:'d1',route_id:'r1',completed:false,updated_at:'2026-10-24T11:00:00.000Z',source_system:'dfl_entregas'};
@@ -53,7 +54,7 @@ rejects(()=>adjust(a,undefined),'outro aparelho');
 const store=read('store/useAppStore.ts'),pre=read('scripts/pre-apk.cjs');
 for(const [part,label] of [
  ['if (criticalOperation)', 'conclusao, reabertura, mudanca e retorno exigem leitura remota'],
- ['const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;', 'retorno, edição com revisão explícita e novo vínculo integram fronteira crítica transacional'],
+ ["const criticalOperation = (deliveryToUpdate.source_system==='dfl_site'&&!isLocalSafeSitePatch(updatedData)) || isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;", 'prontidão Site, retorno, edição com revisão explícita e novo vínculo integram fronteira crítica transacional'],
  ['assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute)', 'autoridade remota chamada'],
  ['assertActiveCustomerLinks([customerLinkChanged ? nextDelivery.customer_id : undefined]', 'novo vínculo revalidado na transação'],
  ['assertActiveCustomerLinks(prepared.map(item => item.customer_id)', 'lote confere todos os vínculos antes de criar pedidos'],

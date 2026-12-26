@@ -77,7 +77,7 @@ export function routeCashScopeMessage(routeName:string,deliveries:Delivery[],ini
   }
   rows.push('','📊 *RESUMO*',`Fundo inicial cadastrado: ${money(plan.flow.initialCash)}`,`Bruto de pendentes: *${money(total(pending))}*`);
   if(scope==='all')rows.push(`Bruto cadastrado de baixadas: ${money(total(completed))}`,`Total bruto cadastrado: *${money(total(plan.lines))}*`,'Baixa da entrega não comprova recebimento. Conferir valores já recebidos e pagamentos confirmados no acerto; não cobrar novamente.');
-  else rows.push(`Troco em espécie previsto: ${money(plan.flow.plannedCashChange)}`,`Troco via Pix previsto: *${money(plan.flow.plannedPixChange)}*`,`Retorno físico projetado do recorte: ${money(plan.flow.expectedPhysicalReturn)}`,'Não presume reaproveitamento de cédulas. Se a rota já começou, conferir o fundo físico disponível.');
+  else rows.push(`Troco em espécie previsto: ${money(plan.flow.plannedCashChange)}`,...(plan.flow.plannedPixChange>0?[`Troco via Pix previsto: *${money(plan.flow.plannedPixChange)}*`]:[]),`Retorno em dinheiro previsto: ${money(plan.flow.expectedPhysicalReturn)}`,'Não presume reaproveitamento de cédulas. Se a rota já começou, conferir o fundo físico disponível.');
   rows.push('','Troco e fundo inicial são tratados separadamente no acerto. Valores previstos não comprovam recebimento físico.');
   if(!plan.lines.length)rows.push('Nenhuma cobrança física em dinheiro identificada neste recorte.');
   return rows.join('\n');

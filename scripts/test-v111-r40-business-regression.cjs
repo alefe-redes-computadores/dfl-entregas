@@ -45,7 +45,7 @@ const inbox=readModule('lib/delivery-inbox.ts',{
 verify(inbox.DELIVERY_INBOX_PREFIX==='dfl-delivery-inbox-v1:','Build legado preserva o namespace da caixa');
 const mk=(id,ifoodId,orderId,source='ifood')=>({id,source,rawText:'texto',parsed:{ifoodId,orderId,customerName:'M',address:'Rua A'}});
 let x=inbox.dedupeInboxImport([mk('1','123','321'),mk('2','123','321'),mk('3','124','322')],[]);
-verify(x.unique.length===2&&x.skipped===1,'Mesmo iFood ID dentro do lote é removido');
+verify(x.unique.length===3&&x.skipped===0,'Mesmo iFood ID dentro do lote permanece para a pessoa decidir');
 x=inbox.dedupeInboxImport([mk('1','123','321')],[mk('0','123','321')]);
 verify(x.unique.length===0&&x.skipped===1,'Mesmo iFood ID da caixa anterior é ignorado');
 x=inbox.dedupeInboxImport([mk('1','',''),mk('2','','')],[]);
@@ -53,6 +53,6 @@ verify(x.unique.length===2&&x.skipped===0,'Sem ID: dois pedidos parecidos não s
 x=inbox.dedupeInboxImport([mk('1','','')],[mk('0','','')]);
 verify(x.unique.length===0&&x.skipped===1,'Rascunho sem ID reimportado preserva barreira legada');
 x=inbox.dedupeInboxImport([mk('1','','345'),mk('2','','345')],[]);
-verify(x.unique.length===1&&x.skipped===1,'Pedido com número repetido dentro do lote é deduplicado');
+verify(x.unique.length===2&&x.skipped===0,'Pedido com número repetido dentro do lote não some');
 verify(typeof inbox.loadInboxDay==='function'&&typeof inbox.saveInboxDay==='function','Persistência intacta');
 console.log(`R40 BUSINESS: ${checks} comparações reais e regressões de importação OK`);

@@ -1,0 +1,157 @@
+name: ONE isolated stock gate
+on:
+  push:
+    branches:
+      - engineering/one-absolute-intelligence-gold
+    paths:
+      - 'lib/stock-effective-cost.ts'
+      - 'lib/preparation-checklist.ts'
+      - 'lib/operation/route-departure-readiness.ts'
+      - 'components/routes/RouteDepartureChecklist.tsx'
+      - 'lib/route-share-card.ts'
+      - 'lib/whatsapp.ts'
+      - 'lib/operation/driver-message-policy.ts'
+      - 'lib/operation/recorded-settlement.ts'
+      - 'app/motoboys/acerto/page.tsx'
+      - 'scripts/test-r288-mensagens-imagens.cjs'
+      - 'components/deliveries/PreparationReviewNotice.tsx'
+      - 'scripts/test-one-kitchen-visual.cjs'
+      - 'scripts/test-r266-route-departure.cjs'
+      - 'app/entregas/details/page.tsx'
+      - 'scripts/test-one-operational-convergence.cjs'
+      - 'scripts/tests/preparation-checklist.test.ts'
+      - 'lib/integration/**'
+      - 'app/api/integration/events/route.ts'
+      - 'scripts/test-one-order-roundtrip.cjs'
+      - 'scripts/test-one-real-tracking.cjs'
+      - 'scripts/test-one-reverse-relay.cjs'
+      - 'scripts/test-r18-terminal-sync.cjs'
+      - 'scripts/test-r85-stock-freight.cjs'
+      - 'scripts/verify-stock-supercirurgia-v2.cjs'
+      - 'lib/operation/stock-freight.ts'
+      - 'scripts/fixtures/one-order-roundtrip-v1.json'
+      - 'scripts/test-fin01-cash-pix-producer.cjs'
+      - 'lib/stock-pricing.ts'
+      - 'lib/stock-quantity.ts'
+      - 'lib/stock-beverage-auto.ts'
+      - 'lib/stock-beverage-reconciliation.ts'
+      - 'scripts/tests/stock-beverage-auto.test.ts'
+      - 'scripts/one-stock-beverage.test.mjs'
+      - 'app/estoque/movimentar/page.tsx'
+      - 'app/estoque/precos/page.tsx'
+      - 'scripts/one-stock-pricing.test.mjs'
+      - 'scripts/test-pr33-audit-contract.cjs'
+      - 'scripts/one-stock-effective-cost.test.mjs'
+      - '.github/workflows/one-isolated-stock.yml'
+permissions:
+  contents: read
+jobs:
+  stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Directed cost scenarios
+        run: node --experimental-strip-types --test scripts/one-stock-effective-cost.test.mjs scripts/one-stock-pricing.test.mjs scripts/one-stock-beverage.test.mjs
+      - name: Install locked dev dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Strict targeted typecheck
+        run: node ./node_modules/typescript/bin/tsc --noEmit --strict --target es2017 --module esnext --moduleResolution bundler --skipLibCheck lib/stock-effective-cost.ts
+
+      - name: ONE real producer and persistence roundtrip with transaction doubles
+        run: |
+          node scripts/test-one-order-roundtrip.cjs
+          node scripts/test-fin01-cash-pix-producer.cjs
+          node scripts/test-one-reverse-relay.cjs
+          node scripts/test-r18-terminal-sync.cjs
+          node scripts/test-r85-stock-freight.cjs
+          node scripts/verify-stock-supercirurgia-v2.cjs
+      - name: Repository typecheck
+        run: node ./node_modules/typescript/bin/tsc --noEmit
+      - name: Operational convergence domain scenarios
+        run: |
+          node scripts/test-one-operational-convergence.cjs
+          node scripts/test-r266-route-departure.cjs
+          node scripts/test-r288-mensagens-imagens.cjs
+          node scripts/test-r300-p3-release-beverages.cjs
+          node scripts/test-v112-r85-message-policy.cjs
+          node scripts/verify-motoboy-settlement-semantics-final.cjs
+          node scripts/test-operational-intelligence-initial.cjs
+          node scripts/test-v111-r65-opening-resilience.cjs
+          node scripts/verify-v111-r65-opening-integrity.cjs
+          node scripts/test-v112-r88-home-settlement.cjs
+      - name: Preserve PR33 audit contract
+        run: node scripts/test-pr33-audit-contract.cjs
+
+  ecosystem-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: alefe-redes-computadores/da-familia-lanches-v2
+          ref: 54a4c3b3ab734f8c625aa70a219aa1406359cf86
+          path: site-under-test
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: alefe-redes-computadores/dfl-finance
+          ref: b1a1b2561135257ed0cd2a183be62d59bef2f561
+          path: finance-under-test
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install locked dependencies and isolated emulator
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix finance-under-test --ignore-scripts --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/one-emulator" --no-audit --no-fund firebase-tools@14.22.0
+      - name: Real Firestore and HTTP roundtrip (demo projects only)
+        run: |
+          cd "$RUNNER_TEMP"
+          cat > firestore.one.rules <<'EOF'
+          rules_version = "2";
+          service cloud.firestore { match /databases/{database}/documents { match /{document=**} { allow read, write: if false; } } }
+          EOF
+          cat > firebase.one.json <<'EOF'
+          {"firestore":{"rules":"firestore.one.rules"},"emulators":{"firestore":{"host":"127.0.0.1","port":8787},"ui":{"enabled":false},"singleProjectMode":false}}
+          EOF
+          "$RUNNER_TEMP/one-emulator/node_modules/.bin/firebase" emulators:exec --only firestore --project demo-one-isolated --config firebase.one.json 'cd "$GITHUB_WORKSPACE" && ONE_SITE_ROOT=./site-under-test ONE_FINANCE_ROOT=./finance-under-test node scripts/test-one-real-tracking.cjs'
+
+  kitchen-visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install isolated Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/r85-playwright" --no-save --package-lock=false playwright@1.51.1
+          "$RUNNER_TEMP/r85-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real kitchen and departure component visual gate
+        env:
+          ONE_KITCHEN_VISUAL: '1'
+        run: node scripts/test-one-kitchen-visual.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: one-kitchen-visual-evidence
+          path: one-kitchen-visual-evidence/
+          retention-days: 7

@@ -3,7 +3,7 @@ const read=f=>fs.readFileSync(f,'utf8');
 const ok=(v,m)=>{if(!v)throw Error(`V24.8 R3: ${m}`);console.log('OK:',m)};
 const editor=read('components/stock/StockPresentationEditor.tsx');
 const sem=read('lib/stock-unit-semantics-v24-8.ts');
-const edit=read('app/estoque/editar/page.tsx');
+const edit=read('app/estoque/editar/page.tsx')+read('components/stock/StockProductForm.tsx');
 const intelligence=read('lib/stock-intelligence.ts');
 
 ok(editor.includes('Unidade de conteúdo')&&editor.includes('Unidade de conteúdo bloqueada'),'editor separa embalagem comercial da unidade física');

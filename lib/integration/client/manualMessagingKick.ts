@@ -85,13 +85,25 @@ export async function kickBotRecovery(deliveryId:string,contactRevision:string,s
   }catch{return {ok:false,status:'review_required'};}
 }
 
-export async function reviewBotRecovery(deliveryId:string):Promise<Array<{eventType:string;label:string}>|null>{
- const user=auth.currentUser;if(!user)return null;
+/** MSG04: "desligado", "servidor não respondeu" e "sem conexão" são situações diferentes; nenhuma vira "nada a enviar". */
+export type RecoveryReview={state:'reviewed';stages:Array<{eventType:string;label:string}>}|{state:'off'|'skipped'|'server'|'network';reason?:string};
+export async function reviewBotRecovery(deliveryId:string):Promise<RecoveryReview>{
+ const user=auth.currentUser;if(!user)return {state:'network'};
  const origin=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
  const url=Capacitor.isNativePlatform()?origin+'/api/integration/bot-recovery':'/api/integration/bot-recovery';
  try{
   const token=await user.getIdToken();
   const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId,action:'review'}),cache:'no-store',signal:AbortSignal.timeout(15000)});
-  const data=await res.json();return res.ok&&data?.status==='reviewed'&&Array.isArray(data.stages)?data.stages:null;
- }catch{return null;}
+  const data=await res.json().catch(()=>null);
+  if(res.ok&&data?.status==='reviewed'&&Array.isArray(data.stages))return {state:'reviewed',stages:data.stages};
+  if(res.ok&&data?.status==='off')return {state:'off'};
+  if(res.ok&&data?.status==='skipped')return {state:'skipped',reason:data.reason};
+  return {state:'server',reason:data?.reason};
+ }catch{return {state:'network'};}
+}
+export function recoveryReviewExplanation(review:Exclude<RecoveryReview,{state:'reviewed'}>):{title:string;detail:string}{
+ if(review.state==='off')return {title:'Recuperação desligada no servidor',detail:'Os avisos anteriores não podem ser conferidos enquanto o recurso estiver desativado. Os próximos avisos seguem normalmente.'};
+ if(review.state==='skipped')return {title:'Nada a recuperar neste estado',detail:review.reason==='invalid_phone'?'O telefone salvo no servidor não é válido. Confira o número e tente de novo.':'O servidor entende que o pedido ou a rota mudou. Atualize e confira novamente.'};
+ if(review.state==='network')return {title:'Sem conexão com o servidor',detail:'Não foi possível consultar. Nada foi enviado.'};
+ return {title:'Não foi possível consultar',detail:'O servidor de mensagens não respondeu. Não dá para confirmar quais avisos foram enviados. Nada foi enviado agora.'};
 }

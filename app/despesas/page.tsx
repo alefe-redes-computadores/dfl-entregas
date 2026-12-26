@@ -1,4 +1,7 @@
 'use client';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
+import { ExpenseDetailSheet, expenseSource } from '@/components/expenses/ExpenseDetailSheet';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
@@ -34,6 +37,7 @@ import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import type { OperationalExpense, OperationalExpenseType } from '@/types';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
+import { exportTextReportPdf } from '@/lib/reports/text-report-pdf';
 
 const money = (value: number) =>
   value.toLocaleString('pt-BR', {
@@ -122,14 +126,6 @@ const dayLabel = (key: string) => {
   });
 };
 
-const escapeHtml = (value: unknown) =>
-  String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#039;');
-
 export default function ExpensesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -150,6 +146,7 @@ export default function ExpensesPage() {
   const [analyticsOpen,setAnalyticsOpen]=useState(false);
   const [pendingDelete, setPendingDelete] = useState<OperationalExpense | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [detail, setDetail] = useState<OperationalExpense | null>(null);
 
   const monthly = useMemo(() => {
     const selectedMonth = monthKey(month);
@@ -204,7 +201,8 @@ export default function ExpensesPage() {
   const analytics = useMemo(() => {
     const total = monthly.reduce((sum, item) => sum + item.amount, 0);
     const byType = monthly.reduce<Record<string, number>>((acc, item) => {
-      acc[item.type] = (acc[item.type] || 0) + item.amount;
+      const type = META[item.type] ? item.type : 'outro';
+      acc[type] = (acc[type] || 0) + item.amount;
       return acc;
     }, {});
     const byMotoboy = monthly
@@ -258,106 +256,33 @@ export default function ExpensesPage() {
     }
   };
 
-  const exportPdf = () => {
+  const exportPdf = async () => {
     if (!filtered.length) {
       toast.info('Não há despesas neste filtro para exportar.');
       return;
     }
-
-    const period = month.toLocaleDateString('pt-BR', {
-      month: 'long',
-      year: 'numeric',
-    });
-
-    const rows = filtered
-      .map(
-        (item) => `
-          <tr>
-            <td>${escapeHtml(new Date(item.occurred_at).toLocaleDateString('pt-BR'))}</td>
-            <td>${escapeHtml(META[item.type]?.label || item.type)}</td>
-            <td>${escapeHtml(item.description)}</td>
-            <td>${escapeHtml(item.motoboy_name || '—')}</td>
-            <td class="money">${escapeHtml(money(item.amount))}</td>
-          </tr>
-        `,
-      )
-      .join('');
-
-    const categoryRows = analytics.categories
-      .map(
-        (item) => `
-          <tr>
-            <td>${escapeHtml(META[item.key]?.label || item.key)}</td>
-            <td class="money">${escapeHtml(money(item.value))}</td>
-            <td class="money">${item.percent.toFixed(1)}%</td>
-          </tr>
-        `,
-      )
-      .join('');
-
-    const report = window.open('', '_blank', 'noopener,noreferrer');
-    if (!report) {
-      toast.error('O navegador bloqueou a janela do relatório.');
-      return;
+    const period = month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const total = filtered.reduce((sum, item) => sum + item.amount, 0);
+    try {
+      const result = await exportTextReportPdf(`dfl-despesas-${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}.pdf`, `Despesas operacionais - ${period}`, [
+        { text: 'Filtros atuais aplicados' },
+        { text: `Total (${filtered.length} ${filtered.length === 1 ? 'lançamento' : 'lançamentos'})`, right: money(total), strong: true },
+        { text: 'Por categoria', strong: true },
+        ...analytics.categories.map(item => ({ text: `${META[item.key]?.label || item.key} (${item.percent.toFixed(1)}%)`, right: money(item.value) })),
+        { text: 'Lançamentos', strong: true },
+        ...filtered.map(item => ({ text: [new Date(item.occurred_at).toLocaleDateString('pt-BR'), META[item.type]?.label || item.type, item.description, item.motoboy_name].filter(Boolean).join(' - '), right: money(item.amount) })),
+      ]);
+      toast.success(result === 'shared' ? 'Relatório pronto para enviar.' : 'Relatório em PDF baixado.');
+    } catch {
+      toast.error('Não foi possível gerar o relatório. Nada foi alterado.');
     }
-
-    report.document.write(`
-      <!doctype html>
-      <html lang="pt-BR">
-        <head>
-          <meta charset="utf-8" />
-          <title>DFL Entregas — Despesas ${escapeHtml(period)}</title>
-          <style>
-            * { box-sizing: border-box; }
-            body { font-family: Arial, sans-serif; color: #111; margin: 32px; }
-            h1 { margin: 0; font-size: 22px; }
-            .muted { color: #666; font-size: 12px; margin-top: 4px; }
-            .summary { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin: 22px 0; }
-            .box { border: 1px solid #ddd; border-radius: 10px; padding: 12px; }
-            .box b { display: block; font-size: 18px; margin-top: 4px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 11px; }
-            th, td { border-bottom: 1px solid #ddd; padding: 8px 6px; text-align: left; vertical-align: top; }
-            th { font-size: 10px; text-transform: uppercase; color: #555; }
-            .money { text-align: right; white-space: nowrap; }
-            h2 { font-size: 14px; margin-top: 24px; }
-            footer { margin-top: 24px; color: #777; font-size: 10px; }
-            @media print {
-              body { margin: 14mm; }
-              button { display: none !important; }
-            }
-          </style>
-        </head>
-        <body>
-          <h1>DFL Entregas — Despesas operacionais</h1>
-          <div class="muted">Período: ${escapeHtml(period)} · filtros atuais aplicados</div>
-          <div class="summary">
-            <div class="box">Total<b>${escapeHtml(money(filtered.reduce((s, i) => s + i.amount, 0)))}</b></div>
-            <div class="box">Lançamentos<b>${filtered.length}</b></div>
-            <div class="box">Média<b>${escapeHtml(money(filtered.reduce((s, i) => s + i.amount, 0) / filtered.length))}</b></div>
-          </div>
-          <h2>Resumo por categoria</h2>
-          <table>
-            <thead><tr><th>Categoria</th><th class="money">Valor</th><th class="money">Participação</th></tr></thead>
-            <tbody>${categoryRows}</tbody>
-          </table>
-          <h2>Lançamentos</h2>
-          <table>
-            <thead><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th>Motoboy</th><th class="money">Valor</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-          <footer>Gerado pelo DFL Entregas em ${escapeHtml(new Date().toLocaleString('pt-BR'))}.</footer>
-          <script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script>
-        </body>
-      </html>
-    `);
-    report.document.close();
   };
 
   return (
     <div className="dfl-page">
       <PageHeader title="Despesas" eyebrow="Custos da operação" tone="rose" to="/loja" backLabel="Voltar para Minha Loja" onBack={()=>router.replace('/loja')} action={<button type="button" onClick={exportPdf} className="dfl-icon-button" aria-label="Exportar despesas em PDF"><FileDown size={18}/></button>}/>
 
-      <button type="button" onClick={()=>router.push('/despesas/novo')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-rose-500 text-sm font-black text-white active:scale-[.98]"><Plus size={18}/>Nova despesa</button>
+      <button type="button" onClick={()=>router.push('/despesas/novo')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 text-sm font-black text-zinc-950 active:scale-[.98]"><Plus size={18}/>Nova despesa</button>
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800/80 bg-zinc-900/45 p-2">
         <button onClick={() => moveMonth(-1)} className="dfl-icon-button h-9 w-9">
           <ChevronLeft size={17} />
@@ -365,7 +290,7 @@ export default function ExpensesPage() {
 
         <div className="text-center">
           <CalendarDays size={15} className="mx-auto text-rose-400" />
-          <p className="mt-1 text-sm font-black capitalize text-zinc-200">
+          <p className="mt-1 text-sm font-black text-zinc-200 first-letter:uppercase">
             {month.toLocaleDateString('pt-BR', {
               month: 'long',
               year: 'numeric',
@@ -378,11 +303,12 @@ export default function ExpensesPage() {
         </button>
       </section>
 
+      {analytics.count > 0 && <>
       <section className="overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/35">
         <div className="border-b border-zinc-800/70 p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-[11px] font-black uppercase tracking-[.16em] text-zinc-600">
+              <p className="text-[11px] font-black text-zinc-600">
                 Total do período
               </p>
               <p className="mt-1 font-heading text-2xl font-black text-rose-300">
@@ -401,7 +327,7 @@ export default function ExpensesPage() {
 
         <div className="grid grid-cols-3 divide-x divide-zinc-800/70">
           <Mini label="Categorias" value={String(analytics.categories.length)} />
-          <Mini label="Motoboys ativos" value={String(analytics.activeMotoboys)} />
+          <Mini label="Entregadores" value={String(analytics.activeMotoboys)} />
           <Mini
             label="Maior grupo"
             value={
@@ -413,12 +339,16 @@ export default function ExpensesPage() {
         </div>
       </section>
 
+      {(() => { const totals = new Map<string, number>(); for (const item of monthly) totals.set(item.type, (totals.get(item.type) || 0) + item.amount); const top = [...totals].sort((a, b) => b[1] - a[1])[0]; if (!top || monthly.length < 2) return null; const total = [...totals.values()].reduce((a, b) => a + b, 0); const label = (META[top[0] as OperationalExpenseType] || META.outro).label;
+        return <LigeiroNote domain="financeiro" text={`${label} é o maior gasto do mês: ${money(top[1])} de ${money(total)}.`} action="Ver só essa categoria" onAction={() => { filterDraft.begin(); setType(top[0] as OperationalExpenseType); filterDraft.cancel(); }} />; })()}
       <button type="button" aria-expanded={analyticsOpen} onClick={()=>setAnalyticsOpen(v=>!v)} className="mb-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/40 px-3.5 text-left text-xs font-black text-zinc-200"><span>Detalhamento do mês · categorias e motoboys</span><span className="text-[10px] text-zinc-500">{analyticsOpen?'Recolher':'Analisar'}</span></button>
+      </>}
+
       {analyticsOpen && analytics.categories.length > 0 && (
-        <section className="rounded-[22px] border border-zinc-800/70 bg-zinc-900/30 p-3.5">
+        <section className="rounded-[24px] border border-zinc-800/70 bg-zinc-900/30 p-3.5">
           <div className="mb-3 flex items-center gap-2">
             <PieChart size={15} className="text-rose-400" />
-            <p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-500">
+            <p className="text-[10px] font-black text-zinc-500">
               Distribuição
             </p>
           </div>
@@ -456,10 +386,10 @@ export default function ExpensesPage() {
       )}
 
       {analyticsOpen && analytics.motoboyRanking.length > 0 && (
-        <section className="rounded-[22px] border border-sky-500/10 bg-sky-500/[.025] p-3.5">
+        <section className="rounded-[24px] border border-sky-500/10 bg-sky-500/[.025] p-3.5">
           <div className="mb-2 flex items-center gap-2">
             <UserRound size={15} className="text-sky-400" />
-            <p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-500">
+            <p className="text-[10px] font-black text-zinc-500">
               Movimentações por motoboy
             </p>
           </div>
@@ -482,7 +412,8 @@ export default function ExpensesPage() {
         </section>
       )}
 
-      <div className="relative">
+      <div className="flex items-center gap-2">
+      <div className="relative min-w-0 flex-1">
         <Search
           size={17}
           className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600"
@@ -490,20 +421,18 @@ export default function ExpensesPage() {
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Buscar descrição, motoboy ou observação"
+          placeholder="Buscar despesa" aria-label="Buscar por descrição, motoboy ou observação"
           className="dfl-search pl-11 pr-4 focus:border-rose-500/50"
         />
       </div>
-
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={filterDraft.begin} className={`flex h-11 items-center gap-2 rounded-[14px] border px-3.5 text-[10px] font-black ${(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos')?'border-rose-400/30 bg-rose-500/10 text-rose-300':'border-zinc-800 bg-zinc-900/45 text-zinc-500'}`}>
+        <button type="button" onClick={filterDraft.begin} className={`flex h-11 items-center gap-2 rounded-[16px] border px-3.5 text-[10px] font-black ${(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos')?'border-rose-400/30 bg-rose-500/10 text-rose-300':'border-zinc-800 bg-zinc-900/45 text-zinc-500'}`}>
           <SlidersHorizontal size={15} />Filtros
           {(Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')) > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')}</span>}
         </button>
-        {(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos') && <button type="button" onClick={() => {setType('todas');setSource('todas');setMotoboyFilter('todos')}} className="h-11 rounded-[14px] px-3 text-[10px] font-black text-zinc-600">Limpar</button>}
+        {(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos') && <button type="button" onClick={() => {setType('todas');setSource('todas');setMotoboyFilter('todos')}} className="h-11 rounded-[16px] px-3 text-[10px] font-black text-zinc-600">Limpar</button>}
       </div>
 
-      {filtersOpen && <FilterSheet title="Filtrar despesas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' despesa(s)'}>
+      {filtersOpen && <FilterSheet title="Filtrar despesas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' '+(draftPreview===1?'despesa':'despesas')}>
           <ExpenseFilter label="Categoria" value={filterDraft.value.type} setValue={value=>filterDraft.patch({type:value as OperationalExpenseType|'todas'})} options={[['todas','Todas'],...(Object.keys(META) as OperationalExpenseType[]).map(key=>[key,META[key].label] as [string,string])]} />
           <ExpenseFilter label="Origem" value={filterDraft.value.source} setValue={value=>filterDraft.patch({source:value as SourceFilter})} options={[['todas','Todas as origens'],['manual','Manuais'],['motoboy_settlement','Acertos']]} />
           <ExpenseFilter label="Motoboy" value={filterDraft.value.motoboyFilter} setValue={value=>filterDraft.patch({motoboyFilter:value})} options={[['todos','Todos'],...motoboys.map(item=>[item.id,item.name] as [string,string])]} />
@@ -514,7 +443,7 @@ export default function ExpensesPage() {
         {grouped.map(([key, items]) => (
           <div key={key}>
             <div className="mb-2 flex items-center justify-between px-1">
-              <p className="text-[10px] font-black capitalize text-zinc-500">
+              <p className="text-[10px] font-black text-zinc-500 first-letter:uppercase">
                 {dayLabel(key)}
               </p>
               <p className="text-[11px] font-bold text-zinc-700">
@@ -530,20 +459,20 @@ export default function ExpensesPage() {
                 return (
                   <article
                     key={item.id}
-                    className={`rounded-[22px] border p-3.5 ${meta.tone}`}
+                    className={`rounded-[24px] border p-3.5 ${meta.tone}`}
                   >
                     <div className="flex items-start gap-3">
-                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[14px] ${meta.iconTone}`}>
+                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[16px] ${meta.iconTone}`}>
                         <Icon size={17} />
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-3">
+                        <div role="button" tabIndex={0} aria-label={`Ver detalhes: ${item.description}`} onClick={() => setDetail(item)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setDetail(item); } }} className="flex min-h-11 items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-black text-zinc-200">
+                            <p className="line-clamp-2 break-words text-sm font-black text-zinc-200">
                               {item.description}
                             </p>
-                            <p className="mt-0.5 text-[11px] font-black uppercase tracking-wide text-zinc-600">
+                            <p className="mt-0.5 text-[11px] font-black text-zinc-600">
                               {meta.label}
                               {item.motoboy_name ? ` · ${item.motoboy_name}` : ''}
                             </p>
@@ -557,6 +486,13 @@ export default function ExpensesPage() {
                         {item.observation && (
                           <p className="mt-2 line-clamp-2 text-[10px] leading-relaxed text-zinc-500">
                             {item.observation}
+                          </p>
+                        )}
+                        {/* O custo é a diária inteira; vale e desconto só mudam o que sobrou para pagar, nunca são lançados de novo. */}
+                        {item.source_kind === 'motoboy_settlement' && typeof item.settlement_net_payable === 'number' &&
+                          Math.round(item.settlement_net_payable * 100) !== Math.round(item.amount * 100) && (
+                          <p data-dfl-settlement-net="true" className="mt-2 text-[11px] leading-relaxed text-zinc-300">
+                            Custo da diária <b className="tabular-nums text-rose-300">{money(item.amount)}</b> · líquido do acerto <b className="tabular-nums text-emerald-300">{money(item.settlement_net_payable)}</b>. {item.settlement_net_payable<item.amount?'A diferença são abatimentos do acerto, sem nova despesa.':'O líquido inclui acréscimos; o custo lançado continua sendo o da diária.'}
                           </p>
                         )}
                         {item.source_kind === 'motoboy_settlement' &&
@@ -595,14 +531,14 @@ export default function ExpensesPage() {
                               </button>
                             )}
 
-                            <button
+                            {!expenseSource(item).locked && <button
                               type="button"
                               onClick={() => setPendingDelete(item)}
                               className="grid h-8 w-8 place-items-center rounded-xl text-zinc-700 active:bg-red-500/10 active:text-red-400"
                               aria-label="Excluir despesa"
                             >
                               <Trash2 size={14} />
-                            </button>
+                            </button>}
                           </div>
                         </div>
                       </div>
@@ -628,6 +564,11 @@ export default function ExpensesPage() {
         )}
       </section>
 
+      {detail && <ExpenseDetailSheet expense={detail} typeLabel={(META[detail.type] || META.outro).label} onClose={() => setDetail(null)}
+        onEdit={detail.source_kind !== 'motoboy_settlement' ? () => router.push(`/despesas/editar?id=${encodeURIComponent(detail.id)}`) : undefined}
+        onDelete={expenseSource(detail).locked ? undefined : () => { setDetail(null); setPendingDelete(detail); }}
+        onOpenSource={(() => { const source = expenseSource(detail); if (!source.id) return undefined;
+          return () => router.push(withCurrentOperationalReturnTo(source.kind === 'purchase' ? `/abastecimentos/detalhes?id=${encodeURIComponent(source.id)}` : `/motoboys/acerto?id=${encodeURIComponent(source.id)}&date=${encodeURIComponent(detail.operational_date || detail.occurred_at.slice(0, 10))}`, true)); })()} />}
       {pendingDelete && (
         <div
           className="fixed inset-0 z-[90] flex items-end bg-black/75 p-3 backdrop-blur-sm"
@@ -637,7 +578,7 @@ export default function ExpensesPage() {
             className="dfl-bottom-sheet mx-auto w-full max-w-md p-5 pb-7"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="text-[10px] font-black uppercase tracking-[.16em] text-red-400">
+            <p className="text-[10px] font-black text-red-400">
               Excluir despesa
             </p>
             <h2 className="mt-2 font-heading text-lg font-black text-zinc-100">
@@ -672,8 +613,8 @@ export default function ExpensesPage() {
 
 function Mini({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 px-3 py-3">
-      <p className="truncate text-[10px] font-black uppercase tracking-wide text-zinc-700">
+    <div className="min-w-0 px-2 py-3 min-[360px]:px-3">
+      <p className="break-words text-[9px] font-black uppercase leading-tight min-[360px]:text-[10px] text-zinc-500">
         {label}
       </p>
       <p className="mt-1 truncate text-[11px] font-black text-zinc-300">
@@ -708,5 +649,5 @@ function Chip({
 }
 
 function ExpenseFilter({label,value,setValue,options}:{label:string;value:string;setValue:(value:string)=>void;options:[string,string][]}) {
-  return <div className="mt-4"><span className="mb-1.5 block text-[11px] font-black uppercase tracking-[.14em] text-zinc-600">{label}</span><PremiumChoicePicker label={label} value={value} onChange={setValue} options={options.map(([key,name])=>({value:key,label:name}))}/></div>;
+  return <div className="mt-4"><span className="mb-1.5 block text-[11px] font-black text-zinc-600">{label}</span><PremiumChoicePicker label={label} value={value} onChange={setValue} options={options.map(([key,name])=>({value:key,label:name}))}/></div>;
 }

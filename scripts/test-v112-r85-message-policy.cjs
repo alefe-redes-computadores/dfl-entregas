@@ -16,7 +16,7 @@ ok(route.includes('route.motoboy_id?motoboys.find(m=>m.id===route.motoboy_id):le
 ok(route.includes('ifoodConfirmationMode={ifoodConfirmationMode}')&&route.includes('stops: stopPoints,\n      }, ifoodConfirmationMode, messageDetailMode)'),'checklist e imagem por motoboy');
 ok(card.includes('delivery.order_index + 1 : undefined, ifoodConfirmationMode, messageDetailMode)'),'copiar cada parada com modo atual');
 ok(check.includes('driverConfirmsIfood')&&check.includes('target="_blank" rel="noopener noreferrer"'),'checklist tela tem portal seguro e condicional');
-ok(image.includes('detailedIfoodInstructions ? 128 : 0')&&image.includes('IFOOD  /  MOTOBOY CONFIRMA'),'imagem com bloco dedicado sem sobreposicao');
+ok(image.includes('...(detailedIfoodInstructions ?')&&image.includes('iFood: você confirma a entrega no portal'),'imagem com bloco dedicado sem sobreposicao');
 ok(image.includes('pendingCodes')&&image.includes('paintDflBrand'),'identidade premium e contagem preservadas');
 ok(!/\b(?:getDocs|onSnapshot|runTransaction|collection)\s*\(/.test(wa+image+check),'sem queries/listeners nos geradores');
 ok(read('scripts/pre-apk.cjs').includes("'scripts/test-v112-r85-message-policy.cjs'"),'novo teste no PRE-APK');
@@ -36,10 +36,12 @@ const beverageChecklist=loadTs('lib/operation/route-beverage-checklist.ts',{'@/l
 const code=codeApi.orderConfirmationCode;
 const key=d=>d.address_string||d.id;
 const deps={
+ '@/lib/native/clipboard':{writeClipboardText:text=>clipboardShim.clipboard.writeText(text)},
+ '@/lib/document-language':loadTs('lib/document-language.ts'),
  '@/lib/maps':{resolveStopLocation:d=>d.address_string,buildGoogleMapsRouteUrl:()=> 'https://maps.example/rota',cleanAddressForMaps:x=>x},
  '@/lib/operational-time':{routeStartedAt:r=>r.start_time},
  '@/lib/reports/time':{firstValidTimestamp:v=>{const d=new Date(v||'');return Number.isFinite(d.getTime())?d:null;}},
- '@/lib/operational-address':{canonicalizeOperationalAddress:x=>({address:x||'',neighborhood:'Centro',observations:[]}),bestOperationalAddress:(a,b)=>a||b||'',hasHouseNumber:()=>true},
+ '@/lib/operational-address':{canonicalizeOperationalAddress:x=>({address:x||'',neighborhood:'Centro',observations:[]}),bestOperationalAddress:(a,b)=>a||b||'',customerNeighborhoodForDestination:(_d,_a,n)=>n,hasHouseNumber:()=>true,addressWithComplement:x=>x},
  '@/lib/route-stops':{deliveryStopKey:key,stopNumberMap:items=>new Map(items.map((d,i)=>[key(d),i+1])),groupDeliveriesByStop:items=>{const m=new Map();for(const d of items){const k=key(d);if(!m.has(k))m.set(k,[]);m.get(k).push(d)}return [...m].map(([key,rows])=>({key,representative:rows[0],deliveries:rows}));}},
  '@/lib/route-cash-flow':{routeCashFlow:()=>({cashOrders:[],initialCash:0})},
  '@/lib/route-change-plan':{buildRouteChangePlan:()=>({lines:[],flow:{initialCash:0,tenderedCash:0,plannedCashChange:0,plannedPixChange:0,expectedPhysicalReturn:0}})},
@@ -47,6 +49,7 @@ const deps={
  '@/lib/delivery-payment-split':{deliverySplitStatus:d=>{if(d.payment_splits?.length) throw Error('Legacy iFood fixture unexpectedly contains split payments');return null;}},
  '@/lib/operation/ifoodOrderCode':codeApi,
  '@/lib/operation/route-beverage-checklist':beverageChecklist,
+ '@/lib/operation/driver-message-policy':loadTs('lib/operation/driver-message-policy.ts'),
 };
 const msg=loadTs('lib/whatsapp.ts',deps);
 const url='https://confirmacao-entrega-propria.ifood.com.br/';

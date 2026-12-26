@@ -30,7 +30,8 @@ const r54=read('scripts/check-r54-premium360.cjs');
 const r56=read('scripts/check-r56-visual.cjs');
 const r57=read('scripts/check-r57-lucide.cjs');
 
-ok(!loja.includes('data-dfl-r79-navigation="loja"') && loja.includes('id="dfl-loja-acessos"') && loja.indexOf('Operação do dia')<loja.indexOf('Gestão e abastecimento') && loja.indexOf('Gestão e abastecimento')<loja.indexOf('Pessoas e equipe'), 'Loja tem rotas de acesso e ancoras sem nova tela');
+// Rótulos de seção seguem o desenho C09 do caderno R6 (aprovado); a ordem continua exigida.
+ok(!loja.includes('data-dfl-r79-navigation="loja"') && loja.includes('id="dfl-loja-acessos"') && loja.indexOf('Operação de hoje')<loja.indexOf('Gestão e abastecimento') && loja.indexOf('Gestão e abastecimento')<loja.indexOf('Pessoas e equipe'), 'Loja tem rotas de acesso e ancoras sem nova tela');
 ok(loja.includes('setIsScheduleEditorOpen(true)') && loja.includes('<SiteAdminHub'), 'Abertura, expediente e Admin Site preservados');
 ok(loja.includes("router.push(withCurrentOperationalReturnTo('/clientes',true))") && loja.includes("router.push(withCurrentOperationalReturnTo('/motoboys',true))") && loja.includes("router.push(withCurrentOperationalReturnTo('/equipe',true))"), 'Pessoas acessiveis na Loja');
 ok(mais.includes('Inteligência de clientes') && mais.includes('Comunicação com clientes'), 'Mais diferencia operacao e tecnicos');
@@ -59,9 +60,9 @@ ok(customerEdit.includes('data-dfl-r79-client-edit') && customerEdit.includes('u
 ok(customerForm.includes('Preferências avançadas do cadastro') && customerForm.includes('open={advancedOpen}') && customerForm.includes('onToggle={event=>setAdvancedOpen(event.currentTarget.open)}') && customerForm.includes('useState(()=>Boolean(initial?') && !customerForm.includes('setAdvancedOpen(Boolean(initial?') && customerForm.includes('useEntityFormSession') && !customerForm.includes('defaultOpen='), 'Cadastros avancados acessiveis, controlados e sem prop React invalida');
 ok(customerForm.includes('customerContactPayload') && customerForm.includes('setPrimaryAddress') && customerForm.includes('setPrimaryPhone'), 'Enderecos multiplos e principais preservados');
 ok(customerForm.includes('onSubmit({name:name.trim()') && customerForm.includes('exclude_from_analytics:excludeAnalytics'), 'Sem alteracao semantica de cadastro');
-ok(newDelivery.includes('data-dfl-r79-form-nav') && editDelivery.includes('data-dfl-r79-form-nav'), 'Formularios novo e editar com indice de navegacao');
-ok(newDelivery.includes('mode="new"') && editDelivery.includes('mode="edit"'), 'Formulario novo e edicao preservam modos proprios');
-ok(newDelivery.includes('id="dfl-delivery-address"') && editDelivery.includes('id="dfl-delivery-address"'), 'Navegacao por endereço usa campo original');
+ok(newDelivery.includes('<DeliverySectionMenu/>') && editDelivery.includes('data-dfl-r79-form-nav'), 'Formularios novo e editar com indice de navegacao');
+ok(newDelivery.includes('data-dfl-r78-form="new"') && editDelivery.includes('mode="edit"'), 'Formulario novo e edicao preservam modos proprios');
+ok(newDelivery.includes('<DeliveryDestination') && editDelivery.includes('<DeliveryDestination') && read('components/deliveries/form/DeliveryDestination.tsx').includes('id="dfl-delivery-address"'), 'Navegacao por endereço usa campo original');
 ok(card.includes('data-dfl-r79-next-step') && card.includes('const setStopPinned = useAppStore'), 'Card destaca proxima acao e fixacao transacional');
 ok(card.includes('data-dfl-op-card-pinned=') && card.includes('await setStopPinned(route.id, delivery.id, next)'), 'Pin expandido e compacto permanecem conectados');
 ok(store.includes('setStopPinned: async (routeId, deliveryId, pinned)') && store.includes('keepPinnedStopPositions(pending, finalPendingIds)'), 'R78 autoridade de pin preservada');

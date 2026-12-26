@@ -17,6 +17,10 @@ const policySource=read('lib/operation/driver-message-policy.ts');
 const mod={exports:{}};
 new Function('module','exports',ts.transpileModule(policySource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(mod,mod.exports);
 const {driverCollectionInstruction:action,driverStopCollectionLabel:stop,driverMessageDetailMode:mode}=mod.exports;
+const format=mod.exports.formatOperationalDriverMessage;
+ok(format(['──────────────','*Rota 1*','','──────────────','', 'Cobrar R$ 20,00','  ↳ ID 1234','──────────────','──────────────','https://example.invalid/rota',''])==='*Rota 1*\n\nCobrar R$ 20,00\n  ↳ ID 1234\n\nhttps://example.invalid/rota','formatação preserva dados, ordem, links, sem separadores repetidos');
+ok(read('lib/whatsapp.ts').includes('formatOperationalDriverMessage(msg1)')&&read('app/motoboys/acerto/page.tsx').includes('formatOperationalDriverMessage(lines)'),'rota individual/unificada e acerto usam formatação compartilhada');
+ok(!read('app/motoboys/acerto/page.tsx').includes("'ACERTO QUITADO':'LOJA PAGA AO MOTOBOY'"),'prévia de saldo zero não declara quitação');
 for(const [args,word] of [
   [['pix',82,false], 'Cobrar R$ 82,00 no Pix'],
   [['cartao_debito',35,false], 'na maquininha'],
@@ -44,7 +48,7 @@ ok(wa.includes('stopsNeedingCode.push') && wa.includes('ifoodPortalLines(deliver
 ok(wa.includes('buildRouteChangePlan(') && wa.includes('changePlan.flow.tenderedCash') && wa.includes('TOTAL BRUTO A TRAZER PARA A LANCHONETE') && read('lib/route-cash-flow.ts').includes('expectedPhysicalReturn'),'caixa usa motor canônico; WhatsApp mostra bruto, acerto retém cálculo físico');
 const image=read('lib/route-share-card.ts');
 ok(image.includes('driverStopCollectionLabel(') && image.includes("driverConfirmsIfood && messageDetailMode === 'guided'"),'imagem usa ação de cobrança e instruções só no modo orientado');
-ok(image.includes('ifoodVisibleOrders.forEach')&&image.includes('CODIGO: ${codeLabel}')&&image.includes('ID: ${idLabel}'),'imagem mantém IDs/códigos individuais');
+ok(image.includes("group.deliveries.filter(item => item.origin === 'ifood').forEach")&&image.includes('Código ${codeLabel}')&&image.includes('ID: ${idLabel}'),'imagem mantém IDs/códigos individuais');
 const pkg=read('scripts/pre-apk.cjs');
 ok(pkg.includes("'scripts/test-r288-mensagens-imagens.cjs'"),'gate R288 obrigatório no PRE-APK');
 console.log(`R288 MENSAGENS PREMIUM: ${n} verificações estruturais e casos financeiros aprovados`);

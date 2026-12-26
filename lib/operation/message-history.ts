@@ -2,7 +2,7 @@ import type {R75AuditRecord,R75AuditView} from '@/lib/integration/messagingAudit
 export type MessageState='requested'|'queued'|'accepted'|'delivered'|'read'|'suppressed'|'failed'|'uncertain';
 export const MESSAGE_LABELS:Record<MessageState,string>={requested:'Solicitada',queued:'Enfileirada',accepted:'Aceita pelo provedor',delivered:'Entregue',read:'Lida',suppressed:'Suprimida',failed:'Falha confirmada',uncertain:'Resultado incerto'};
 const EVENT_NAMES:Record<string,string>={'order.created':'Aviso de recebimento','order.production':'Em preparação','order.ready':'Pronto para retirada','order.payment_confirmed':'Pagamento confirmado','order.cancelled':'Cancelamento','delivery.started':'Saiu para entrega','delivery.next_stop':'Próxima parada','delivery.position_changed':'Alteração na rota','delivery.completed':'Entrega concluída','delivery.failed':'Ocorrência na entrega'};
-export type HistoryMessage={key:string;title:string;state:MessageState;queuedAt:string|null;acceptedAt:string|null;failureCode:string|null;conflict:boolean;sourceState:string};
+export type HistoryMessage={key:string;eventType:string;title:string;state:MessageState;queuedAt:string|null;acceptedAt:string|null;failureCode:string|null;conflict:boolean;sourceState:string};
 export function messageState(row:R75AuditRecord):MessageState{
  // R34 v1 exposes a provider-ID-backed acceptance flag, not delivery/read receipts.
  if(row.state==='sent'&&row.providerAccepted===true)return 'accepted';
@@ -15,7 +15,7 @@ export function projectMessageHistory(audit:R75AuditView):HistoryMessage[]{
  if(audit.status!=='ok')return [];
  const byId=new Map<string,HistoryMessage>();
  for(const r of audit.records){
-  const state=messageState(r),next:HistoryMessage={key:r.fingerprint,title:EVENT_NAMES[r.eventType]||'Aviso não classificado',state,queuedAt:r.createdAt,acceptedAt:state==='accepted'?r.sentAt:null,failureCode:r.failureCode,conflict:false,sourceState:r.state};
+  const state=messageState(r),next:HistoryMessage={key:r.fingerprint,eventType:r.eventType,title:EVENT_NAMES[r.eventType]||'Aviso não classificado',state,queuedAt:r.createdAt,acceptedAt:state==='accepted'?r.sentAt:null,failureCode:r.failureCode,conflict:false,sourceState:r.state};
   const previous=byId.get(next.key);
   if(!previous)byId.set(next.key,next);
   else if(JSON.stringify(previous)!==JSON.stringify(next))byId.set(next.key,{...previous,state:'uncertain',acceptedAt:null,conflict:true});
@@ -84,4 +84,27 @@ export function parseRelayHistory(raw:unknown,deliveryId:string,siteOrderId:stri
  }
  const rows=[...seen.values()].map(item=>item.row).sort((a,b)=>a.at===null?(b.at===null?0:1):b.at===null?-1:Date.parse(b.at)-Date.parse(a.at));
  return {kind:'site_relay',rows,limited:raw.sample.incomplete};
+}
+
+/**
+ * Rótulos para o operador (Guardian, 19/12): Aguardando · Enviada · Entregue · Superada · Falha.
+ * Só reflete evidência real do contrato: aceite do provedor NUNCA vira "Entregue"; "Entregue" só aparece se
+ * a fonte trouxer recibo de entrega; "Superada" só com código de supressão por substituição; estados sem prova
+ * (processing/unknown/failed/dead_letter) permanecem "Sem confirmação" até reconciliação.
+ */
+export type UserMessageLabel='Aguardando'|'Enviada'|'Entregue'|'Superada'|'Suprimida'|'Falha'|'Sem confirmação';
+export function userMessageLabel(row:Pick<HistoryMessage,'state'|'failureCode'>):UserMessageLabel{
+ switch(row.state){
+  case 'requested':case 'queued':return 'Aguardando';
+  case 'accepted':return 'Enviada';
+  case 'delivered':case 'read':return 'Entregue';
+  case 'suppressed':return row.failureCode&&/SUPERSED/.test(row.failureCode)?'Superada':'Suprimida';
+  case 'failed':return 'Falha';
+  default:return 'Sem confirmação';
+ }
+}
+export function userMessageSummary(rows:readonly HistoryMessage[]){
+ const summary:Record<UserMessageLabel,number>={Aguardando:0,Enviada:0,Entregue:0,Superada:0,Suprimida:0,Falha:0,'Sem confirmação':0};
+ for(const row of rows)summary[userMessageLabel(row)]++;
+ return summary;
 }

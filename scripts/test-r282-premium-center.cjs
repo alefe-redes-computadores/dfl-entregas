@@ -41,9 +41,9 @@ ok(center.includes('A central organiza os pedidos que ainda estão abertos no DF
 ok(!center.includes('onSnapshot('), 'nova UI não cria listener Firestore');
 
 // Loja: acesso no contexto, sem esconder o histórico sob cadastros.
-ok(loja.includes('aria-label="Acesso rápido a confirmações e histórico"'), 'atalhos na operação');
+ok(loja.includes('aria-label="Acesso rápido a confirmações"')&&require('node:fs').readFileSync(require('node:path').join(__dirname,'..','components/store/SiteAdminHub.tsx'),'utf8').includes('Consultar histórico dos pedidos do Site'), 'atalhos na operação e histórico do Site no painel do Site');
 ok(loja.includes("router.push(withCurrentOperationalReturnTo('/confirmacoes',true))"), 'atalho para portal');
-ok(loja.includes("router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada?aba=site&historico=1',true))"), 'atalho para histórico');
+ok(require('node:fs').readFileSync(require('node:path').join(__dirname,'..','components/store/SiteAdminHub.tsx'),'utf8').includes("router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada?aba=site&historico=1',true))"), 'atalho para histórico');
 ok(inbox.includes("openHistoryOnLoad={params.get('historico')==='1'}"), 'URL encaminha solicitação de histórico');
 ok(site.includes('openHistoryOnLoad=false') && site.includes('useState(openHistoryOnLoad)'), 'histórico abre só no deep link');
 ok(site.indexOf('Histórico do Site') < site.indexOf('shown.map(({delivery,state,duplicate}'), 'histórico não fica abaixo de dezenas de cards');

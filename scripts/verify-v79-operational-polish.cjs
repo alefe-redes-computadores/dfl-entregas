@@ -22,6 +22,7 @@ function load(file) {
       copied = text;
     } } },
     require(id) {
+      if (id === '@/lib/native/clipboard') return { writeClipboardText: async text => { if (clipboardFails) throw new Error('Clipboard denied'); copied = text; } };
       if (id.startsWith('@/')) return load(id.slice(2) + '.ts');
       if (id.startsWith('.')) return load(path.resolve(path.dirname(absolute), id) + '.ts');
       throw new Error('Dependência inesperada no teste puro: ' + id);

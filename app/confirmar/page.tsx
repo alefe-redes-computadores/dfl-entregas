@@ -1,6 +1,7 @@
 // app/confirmar/page.tsx
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -85,7 +86,7 @@ function ConfirmarContent() {
 
     const copyInitialId = async () => {
       try {
-        await navigator.clipboard.writeText(initialOrderId);
+        await writeClipboardText(initialOrderId);
         setCopiedFirstValue(true);
         toast.success('ID do pedido copiado', {
           description: 'Cole os 8 dígitos no portal do iFood.',
@@ -112,7 +113,7 @@ function ConfirmarContent() {
 
     try {
       await vibrate(ImpactStyle.Light);
-      await navigator.clipboard.writeText(value);
+      await writeClipboardText(value);
       toast.success(`${label} copiado.`);
     } catch { toast.error(`Não foi possível copiar ${label.toLowerCase()}.`); }
   };
@@ -284,7 +285,7 @@ function ConfirmarContent() {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950">
-      <div className="safe-top border-b border-zinc-800 bg-zinc-950/95 px-4 pb-3 pt-3 backdrop-blur-xl">
+      <div className="border-b border-zinc-800 bg-zinc-950/95 px-4 pb-3 pt-[calc(max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback))+12px)] backdrop-blur-xl">
         <div className="flex items-center gap-3">
           <button
             onClick={leaveConfirmation}
@@ -295,7 +296,7 @@ function ConfirmarContent() {
           </button>
 
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-red-400">
+            <p className="text-[10px] font-black text-red-400">
               Confirmação iFood
             </p>
             <h1 className="truncate font-heading text-base font-black text-zinc-50">
@@ -317,7 +318,7 @@ function ConfirmarContent() {
               onClick={() => copyToClipboard(orderId, 'ID do pedido')}
               className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-3 text-left active:scale-[0.98]"
             >
-              <span className="block text-[9px] font-black uppercase tracking-wide text-zinc-500">
+              <span className="block text-[9px] font-black text-zinc-500">
                 ID do pedido
               </span>
               <span className="mt-1 flex items-center justify-between gap-2">
@@ -332,7 +333,7 @@ function ConfirmarContent() {
               onClick={() => copyToClipboard(code, 'Código do cliente')}
               className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-3 text-left active:scale-[0.98]"
             >
-              <span className="block text-[9px] font-black uppercase tracking-wide text-zinc-500">
+              <span className="block text-[9px] font-black text-zinc-500">
                 Código do cliente
               </span>
               <span className="mt-1 flex items-center justify-between gap-2">
@@ -376,7 +377,7 @@ function ConfirmarContent() {
         {(pendingId || deliveryId) && (
         <div className="relative z-10 shrink-0 border-b border-zinc-800 bg-zinc-950 px-4 py-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="text-[9px] font-black uppercase tracking-[.14em] text-zinc-500">Resultado no portal</p>
+            <p className="text-[9px] font-black text-zinc-500">Resultado no portal</p>
             {readyPending(pendingId).length > 0 && (
               <span className="flex items-center gap-1 text-[9px] font-black text-sky-400">
                 +{readyPending(pendingId).length} na sequência <ChevronRight size={11}/>

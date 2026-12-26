@@ -35,13 +35,13 @@ for(const path of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])
  eq(JSON.stringify([...form.matchAll(/<DeliveryOriginChoice channel="([^"]+)"/g)].map(x=>x[1]).sort()),JSON.stringify(['dfl','food99','ifood','keeta']),'quatro escolhas principais '+path);
  ok(form.includes("onDirectChannel=")&&form.includes("manual_commercial_channel:'whatsapp'"),'canal contextual continua persistido '+path);
 }
-ok(selector.includes("(origin==='loja'||siteOwned)&&<section")&&selector.includes("(['store','whatsapp','site'] as const)")&&selector.includes("(['store','whatsapp'] as const)")&&selector.includes('disabled={siteOwned}')&&selector.includes('data-direct-channel={id}'),'dois canais manuais e Site comprovado protegido');
+ok(selector.includes("(origin==='loja'||siteOwned)&&<div role=\"group\" aria-label=\"Canal de venda direta\"")&&selector.includes("(['store','whatsapp','site'] as const)")&&selector.includes("(['store','whatsapp'] as const)")&&selector.includes('disabled={siteOwned}')&&selector.includes('data-direct-channel={id}'),'dois canais manuais e Site comprovado protegido');
 ok(create.includes("directChannelDefault==='whatsapp'?'whatsapp':null")&&create.includes("if(!directChannelTouched.current)")&&create.includes("draft.source==='whatsapp'&&draft.sourceEvidence"),'preferência não reclassifica Caixa nem escolhas anteriores');
 ok(read('app/mais/preferencias/page.tsx').includes("save({directCommercialChannelDefault:'whatsapp'})")&&read('store/useAppStore.ts').includes("directCommercialChannelDefault?: 'store' | 'whatsapp'"),'preferência usa configuração existente');
 ok(create.includes("defaultMarketplaceFulfillment(marketplaceModes, draftOrigin)"),'Caixa usa modo por origem');
 ok(create.includes("setFulfillmentMode(sameStopSource.fulfillment_mode || 'delivery')"),'mesma parada preserva modalidade historica');
 ok(create.includes("firstRequiredDeliveryIssue({ fulfillmentMode, routeId")&&create.includes("if(fulfillmentMode==='delivery'&&!openRoutes.some"),'entrega propria exige rota aberta e endereco');
-ok(create.includes("origin==='keeta'&&!keetaMethodKnown&&!splitEnabled&&!platformManaged"),'Keeta exige revisão de cobrança apenas se aplicável');
+ok(create.includes("origin==='keeta'&&!keetaMethodKnown&&!splitActive&&!platformManaged"),'Keeta exige revisão de cobrança apenas se aplicável');
 ok(create.includes("logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer'"),'persiste logistica por modalidade');
 const edit=read('app/entregas/editar/page.tsx');
 ok(edit.includes('setFulfillmentMode(getFulfillmentMode(delivery))'),'editar preserva modalidade do pedido existente');
@@ -53,7 +53,7 @@ ok(report.includes("if (raw === 'keeta') return 'Keeta'")&&report.includes('tota
 const reports=read('app/relatorios/page.tsx');
 ok(reports.includes('<OriginChart data=')&&reports.includes('Responsável pela entrega')&&reports.includes('channelColors'),'graficos por origem e responsavel');
 const bars=read('components/reports/ReportChartCard.tsx');
-for(const color of ['#ef4444','#facc15','#8b5cf6','#10b981'])ok(bars.includes(color),`cor comercial ${color}`);
+for(const color of ['#ef4444','#ffbf24','#ffd100','#10b981'])ok(bars.includes(color),`cor comercial ${color}`);
 const conf=read('app/confirmacoes/page.tsx');
 ok(conf.includes('r282-external-confirmations')&&conf.includes('r282-operational-confirmations'),'portal externo e operacao separados');
 const inbox=read('app/loja/caixa-de-entrada/page.tsx');
@@ -87,5 +87,5 @@ eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'delivery',payment_metho
 eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'pickup',payment_method:'pix',is_paid:false}),'pending','pickup Pix preserved');
 eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'counter',payment_method:'pix',is_paid:true}),'paid','counter receipt preserved');
 assert.throws(()=>finance.paymentStateForInput(null,false),/forma de pagamento/);
-for(const file of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){const s=read(file);ok(s.includes('Recebimento pela plataforma')&&s.includes('platformManaged?')&&s.includes('platformPaymentRecord()'),'external form and canonical write '+file);}
+for(const file of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){const s=read(file);ok(s.includes('<PlatformReceiptNotice')&&read('components/deliveries/form/DeliveryPayment.tsx').includes('Recebimento pela plataforma')&&s.includes('platformManaged?')&&s.includes('platformPaymentRecord()'),'external form and canonical write '+file);}
 ok(read('hooks/useStoreDashboard.ts').includes('faturamentoTotal - receivedTotal - platformTotal'),'three independent financial projections');

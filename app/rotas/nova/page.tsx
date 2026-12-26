@@ -1,20 +1,23 @@
 'use client';
+import { QuickDriverSheet } from '@/components/motoboys/QuickDriverSheet';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { operationalBackTarget } from '@/lib/native/navigation';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ChevronLeft, User, Plus, X, Sparkles, GripVertical } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, GripVertical, Route as RouteIcon, Zap } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { dateKey, routeOperationalDateKey,isSyntheticOperationalRoute } from '@/lib/operational-time';
 import {suggestNextRouteName,sameRouteSequence,RouteSequenceConflict} from '@/lib/operation/next-route-name';
 import {currentOpenShift} from '@/lib/operation/shift-context';
 import { useAppStore } from '@/store/useAppStore';
 import { parseMoneyDraft } from '@/lib/route-cash-flow';
-import { MoneyDraftInput } from '@/components/routes/MoneyDraftInput';
 import { useOwnerProfile } from '@/store/useOwnerProfile';
-import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import type { Route, Motoboy, TeamMember } from '@/types';
+import { splitOpenRoutes } from '@/lib/operation/open-routes';
+import { RouteFields, ROUTE_SUBMIT_CLASS } from '@/components/routes/RouteFields';
 
 export default function NovaRotaPage() {
   const router = useRouter();
@@ -31,8 +34,8 @@ export default function NovaRotaPage() {
       : '/rotas';
   const addRoute = useAppStore((state) => state.addRoute);
   const motoboys = useAppStore((state) => state.motoboys);
+  const allRoutes = useAppStore((state) => state.routes);
   const routeOrderingMode = useAppStore((state) => state.storeSettings.routeOrderingMode === 'smart' ? 'smart' : 'manual');
-  const addMotoboy = useAppStore((state) => state.addMotoboy);
 
   const [name, setName] = useState('');
   const [suggestedName,setSuggestedName]=useState('');
@@ -50,12 +53,38 @@ export default function NovaRotaPage() {
 
   const [isSavingRoute, setIsSavingRoute] = useState(false);
   const routeSubmitLockRef = useRef(false);
-  const guard=useOperationalDraftGuard(safeReturnTo||routesReturn,isSavingRoute,{label:'Nova rota não salva',dirty:Boolean(name.trim()||motoboySelection||changeMoney||assemblyChoice!==undefined)});
+  // EN21: rascunho da rota sobrevive a recarga/retorno acidental (somente sessão do aparelho; nunca dados de cliente).
+  // Escopo por conta e dia operacional: outra conta ou outro dia nunca herdam o rascunho.
+  const draftKey='dfl:route-draft:v2:'+(user?.uid||'anon')+':'+todayDateKey;
+  const clearDraft=()=>{try{window.sessionStorage.removeItem(draftKey);window.sessionStorage.removeItem('dfl:route-draft:v1');}catch{/* storage indisponível */}};
+  const guard=useOperationalDraftGuard(safeReturnTo||routesReturn,isSavingRoute,{label:'Nova rota não salva',dirty:Boolean(name.trim()||motoboySelection||changeMoney||assemblyChoice!==undefined),onDiscard:()=>{clearDraft();return true;}});
+  const restoredKey=useRef('');
+  useEffect(()=>{
+    if(!user?.uid||restoredKey.current===draftKey)return;restoredKey.current=draftKey;
+    try{
+      window.sessionStorage.removeItem('dfl:route-draft:v1');
+      const raw=window.sessionStorage.getItem(draftKey);if(!raw)return;
+      const saved=JSON.parse(raw) as {name?:string;manual?:boolean;motoboy?:string;change?:string};
+      const motoboyOk=typeof saved.motoboy==='string'&&useAppStore.getState().motoboys.some(item=>item.id===saved.motoboy&&item.active);
+      if(motoboyOk)setMotoboySelection(saved.motoboy as string);
+      if(typeof saved.name==='string'&&saved.name){
+        if(saved.manual!==false||!motoboyOk){manualName.current=true;setName(saved.name.slice(0,80));}
+        else{const suggestion=suggestNextRouteName(routeNames(saved.motoboy as string));manualName.current=false;setName(suggestion);setSuggestedName(suggestion);}
+      }
+      if(typeof saved.change==='string')setChangeMoney(saved.change.slice(0,20));
+    }catch{/* rascunho inválido é ignorado */}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[draftKey,user?.uid]);
+  useEffect(()=>{
+    if(restoredKey.current!==draftKey)return;
+    try{
+      if(!name.trim()&&!motoboySelection&&!changeMoney)window.sessionStorage.removeItem(draftKey);
+      else window.sessionStorage.setItem(draftKey,JSON.stringify({name,manual:manualName.current,motoboy:motoboySelection,change:changeMoney}));
+    }catch{/* storage indisponível */}
+  },[draftKey,name,motoboySelection,changeMoney]);
 
   // Estados do Modal de Novo Motoboy
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newMotoboyName, setNewMotoboyName] = useState('');
-  const [isSavingMotoboy, setIsSavingMotoboy] = useState(false);
 
   // Filtra apenas motoboys ativos para exibir na lista
   const activeMotoboys = motoboys.filter(m => m.active);
@@ -69,40 +98,6 @@ export default function NovaRotaPage() {
     if(id===motoboySelection)return;
     setMotoboySelection(id);
     if(!manualName.current)useSequenceSuggestion(id);
-  };
-
-  const handleSaveNewMotoboy = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = newMotoboyName.trim();
-    if (!trimmed) return;
-
-    // Evitar duplicidade
-    const alreadyExists = motoboys.find(m => m.name.toLowerCase() === trimmed.toLowerCase());
-    if (alreadyExists) {
-      toast.error('Esse motoboy já está cadastrado!');
-      return;
-    }
-
-    setIsSavingMotoboy(true);
-    try {
-      const novoMotoboy: Motoboy = {
-        id: Date.now().toString(),
-        name: trimmed,
-        active: true,
-        createdAt: new Date().toISOString()
-      };
-
-      await addMotoboy(novoMotoboy);
-      setMotoboySelection(novoMotoboy.id);
-      if(!manualName.current){const suggestion=suggestNextRouteName(routeNames(novoMotoboy.id));setName(suggestion);setSuggestedName(suggestion);}
-      toast.success(`${trimmed} cadastrado com sucesso!`);
-      setIsModalOpen(false);
-      setNewMotoboyName('');
-    } catch (error) {
-      toast.error('Erro ao salvar motoboy.');
-    } finally {
-      setIsSavingMotoboy(false);
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -120,6 +115,8 @@ export default function NovaRotaPage() {
     }
     routeSubmitLockRef.current = true;
     setIsSavingRoute(true);
+    // Criada a rota, o botão segue travado até a tela sair: um segundo toque criava outra.
+    let created = false;
     try {
       const now = new Date().toISOString();
       const novaRota: Route = {
@@ -136,6 +133,8 @@ export default function NovaRotaPage() {
         updated_at: now,
       };
       await addRoute(novaRota,{suggestedSequence:!manualName.current&&Boolean(suggestedName)});
+      created = true;
+      try{window.sessionStorage.removeItem(draftKey);}catch{/* noop */}
       toast.success('Rota criada e pronta para receber entregas.');
       const detailsDate = useAppStore.getState().routes.find(r=>r.id===novaRota.id)?.operational_date||todayDateKey;
       router.replace(
@@ -155,199 +154,74 @@ export default function NovaRotaPage() {
       }
       toast.error('Não foi possível criar a rota.');
     } finally {
-      routeSubmitLockRef.current = false;
-      setIsSavingRoute(false);
+      if (!created) {
+        routeSubmitLockRef.current = false;
+        setIsSavingRoute(false);
+      }
     }
   };
 
+  const selectedOpen = splitOpenRoutes(allRoutes.filter(r => r.motoboy_id === motoboySelection), todayDateKey).all;
+  const selectedRider = activeMotoboys.find(item => item.id === motoboySelection);
+
   return (
-    <div data-dfl-unsaved-form={guard.dirty?'true':undefined} className="relative flex flex-col gap-5 animate-in fade-in duration-300">{guard.dialog}
-      <header className="flex items-center gap-3">
-        <button
-          onClick={() => guard.requestLeave()}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
-          aria-label="Voltar às rotas"
-        >
-          <ChevronLeft size={21} />
-        </button>
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-500">
-            Nova rota
-          </p>
-          <h1 className="font-heading text-xl font-black text-zinc-50">
-            Abrir rota operacional
-          </h1>
-          <p className="mt-0.5 text-[11px] text-zinc-600">
-            Escolha o responsável e prepare a saída
-          </p>
-          <div className={`mt-2 inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[10px] font-black ${routeOrderingMode==='smart' ? 'border-sky-500/25 bg-sky-500/10 text-sky-300':'border-amber-500/25 bg-amber-500/10 text-amber-300'}`}>
-            {routeOrderingMode==='smart' ? <Sparkles size={13}/> : <GripVertical size={13}/>}
-            Ordenação {routeOrderingMode==='smart'?'inteligente':'manual'} · definida em Loja
-          </div>
-        </div>
+    <div data-dfl-unsaved-form={guard.dirty?'true':undefined} className="relative flex flex-col gap-4 animate-in fade-in duration-300">{guard.dialog}
+      <header className="flex items-center gap-2">
+        <button type="button" onClick={() => guard.requestLeave()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-200 active:scale-95" aria-label="Voltar às rotas"><ChevronLeft size={24} /></button>
+        <h1 className="min-w-0 flex-1 font-heading text-2xl font-black text-zinc-50">Nova rota</h1>
+        <RouteIcon size={22} className="shrink-0 text-sky-300" aria-hidden="true" />
       </header>
 
+      <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${routeOrderingMode==='smart' ? 'text-sky-300':'text-zinc-400'}`}>
+        {routeOrderingMode==='smart' ? <Sparkles size={13}/> : <GripVertical size={13}/>}
+        Ordenação {routeOrderingMode==='smart'?'inteligente':'manual'} · definida em Loja
+      </p>
+
       {historicalContext && (
-        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/[.07] px-4 py-3">
+        <div className="rounded-2xl bg-amber-500/[.08] px-4 py-3">
           <p className="text-xs font-black text-amber-300">Criação na operação de hoje</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-            Você veio de uma data histórica. Esta nova rota será criada hoje e,
-            após salvar, o app continuará na operação de hoje.
-          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Você veio de uma data histórica. Esta nova rota será criada hoje e, após salvar, o app continuará na operação de hoje.</p>
         </div>
       )}
 
-
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
-          <div className="mb-4">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-500">
-              01 · Identificação
-            </p>
-            <p className="mt-1 text-sm font-black text-zinc-200">
-              Nome da rota
-            </p>
-            <p className="mt-1 text-[11px] text-zinc-600">
-              Use um nome curto que seja fácil de reconhecer durante a operação.
-            </p>
-          </div>
-
-          <input
-            type="text"
-            placeholder="Ex.: Rota 1"
-            value={name}
-            onChange={(e) => {manualName.current=Boolean(e.target.value.trim());setSuggestedName('');setName(e.target.value);}}
-            className="h-14 w-full rounded-2xl border border-zinc-800 bg-zinc-950/45 px-4 text-zinc-100 placeholder:text-zinc-600 focus:border-sky-500 focus:outline-none"
-            required
-          />
-          {suggestedName&&<p className="mt-2 flex items-center gap-1.5 text-xs text-sky-300"><Sparkles size={13}/> Sugestão pelo histórico do motoboy neste expediente. Você pode editar.</p>}
-          {motoboySelection&&!suggestedName&&<button type="button" onClick={()=>useSequenceSuggestion(motoboySelection)} className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-sky-300"><Sparkles size={14}/> Usar próxima sequência</button>}
-        </section>
-
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-violet-400">
-                02 · Responsável
-              </p>
-              <p className="mt-1 text-sm font-black text-zinc-200">
-                Motoboy da rota
-              </p>
-            </div>
-            <span className="rounded-full bg-zinc-800 px-2.5 py-1 text-[9px] font-black text-zinc-500">
-              {activeMotoboys.length} ativo{activeMotoboys.length === 1 ? '' : 's'}
-            </span>
-          </div>
-
-          {activeMotoboys.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2">
-              {activeMotoboys.map((mb) => (
-                <button
-                  key={mb.id}
-                  type="button"
-                  onClick={() => selectMotoboy(mb.id)}
-                  aria-pressed={motoboySelection===mb.id}
-                  className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-black transition-all ${
-                    motoboySelection === mb.id
-                      ? 'border-violet-500/50 bg-violet-500/10 text-violet-400'
-                      : 'border-zinc-800 bg-zinc-950/35 text-zinc-500'
-                  }`}
-                >
-                  <User size={15} />
-                  <span className="truncate">{mb.name}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-zinc-800 py-7 text-center">
-              <User className="mx-auto text-zinc-700" size={21} />
-              <p className="mt-2 text-xs font-bold text-zinc-500">
-                Nenhum motoboy ativo
-              </p>
+        <RouteFields
+          todayKey={todayDateKey}
+          name={name}
+          onName={value=>{manualName.current=Boolean(value.trim());setSuggestedName('');setName(value);}}
+          nameExtra={<>
+            {suggestedName&&<p className="mt-2 flex items-center gap-1.5 text-xs text-sky-300"><Sparkles size={13}/> Sugestão pelo histórico do motoboy neste expediente. Você pode editar.</p>}
+            {motoboySelection&&!suggestedName&&<button type="button" onClick={()=>useSequenceSuggestion(motoboySelection)} className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-sky-300"><Sparkles size={14}/> Usar próxima sequência</button>}
+          </>}
+          motoboys={activeMotoboys}
+          motoboyId={motoboySelection}
+          onMotoboy={selectMotoboy}
+          onAddDriver={()=>setIsModalOpen(true)}
+          emptyAction={<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/motoboys/novo',true))} className="min-h-11 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 text-xs font-black text-sky-200">Cadastrar motoboy</button>}
+          riderExtra={selectedRider && selectedOpen.length > 0 && (
+            <div role="status" className="rounded-2xl bg-amber-500/[.08] p-4">
+              <p className="flex items-center gap-2 text-sm font-bold text-amber-300"><Zap size={17} aria-hidden="true" />Ligeiro</p>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-300">{selectedRider.name} já tem rota aberta. Confira se ela pode receber novos pedidos antes de criar outra.</p>
+              {selectedOpen.map(route => <button key={route.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/rotas/details?id='+encodeURIComponent(route.id)+'&date='+encodeURIComponent(routeOperationalDateKey(route)||todayDateKey),true))} className="mt-1 flex min-h-11 w-full items-center justify-between gap-2 text-left text-xs font-bold text-sky-300"><span className="break-words">Ver rota {route.name}</span><ChevronRight size={15} className="shrink-0" aria-hidden="true"/></button>)}
             </div>
           )}
+          assemblyId={assemblyMember?.id}
+          onAssembly={setAssemblyMember}
+          onClearAssembly={()=>setAssemblyMember(null)}
+          change={changeMoney}
+          onChange={setChangeMoney}
+        />
 
-          <button
-            type="button"
-            onClick={() => setIsModalOpen(true)}
-            className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-950/30 text-xs font-black text-zinc-500 active:scale-95"
-          >
-            <Plus size={15} />
-            Cadastrar motoboy
-          </button>
-        </section>
-
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4"><h2 className="mb-2 text-sm font-black text-zinc-200">Montagem da rota · opcional</h2><p className="mb-3 text-xs text-zinc-400">Identifique quem organiza os pedidos, independentemente do motoboy. {activeMembers.length>1?'Você pode trocar o responsável abaixo.':''}</p><TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember?.id} onChange={setAssemblyMember} onClear={()=>setAssemblyMember(null)}/></section>
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
-          <div className="mb-4">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-400">
-              03 · Caixa da rota
-            </p>
-            <p className="mt-1 text-sm font-black text-zinc-200">
-              Troco inicial
-            </p>
-            <p className="mt-1 text-[11px] text-zinc-600">
-              Opcional. Registre somente o dinheiro entregue ao motoboy na saída.
-            </p>
-          </div>
-
-          <MoneyDraftInput value={changeMoney} onChange={setChangeMoney} ariaLabel="Dinheiro físico entregue ao motoboy na saída" />
-        </section>
-
-        <button
-          type="submit"
-          disabled={isSavingRoute}
-          className="flex h-14 w-full items-center justify-center rounded-2xl bg-sky-500 font-black text-zinc-950 active:scale-[0.98] disabled:opacity-50"
-        >
+        <button type="submit" disabled={isSavingRoute} className={ROUTE_SUBMIT_CLASS}>
           {isSavingRoute ? 'Criando rota...' : 'Criar rota'}
         </button>
       </form>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:justify-center">
-          <div className="w-full max-w-sm rounded-[28px] border border-zinc-800 bg-zinc-950 p-5 shadow-2xl">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">
-                  Equipe
-                </p>
-                <h2 className="mt-1 font-heading text-lg font-black text-zinc-50">
-                  Cadastrar motoboy
-                </h2>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-zinc-500"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveNewMotoboy} className="flex flex-col gap-4">
-              <div>
-                <label className="text-xs font-bold text-zinc-500">Nome</label>
-                <input
-                  type="text"
-                  value={newMotoboyName}
-                  onChange={(e) => setNewMotoboyName(e.target.value)}
-                  placeholder="Ex.: João Vitor"
-                  autoFocus
-                  className="mt-2 h-14 w-full rounded-2xl border border-zinc-800 bg-zinc-900/55 px-4 text-zinc-100 placeholder:text-zinc-700 focus:border-violet-500 focus:outline-none"
-                  required
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSavingMotoboy}
-                className="h-13 w-full rounded-xl bg-violet-500 py-3.5 font-black text-white active:scale-95 disabled:opacity-50"
-              >
-                {isSavingMotoboy ? 'Salvando...' : 'Salvar motoboy'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+      {isModalOpen && <QuickDriverSheet onClose={() => setIsModalOpen(false)} onCreated={motoboy => {
+        setMotoboySelection(motoboy.id);
+        if (!manualName.current) { const suggestion = suggestNextRouteName(routeNames(motoboy.id)); setName(suggestion); setSuggestedName(suggestion); }
+        setIsModalOpen(false);
+      }}/>}
     </div>
   );
 }

@@ -23,7 +23,7 @@ export function MessagingJourneyPanel({loaded,bridgeReady,manualReady,pending,fa
   return <section aria-label="Jornada das notificações" className="relative overflow-hidden rounded-[24px] border border-amber-400/20 bg-gradient-to-br from-[#202018] via-[#14191d] to-zinc-950 p-4 shadow-[0_12px_36px_rgba(0,0,0,.2)]">
     <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-amber-500/[.08] blur-3xl" aria-hidden="true"/>
     <div className="relative flex items-start justify-between gap-3">
-      <div><p className="text-[10px] font-black uppercase tracking-[.17em] text-amber-300">Visão 360</p><h2 className="mt-1 font-heading text-base font-black text-zinc-100">Caminho da mensagem</h2>
+      <div><p className="text-[10px] font-black text-amber-300">Visão 360</p><h2 className="mt-1 font-heading text-base font-black text-zinc-100">Caminho da mensagem</h2>
         <p className="mt-1 max-w-md text-[11px] leading-relaxed text-zinc-400">Acompanhe cada camada sem confundir evento aceito com mensagem recebida.</p></div>
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-amber-500/20 bg-amber-500/10"><MessageSquareText size={21} className="text-amber-300"/></span>
     </div>
@@ -37,7 +37,7 @@ export function MessagingJourneyPanel({loaded,bridgeReady,manualReady,pending,fa
       <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950/60 px-3 py-2 text-[10px] font-semibold text-zinc-300">{loaded&&bridgeReady?<CheckCircle2 size={13} className="text-sky-300"/>:<CircleHelp size={13} className="text-amber-300"/>} {loaded?(bridgeReady?'Ponte configurada':'Ponte exige revisão'):'Ainda não consultado'}</span>
       <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950/60 px-3 py-2 text-[10px] font-semibold text-zinc-300">{manualReady?<ShieldCheck size={13} className="text-emerald-300"/>:<LockKeyhole size={13} className="text-zinc-400"/>} {manualReady?'Avisos manuais habilitados':'Avisos manuais sem confirmação'}</span>
       {loaded&&pending>0&&<span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[10px] font-semibold text-amber-200"><Clock3 size={13}/>{pending} na ponte</span>}
-      {loaded&&failures>0&&<span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-[10px] font-semibold text-rose-200">{failures} falha(s) da ponte</span>}
+      {loaded&&failures>0&&<span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-[10px] font-semibold text-rose-200">{failures} {failures===1?'falha':'falhas'} da ponte</span>}
     </div>
     <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
       <button type="button" onClick={onTracking} className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-sky-400/20 bg-sky-500/[.07] px-3 text-left text-xs font-bold text-sky-100 active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"><span className="flex items-center gap-2"><Link2 size={17}/> Central de acompanhamento</span><ArrowRight size={16}/></button>

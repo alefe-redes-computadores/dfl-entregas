@@ -77,7 +77,7 @@ export default function NewCustomerPage() {
       <section role="dialog" aria-modal="true" aria-labelledby="r309-review-title" className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-zinc-700 bg-zinc-950 p-4 shadow-2xl">
         <header className="flex items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-500/10 text-amber-300"><UsersRound size={20}/></div>
-          <div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-widest text-amber-400">Possível cadastro existente</p><h2 id="r309-review-title" className="mt-1 text-lg font-black text-zinc-100">Evitar cliente duplicado</h2></div>
+          <div className="min-w-0 flex-1"><p className="text-[10px] font-bold text-amber-400">Possível cadastro existente</p><h2 id="r309-review-title" className="mt-1 text-lg font-black text-zinc-100">Evitar cliente duplicado</h2></div>
           <button type="button" disabled={busy} onClick={()=>setReview(null)} aria-label="Voltar para edição" className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-700 text-zinc-300"><X size={18}/></button>
         </header>
         <p className="mt-3 text-xs leading-relaxed text-zinc-400">Encontramos telefone ou identidade de endereço já cadastrados. Um telefone pode ser compartilhado por várias pessoas: confirme o nome completo antes de reaproveitar. Nenhuma unificação é automática.</p>
@@ -87,8 +87,8 @@ export default function NewCustomerPage() {
             const existingAddresses=customerAddresses(customer);
             return <div key={customer.id} className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
               <p className="truncate text-sm font-black text-zinc-100">{customer.name}</p>
-              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><Phone size={12}/>{customerPhones(customer).length} contato(s)</p>
-              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><MapPin size={12}/>{existingAddresses.length} endereço(s) — {customer.address||'Sem principal'}</p>
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><Phone size={12}/>{customerPhones(customer).length} {(customerPhones(customer).length)===1?'contato':'contatos'}</p>
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><MapPin size={12}/>{existingAddresses.length} {existingAddresses.length===1?'endereço':'endereços'} — {customer.address||'Sem principal'}</p>
               {!exactName&&<p className="mt-2 text-[11px] text-amber-300">Nome diferente. Telefone compartilhado não autoriza vínculo.</p>}
               <button type="button" disabled={busy||!exactName} onClick={()=>void link(customer.id)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 text-xs font-black text-zinc-950 disabled:opacity-40"><ShieldCheck size={15}/>Usar este cliente e adicionar endereços <ArrowRight size={14}/></button>
             </div>;

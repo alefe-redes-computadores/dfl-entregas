@@ -92,7 +92,7 @@ export function restoreContact(current:ContactDraft,receipt:SelectionReceipt|nul
 }
 function extraOrder(v:unknown):boolean{
  if(!isObject(v))return false;
- return validReceipt(v.selectionReceipt,v.selectedCustomerId)&&(v.neighborhood===undefined||str(v.neighborhood))&&(v.selectedCustomerId===undefined||str(v.selectedCustomerId))&&['id','orderId','ifoodId','confirmationCode','customerName','customerCharge','subsidy','changeFor','address','phone','mapsLink','drinks','observation'].every(k=>str(v[k]))&&inValues(v.paymentMethod,payments)&&bool(v.isPaid)&&bool(v.notifyWhatsapp)&&(v.beverageLinks===undefined||beverageLinks(v.beverageLinks));
+ return validReceipt(v.selectionReceipt,v.selectedCustomerId)&&(v.neighborhood===undefined||str(v.neighborhood))&&(v.selectedCustomerId===undefined||str(v.selectedCustomerId))&&['id','orderId','ifoodId','confirmationCode','customerName','customerCharge','subsidy','changeFor','address','phone','mapsLink','drinks','observation'].every(k=>str(v[k]))&&inValues(v.paymentMethod,payments)&&bool(v.isPaid)&&bool(v.notifyWhatsapp)&&(v.beverageLinks===undefined||beverageLinks(v.beverageLinks))&&(v.deliveryFee===undefined||str(v.deliveryFee));
 }
 /** Validate actual controlled fields. No general DOM scraping, no credentials,
  * no persisted single-use consent tokens, and no unknown object merging. */
@@ -105,11 +105,12 @@ export function validateDeliveryFormFields(variant:'new'|'edit',v:unknown):boole
    !inValues(v.fulfillmentMode,['delivery','external_delivery','pickup','counter'])||!(inValues(v.paymentMethod,payments)||(variant==='edit'&&v.paymentMethod===null))||
    !inValues(v.splitOtherMethod,variant==='new'?['pix','cartao']:['pix','cartao','cartao_credito','cartao_debito'])||
    !(v.temporaryCustomerId===null||str(v.temporaryCustomerId))||!beverageLinks(v.beverageLinks))return false;
- if(!validReceipt(v.selectionReceipt,v.selectedCustomerId))return false;
+ if(!validReceipt(v.selectionReceipt,v.selectedCustomerId)||!(v.deliveryFee===undefined||str(v.deliveryFee)))return false;
  if(v.selectedPlace!==undefined&&v.selectedPlace!==null&&!validDeliveryPlaceSelection(v.selectedPlace))return false;
- if(variant==='edit')return bool(v.notifyWhatsapp)&&bool(v.moveWholeStop)&&(v.selectedCustomerId===undefined||str(v.selectedCustomerId));
+ if(variant==='edit')return (v.excludeCustomerMetrics===undefined||bool(v.excludeCustomerMetrics))&&bool(v.notifyWhatsapp)&&bool(v.moveWholeStop)&&(v.selectedCustomerId===undefined||str(v.selectedCustomerId));
  if(!['selectedCustomerId','selectedCustomerLabel','activeDraftId'].every(k=>str(v[k]))||
     !['keetaMethodKnown','isParserOpen','whatsappNoticeRequested','excludeCustomerMetrics'].every(k=>bool(v[k]))||
+    !(v.importedMethodUnknown===undefined||bool(v.importedMethodUnknown))||!(v.methodSuggested===undefined||bool(v.methodSuggested))||
     !inValues(v.sameStopIdentityMode,['new','same'])||!inValues(v.ownerOrderContext,['','customer','owner_test','owner_provisional','store_pickup'])||
     !Array.isArray(v.extraIfoodOrders)||v.extraIfoodOrders.length>249||!v.extraIfoodOrders.every(extraOrder))return false;
  const ids=v.extraIfoodOrders.map(x=>x.id);

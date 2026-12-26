@@ -145,7 +145,9 @@ export function parseMoneyDraft(raw: string) {
 
   const lastComma = clean.lastIndexOf(',');
   const lastDot = clean.lastIndexOf('.');
-  const decimalIndex = Math.max(lastComma, lastDot);
+  // pt-BR: só pontos em grupos de 3 dígitos ("1.000", "12.500.000") são milhares, nunca decimais.
+  const thousandsOnly = lastComma < 0 && /^-?\d{1,3}(\.\d{3})+$/.test(clean);
+  const decimalIndex = thousandsOnly ? -1 : Math.max(lastComma, lastDot);
 
   let normalized = clean;
 
@@ -174,3 +176,8 @@ export function moneyValueToDraft(value: number) {
   const safe = Number.isFinite(value) ? Math.max(0, value) : 0;
   return normalizeMoneyDraft(String(Math.round(safe * 100)));
 }
+
+/** Dinheiro da taxa de nova tentativa que passou pela mão de quem entregou (também em pedido já pago). */
+export const redeliveryFeeCashCents = (delivery: Delivery): number =>
+  (delivery.redelivery_fee_receipts || []).reduce((sum, item) =>
+    sum + (item.method === 'dinheiro' && Number.isSafeInteger(item.amount_cents) && item.amount_cents > 0 ? item.amount_cents : 0), 0);

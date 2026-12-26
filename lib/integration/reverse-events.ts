@@ -1,3 +1,4 @@
+import { isAwaitingRedelivery } from "@/lib/operation/return-to-store";
 import type { Delivery, Route } from "@/types";
 import { buildIntegrationEvent, type IntegrationEventEnvelope } from "./contracts";
 import { deliveryStopKey, groupDeliveriesByStop } from "@/lib/route-stops";
@@ -51,8 +52,9 @@ export function routeTrackingSnapshot(
   const groups = groupDeliveriesByStop(routeDeliveries);
   const key = deliveryStopKey(delivery);
   const stopIndex = groups.findIndex((group) => group.key === key);
-  const pendingGroups = groups.filter((group) => group.pending.length > 0);
-  const pendingIndex = pendingGroups.findIndex((group) => group.key === key);
+  // Devolvido à loja segue pendente, mas não ocupa a fila da rua.
+  const pendingGroups = groups.filter((group) => group.pending.some((item) => !isAwaitingRedelivery(item)));
+  const pendingIndex = isAwaitingRedelivery(delivery) ? -1 : pendingGroups.findIndex((group) => group.key === key);
   const routeStarted = Boolean(route?.started_at || route?.departure_time);
 
   return {

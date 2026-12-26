@@ -1,5 +1,8 @@
 "use client";
 
+import { CLIPBOARD_MANUAL_HINT, appendPasted, readClipboard } from '@/lib/native/clipboard';
+import { PlatformImport } from '@/components/deliveries/form/PlatformImport';
+import { amountBR } from '@/lib/format-money';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SiteInboxPanel } from "@/components/store/SiteInboxPanel";
@@ -9,16 +12,14 @@ import { FutureRoutePlanPanel } from "@/components/store/FutureRoutePlanPanel";
 import { SitePlanningPreview } from "@/components/store/SitePlanningPreview";
 import { OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 import { classifyInboxDrafts, inboxViewDrafts, type InboxView } from '@/lib/operation/inboxPresentation';
-import { searchInboxDrafts, inboxAttentionCounts } from '@/lib/operation/inbox-command-search';
+import { searchInboxDrafts, inboxAttentionCounts, orderInboxByRisk } from '@/lib/operation/inbox-command-search';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { inboxContextSignals } from '@/lib/operation/contextual-signals';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {
   ArrowLeft,
-  ClipboardPaste,
   Inbox,
-  Sparkles,
   AlertTriangle,
   ChevronRight,
   RotateCcw,
@@ -27,8 +28,7 @@ import {
   FileText,
   ShieldCheck,
   X,
-  BrainCircuit,
-} from "lucide-react";
+  } from "lucide-react";
 import { toast } from '@/lib/operational-toast';
 import {withCurrentOperationalReturnTo,operationalBackTarget} from '@/lib/native/navigation';
 import { Capacitor } from "@capacitor/core";
@@ -41,7 +41,12 @@ import { dateKey } from "@/lib/operational-time";
 import {
   cleanupDeliveryInbox,
   createInboxDraft,
+  parseInboxMoney,
+  confirmDistinctInboxDraft,
   dedupeInboxImport,
+  describeInboxImport,
+  reinterpretInboxDraft,
+  flagRepeatedInboxDrafts,
   findInboxDuplicate,
   reconcileInboxDraftsWithDeliveries,
   loadInboxDay,
@@ -49,6 +54,7 @@ import {
   saveInboxDay,
   type DeliveryInboxDraft,
 } from "@/lib/delivery-inbox";
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 const sourceMeta = {
   ifood: { label: "iFood", icon: ShoppingBag },
@@ -58,6 +64,14 @@ const sourceMeta = {
   loja: {label:'Loja',icon:Inbox},
   texto: { label: "Origem a confirmar", icon: FileText },
 };
+
+/** Cor semântica da origem escolhida (C11): reconhecer a plataforma sem ler. */
+const importTone = {
+  auto: 'bg-violet-500/20 text-violet-100',
+  ifood: 'bg-red-500/20 text-red-200',
+  food99: 'bg-amber-400/20 text-amber-200',
+  keeta: 'bg-yellow-300/20 text-yellow-100',
+} as const;
 
 export default function DeliveryInboxPage() {
   const router = useRouter();
@@ -77,6 +91,7 @@ export default function DeliveryInboxPage() {
   const [drafts, setDrafts] = useState<DeliveryInboxDraft[]>([]);
   const [processing, setProcessing] = useState(false);
   const importLock = useRef(false);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const [view, setView] = useState<InboxView>('todos');
   const filterDraft=useFilterDraft({view});
   const [inboxSearch,setInboxSearch] = useState(() => params.get('q')?.slice(0,110) || '');
@@ -105,7 +120,8 @@ export default function DeliveryInboxPage() {
     setDrafts(recovered.drafts);
   }, [today]);
 
-  const persist = (next: DeliveryInboxDraft[]) => {
+  const persist = (list: DeliveryInboxDraft[]) => {
+    const next = flagRepeatedInboxDrafts(list);
     saveInboxDay({
       version: 1,
       dayKey: today,
@@ -132,8 +148,9 @@ export default function DeliveryInboxPage() {
     [active, ready, review, launched, discarded, view],
   );
   const deferredInboxSearch=useDeferredValue(inboxSearch);
-  const filteredDrafts = useMemo(() => searchInboxDrafts(viewFilteredDrafts,deferredInboxSearch), [viewFilteredDrafts,deferredInboxSearch]);
+  const filteredDrafts = useMemo(() => orderInboxByRisk(searchInboxDrafts(viewFilteredDrafts,deferredInboxSearch)), [viewFilteredDrafts,deferredInboxSearch]);
   const attentionCounts = useMemo(() => inboxAttentionCounts(active), [active]);
+  const [blockedRepeats,setBlockedRepeats] = useState(0);
   useEffect(()=>setVisibleLimit(OPERATION_FIRST_BATCH),[inboxSearch]);
   const renderedDrafts = useMemo(
     () => filteredDrafts.slice(0, progressiveCount(filteredDrafts.length, visibleLimit)),
@@ -181,6 +198,7 @@ export default function DeliveryInboxPage() {
       );
 
       const { unique, skipped } = dedupeInboxImport(incoming, drafts);
+      setBlockedRepeats(current=>current+skipped);
 
       if (!unique.length) {
         toast.warning(
@@ -196,10 +214,6 @@ export default function DeliveryInboxPage() {
         void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => undefined);
       }
 
-      const needsReview = unique.filter(
-        (item) => item.status === "review",
-      ).length;
-
       toast.success(
         `${unique.length} ${
           unique.length === 1
@@ -207,7 +221,8 @@ export default function DeliveryInboxPage() {
             : "rascunhos criados"
         }.`,
         {
-          description: `${needsReview ? `${needsReview} precisam de revisão. ` : "Todos prontos para lançar. "}${skipped ? `${skipped} repetido(s) ignorado(s).` : ""}`,
+          description: describeInboxImport(unique, skipped),
+          duration: 7000,
         },
       );
     } catch {
@@ -219,40 +234,32 @@ export default function DeliveryInboxPage() {
   };
 
   const paste = async () => {
-    try {
-      const value = await navigator.clipboard.readText();
-
-      if (!value) {
-        toast.info("A área de transferência está vazia.");
-        return;
-      }
-
-      setText(value);
-
-      if (Capacitor.isNativePlatform()) {
-        void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
-      }
-
-      toast.success(
-        "Texto colado. Agora toque em Analisar.",
-      );
-    } catch {
-      toast.error(
-        "Não consegui ler a área de transferência.",
-      );
+    const read = await readClipboard();
+    if (read.state === 'empty') { toast.info('A área de transferência está vazia.'); return; }
+    if (read.state === 'unavailable') {
+      toast.error('Não consegui ler a área de transferência.', { description: CLIPBOARD_MANUAL_HINT });
+      textRef.current?.focus();
+      return;
     }
+    // Vários pedidos podem ser colados um após o outro sem perder os anteriores.
+    const merged = appendPasted(text, read.text);
+    if (merged.repeated) { toast.info('Este texto já está na caixa.'); return; }
+    setText(merged.value);
+    if (Capacitor.isNativePlatform()) void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
+    toast.success(text.trim() ? 'Texto acrescentado abaixo. Agora toque em Analisar.' : 'Texto colado. Agora toque em Analisar.');
   };
 
   const launch = (draft: DeliveryInboxDraft) => {
     if (draft.source==='texto'||draft.status === 'launching' || draft.status === 'launched' || draft.status === 'discarded') return;
     // Ultima verificacao local: o efeito de reconciliacao pode nao ter
     // renderizado ainda quando a entrega chegou da nuvem.
-    const freshDuplicate = findInboxDuplicate(draft.parsed, useAppStore.getState().deliveries, draft.source);
+    const freshDuplicate = findInboxDuplicate(draft.parsed, useAppStore.getState().deliveries, draft.source, draft.distinctFrom);
     if (freshDuplicate && !draft.duplicateDeliveryId) {
       persist(drafts.map((item) => item.id === draft.id ? {
         ...item, status: 'review' as const,
         duplicateDeliveryId: freshDuplicate.id,
         duplicateReason: freshDuplicate.reason,
+        duplicateWeak: freshDuplicate.weak,
         updatedAt: new Date().toISOString(),
       } : item));
       toast.warning('Pedido ja lancado. Revise antes de continuar.', { description: freshDuplicate.reason });
@@ -326,7 +333,7 @@ export default function DeliveryInboxPage() {
 
   return (
     <main className="min-h-dvh bg-zinc-950 pb-28 text-zinc-100">
-      <header className="sticky top-0 z-30 border-b border-zinc-900 bg-zinc-950/92 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-zinc-900 bg-zinc-950/92 px-0.5 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-xl">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
           <button
             onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||"/loja")}
@@ -336,7 +343,7 @@ export default function DeliveryInboxPage() {
           </button>
 
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black uppercase tracking-[.18em] text-violet-400">
+            <p className="text-[9px] font-black text-violet-400">
               Operação de hoje
             </p>
             <h1 className="font-heading text-lg font-black">
@@ -348,11 +355,11 @@ export default function DeliveryInboxPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-2xl space-y-3 p-3 sm:p-4">
+      <div className="mx-auto max-w-2xl space-y-3 pt-3">
         {siteBacklog.total > 0 && channel !== 'site' && (
           <button type="button" onClick={()=>setChannel('site')}
             className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/[.09] px-3 py-2.5 text-left text-emerald-100"
-            aria-label={`${siteBacklog.total} pedido(s) do Site aguardando organização. Abrir pedidos do Site.`}>
+            aria-label={`${siteBacklog.total} ${siteBacklog.total===1?'pedido':'pedidos'} do Site aguardando organização. Abrir pedidos do Site.`}>
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15"><Inbox size={18}/></span>
             <span className="min-w-0 flex-1"><strong className="block text-xs">{siteBacklog.total} pedido{siteBacklog.total===1?'':'s'} do Site aguardando</strong><span className="block text-[10px] text-emerald-100/75">Toque para conferir e organizar na Caixa</span></span>
             <ChevronRight size={17}/>
@@ -360,28 +367,29 @@ export default function DeliveryInboxPage() {
         )}
         <nav aria-label="Fontes da Caixa de Entrada" className="grid grid-cols-2 gap-2">
           <button type="button" onClick={()=>setChannel('site')} aria-pressed={channel==='site'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='site'?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400'}`}>Site</button>
-          <button type="button" onClick={()=>setChannel('manual')} aria-pressed={channel==='manual'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='manual'?'border-violet-500/40 bg-violet-500/10 text-violet-200':'border-zinc-800 text-zinc-400'}`}>Importar</button>
+          <button type="button" onClick={()=>setChannel('manual')} aria-pressed={channel==='manual'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='manual'?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400'}`}>Importar</button>
         </nav>
 
-        {channel === 'manual' && <section aria-label="Plataforma de origem do texto" className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-2.5">
-          <p className="mb-2 px-1 text-[10px] font-black uppercase tracking-wider text-zinc-400">Origem do pedido copiado</p>
-          <div className="grid grid-cols-4 gap-1.5">
-            {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl border px-1 text-[10px] font-black ${importSource===key?'border-violet-400/50 bg-violet-500/15 text-violet-100':'border-zinc-800 bg-zinc-950/40 text-zinc-400'}`}>{label}</button>)}
-          </div>
-          <p className="mt-2 px-1 text-[10px] leading-relaxed text-zinc-500">{importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'Detecção automática por origem explícita; revise os campos antes de lançar.':'O texto é classificado pelo canal selecionado; revise os dados antes de lançar.'}</p>
-        </section>}
-        <ContextualAssistantCard scope="caixa de entrada" signals={inboxContextSignals({siteReady:siteBacklog.ready,siteReview:siteBacklog.review,siteCommercial:siteBacklog.commercial,manualReview:attentionCounts.review,manualDuplicates:attentionCounts.duplicates,manualReady:attentionCounts.ready})}
+        <ContextualAssistantCard scope="caixa de entrada" signals={inboxContextSignals({siteReady:siteBacklog.ready,siteReview:siteBacklog.review,siteCommercial:siteBacklog.commercial,manualReview:channel==='manual'?0:attentionCounts.review,manualDuplicates:channel==='manual'?0:attentionCounts.duplicates,manualReady:channel==='manual'?0:attentionCounts.ready})}
           onAction={target=>{if(target==='site'){setChannel('site');}else if(target==='manual-review'){setChannel('manual');setView('revisar');}else if(target==='manual-ready'){setChannel('manual');setView('prontos');}}} />
 
         {channel==='site'?<>
-          <SitePlanningPreview />
-          <div className="space-y-3"><FutureRoutePlanPanel/><ReservationAuditPanel/><SiteInboxPanel focusedId={focusedSiteOrder} openHistoryOnLoad={params.get('historico')==='1'}/></div></>:<div className="space-y-4">
+          {/* O pedido que pede ação vem primeiro; prévia e reservas são consulta. */}
+          <div className="space-y-3"><SiteInboxPanel focusedId={focusedSiteOrder} openHistoryOnLoad={params.get('historico')==='1'}/><SitePlanningPreview /><FutureRoutePlanPanel/><ReservationAuditPanel/></div></>:<div className="space-y-4">
+        <PlatformImport origin={importSource==='auto'?'loja':importSource} text={text} onText={setText} onPaste={paste} onRead={processText} inputRef={textRef} rows={4}
+          label="Texto dos pedidos" pasteLabel="Colar" placeholder="Cole um ou vários pedidos para analisar..."
+          actionLabel={processing ? 'Analisando...' : 'Analisar pedidos'} actionDisabled={processing || !text.trim()}
+          hint={importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'iFood, 99Food, Keeta ou WhatsApp. A origem é reconhecida pelo texto.':'O texto é lido como o canal escolhido.'}
+          note="Você revisa antes de cadastrar; nada vira entrega sozinho."
+          selector={<div role="group" aria-label="Plataforma de origem do texto" className="grid grid-cols-4 gap-1 rounded-2xl bg-zinc-950/60 p-1">
+            {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,name])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl text-[11px] font-black ${importSource===key?importTone[key]:'text-zinc-400'}`}>{name}</button>)}
+          </div>} />
         {/* R133_TRIAGEM_CAIXA: UI nao altera rascunhos nem importacao. */}
-        <section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
+        {(active.length>1||blockedRepeats>0)&&<section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-amber-300">{attentionCounts.review}</p><p className="text-[9px] text-zinc-400">Revisar</p></div>
             <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-emerald-300">{attentionCounts.ready}</p><p className="text-[9px] text-zinc-400">Prontos</p></div>
-            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-red-300">{attentionCounts.duplicates}</p><p className="text-[9px] text-zinc-400">Duplicados</p></div>
+            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-red-300">{attentionCounts.duplicates+blockedRepeats}</p><p className="text-[9px] text-zinc-400">Repetidos{blockedRepeats>0?` · ${blockedRepeats} barrado${blockedRepeats===1?'':'s'}`:''}</p></div>
           </div>
           <div className="mt-3 flex gap-2">
             <input type="search" aria-label="Buscar rascunhos por cliente pedido ou endereco" value={inboxSearch}
@@ -391,57 +399,7 @@ export default function DeliveryInboxPage() {
             {inboxSearch&&<button type="button" onClick={()=>setInboxSearch('')} className="min-h-12 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-zinc-300">Limpar</button>}
           </div>
           <p className="mt-2 text-[10px] text-zinc-500">Busca local nesta seleção. Nenhum pedido é alterado.</p>
-        </section>
-        <section className="overflow-hidden rounded-[24px] border border-violet-500/20 bg-gradient-to-br from-violet-500/[.10] via-zinc-900/70 to-zinc-950 p-4">
-          <div className="flex items-start gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-500/10 text-violet-300">
-              <BrainCircuit size={20} />
-            </div>
-
-            <div>
-              <h2 className="font-heading text-[15px] font-black">
-                Cole seus pedidos
-              </h2>
-              <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-                Cole pedidos de iFood, 99Food, Keeta ou mensagens. Revise antes de lançar;
-                nada vira entrega automaticamente.
-              </p>
-            </div>
-          </div>
-
-          <textarea
-            value={text}
-            onChange={(event) =>
-              setText(event.target.value)
-            }
-            rows={4}
-            placeholder={
-              "Cole um ou vários pedidos para analisar..."
-            }
-            className="mt-3 min-h-[112px] max-h-[38vh] w-full resize-y overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-950/70 p-3 text-sm leading-relaxed text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-violet-400/70"
-          />
-
-          <div className="mt-2 grid grid-cols-[auto_1fr] gap-2">
-            <button
-              onClick={paste}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-[10px] font-black text-zinc-300 active:scale-[.98]"
-            >
-              <ClipboardPaste size={15} />
-              Colar
-            </button>
-
-            <button
-              disabled={processing || !text.trim()}
-              onClick={processText}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 text-[11px] font-black text-white disabled:opacity-40 active:scale-[.98]"
-            >
-              <Sparkles size={15} />
-              {processing
-                ? "Analisando..."
-                : "Analisar pedidos"}
-            </button>
-          </div>
-        </section>
+        </section>}
 
         {launched.length > 0 && (
           <p role="status" className="px-1 text-[11px] font-semibold text-zinc-400">
@@ -458,7 +416,7 @@ export default function DeliveryInboxPage() {
           ] as const).map(([key, label, count]) => (
             <button key={key} type="button" aria-pressed={filterDraft.value.view === key}
               onClick={() => filterDraft.patch({view:key})}
-              className={`min-h-11 rounded-xl border px-1.5 text-[11px] font-black tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${filterDraft.value.view === key ? 'border-violet-500/40 bg-violet-500/10 text-violet-200' : 'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>
+              className={`min-h-11 rounded-xl border px-1.5 text-[11px] font-black tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${filterDraft.value.view === key ? 'border-sky-500/40 bg-sky-500/10 text-sky-200' : 'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>
               {label} <span className="opacity-70">{count}</span>
             </button>
           ))}
@@ -466,20 +424,14 @@ export default function DeliveryInboxPage() {
 
 <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({view:'todos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setView(next.view))} className="min-h-11 rounded-xl bg-violet-500 text-xs font-black text-white">Aplicar</button></div></FilterSheet>}
         {filteredDrafts.length === 0 ? (
-          <section className="rounded-[20px] border border-dashed border-zinc-700/70 bg-zinc-900/25 px-4 py-7 text-center">
-            <Inbox
-              className="mx-auto text-zinc-500"
-              size={28}
-            />
-            <h3 className="mt-3 text-sm font-black">
-              {active.length === 0 ? 'Nenhum pedido aguardando' : 'Nada nesta seleção'}
-            </h3>
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-              {active.length === 0
-                ? 'Cole os pedidos acima; os rascunhos aparecerão aqui após a análise.'
-                : 'Use Pendentes para consultar os demais pedidos.'}
-            </p>
-          </section>
+          <PremiumEmptyState
+            icon={<Inbox size={20} />}
+            title={active.length === 0 ? 'Tudo em dia' : 'Nada nesta seleção'}
+            action={active.length === 0 ? <button type="button" onClick={() => { const field = textRef.current; field?.scrollIntoView({ behavior: 'smooth', block: 'center' }); field?.focus(); }} className="min-h-11 rounded-xl bg-violet-500/15 px-4 text-xs font-bold text-violet-200">Colar pedidos</button> : undefined}
+            description={active.length === 0
+              ? 'Cole os pedidos acima; os rascunhos aparecerão aqui após a análise.'
+              : 'Use Pendentes para consultar os demais pedidos.'}
+          />
         ) : (
           <section className="space-y-2.5">
             <p role="status" className="px-1 text-[10px] text-zinc-500">
@@ -494,10 +446,14 @@ export default function DeliveryInboxPage() {
                    const interpreted=parseUniversalOrders(draft.rawText,source,{knownNeighborhoods:neighborhoods,knownCustomerNames});
                    if(interpreted.length!==1||interpreted[0].source!==source){toast.warning('Confira a origem e o texto original antes de continuar.');return;}
                    const revised=createInboxDraft(interpreted[0].parsed,draft.rawText,today,deliveries,0,source);
-                   try{persist(drafts.map(item=>item.id===draft.id?{...revised,id:item.id,createdAt:item.createdAt,rawText:draft.rawText}:item));}
+                   try{persist(drafts.map(item=>item.id===draft.id?reinterpretInboxDraft(item,revised):item));}
                    catch{toast.error('Não foi possível guardar a revisão. O rascunho anterior foi preservado.');}
                  }}
                 onDiscard={() => discard(draft.id)}
+                onDistinct={() => {
+                  try{persist(drafts.map(item=>item.id===draft.id?confirmDistinctInboxDraft(item):item));}
+                  catch{toast.error('Não foi possível guardar a revisão. O rascunho anterior foi preservado.');}
+                }}
               />
             ))}
             {filteredDrafts.length > renderedDrafts.length && (
@@ -542,12 +498,13 @@ export default function DeliveryInboxPage() {
 function DraftCard({
   draft,
   onLaunch,
-  onDiscard,onSource,
+  onDiscard,onSource,onDistinct,
 }: {
   draft: DeliveryInboxDraft;
   onLaunch: () => void;
   onDiscard: () => void;
   onSource:(source:DeliveryInboxDraft['source'])=>void;
+  onDistinct:()=>void;
 }) {
   const meta = sourceMeta[draft.source];
   const Icon = meta.icon;
@@ -559,7 +516,7 @@ function DraftCard({
 
   return (
     <article
-      className={`rounded-[22px] border p-3.5 ${
+      className={`rounded-[24px] border p-3.5 ${
         duplicate
           ? "border-red-500/20 bg-red-500/[.035]"
           : needsReview
@@ -624,6 +581,13 @@ function DraftCard({
               Valor identificado: R$ {draft.parsed.customerCharge || draft.parsed.value}
             </p>
           )}
+          {draft.parsed.changeFor && (
+            <p className="mt-0.5 text-[11px] text-amber-200">
+              Troco para R$ {draft.parsed.changeFor}
+              {parseInboxMoney(draft.parsed.changeFor) > parseInboxMoney(draft.parsed.customerCharge) && parseInboxMoney(draft.parsed.customerCharge) > 0 &&
+                ` · devolver R$ ${amountBR(parseInboxMoney(draft.parsed.changeFor) - parseInboxMoney(draft.parsed.customerCharge))}`}
+            </p>
+          )}
         </div>
 
         <button
@@ -665,6 +629,11 @@ function DraftCard({
       )}
 
       {draft.source==='texto'&&<div className="mt-3 space-y-2"><p className="text-xs text-zinc-400">Confirme a origem comercial antes de lançar.</p><div className="grid grid-cols-2 gap-2">{(['ifood','food99','keeta','whatsapp','loja'] as const).map(source=><button key={source} type="button" onClick={()=>onSource(source)} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">{sourceMeta[source].label}</button>)}</div><details className="rounded-xl border border-zinc-800 p-2"><summary className="min-h-8 text-xs text-zinc-300">Texto original</summary><p className="whitespace-pre-wrap break-words text-xs text-zinc-400">{draft.rawText}</p></details></div>}
+      {duplicate && draft.duplicateWeak && (
+        <button type="button" onClick={onDistinct} className="mt-3 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200">
+          É outro pedido
+        </button>
+      )}
       <button
         onClick={onLaunch}
         disabled={duplicate || draft.status === 'launching' || draft.source==='texto'}

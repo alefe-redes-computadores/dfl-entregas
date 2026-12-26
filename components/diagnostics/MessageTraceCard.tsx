@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useMemo, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ClipboardCopy, Loader2, MessageCircleWarning, Search, ShieldCheck } from 'lucide-react';
@@ -93,7 +94,7 @@ export function MessageTraceCard() {
       'Próxima etapa: conferir intents no Site e worker na VPS, sem reenvio automático.',
     ];
     try {
-      await navigator.clipboard.writeText(lines.join('\n'));
+      await writeClipboardText(lines.join('\n'));
       toast.success('Rastreio copiado, sem dados do cliente.');
     } catch {
       toast.error('Não foi possível copiar o rastreio.');
@@ -110,9 +111,9 @@ export function MessageTraceCard() {
         </div>
       </div>
       <div className="mt-4 flex gap-2">
-        <label htmlFor="message-trace-order" className="sr-only">ID completo do pedido do Site ou entrega</label>
-        <input id="message-trace-order" value={id} onChange={event => { setId(event.target.value); setError(''); setResult(null); }} onKeyDown={event => { if (event.key === 'Enter') void inspect(); }} placeholder="ID completo do pedido ou entrega" autoComplete="off" spellCheck={false} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-3 text-xs text-zinc-100 outline-none focus:border-violet-500" />
-        <button type="button" disabled={loading} onClick={() => void inspect()} className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-violet-500 px-3 text-xs font-black text-zinc-950 disabled:opacity-60">
+        <label htmlFor="message-trace-order" className="sr-only">Código completo do pedido do Site ou da entrega</label>
+        <input id="message-trace-order" value={id} onChange={event => { setId(event.target.value); setError(''); setResult(null); }} onKeyDown={event => { if (event.key === 'Enter') void inspect(); }} placeholder="Código completo do pedido" autoComplete="off" spellCheck={false} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-3 text-xs text-zinc-100 outline-none focus:border-violet-500" />
+        <button type="button" disabled={loading} onClick={() => void inspect()} className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-sky-400 px-3 text-xs font-black text-zinc-950 disabled:opacity-60">
           {loading ? <Loader2 size={15} className="animate-spin"/> : <Search size={15}/>}
           Verificar
         </button>
@@ -139,7 +140,7 @@ export function MessageTraceCard() {
         ].map(([label, count]) => <div key={label} className="rounded-xl bg-zinc-950 p-2"><b className="block text-lg text-zinc-100">{count}</b><span className="text-[9px] text-zinc-500">{label}</span></div>)}</div>
         <div className="space-y-2">{result.events.slice(0, 15).map(event => <div key={event.eventId} className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2">
           <div className="flex items-center justify-between gap-2"><b className="truncate text-[11px] text-zinc-200">{eventLabels[event.eventType] || event.eventType}</b><span className="shrink-0 rounded-md bg-zinc-800 px-2 py-1 text-[9px] font-bold text-zinc-300">{event.status}</span></div>
-          <p className="mt-1 text-[10px] text-zinc-500">{event.attempts} tentativa(s) · {event.occurredAt || 'sem horário'}</p>
+          <p className="mt-1 text-[10px] text-zinc-500">{event.attempts} {event.attempts===1?'tentativa':'tentativas'} · {event.occurredAt || 'sem horário'}</p>
           {event.lastError && <p className="mt-1 break-words text-[10px] text-red-300">{event.lastError}</p>}
         </div>)}</div>
         {result.sample.incomplete && <p className="text-[10px] text-amber-300">Consulta atingiu o limite de {result.sample.limit} eventos; resultados podem estar incompletos.</p>}

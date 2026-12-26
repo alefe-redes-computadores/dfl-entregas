@@ -1,3 +1,4 @@
+import { amountBR } from '@/lib/format-money';
 import type { StockSupplier, StockSupply, StockSupplyItem } from '@/types';
 import type { StockMarketRow } from '@/lib/stock-market-list';
 import { comparableBaseUnitCost } from '@/lib/stock-commercial-health';
@@ -158,23 +159,23 @@ export function stockSupplierPurchaseText(
     out.push('', `FORNECEDOR: ${name.toLocaleUpperCase('pt-BR')}`);
     for (const line of lines) {
       const quote = line.quotes.find(q => q.supplierKey === supplierKey)!;
-      out.push(`${checked[line.row.id] === line.row.signature ? '[x]' : '[ ]'} ${line.row.name} - ${line.row.purchaseText} - historico R$ ${quote.estimatedTotal.toFixed(2).replace('.', ',')} (${quote.ageDays}d)`);
+      out.push(`${checked[line.row.id] === line.row.signature ? '[x]' : '[ ]'} ${line.row.name} - ${line.row.purchaseText} - historico R$ ${amountBR(quote.estimatedTotal)} (${quote.ageDays}d)`);
     }
     const withoutQuote = forecast.lines.filter(line => !line.quotes.some(q => q.supplierKey === supplierKey));
-    out.push('', `${withoutQuote.length} produto(s) da lista sem preco registrado com este fornecedor.`);
+    out.push('', `${withoutQuote.length} ${withoutQuote.length===1?'produto':'produtos'} da lista sem preço registrado com este fornecedor.`);
   } else {
     for (const group of forecast.groups) {
       out.push('', `FORNECEDOR: ${group.name.toLocaleUpperCase('pt-BR')}`);
       for (const line of group.lines) {
-        out.push(`${checked[line.row.id] === line.row.signature ? '[x]' : '[ ]'} ${line.row.name} - ${line.row.purchaseText} - hist. R$ ${line.best!.estimatedTotal.toFixed(2).replace('.', ',')}`);
+        out.push(`${checked[line.row.id] === line.row.signature ? '[x]' : '[ ]'} ${line.row.name} - ${line.row.purchaseText} - hist. R$ ${amountBR(line.best!.estimatedTotal)}`);
       }
-      out.push(`Subtotal historico: R$ ${group.estimate.toFixed(2).replace('.', ',')}`);
+      out.push(`Subtotal historico: R$ ${amountBR(group.estimate)}`);
     }
     if (forecast.unpriced.length) {
       out.push('', 'PRECOS A COTAR');
       for (const line of forecast.unpriced) out.push(`${checked[line.row.id] === line.row.signature ? '[x]' : '[ ]'} ${line.row.name} - ${line.row.purchaseText} - SEM PRECO`);
     }
-    out.push('', `Estimativa PARCIAL: R$ ${forecast.partialTotal.toFixed(2).replace('.', ',')} (${forecast.pricedItems}/${forecast.totalItems} com historico)`);
+    out.push('', `Estimativa PARCIAL: R$ ${amountBR(forecast.partialTotal)} (${forecast.pricedItems}/${forecast.totalItems} com historico)`);
   }
   out.push('', 'Conferencia e recebimento devem ser registrados no DFL.');
   return out.join('\n');

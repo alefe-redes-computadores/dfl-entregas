@@ -53,7 +53,7 @@ equal('structured quantity not multiplied by name prefix',siteDrinks([{name:'Com
 equal('standalone beverage cannot be duplicated by a component of itself',siteDrinks([{name:'COCA-COLA 2L',category:'Bebidas',quantity:2,components:[{name:'COCA-COLA 2L',category:'Bebidas',quantity:2}]}]),'2x COCA 2L');
 const stubIfood={orderId:'2255',ifoodId:'75400962',confirmationCode:'',customerName:'Joao',drinks:[],value:'',customerCharge:''};
 const m=load('lib/operation/marketplace-text-parser.ts',{
- '@/lib/ifood-order-parser':{parseIfoodOrdersText:()=>[stubIfood]},
+ '@/lib/ifood-order-parser':{parseIfoodOrdersText:()=>[stubIfood],normalizeSpokenMoney:raw=>raw,applyIfoodPaidDefault:order=>order},
  '@/lib/keeta-order':{parseKeetaOrdersText:()=>[{orderId:'K-777',ifoodId:'',confirmationCode:'',customerName:'Maria',drinks:[]}]},
  '@/lib/food99-order':{normalizeFood99Order:(_,base)=>({...base,orderId:'123456',ifoodId:'',confirmationCode:''})},
 });
@@ -66,15 +66,20 @@ const novo=read('app/entregas/nova/page.tsx'),edita=read('app/entregas/editar/pa
 for(const marker of [
  "origin !== 'loja' && (",'parseMarketplaceText(origin, magicText)',
  "if (origin === 'ifood' && parsed.ifoodId)", "if (origin === 'ifood' && parsed.confirmationCode)",
- "origin==='keeta'?'border-violet-500/25", "origin==='food99'?'border-amber-400/25",
- 'marketplacePreview?.customerName','useDeferredValue(magicText)',
- 'normalizeBeverageList(parsed.drinks)', 'Configurações avançadas · indicadores',
+ '<PlatformImport',
+ 'parsed={marketplacePreview}','useDeferredValue(magicText)',
+ 'normalizeBeverageList(parsed.drinks)', '<DeliveryExtras', 'urgent={isUrgent}', 'testRecord={excludeFromReports}',
 ])check('editar preserva '+marker,edita.includes(marker));
 for(const marker of [
- 'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-violet-400/25",'Configurações avançadas · pedido de teste',
- 'Configurações avançadas · métricas do cliente','ownerIdentityAmongDrafts && <section',
+ 'normalizeBeverageList(item.drinks)','<PlatformImport','<DeliveryExtras','operationalRecord={excludeCustomerMetrics}',
+'ownerIdentityAmongDrafts && <section',
  'if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true)',
 ])check('novo preserva '+marker,novo.includes(marker));
+const extras=read('components/deliveries/form/DeliveryExtras.tsx');
+for(const marker of ['Opções adicionais','Registro de teste','Registro operacional',"urgent ? 'Urgente' : ''","operationalRecord ? 'Registro operacional' : ''"])check('opções compartilhadas '+marker,extras.includes(marker));
+const importer=read('components/deliveries/form/PlatformImport.tsx');
+for(const marker of ["origin === 'keeta' ? 'border-keeta/25'","origin === 'food99' ? 'border-amber-400/25'"])check('importador compartilhado '+marker,importer.includes(marker));
+check('importador compartilhado mostra o cliente lido',importer.includes("['Cliente', parsed.customerName]"));
 check('Gate P1 e P2 mantidos',read('scripts/pre-apk.cjs').includes('test-r299-core-p1.cjs')&&read('scripts/pre-apk.cjs').includes('test-r299-clientes-p2.cjs'));
 check('Gate P3 registrado',read('scripts/pre-apk.cjs').includes('test-r299-parser-p3.cjs'));
 check('Sem chamadas remotas novas em utilitários',!/\b(fetch|setDoc|getDocs|onSnapshot|runTransaction)\s*\(/.test(read('lib/operation/beverage-normalization.ts')+read('lib/operation/marketplace-text-parser.ts')));

@@ -1,10 +1,10 @@
 import 'server-only';
+import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { adminDb } from '@/lib/integration/server/admin';
 import { hexSha256, randomSecret, trackingCustomerEnabled, trackingTenant, trackingCodeEnabled } from './security';
 import {
   canonicalOrderKey, commercialState, iso, mayIssueNewTrackingGrant, r74MarketplaceConsent, projectPublicTracking, sortUniqueEvents,
-  type Raw, type TrackingEvent, type TrackingKind, type PublicProjection,
-} from './core';
+  type Raw, type TrackingEvent, type TrackingKind, type PublicProjection, reusableAccessEndsAt, REUSABLE_CREDENTIAL_MS } from './core';
 
 const txt = (v: unknown) => typeof v === 'string' ? v.trim() : '';
 const validId = (v: unknown) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(v);
@@ -13,6 +13,8 @@ export type CapabilityState = {
   tenant: string; mode: string; kill_switch: boolean; public_tracking: boolean;
   issue_tracking_link: boolean; show_courier: boolean; show_position: boolean;
   eligible_origins: string[];
+  /** Ausente = link de uso único (comportamento anterior). */
+  link_policy?: 'reusable_v1';
   event_modes: Record<string,string>;
 };
 export async function capabilities(): Promise<CapabilityState | null> {
@@ -28,6 +30,7 @@ export async function capabilities(): Promise<CapabilityState | null> {
     issue_tracking_link: raw.issue_tracking_link === true,
     show_courier: raw.show_courier === true,
     show_position: raw.show_position === true,
+    ...(raw.link_policy === 'reusable_v1' ? { link_policy: 'reusable_v1' as const } : {}),
     event_modes: raw.event_modes && typeof raw.event_modes === 'object' && !Array.isArray(raw.event_modes) ?
       Object.fromEntries(Object.entries(raw.event_modes as Raw).filter(([event,mode]) =>
         ['allocation_notice','dispatch_notice','next_stop_notice','completion_notice'].includes(event) &&
@@ -53,6 +56,11 @@ function originOf(d: Raw): string {
 }
 function scopeId(tenant: string, key: string) { return hexSha256(`${tenant}|${key}`); }
 function grantDocId(tenant: string, key: string) { return scopeId(tenant, key); }
+/** O índice fica mais 30 dias só para responder "acabou" em vez de "não existe". */
+const credentialWindow = () => {
+  const ends = Date.now() + REUSABLE_CREDENTIAL_MS;
+  return { credential_expires_at: new Date(ends).toISOString(), expire_at: new Date(ends + REUSABLE_CREDENTIAL_MS) };
+};
 const grantRef = (id: string) => adminDb.collection('tracking_grants_v1').doc(id);
 const idxRef = (token: string) => adminDb.collection('tracking_token_index_v1').doc(hexSha256(token));
 const sessionRef = (session: string) => adminDb.collection('tracking_sessions_v1').doc(hexSha256(session));
@@ -269,7 +277,7 @@ export async function publicForAuthorizedGrant(grant: Raw, c: CapabilityState): 
     showCourier: c.show_courier, showPosition: c.show_position,
   });
 }
-export async function issueGrant(input: { tenant: string; deliveryId: string; actorUid: string; idempotencyKey: string; ttlMinutes: number; c: CapabilityState }) {
+export async function issueGrant(input: { tenant: string; deliveryId: string; actorUid: string; idempotencyKey: string; ttlMinutes: number; c: CapabilityState; reusable?: boolean }) {
   const snap = await confirmedDelivery(input.deliveryId);
   if (!snap) return { state: 'invalid' as const };
   const key = canonicalOrderKey(snap.data);
@@ -282,22 +290,42 @@ export async function issueGrant(input: { tenant: string; deliveryId: string; ac
   const result = await adminDb.runTransaction(async tx => {
     const existing = await tx.get(grant);
     const old = (existing.data() || {}) as Raw;
+    if (input.reusable && old.status === 'active' && old.exchange_policy === 'reusable_v1') {
+      // Reenvio: só o hash é guardado, então nasce outro token do mesmo acesso, sem invalidar os anteriores.
+      if (old.idempotency_key === input.idempotencyKey) return { state: 'already_processed' as const };
+      tx.update(grant, { idempotency_key: input.idempotencyKey });
+      const credential = credentialWindow();
+      tx.create(index, { tenant_id: input.tenant, grant_id: id, token_hash: tokenHash,
+        exchange_policy: 'reusable_v1', grant_generation: old.generation, ...credential });
+      return { state: 'issued' as const, grant_id: id, expires_at: credential.credential_expires_at, generation: Number(old.generation) };
+    }
     if (old.status === 'active') return { state: 'already_active' as const };
     if (old.idempotency_key === input.idempotencyKey) return { state: 'already_processed' as const };
     const generation = Number.isInteger(old.generation) ? Number(old.generation) + 1 : 1;
-    const expiresAt = new Date(Date.now() + input.ttlMinutes * 60_000).toISOString();
+    // Reutilizável: o acesso acompanha o pedido; o prazo é de cada credencial, gravado só no índice dela.
+    const policy = input.reusable ? 'reusable_v1' : 'single_use_v1';
+    const expiresAt = input.reusable ? null : new Date(Date.now() + input.ttlMinutes * 60_000).toISOString();
+    const credential = input.reusable ? credentialWindow() : null;
     tx.set(grant, {
       tenant_id: input.tenant, order_key: key, delivery_id: input.deliveryId,
-      generation, token_hash: tokenHash, status: 'active', exchange_policy: 'single_use_v1',
+      generation, token_hash: tokenHash, status: 'active', exchange_policy: policy,
       idempotency_key: input.idempotencyKey, expires_at: expiresAt,
       actor_uid: input.actorUid, issued_at: new Date().toISOString(),
     });
     tx.create(index, { tenant_id: input.tenant, grant_id: id, token_hash: tokenHash,
-      exchange_policy: 'single_use_v1', grant_generation: generation,
-      expire_at: new Date(Date.now() + 24 * 60 * 60_000) });
-    return { state: 'issued' as const, grant_id: id, expires_at: expiresAt, generation };
+      exchange_policy: policy, grant_generation: generation,
+      ...(credential ?? { expire_at: new Date(Date.now() + 24 * 60 * 60_000) }) });
+    return { state: 'issued' as const, grant_id: id, expires_at: credential?.credential_expires_at ?? expiresAt, generation };
   });
   return result.state === 'issued' ? { ...result, token: plain } : result;
+}
+export type LinkHealth = { state: 'active' | 'revoked'; opens: number; last_opened_at: string | null };
+/** L27: leitura do dono; `null` quando nunca houve link para o pedido. */
+export async function linkHealth(tenant: string, key: string): Promise<LinkHealth | null> {
+  const snap = await grantRef(grantDocId(tenant, key)).get();
+  const data = (snap.data() || {}) as Raw;
+  if (!snap.exists || data.tenant_id !== tenant) return null;
+  return { state: data.status === 'revoked' ? 'revoked' : 'active', opens: Math.max(0, Number(data.opens) || 0), last_opened_at: iso(data.last_opened_at) };
 }
 export async function revokeGrant(input: { tenant: string; grantId: string; actorUid: string; reason: string; idempotencyKey: string }) {
   if (!/^[a-f0-9]{64}$/.test(input.grantId)) return { state: 'invalid' as const };
@@ -331,20 +359,37 @@ export async function exchangeToken(tenant: string, token: string) {
     return await adminDb.runTransaction(async tx => {
       const index = await tx.get(indexRef);
       const raw = (index.data() || {}) as Raw;
+      const reusable = raw.exchange_policy === 'reusable_v1';
       if (!index.exists || raw.tenant_id !== tenant || raw.token_hash !== hash ||
-          raw.exchange_policy !== 'single_use_v1' ||
+          (raw.exchange_policy !== 'single_use_v1' && !reusable) ||
           Object.prototype.hasOwnProperty.call(raw, 'consumed_at')) return null;
       const grantId = txt(raw.grant_id);
       if (!/^[a-f0-9]{64}$/.test(grantId)) return null;
       const grant = await tx.get(grantRef(grantId));
       const data = (grant.data() || {}) as Raw;
       const now = Date.now();
-      if (!grant.exists || data.status !== 'active' || data.tenant_id !== tenant ||
-          data.exchange_policy !== 'single_use_v1' || data.token_hash !== hash ||
-          !Number.isInteger(data.generation) || data.generation !== raw.grant_generation ||
-          !iso(data.expires_at) || Date.parse(txt(data.expires_at)) <= now) return null;
-      const expiresAt = new Date(Math.min(now + 30 * 60_000, Date.parse(txt(data.expires_at)))).toISOString();
-      tx.update(indexRef, {consumed_at: new Date(now).toISOString()});
+      let endsAt: number;
+      if (reusable) {
+        // Motivo específico só para quem apresentou um token que confere.
+        if (!grant.exists || data.tenant_id !== tenant || data.exchange_policy !== 'reusable_v1') return null;
+        if (data.status === 'revoked') return { closed: 'revoked' as const };
+        if (data.status !== 'active' || data.generation !== raw.grant_generation) return null;
+        const order = await tx.get(adminDb.collection('deliveries').doc(txt(data.delivery_id)));
+        if (!order.exists) return null;
+        // Sem prazo gravado na credencial, falha fechada.
+        endsAt = Math.min(reusableAccessEndsAt(order.data() as Raw), Date.parse(txt(raw.credential_expires_at)) || 0);
+        if (endsAt <= now) return { closed: 'expired' as const };
+      } else {
+        if (!grant.exists || data.status !== 'active' || data.tenant_id !== tenant ||
+            data.exchange_policy !== 'single_use_v1' || data.token_hash !== hash ||
+            !Number.isInteger(data.generation) || data.generation !== raw.grant_generation ||
+            !iso(data.expires_at) || Date.parse(txt(data.expires_at)) <= now) return null;
+        endsAt = Date.parse(txt(data.expires_at));
+      }
+      const expiresAt = new Date(Math.min(now + 30 * 60_000, endsAt)).toISOString();
+      if (!reusable) tx.update(indexRef, {consumed_at: new Date(now).toISOString()});
+      // L27: só a contagem e o horário da última abertura; nunca IP, local ou credencial.
+      tx.update(grantRef(grantId), { opens: Number(data.opens || 0) + 1, last_opened_at: new Date(now).toISOString() });
       tx.create(sessionDoc, {
         tenant_id: tenant, grant_id: grant.id, grant_generation: data.generation,
         expires_at: expiresAt, created_at: new Date(now).toISOString(),
@@ -357,7 +402,8 @@ export async function exchangeToken(tenant: string, token: string) {
     return null;
   }
 }
-export async function querySession(tenant: string, session: string, c: CapabilityState) {
+/** Grant de uma sessão ainda válida (não revogada nem vencida). */
+async function sessionGrant(tenant: string, session: string): Promise<Raw | null> {
   if (!/^[a-zA-Z0-9_-]{40,100}$/.test(session)) return null;
   const sessionDoc = await sessionRef(session).get();
   const data = (sessionDoc.data() || {}) as Raw;
@@ -366,9 +412,26 @@ export async function querySession(tenant: string, session: string, c: Capabilit
   const grantDoc = await grantRef(txt(data.grant_id)).get();
   const grant = (grantDoc.data() || {}) as Raw;
   if (!grantDoc.exists || grant.tenant_id !== tenant || grant.status !== 'active' ||
-    grant.generation !== data.grant_generation || !iso(grant.expires_at) ||
-    Date.parse(txt(grant.expires_at)) <= Date.now()) return null;
-  return publicForAuthorizedGrant(grant, c);
+    grant.generation !== data.grant_generation) return null;
+  if (grant.exchange_policy === 'reusable_v1') {
+    const order = await adminDb.collection('deliveries').doc(txt(grant.delivery_id)).get();
+    if (!order.exists || reusableAccessEndsAt(order.data() as Raw) <= Date.now()) return null;
+  } else if (!iso(grant.expires_at) || Date.parse(txt(grant.expires_at)) <= Date.now()) return null;
+  return grant;
+}
+export async function querySession(tenant: string, session: string, c: CapabilityState) {
+  const grant = await sessionGrant(tenant, session);
+  return grant ? publicForAuthorizedGrant(grant, c) : null;
+}
+/** Só o id do pedido no Site, e apenas com o pedido em ocorrência de entrega; qualquer outro caso é vazio. */
+export async function redeliveryScopeOrderId(tenant: string, session: string): Promise<string | null> {
+  const grant = await sessionGrant(tenant, session);
+  if (!grant) return null;
+  const order = await adminDb.collection('deliveries').doc(txt(grant.delivery_id)).get();
+  const data = (order.data() || {}) as Raw;
+  if (!order.exists || !belongsToTenant(data, tenant) || data.source_system !== 'dfl_site' || data.redelivery_closure ||
+      !isAwaitingRedelivery(data as Parameters<typeof isAwaitingRedelivery>[0])) return null;
+  return txt(data.external_order_id) || null;
 }
 export async function confirmInternalDelivery(input: {tenant:string; deliveryId:string; actorUid:string; idempotencyKey:string}) {
   const doc = await confirmedDelivery(input.deliveryId);

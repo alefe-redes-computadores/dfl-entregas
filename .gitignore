@@ -18,3 +18,6 @@ dfl-entregas-cirurgia-*.sh
 auditoria-*.txt
 
 .env.local
+
+# Capturas geradas pelo laboratório de navegador (o CI publica como artefato)
+r85-browser-evidence/

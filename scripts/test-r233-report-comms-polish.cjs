@@ -89,7 +89,7 @@ ok(motoboyForm.includes('Não exigir acerto financeiro') && motoboyForm.includes
 ok(read('lib/motoboy-settlement-tasks.ts').includes('motoboy.settlement_required !== false'), 'fila de acerto respeita dispensa sem ignorar entrega real');
 
 const card = read('components/home/DeliveryCard.tsx');
-ok(card.includes('className="grid h-10 min-w-[40px] flex-1 place-items-center') && !card.includes('<span className="truncate">{copyBusy ?'), 'card compacto tem ação copiar por ícone com área de toque');
+ok(/aria-label=[^>]*[Cc]opi/.test(card) && /min-w-\[(?:4\d|[5-9]\d)px\]/.test(card) && require('./lib/design-contracts.cjs').touchTarget(card) && !card.includes('<span className="truncate">{copyBusy ?'), 'card compacto tem ação copiar por ícone com área de toque');
 ok(card.includes("aria-label={copyBusy ? 'Copiando mensagem'") && card.includes('void copyStop();'), 'cópia preserva acessibilidade e handler');
 ok(card.includes("if (dx < 0 && swipeCanCompleteOrUndo) void handleTriggerAction('complete')"), 'desfazer baixa por arrasto não foi removido');
 
@@ -107,7 +107,7 @@ ok(!wa.includes('msg2.push(`💰 *Dinheiro da rota:* conferir a Mensagem 3`)'), 
 ok(!wa.includes("msg2.push('   ↳ 🔴 Confirmar pelo portal ao fim do checklist.')"), 'checklist sem aviso portal por parada');
 ok(wa.includes('*Cobrar:* R$ ${valueStr}') && wa.includes("📝 *Referência:* ${delivery.observation}"), 'pagamento e observação com rótulos sem ambiguidade');
 const image = read('lib/route-share-card.ts');
-ok(image.includes('requiredChecks') && image.includes('Sem códigos ou Pix pendentes'), 'imagem não apresenta falsa pendência de zero códigos');
+ok(image.includes('requiredChecks') && image.includes('pendingCodes > 0 ?') && !image.includes('Sem códigos ou Pix pendentes'), 'imagem não apresenta falsa pendência de zero códigos nem "sem pendências" ao lado de um ID que falta');
 const settlement = read('app/motoboys/acerto/page.tsx');
 ok(settlement.includes('const displayAdjustments=existing?.settlement_adjustments||adjustments;'), 'texto/imagem usam snapshot de ajustes do registro de acerto');
 ok(settlement.includes('displayAdjustments.filter(item=>item.direction') && (settlement.match(/settlementAdjustmentText\(adjustmentKindLabel\(item\),item\.description\)/g)||[]).length===2 && read('lib/motoboy-settlement-visual.ts').includes('Motivo não informado'), 'motivos de abatimento e acréscimo aparecem após registro');

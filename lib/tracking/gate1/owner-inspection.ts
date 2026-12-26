@@ -2,7 +2,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
-import { confirmedDelivery, capabilities, belongsToTenant, hasCommercialAcceptance } from './storage';
+import { confirmedDelivery, capabilities, belongsToTenant, hasCommercialAcceptance, linkHealth } from './storage';
 import { canonicalOrderKey, projectPublicTracking, sortUniqueEvents, type TrackingEvent, type PublicProjection, iso } from './core';
 import { inspectReadiness, type TrackingInspection } from './readiness';
 import { trackingCodeEnabled, trackingCustomerEnabled, trackingTenant } from './security';
@@ -37,8 +37,9 @@ export async function inspectConfirmedOwnerDelivery(deliveryId: string): Promise
         reconciling:snap.data.analytics_sync_pending===true || snap.data.operational_completion_pending_route===true});
     } catch { projection=null; }
   }
-  return inspectReadiness({delivery:snap.data,route:snap.route,canonicalKey:key,accepted,tenantValid:true,
+  const link = await linkHealth(tenant,key);
+  return {link, ...inspectReadiness({delivery:snap.data,route:snap.route,canonicalKey:key,accepted,tenantValid:true,
     events,projection,codeEnabled:trackingCodeEnabled(),customerCertified:trackingCustomerEnabled(),
     capability:company?{mode:company.mode,kill_switch:company.kill_switch,public_tracking:company.public_tracking,issue_tracking_link:company.issue_tracking_link,
-      origin_eligible:company.eligible_origins.includes(origin)}:null});
+      origin_eligible:company.eligible_origins.includes(origin)}:null})};
 }

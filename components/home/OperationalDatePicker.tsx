@@ -51,20 +51,17 @@ export function OperationalDatePicker({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <div className="grid grid-cols-[40px_minmax(0,1fr)_40px] items-center rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-1.5">
+      <div className="grid grid-cols-[40px_minmax(0,1fr)_40px] items-center rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-1.5">
         <button type="button" onClick={()=>{temporalTouch();onPrevious();}} className="flex h-9 w-9 items-center justify-center rounded-2xl text-zinc-400 active:scale-90" aria-label="Dia anterior">
           <ChevronLeft size={18} />
         </button>
         <button
-          type="button" onClick={()=>{temporalTouch();setOpen(true);}}
+          type="button" onClick={()=>{temporalTouch();setOpen(true);}} aria-label={`${label(selectedDate)} · toque para escolher a data`}
           className="min-w-0 rounded-2xl px-3 py-2 text-center active:bg-zinc-800/60"
         >
           <span className="flex items-center justify-center gap-2 text-sm font-black text-zinc-100">
             <CalendarDays size={15} className="text-emerald-400" />
             {label(selectedDate)}
-          </span>
-          <span className="mt-0.5 block text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-600">
-            toque para escolher a data
           </span>
         </button>
         <button type="button" onClick={()=>{temporalTouch();onNext();}} className="flex h-9 w-9 items-center justify-center rounded-2xl text-zinc-400 active:scale-90" aria-label="Próximo dia">

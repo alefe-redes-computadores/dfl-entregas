@@ -3,6 +3,7 @@ import { Toaster } from 'sonner';
 import { AlertTriangle, CheckCircle2, Info, LoaderCircle, XCircle } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
 import { BottomNav } from '@/components/layout/BottomNav';
+import { HmlVariantBadge } from '@/components/layout/HmlVariantBadge';
 import { AuthGuard } from '@/components/auth/AuthGuard';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import ClientInit from '@/components/ClientInit';
@@ -12,6 +13,7 @@ import { NativeRuntime } from '@/components/NativeRuntime';
 import { PwaRuntime } from '@/components/pwa/PwaRuntime';
 import { SiteOrderNotificationWatcher } from '@/components/SiteOrderNotificationWatcher';
 import { ConnectivityRecovery } from '@/components/operation/ConnectivityRecovery';
+import { BeverageAutoDeduction } from '@/components/stock/BeverageAutoDeduction';
 import { OperationalScrollMemory } from '@/components/navigation/OperationalScrollMemory';
 import { OperationalKeyboard } from '@/components/navigation/OperationalKeyboard';
 import { OperationalConfirmationHost } from '@/components/navigation/OperationalConfirmationHost';
@@ -26,32 +28,32 @@ export const metadata: Metadata = {
   },
   description: 'Logística de entregas da Da Família Lanches',
   applicationName: 'DFL Entregas',
-  manifest: '/manifest.json?v=2',
+  manifest: '/manifest.json?v=3',
   icons: {
     icon: [
       {
-        url: '/favicon.ico?v=2',
+        url: '/favicon.ico?v=3',
         sizes: '64x64',
       },
       {
-        url: '/icon-192.png?v=2',
+        url: '/icon-192.png?v=3',
         type: 'image/png',
         sizes: '192x192',
       },
       {
-        url: '/icon-512.png?v=2',
+        url: '/icon-512.png?v=3',
         type: 'image/png',
         sizes: '512x512',
       },
     ],
     apple: [
       {
-        url: '/apple-touch-icon.png?v=2',
+        url: '/apple-touch-icon.png?v=3',
         type: 'image/png',
         sizes: '180x180',
       },
     ],
-    shortcut: ['/favicon.ico?v=2'],
+    shortcut: ['/favicon.ico?v=3'],
   },
 };
 
@@ -69,6 +71,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className="dark" suppressHydrationWarning>
       <body>
+        <HmlVariantBadge />
         <ErrorBoundary>
           <ClientInit />
           <NativeRuntime />
@@ -85,6 +88,7 @@ export default function RootLayout({
               <FeedbackDetailsHost />
               <Header />
               <ConnectivityRecovery />
+              <BeverageAutoDeduction />
               <main className="dfl-main relative flex-1 px-3.5 pt-3.5 sm:px-4">{children}</main>
               <BottomNav />
             </div>
@@ -96,7 +100,7 @@ export default function RootLayout({
               visibleToasts={1}
               duration={2400}
               gap={10}
-              offset="calc(max(env(safe-area-inset-top, 0px), var(--dfl-native-statusbar-fallback, 0px)) + 12px)"
+              offset="calc(max(env(safe-area-inset-top, 0px), var(--dfl-native-statusbar-fallback, 0px)) + 68px)"
               icons={{
                 success: <CheckCircle2 size={18} strokeWidth={2.2} />,
                 error: <XCircle size={18} strokeWidth={2.2} />,

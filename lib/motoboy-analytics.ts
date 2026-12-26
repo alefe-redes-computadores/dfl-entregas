@@ -1,8 +1,9 @@
 // lib/motoboy-analytics.ts
+import { amountBR } from '@/lib/format-money';
 import type { Delivery, Motoboy, MotoboyPaymentRule, MotoboySettlementAdjustment, Route } from '@/types';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
 import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
-import { routeCashFlow } from '@/lib/route-cash-flow';
+import { routeCashFlow, redeliveryFeeCashCents } from '@/lib/route-cash-flow';
 import { confirmedAttemptVisits } from '@/lib/operation/return-to-store';
 
 export type ValeInput = MotoboySettlementAdjustment;
@@ -24,10 +25,10 @@ export function getMotoboyRoutes(motoboy:Motoboy,routes:Route[]):Route[]{return 
 
 export function calculateMotoboyFee(rule:MotoboyPaymentRule|undefined,deliveryCount:number){
   if(!rule)return {amount:0,description:'Regra de pagamento não configurada'};
-  if(rule.type==='fixed')return {amount:rule.fixed_amount||0,description:`Diária fixa: R$ ${(rule.fixed_amount||0).toFixed(2).replace('.',',')}`};
-  if(rule.type==='per_delivery'){const rate=rule.delivery_fee||0;return {amount:deliveryCount*rate,description:`${deliveryCount} entregas × R$ ${rate.toFixed(2).replace('.',',')}`};}
+  if(rule.type==='fixed')return {amount:rule.fixed_amount||0,description:`Diária fixa: R$ ${amountBR(rule.fixed_amount||0)}`};
+  if(rule.type==='per_delivery'){const rate=rule.delivery_fee||0;return {amount:deliveryCount*rate,description:`${deliveryCount} ${deliveryCount===1?'parada':'paradas'} × R$ ${amountBR(rate)}`};}
   const fixed=rule.fixed_amount||0;const threshold=rule.threshold||0;const extraFee=rule.extra_fee||0;const extras=Math.max(0,deliveryCount-threshold);
-  return {amount:fixed+(extras*extraFee),description:extras?`Base R$ ${fixed.toFixed(2).replace('.',',')} + ${extras} extras × R$ ${extraFee.toFixed(2).replace('.',',')}`:`Base até ${threshold} entregas: R$ ${fixed.toFixed(2).replace('.',',')}`};
+  return {amount:fixed+(extras*extraFee),description:extras?`Base R$ ${amountBR(fixed)} + ${extras} extras × R$ ${amountBR(extraFee)}`:`Base até ${threshold} ${threshold===1?'entrega':'entregas'}: R$ ${amountBR(fixed)}`};
 }
 
 /** Only a posted, relational collection can consume a fixed driver's contracted quota.
@@ -44,8 +45,16 @@ export function deliveryCashCollected(delivery:Delivery){
   // Para pagamento dividido, o valor economico nao equivale ao dinheiro fisico.
   if(delivery.payment_splits?.length) return routeCashFlow([delivery]).customerCharges;
   if(delivery.payment_method!=='dinheiro')return 0;
-  // Legado: preservar o calculo de cobranças antigas sem parcelas.
-  return Math.max(0,Number(delivery.value)||0);
+  // Dinheiro físico = valor cobrado do cliente (subsídio de plataforma nunca passa pela mão do motoboy).
+  // Legado sem customer_charge recai em value, preservando o cálculo antigo (mesma regra de deliveryCustomerCharge).
+  const charge=Number((delivery.customer_charge!==undefined?delivery.customer_charge:delivery.value)||0);
+  return Number.isFinite(charge)?Math.max(0,charge):0;
+}
+
+/** Fundo de troco do dia e quanto o troco dos pedidos passou dele. Autoridade do acerto e do Ligeiro. */
+export function changeFundExcess(day:{routes:readonly Pick<Route,'change_money'>[];cashChange:number}):{bagFund:number;excess:number}{
+  const fund=day.routes.reduce((sum,route)=>sum+Math.round(Math.max(0,Number(route.change_money)||0)*100),0);
+  return {bagFund:fund/100,excess:fund>0?Math.max(0,Math.round(day.cashChange*100)-fund)/100:0};
 }
 
 export function getMotoboyDayData(
@@ -89,12 +98,14 @@ export function getMotoboyDayData(
     };
   }).filter(item=>item.orderCount>0 || item.attemptVisitCount>0);
   const cashDeliveries=completedDeliveries.filter(delivery=>!delivery.is_paid && (delivery.payment_splits?.length ? routeCashFlow([delivery]).cashOrders.length > 0 : delivery.payment_method==='dinheiro'));
-  const cashCollected=cashDeliveries.reduce((sum,delivery)=>sum+deliveryCashCollected(delivery),0);
+  // Taxa de nova tentativa recebida em dinheiro também está com o motoboy, mesmo em pedido já pago.
+  const feeCash=completedDeliveries.reduce((sum,delivery)=>sum+(delivery.redelivery_fee_receipts?.length?redeliveryFeeCashCents(delivery):0),0)/100;
+  const cashCollected=cashDeliveries.reduce((sum,delivery)=>sum+deliveryCashCollected(delivery),0)+feeCash;
   const cashTendered=cashDeliveries.reduce((sum,delivery)=>{
     if (delivery.payment_splits?.length) return sum + routeCashFlow([delivery]).tenderedCash;
     const charge=deliveryCashCollected(delivery);
     return sum+Math.max(charge,Number(delivery.change_for)||0);
-  },0);
+  },0)+feeCash;
   const cashChange=Math.max(0,cashTendered-cashCollected);
   // Regra operacional da DFL: o troco é resolvido pela loja. No acerto, a
   // responsabilidade física do motoboy é tudo que ele recebeu dos clientes,
@@ -105,7 +116,7 @@ export function getMotoboyDayData(
   const includedCollectionSet=new Set(includedCollectionIds);
   const remunerableCount=physicalDeliveryCount+includedCollectionIds.length;
   const fee=freightOnly&&!includedCollectionIds.length?{amount:0,description:'Somente coleta Rota 0 · sem diária de entrega automática'}:calculateMotoboyFee(motoboy.payment_rule,remunerableCount);
-  if(includedCollectionIds.length)fee.description+=' · '+physicalDeliveryCount+' visitas + '+includedCollectionIds.length+' coleta(s) Rota 0 na regra contratada';
+  if(includedCollectionIds.length)fee.description+=' · '+physicalDeliveryCount+' visitas + '+includedCollectionIds.length+' '+(includedCollectionIds.length===1?'coleta':'coletas')+' Rota 0 na regra contratada';
   const deductions=vales.filter(item=>item.direction!=='addition').reduce((sum,item)=>sum+item.amount,0);
   const additions=vales.filter(item=>item.direction==='addition'&&!includedCollectionSet.has(item.id)).reduce((sum,item)=>sum+item.amount,0);
   const totalVales=deductions;

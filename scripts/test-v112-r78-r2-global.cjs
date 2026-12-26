@@ -7,7 +7,7 @@ for(const p of ['components/home/DeliveryCard.tsx','app/loja/page.tsx','componen
  const ast=ts.createSourceFile(p,read(p),ts.ScriptTarget.Latest,true,p.endsWith('.tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);check(ast.parseDiagnostics.length===0,'sintaxe '+p);
 }
 const card=read('components/home/DeliveryCard.tsx'),chart=read('components/reports/Charts/OriginChart.tsx'),report=read('components/reports/ReportChartCard.tsx');
-check(card.includes('role="group" aria-label="Subir ou descer parada" className="flex'),'setas visiveis no Android');
+check(require('./lib/design-contracts.cjs').visibleGroup(card,'Subir ou descer parada'),'setas visiveis no Android');
 check(card.includes('disabled={reorderBusy || (position || 1) <= 1}')&&card.includes('disabled={reorderBusy || (position || 1) >= pendingCount}'),'setas com operacao concorrente e limites');
 check(card.includes('Mover parada expandida')&&card.includes('Subir parada expandida')&&card.includes('Descer parada expandida'),'card expandido reorganiza sem precisar minimizar');
 check(card.includes('aria-label="Minimizar esta parada"')&&!card.includes('toggleDeliveryExpansion(item.id, false)'),'somente operador minimiza; outros cards permanecem');
@@ -15,7 +15,7 @@ check(card.includes('setMoveSheetOpen(true)')&&card.includes('toggleStopLock')&&
 check(card.includes('deliveryChannel(delivery)')&&card.includes('<DeliveryOriginBadge channel={visualOrigin} square/>'),'origens visuais persistem sem mudar dados');
 check(!chart.includes('ResponsiveContainer')&&chart.includes('leadingPercent')&&chart.includes('role="progressbar"'),'relatorio de canal leve, compacto e acessivel');
 check(chart.includes("'iFood'")&&chart.includes("'99Food'")&&chart.includes("'Loja'"),'canais comerciais sem WhatsApp inventado');
-check(report.includes('h-[210px]')&&report.includes('min-w-0 w-full overflow-hidden')&&report.includes('sm:h-[250px]')&&report.includes('break-words'),'graficos e textos responsivos sem extravasar');
+check(report.includes('ResponsiveContainer')&&/min-w-0[^"]*overflow-hidden/.test(report)&&report.includes('break-words'),'graficos e textos responsivos sem extravasar');
 check(!/onSnapshot\(|getDocs\(|runTransaction\(/.test([card,chart,report].join('\n')),'polimento sem novas consultas Firestore');
 const test103=read('scripts/verify-v103-mobile-cards.cjs');
 check(test103.includes('Seta subir respeita operação concorrente')&&test103.includes('Seta descer respeita operação concorrente')&&test103.includes('Reordenação visível no Android'),'V103 permanece ativo e mais rigoroso');

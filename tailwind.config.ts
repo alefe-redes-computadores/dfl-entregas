@@ -8,11 +8,23 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // Calibração única de peso (leveza R2): títulos firmes, texto em peso regular/médio.
+      fontWeight: { semibold: '500', bold: '500', extrabold: '600', black: '600' },
+      // Bordas discretas; a profundidade vem da superfície.
+      borderColor: { zinc: { 700: '#2e2e33', 800: '#1f1f23' } },
       fontFamily: {
         heading: ['var(--font-poppins)', 'sans-serif'],
         body: ['var(--font-inter)', 'sans-serif'],
       },
       colors: {
+        // Identidade comercial do Keeta (mesmo amarelo do Site). Plataforma não se confunde com modalidade ou estado.
+        keeta: { DEFAULT: '#ffd100', soft: '#ffe566' },
+        // Contraste AA (>= 4,5:1) para texto secundário sobre as superfícies escuras do ONE (#0C1012/#191E20/#242B2E).
+        // O app é somente escuro; 500 e 600 não podem ficar abaixo disso quando usados como texto.
+        zinc: {
+          500: '#8b8b95',
+          600: '#85858f',
+        },
         emerald: {
           DEFAULT: '#10b981',
           50: '#ecfdf5',

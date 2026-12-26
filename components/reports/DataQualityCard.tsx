@@ -18,7 +18,7 @@ export function DataQualityCard({
   const hasIssues = issues.some((issue) => issue.count > 0);
 
   return (
-    <section className="overflow-hidden rounded-[26px] border border-zinc-800/80 bg-zinc-900/55">
+    <section className="overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/55">
       <div className="p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -40,13 +40,13 @@ export function DataQualityCard({
 
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950/50 p-3">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+            <div className="text-[10px] font-bold text-zinc-600">
               Entregas no período
             </div>
             <div className="mt-1 text-xl font-black text-zinc-100">{totalDeliveries}</div>
           </div>
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950/50 p-3">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+            <div className="text-[10px] font-bold text-zinc-600">
               Sinalizações (não únicas)
             </div>
             <div className="mt-1 text-xl font-black text-amber-300">{affected}</div>

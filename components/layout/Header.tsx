@@ -227,7 +227,7 @@ export function Header() {
             </button>}
 
             <div className="flex min-w-0 flex-col">
-              <h1 className="truncate font-heading text-lg font-bold leading-tight text-zinc-50">{rootPath==='/'?`${greeting}, ${firstName}`:rootTitle[rootPath]}</h1>
+              <h1 className="line-clamp-2 break-words font-heading text-base font-bold leading-tight text-zinc-50 min-[360px]:text-lg">{rootPath==='/'?`${greeting}, ${firstName}`:rootTitle[rootPath]}</h1>
               <div className="flex items-center gap-1.5 mt-0.5">
 
                 <span aria-hidden="true" data-dfl-sync-state={syncView.state} className={'relative flex h-2.5 w-2.5 shrink-0 rounded-full '+(syncView.state==='busy'?'bg-sky-500':syncView.state==='failed'||syncView.state==='offline'?'bg-amber-500':syncView.state==='recent'?'bg-emerald-500':'bg-zinc-500')}>
@@ -239,7 +239,7 @@ export function Header() {
                     className="min-h-8 rounded-lg border border-amber-500/25 bg-amber-500/[.06] px-2 text-left text-[10px] font-bold text-amber-300">
                     {online?'Falha na atualização · Tentar novamente':'Sem conexão · dados locais'}
                   </button>
-                ):<button type="button" onClick={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(false);setSyncDetailsOpen(true);}} aria-label="Detalhes da sincronização" className="min-w-0 text-left text-[11px] font-medium tracking-wide text-zinc-400"><span aria-live="polite">{syncView.label}</span></button>}
+                ):<button type="button" onClick={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(false);setSyncDetailsOpen(true);}} aria-label="Detalhes da sincronização" className="relative after:absolute after:-inset-2.5 after:content-[''] min-w-0 text-left text-[11px] font-medium tracking-wide text-zinc-400"><span aria-live="polite">{syncView.label}</span></button>}
 
               </div>
             </div>
@@ -247,7 +247,7 @@ export function Header() {
 
           <div className="flex shrink-0 items-center gap-1">
             {isSuperadminUid(user?.uid)&&<OperationalAlertBell open={alertsOpen} onOpen={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);}} onClose={()=>setAlertsOpen(false)}/>}
-            {searchAllowed&&<button type="button" aria-label="Abrir Busca 360" title="Busca 360 · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAlertsOpen(false); setAssistantInitial(undefined); searchReturn.current=null; setAssistantOpen(true); }} className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
+            {searchAllowed&&<button type="button" aria-label="Abrir busca do Ligeiro" title="Busca do Ligeiro · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAlertsOpen(false); setAssistantInitial(undefined); searchReturn.current=null; setAssistantOpen(true); }} className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
               <Search size={18} />
             </button>}
             <button

@@ -6,7 +6,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, Clock3, LockKeyhole, RefreshCw, S
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
-import { isSuperadminUid } from '@/lib/access/roles';
+import { isSuperadminUid, isHmlOperator } from '@/lib/access/roles';
 import { MessagingOrderPicker } from '@/components/messaging/MessagingOrderPicker';
 import { MessagingJourneyPanel } from '@/components/messaging/MessagingJourneyPanel';
 import { R75ProviderAuditCard } from '@/components/messaging/R75ProviderAuditCard';
@@ -15,6 +15,7 @@ import type { R75AuditView } from '@/lib/integration/messagingAuditPolicyR75';
 import {orderAuditKind} from '@/lib/operation/message-history';
 import {ownerDiagnosticSession,shareQueueDiagnostic} from '@/lib/operation/client/live-health-client';
 import {HEALTH_TTL_MS,parseQueueObservation} from '@/lib/operation/live-health';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 type Reason = 'delivery_not_found' | string;
 type Diagnostics = {
@@ -51,7 +52,8 @@ export default function MensageriaDiagnosticPage() {
   const router = useRouter();
   const embedded=usePathname()==='/mais/comunicacao';
   const uid=useAppStore(s=>s.user?.uid);
-  const isOwner = isSuperadminUid(uid);
+  const hmlTester = Boolean(uid && isHmlOperator(uid));
+  const isOwner = isSuperadminUid(uid) && !hmlTester;
   const deliveries = useAppStore(s => s.deliveries);
   const [deliveryId, setDeliveryId] = useState('');
   const selectedOrder=deliveries.find(d=>d.id===deliveryId);
@@ -105,11 +107,11 @@ export default function MensageriaDiagnosticPage() {
   const highPriority = data?.issues.filter(item=>item.status==='failed'||item.status==='dead_letter') ?? [];
 
   return <div className="dfl-page mx-auto max-w-3xl gap-3 text-zinc-100">
-    <header className="relative overflow-hidden rounded-[26px] border border-amber-400/20 bg-gradient-to-br from-[#252015] via-[#171a1d] to-zinc-950 px-4 py-5 shadow-[0_18px_40px_rgba(0,0,0,.22)]">
+    <header className="relative overflow-hidden rounded-[24px] border border-amber-400/20 bg-gradient-to-br from-[#252015] via-[#171a1d] to-zinc-950 px-4 py-5 shadow-[0_18px_40px_rgba(0,0,0,.22)]">
       {!embedded && <button type="button" onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais/comunicacao?tab=mensagens',{scroll:false})} className="mb-4 flex min-h-10 items-center gap-2 text-xs text-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"><ArrowLeft size={16}/> Voltar</button>}
-      <div className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-[.16em] text-amber-300"><MessageSquareText size={16}/> Diagnóstico protegido · operação</div>
+      <div className="mb-2 flex items-center gap-2 text-[10px] font-black text-amber-300"><MessageSquareText size={16}/> Diagnóstico protegido · operação</div>
       {embedded?<h2 className="font-heading text-lg font-black tracking-tight">Central de Mensageria</h2>:<h1 className="font-heading text-[24px] font-black leading-tight tracking-tight">Central de Mensageria</h1>}
-      <p className="mt-2 max-w-lg text-xs leading-relaxed text-zinc-400">Acompanhe o fluxo das notificações e identifique falhas na ponte logística, sem abrir várias telas técnicas.</p>
+      <p className="mt-2 max-w-lg text-xs leading-relaxed text-zinc-400">Acompanhe os avisos do Site e da logística e veja o que falhou, tudo em uma tela.</p>
       {isOwner && <div className="mt-4 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void consult()} disabled={busy} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-xs font-black text-zinc-950 transition-transform active:scale-[.99] disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><RefreshCw size={16} className={busy?'animate-spin':''}/>{busy ? 'Atualizando…' : data ? 'Atualizar panorama' : 'Consultar panorama'}</button>
         <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/80 px-3 text-[10px] font-bold text-zinc-300"><ShieldCheck size={14} className="text-emerald-400"/> Consulta protegida</span>
@@ -118,12 +120,12 @@ export default function MensageriaDiagnosticPage() {
       {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-200">{error}</p>}
     </header>
 
-    {!isOwner ? <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200"><LockKeyhole size={17} className="inline"/> Somente o superadministrador pode consultar a mensageria.</p> : <>
+    {hmlTester ? <p role="status" className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-300">Consulta desligada na homologação. Nenhuma mensagem real é enviada.</p> : !isOwner ? <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200"><LockKeyhole size={17} className="inline"/> Somente o superadministrador pode consultar a mensageria.</p> : <>
       {data&&!currentEvidence&&<p role="status" className="rounded-xl border border-zinc-700 bg-zinc-900/65 p-3 text-xs text-zinc-300">Panorama anterior preservado para consulta. Não confirma a condição atual da ponte ou das mensagens.</p>}
       <section aria-label="Indicadores da integração" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><Clock3 size={16} className="mb-2 text-amber-300"/><strong className="block text-2xl font-black tabular-nums">{data?pending:'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Em andamento</p></div>
-        <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><AlertTriangle size={16} className="mb-2 text-rose-300"/><strong className="block text-2xl font-black tabular-nums">{data?failures:'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Falhas da ponte</p></div>
-        <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><Truck size={16} className="mb-2 text-sky-300"/><strong className="block text-sm font-black">{data?(reverseReady?'Configurada':'Verificar'):'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Logística → Site</p></div>
+        <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><AlertTriangle size={16} className="mb-2 text-rose-300"/><strong className="block text-2xl font-black tabular-nums">{data?failures:'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Falhas no envio</p></div>
+        <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><Truck size={16} className="mb-2 text-sky-300"/><strong className="block text-sm font-black">{data?(reverseReady?'Configurada':'Verificar'):'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Aviso ao Site</p></div>
         <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><ShieldCheck size={16} className="mb-2 text-sky-300"/><strong className="block text-sm font-black">{data?(data.gates.manualEnabled?'Habilitado':'OFF'):'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Avisos manuais</p></div>
       </section>
 
@@ -131,20 +133,20 @@ export default function MensageriaDiagnosticPage() {
         <button type="button" aria-expanded={journeyOpen} onClick={()=>setJourneyOpen(v=>!v)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 text-left text-xs font-black text-zinc-200"><Truck size={16} className="text-sky-300"/><span className="flex-1">Jornada das mensagens</span><small className="text-[10px] font-medium text-zinc-500">{journeyOpen?'Recolher etapas':'Detalhar etapas'}</small><ChevronDown size={15} className={journeyOpen?'rotate-180':''}/></button>
         {journeyOpen && <div className="mt-2 border-t border-zinc-800/70 pt-3"><MessagingJourneyPanel loaded={Boolean(data)} bridgeReady={reverseReady} manualReady={Boolean(data?.gates.manualEnabled)} pending={pending} failures={failures} onTracking={() => router.push(withCurrentOperationalReturnTo('/mais/acompanhamento',true))} onReturns={() => router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} /></div>}
       </section>
-      <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/50 p-4">
+      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">
         <div className="flex items-center justify-between gap-3"><div><h2 className="font-heading text-sm font-black">Saúde da operação</h2><p className="mt-1 text-[11px] text-zinc-500">Visão compacta da fila logística</p></div><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${data&&reverseReady?'border-sky-500/25 bg-sky-500/10 text-sky-300':'border-amber-400/25 bg-amber-400/10 text-amber-200'}`}>{data&&reverseReady?'Ponte configurada':'Conferir'}</span></div>
         <div className="mt-3 rounded-xl bg-zinc-950/70 p-3 text-[11px] leading-relaxed text-zinc-400">
-          {data ? failures>0 ? `Há ${failures} evento(s) com falha na outbox logística. Veja os motivos abaixo antes de reprocessar.` : pending>0 ? `Há ${pending} evento(s) aguardando ou em processamento na ponte.` : 'Nenhuma pendência detectada nas categorias monitoradas da ponte.' : 'Toque em “Consultar panorama” para carregar informações reais do servidor.'}
+          {data ? failures>0 ? `Há ${failures} ${failures===1?'evento':'eventos'} com falha na fila de envio das entregas. Veja os motivos abaixo antes de reprocessar.` : pending>0 ? `Há ${pending} ${pending===1?'evento':'eventos'} aguardando ou em processamento na ponte.` : 'Nenhuma pendência detectada nas categorias monitoradas da ponte.' : 'Toque em “Consultar panorama” para ver a situação atual das mensagens.'}
         </div>
         <p className="mt-2 text-[10px] text-zinc-500">Piloto de mensagens e links privados de acompanhamento são funções diferentes. Aceite na fila não confirma recebimento pelo WhatsApp.</p>
       </section>
 
-      {data && <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/50 p-4">
+      {data && <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">
         <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="font-heading text-sm font-black">Últimas falhas da ponte</h2><p className="mt-1 text-[11px] text-zinc-500">Motivo antes de qualquer nova tentativa</p></div><span className="rounded-full bg-zinc-800 px-2 py-1 text-[10px] text-zinc-400">12 eventos máx.</span></div>
-        {highPriority.length===0 ? <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-950/50 p-4 text-xs text-zinc-400">Sem falhas recentes na amostra. Eventos aceitos na fila não equivalem a mensagens entregues.</div> : <div className="space-y-2">{highPriority.map((issue,index)=><article key={`${issue.eventType}-${index}`} className="rounded-xl border border-rose-400/15 bg-zinc-950/70 p-3">
+        {highPriority.length===0 ? <PremiumEmptyState compact title="Sem falhas recentes na amostra. Eventos aceitos na fila não equivalem a mensagens entregues."/> : <div className="space-y-2">{highPriority.map((issue,index)=><article key={`${issue.eventType}-${index}`} className="rounded-xl border border-rose-400/15 bg-zinc-950/70 p-3">
           <div className="flex items-center justify-between gap-2"><strong className="min-w-0 truncate text-xs text-zinc-100">{issue.eventType.replace(/[_\.]/g,' ')}</strong><span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300">{issue.status==='dead_letter'?'Bloqueada':'Falhou'}</span></div>
           <p className="mt-2 text-[11px] leading-relaxed text-zinc-300">{issue.failure.detail}</p>
-          <p className="mt-1 text-[10px] text-zinc-500">{issue.attempts} tentativa(s) automáticas · {issue.failure.retryable?'Possível falha temporária.':'Revisão técnica necessária.'}</p>
+          <p className="mt-1 text-[10px] text-zinc-500">{issue.attempts} {issue.attempts===1?'tentativa':'tentativas'} automáticas · {issue.failure.retryable?'Possível falha temporária.':'Revisão técnica necessária.'}</p>
         </article>)}</div>}
         <p className="mt-3 text-[10px] text-amber-200">Não existe botão de repetição em massa. Erros impeditivos exigem correção, não mais tentativas.</p>
       </section>}

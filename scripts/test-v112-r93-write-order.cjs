@@ -59,8 +59,8 @@ async function run(){
   }
   {
     const q=createKeyedWriteQueue();
-    await assert.rejects(q('','some',async()=>undefined),/R93/);checks++;
-    await assert.rejects(q('routes',' ',async()=>undefined),/R93/);checks++;
+    await assert.rejects(q('','some',async()=>undefined),/registro não identificado/);checks++;
+    await assert.rejects(q('routes',' ',async()=>undefined),/registro não identificado/);checks++;
     check(await q('routes','safe',async()=>7)===7,'rejeições não contaminam próximas operações');
   }
   {
@@ -77,7 +77,7 @@ async function run(){
   check(store.includes("import { createKeyedWriteQueue } from '@/lib/store/keyedWriteQueue';"),'store importa fila nova');
   check(store.includes('const queueEntityWrite = createKeyedWriteQueue();'),'fila compartilhada por escopo do store');
   const targets=[
-   ['routes','routeId',5],['motoboys','id',2],['customers','id',1],
+   ['routes','routeId',6],['motoboys','id',2],['customers','id',1],
    ['stock_suppliers','id',1],['team_members','id',1],['stock_products','id',1],['fuelings','id',2],
   ];
   for(const [collection,id,count] of targets){

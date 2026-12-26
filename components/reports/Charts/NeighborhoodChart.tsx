@@ -21,7 +21,7 @@ export function NeighborhoodChart({ data }: NeighborhoodChartProps) {
       return (
         <div className="bg-zinc-900/95 border border-zinc-700/50 rounded-xl p-3 backdrop-blur-sm shadow-lg">
           <p className="text-sm font-bold text-zinc-200">{label}</p>
-          <p className="text-sm font-bold text-purple-500">{`${payload[0].value} entregas`}</p>
+          <p className="text-sm font-bold text-purple-500">{`${payload[0].value} ${payload[0].value===1?'entrega':'entregas'}`}</p>
         </div>
       );
     }
@@ -38,7 +38,7 @@ export function NeighborhoodChart({ data }: NeighborhoodChartProps) {
           <h3 className="text-lg font-bold text-zinc-200">Top Bairros</h3>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider bg-zinc-800/50 px-2 py-1 rounded">Top 10</span>
+          <span className="text-xs font-semibold text-zinc-500 bg-zinc-800/50 px-2 py-1 rounded">Top 10</span>
           <button onClick={() => setIsExpanded(!isExpanded)} className="p-2 bg-zinc-800 rounded-full hover:bg-zinc-700 transition-colors text-zinc-400">
             {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </button>

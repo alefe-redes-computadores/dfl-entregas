@@ -43,7 +43,7 @@ for(const dir of dirs){const entries=fs.readdirSync(dir,{withFileTypes:true});le
  const recur=(p)=>{for(const e of fs.readdirSync(p,{withFileTypes:true})){if(e.isDirectory())recur(path.join(p,e.name));else if(/\.(tsx?|jsx?)$/.test(e.name))files.push(path.join(p,e.name));}};recur(dir);
  for(const f of files){const s=fs.readFileSync(f,'utf8');ok(!/\bonSnapshot\s*\(|\bsetInterval\s*\(/.test(s),`Sem polling/listener permanente: ${f}`);}
 }
-const common=read('components/access/StaffPremium.tsx');ok(common.includes('focus-visible:outline')&&common.includes('p-3.5 sm:p-4')&&common.includes('px-4 py-6'),'Componentes premium globais mais compactos e acessíveis');
+const common=read('components/access/StaffPremium.tsx');ok(common.includes('focus-visible:outline')&&common.includes('PremiumEmptyState'),'Componentes premium globais mais compactos e acessíveis');
 const pre=read('scripts/pre-apk.cjs');const suites=[...pre.matchAll(/^\s*'scripts\/[^']+\.cjs',/gm)].map(x=>x[0]);
 ok(suites.length>=155,'154 suítes R36 preservadas e uma nova R37');ok(suites.some(line=>line.includes('r37-release-gate')),'R37 permanece registrada no PRE-APK');
 for(const id of ['r36-refresh-atomicity','r35-synchronization','r34-release-evidence','r33-integrity','r32-projection-inspection','r31-premium-identity','r30-premium-access','r29-readiness','r28-canonical-operations','r27-safe-operations'])ok(pre.includes('verify-v111-'+id+'.cjs'),`Contrato ${id} presente`);

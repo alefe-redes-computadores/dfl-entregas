@@ -2,9 +2,12 @@ import {auth,db} from '@/lib/firebase';
 import {getIdTokenResult,signInWithCustomToken} from 'firebase/auth';
 import {doc,getDocFromServer} from 'firebase/firestore';
 import {Capacitor} from '@capacitor/core';
+import {isHmlOperator} from '@/lib/access/roles';
 import {compatibleFinancialClaims,enrollmentCodeValid,financialEpochBuild,inventoryLegacyCutover,legacyCutoverPending,legacyCutoverSummary,LegacyCutoverPendingError} from './financial-epoch';
 export async function assertNewFinancialEncodingAuthorized():Promise<void>{
  const user=auth.currentUser;
+ // HML (dfl-finance): a conta de teste admitida opera o contrato novo sobre dados sintéticos; inerte em produção.
+ if(financialEpochBuild&&user&&isHmlOperator(user.uid))return;
  if(!financialEpochBuild||!user||!compatibleFinancialClaims((await getIdTokenResult(user)).claims))throw Error('Novo contrato financeiro ainda não autorizado neste aparelho.');
  const control=await getDocFromServer(doc(db,'dfl_financial_cutover','active'));
  if(auth.currentUser!==user||!control.exists()||control.data().epoch!==1||control.data().enabled!==true||control.metadata.fromCache||control.metadata.hasPendingWrites)throw Error('Novo contrato financeiro ainda não liberado pelo servidor.');

@@ -41,7 +41,7 @@ export default function SiteAdminPage() {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950">
-      <header className="safe-top border-b border-zinc-800 bg-zinc-950/95 px-4 pb-3 pt-3 backdrop-blur-xl">
+      <header className="border-b border-zinc-800 bg-zinc-950/95 px-4 pb-3 pt-[calc(max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback))+12px)] backdrop-blur-xl">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -57,7 +57,7 @@ export default function SiteAdminPage() {
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-400">
+            <p className="text-[10px] font-black text-amber-400">
               DFL Site · Administração
             </p>
             <h1 className="truncate font-heading text-base font-black text-zinc-50">
@@ -108,7 +108,7 @@ export default function SiteAdminPage() {
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-amber-400/15 bg-amber-400/10 text-amber-300">
             <Store size={24} />
           </div>
-          <p className="mt-4 text-[10px] font-black uppercase tracking-[0.16em] text-amber-400">Administração comercial</p>
+          <p className="mt-4 text-[10px] font-black text-amber-400">Administração comercial</p>
           <h2 className="mt-1 font-heading text-xl font-black text-zinc-50">Abrir no DFL Site</h2>
           <p className="mx-auto mt-2 max-w-xs text-[11px] leading-relaxed text-zinc-500">
             O Admin usa a sessão própria do DFL Site. Abra o DFL Admin oficial. No aplicativo, a ponte tenta abrir diretamente o APK Admin; no navegador, usa o domínio oficial.

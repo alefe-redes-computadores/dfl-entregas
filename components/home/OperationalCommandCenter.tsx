@@ -1,15 +1,17 @@
 'use client';
 
+import { orderPixQueue, preparationQueue, unroutedMinutes, waitingLabel } from '@/lib/operation/ligeiro-signals';
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronRight,
   MapPin,
   ShieldAlert,
+  Zap,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { routeIfoodCodeProgress } from '@/lib/operational-home-actions';
 import type { Delivery, Route } from '@/types';
 import { extractLatLngFromMapsUrl } from '@/lib/maps';
@@ -23,15 +25,19 @@ import { ifoodSelfConfirmRouteIds } from '@/lib/operation/ifood-self-confirm-rou
 import { siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { classifyHomeExceptions } from '@/lib/operation/home-exceptions';
 import { homeActionQueue } from '@/lib/operation/home-action-queue';
+import { CashCertainty } from '@/components/home/CashCertainty';
 import { RouteCashPulse } from '@/components/home/RouteCashPulse';
 import { OperationReadiness } from '@/components/home/OperationReadiness';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { manualOrderNoticeEligible } from '@/lib/integration/manualMessagingPolicy';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { currentRedeliveryRequest } from '@/lib/operation/redelivery-request';
 import { canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { operationalAttentionTasks } from '@/lib/operational-attention';
-import { Inbox } from 'lucide-react';
+import { Inbox, Wallet } from 'lucide-react';
+import { departureChangeShortfalls } from '@/lib/operation/departure-change';
+import { amountBR } from '@/lib/format-money';
 import {TerminalSyncQueue} from '@/components/operation/TerminalSyncQueue';
 
 const noticeDateFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -49,11 +55,15 @@ type ActionRow = {
   priority: number;
 };
 
+/** Linhas cuja descrição é análise calculada (prioridade, espera, falta); as demais são avisos comuns. */
+const LIGEIRO_DIAGNOSES=new Set(['route-change','unassigned-route','preparation','pix-review']);
+
 export function useOperationalActionProjection(routes:Route[],deliveries:Delivery[],globalAlerts=false) {
   const confirmationBacklog = useAppStore(
     (state) => state.ifoodPendingConfirmations,
   );
   const allDeliveries = useAppStore((state) => state.deliveries);
+  const isPrivacyMode = useAppStore((state) => state.isPrivacyMode);
   const customers = useAppStore((state) => state.customers);
   const motoboys = useAppStore((state) => state.motoboys);
   const operationalExpenses = useAppStore((state) => state.operationalExpenses);
@@ -150,10 +160,15 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
   const activeNoticeShiftDate=currentOpenShift({isOpen:shiftOpen,settlementShift},new Date())?.date;
   const missingNoticeConsent=useMemo(()=>allDeliveries.filter(d=>!d.completed&&!d.operational_dismissed_at&&!isCancelledSiteDelivery(d)&&d.source_system!=='dfl_site'&&!d.external_order_id&&!d.developer_test&&!d.owner_order_context&&!d.exclude_from_reports&&(d.notify_whatsapp!==true||d.manual_messaging_opt_in_v1!==true)&&[todayNoticeDay,activeNoticeShiftDate].includes(deliveryOperationalDateKey(d))&&manualOrderNoticeEligible({phone:d.phone||'',origin:d.origin||'',fulfillmentMode:d.fulfillment_mode||'',allowExternalKitchen:true})),[allDeliveries,todayNoticeDay,activeNoticeShiftDate]);
   const returns=useMemo(()=>allDeliveries.filter(d=>isAwaitingRedelivery(d)&&!isCancelledSiteDelivery(d)&&!d.operational_dismissed_at),[allDeliveries]);
+  const retryRequests=useMemo(()=>returns.filter(d=>currentRedeliveryRequest(d)?.status==='requested'),[returns]);
   const pendingSiteSync=useMemo(()=>allDeliveries.filter(d=>d.completed&&d.source_system==='dfl_site'&&d.site_completion_sync_pending===true&&!isCancelledSiteDelivery(d)),[allDeliveries]);
-  const pendingPix=useMemo(()=>{const ids=new Set(operationalAttentionTasks(deliveries).filter(t=>t.kind==='pix_pending').map(t=>t.deliveryId));return deliveries.filter(d=>ids.has(d.id));},[deliveries]);
+  const pixQueue=useMemo(()=>{const ids=new Set(operationalAttentionTasks(deliveries).filter(t=>t.kind==='pix_pending').map(t=>t.deliveryId));return orderPixQueue(deliveries.filter(d=>ids.has(d.id)),routes);},[deliveries,routes]);
+  const pendingPix=pixQueue.list;
   const finishRoutes=useMemo(()=>{const byRoute=new Map<string,Delivery[]>();for(const d of deliveries){const group=byRoute.get(d.route_id)||[];group.push(d);byRoute.set(d.route_id,group);}return openRoutes.filter(r=>canAutoCloseRoute(r,byRoute.get(r.id)||[]));},[deliveries,openRoutes]);
+  const preparing=useMemo(()=>preparationQueue({deliveries,routes,nowMs:Date.now()}),[deliveries,routes]);
+  const changeShort=useMemo(()=>departureChangeShortfalls(routes,deliveries),[routes,deliveries]);
   const rows = [
+    {key:'route-change',label:changeShort.length===1?`Faltam ${isPrivacyMode?'R$ •••':`R$ ${amountBR(changeShort[0].shortfall)}`} de troco`:'Troco insuficiente para a saída',description:changeShort.length===1?`${changeShort[0].name} · reforce o fundo ou combine Pix antes da saída.`:`${changeShort.length} rotas sem troco suficiente. Reforce o fundo ou combine Pix.`,count:changeShort.length,href:changeShort.length===1?`/rotas/details?id=${encodeURIComponent(changeShort[0].id)}`:'/rotas',icon:Wallet,tone:'amber' as const,priority:110},
     {
       key: 'site-inbox',
       label: 'Pedidos do Site',
@@ -169,12 +184,22 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
     {
       key: 'unassigned-route',
       label: 'Entregas sem rota',
-      description: `${deliveryHint(unassigned[0])} · escolha a rota`,
+      description: (()=>{const oldest=unassigned.map(item=>({item,minutes:unroutedMinutes(item,Date.now())})).filter(row=>row.minutes!==null).sort((a,b)=>b.minutes!-a.minutes!)[0];return oldest?`${deliveryHint(oldest.item)} · sem rota ${waitingLabel(oldest.minutes!)}`:`${deliveryHint(unassigned[0])} · escolha a rota`;})(),
       count: unassigned.length,
       href: deliveryActionHref(unassigned[0]),
       icon: ShieldAlert,
       tone: 'red',
       priority: 114,
+    },
+    {
+      key: 'preparation',
+      label: 'Preparo em andamento',
+      description: preparing[0]?`${deliveryHint(preparing[0].delivery)} primeiro · ${preparing[0].route?'a rota espera':'sem rota'} · em preparo ${waitingLabel(preparing[0].minutes)}`:'',
+      count: preparing.length,
+      href: preparing[0]?deliveryActionHref(preparing[0].delivery):'/entregas',
+      icon: ShieldAlert,
+      tone: 'amber',
+      priority: 101,
     },
     {
       key: 'broken-route-link',
@@ -215,7 +240,9 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
         settlementTasks.length === 1
           ? `Fazer acerto de ${firstSettlementTask?.motoboy.name || 'motoboy'}`
           : 'Fazer acertos dos motoboys',
-      description: 'Acertos pendentes conforme o cadastro e as rotas concluídas',
+      description: settlementTasks.length===1&&firstSettlementTask
+        ? `${firstSettlementTask.routes} ${firstSettlementTask.routes===1?'rota':'rotas'} · ${firstSettlementTask.deliveries} ${firstSettlementTask.deliveries===1?'pedido concluído':'pedidos concluídos'} sem acerto`
+        : `${settlementTasks.reduce((sum,task)=>sum+task.deliveries,0)} pedidos concluídos sem acerto`,
       count: settlementTasks.length,
       href:
         settlementTasks.length === 1 && firstSettlementTask
@@ -260,10 +287,11 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
       priority: 40,
     },
     ...(globalAlerts?[
-      {key:'return-to-store',label:'Retornos aguardando nova tentativa',description:'Replaneje os pedidos que voltaram à loja.',count:returns.length,href:'/entregas/retornos',icon:AlertTriangle,tone:'amber' as const,priority:105},
+      // OI08: quando há pedido do cliente esperando decisão, o alerta diz quem pediu e o que chegou.
+      {key:'return-to-store',label:retryRequests.length===1?`${isPrivacyMode?'Cliente':(retryRequests[0].customer_name||'Cliente').split(' ')[0]} pediu nova tentativa`:retryRequests.length>1?`${retryRequests.length} clientes pediram nova tentativa`:'Retornos aguardando nova tentativa',description:retryRequests.length?(retryRequests.some(d=>d.redelivery_request?.location)?'Localização nova recebida. Analise a solicitação.':'Analise a solicitação para voltar à rota.'):'Replaneje os pedidos que voltaram à loja.',count:returns.length,href:'/entregas/retornos',icon:AlertTriangle,tone:'amber' as const,priority:retryRequests.length?108:105},
       {key:'site-completion-sync',label:'Baixas do Site aguardando sincronização',description:'Entrega salva; confira a integração sem repetir a baixa.',count:pendingSiteSync.length,href:'/mais/comunicacao',icon:ShieldAlert,tone:'amber' as const,priority:92},
       {key:'route-finish',label:'Rotas prontas para finalizar',description:'Todas as entregas ativas estão resolvidas; confirme o fechamento.',count:finishRoutes.length,href:'/rotas',icon:CheckCircle2,tone:'amber' as const,priority:91},
-      {key:'pix-review',label:'Pix aguardando conferência',description:'Confirme somente após verificar o recebimento.',count:pendingPix.length,href:deliveryActionHref(pendingPix[0]),icon:AlertTriangle,tone:'amber' as const,priority:94},
+      {key:'pix-review',label:'Pix aguardando conferência',description:(pendingPix.length>1?`Comece pelo de ${pendingPix[0].customer_name||'cliente sem nome'} · ${pixQueue.reason.toLowerCase()}. `:pendingPix.length===1&&pendingPix[0]?`Pedido #${pendingPix[0].order_id||pendingPix[0].id.slice(-6)} · ${isPrivacyMode?'R$ •••':`R$ ${amountBR(Number(pendingPix[0].customer_charge??pendingPix[0].value??0))}`}. `:'')+'Confirme somente após verificar o recebimento.',count:pendingPix.length,href:deliveryActionHref(pendingPix[0]),icon:AlertTriangle,tone:'amber' as const,priority:94},
     ]:[]),
   ] satisfies ActionRow[];
 
@@ -286,11 +314,11 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
   return {visibleActionRows,actionQueues,openRoutes,pending,settlementTasks,settlementPulse,cashPulseRoutes,siteInbox};
 }
 export type OperationalActionProjection=ReturnType<typeof useOperationalActionProjection>;
-export function OperationalCommandCenter({routes,deliveries,alertsOnly=false,summaryOnly=false,onNavigate}:{routes:Route[];deliveries:Delivery[];alertsOnly?:boolean;summaryOnly?:boolean;onNavigate?:()=>void}) {
+export function OperationalCommandCenter({routes,deliveries,alertsOnly=false,summaryOnly=false,onNavigate,quietState}:{routes:Route[];deliveries:Delivery[];alertsOnly?:boolean;summaryOnly?:boolean;onNavigate?:()=>void;quietState?:ReactNode}) {
   const projection=useOperationalActionProjection(routes,deliveries,alertsOnly);
-  return <OperationalCommandCenterView routes={routes} deliveries={deliveries} projection={projection} alertsOnly={alertsOnly} summaryOnly={summaryOnly} onNavigate={onNavigate}/>;
+  return <OperationalCommandCenterView routes={routes} deliveries={deliveries} projection={projection} alertsOnly={alertsOnly} summaryOnly={summaryOnly} onNavigate={onNavigate} quietState={quietState}/>;
 }
-export function OperationalCommandCenterView({routes,deliveries,projection,alertsOnly=false,summaryOnly=false,onNavigate,onDeferOptional}:{routes:Route[];deliveries:Delivery[];projection:OperationalActionProjection;alertsOnly?:boolean;summaryOnly?:boolean;onNavigate?:()=>void;onDeferOptional?:()=>void}) {
+export function OperationalCommandCenterView({routes,deliveries,projection,alertsOnly=false,summaryOnly=false,onNavigate,onDeferOptional,quietState}:{quietState?:ReactNode;routes:Route[];deliveries:Delivery[];projection:OperationalActionProjection;alertsOnly?:boolean;summaryOnly?:boolean;onNavigate?:()=>void;onDeferOptional?:()=>void}) {
   const router=useRouter();
   const [showAllActions,setShowAllActions]=useState(alertsOnly);
   const queueId=useId();
@@ -303,8 +331,10 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
   const hiddenActions = visibleActionRows.length - visibleRows.length;
 
   if(summaryOnly&&!alertsOnly){
-    const hasOperation=openRoutes.length>0||pending.length>0||settlementTasks.length>0||siteInbox.total>0;
-    return <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">{hasOperation&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} summaryOnly/><RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries}/></>}{!hasOperation&&visibleActionRows.length>0&&<button type="button" onClick={()=>window.dispatchEvent(new Event('dfl:open-operational-alerts'))} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-sky-500/15 bg-sky-500/[.035] px-3 text-left text-[11px] font-bold text-sky-200"><ShieldAlert size={16}/><span className="min-w-0 flex-1">Pendências e lembretes na Central de alertas</span><ChevronRight size={14}/></button>}</section>;
+    const highlights=visibleActionRows.filter(item=>item.key!=='notice-consent');
+    const hasOperation=openRoutes.length>0||pending.length>0||settlementTasks.length>0||siteInbox.total>0||highlights.length>0;
+    if(!hasOperation&&!quietState)return null;
+    return <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">{hasOperation&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} summaryOnly highlights={highlights} onOpen={navigate}/><RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries}/><CashCertainty routes={routes} deliveries={deliveries}/></>}{!hasOperation&&quietState}</section>;
   }
   if (visibleRows.length === 0) {
     if(alertsOnly)return <p className="rounded-xl border border-emerald-500/20 p-4 text-sm text-emerald-300">Nenhuma pendência operacional identificada neste recorte.</p>;
@@ -315,40 +345,41 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
     return (
       <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">
         <OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} />
-        <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} />
+        <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} /><CashCertainty routes={routes} deliveries={deliveries} />
       </section>
     );
   }
 
   return (
-    <section aria-label="Prioridades e pulso operacional" className="rounded-[22px] border border-amber-500/15 bg-amber-500/[0.035] p-3">
-      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+    <section aria-label="Prioridades e pulso operacional" className={alertsOnly?'':'rounded-[24px] border border-amber-500/15 bg-amber-500/[0.035] p-3'}>
+      {/* No painel do sino o título e a contagem já vêm da Central de alertas. */}
+      {!alertsOnly&&<div className="mb-2 flex items-center justify-between gap-3 px-1">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.15em] text-amber-400">
-            {alertsOnly?'Pendências operacionais':'Ações recomendadas'}
+          <p className="text-[10px] font-black text-amber-400">
+            Ações recomendadas
           </p>
           <p className="mt-0.5 text-[10px] text-zinc-600">
             Só aparece o que pede decisão agora
           </p>
         </div>
         <span className="rounded-full border border-zinc-700/70 bg-zinc-950/50 px-2.5 py-1 text-[10px] font-black tabular-nums text-zinc-300">
-          {alertsOnly?`${visibleActionRows.length} de pedidos e rotas`:`${visibleActionRows.length} frente${visibleActionRows.length===1?'':'s'}`}
+          {visibleActionRows.length} {visibleActionRows.length===1?'frente':'frentes'}
         </span>
-      </div>
+      </div>}
 
       {!alertsOnly&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} />
-      <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} /></>}
+      <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} /><CashCertainty routes={routes} deliveries={deliveries} /></>}
 
-      <div className="space-y-1.5">
+      <div className={alertsOnly?'divide-y divide-zinc-800/70':'space-y-1.5'}>
         {visibleRows.map((item) => {
           const queue = homeActionQueue(actionQueues[item.key] || []);
           const Icon = item.icon;
-          const style =
-            item.tone === 'red'
-              ? 'border-red-500/20 bg-red-500/[0.05] text-red-400'
-              : item.tone === 'amber'
-                ? 'border-amber-500/20 bg-amber-500/[0.05] text-amber-400'
-                : 'border-sky-500/20 bg-sky-500/[0.05] text-sky-400';
+          const toneText = item.tone === 'red' ? 'text-red-400' : item.tone === 'amber' ? 'text-amber-400' : 'text-sky-400';
+          // Na Central o item é uma linha de lista (cor só no ícone); fora dela mantém o cartão.
+          const style = alertsOnly ? `${toneText} active:bg-zinc-900` :
+            (item.tone === 'red' ? 'rounded-[16px] border border-red-500/20 bg-red-500/[0.05] px-3 '
+              : item.tone === 'amber' ? 'rounded-[16px] border border-amber-500/20 bg-amber-500/[0.05] px-3 '
+                : 'rounded-[16px] border border-sky-500/20 bg-sky-500/[0.05] px-3 ') + toneText;
 
           return (
             <div key={item.key} className="space-y-1">
@@ -357,7 +388,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
               type="button"
               onClick={() => item.key==='site-completion-sync'?setExpandedQueue(current=>current===item.key?null:item.key):navigate(item.href)}
               aria-label={`${item.label}: ${item.count} pendência${item.count === 1 ? '' : 's'}. ${item.description}`}
-              className={`flex min-h-14 w-full items-center gap-3 rounded-[16px] border px-3 py-2.5 text-left transition active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${style}`}
+              className={`flex min-h-14 w-full items-center gap-3 py-2.5 text-left transition active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${style}`}
             >
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-black/10">
                 <Icon size={14} />
@@ -368,8 +399,9 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
                   {item.label}
                 </p>
                 <p data-dfl-action-description className="mt-0.5 break-words text-[10px] leading-relaxed text-zinc-400">
-                  {item.description}
+                  {LIGEIRO_DIAGNOSES.has(item.key)&&<><Zap size={11} aria-hidden="true" className="mr-0.5 inline text-sky-300"/><span className="font-bold text-sky-300">Ligeiro </span></>}{item.description}
                 </p>
+                {item.key==='pix-review'&&item.count===1&&<span aria-hidden="true" className="mt-1.5 inline-block rounded-lg bg-amber-400 px-2.5 py-1 text-[10px] font-black text-zinc-950">Conferir pagamento</span>}
               </div>
 
               <span aria-hidden="true" className="shrink-0 rounded-lg bg-zinc-950/30 px-1.5 py-1 text-xs font-black tabular-nums">{item.badge ?? item.count}</span>
@@ -378,7 +410,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
             {alertsOnly&&item.key==='notice-consent'&&onDeferOptional&&<button type="button" onClick={onDeferOptional} className="min-h-10 rounded-lg px-3 text-xs font-bold text-sky-300">Adiar lembrete por 1h</button>}
             {item.key==='site-completion-sync'&&expandedQueue===item.key&&<TerminalSyncQueue items={actionQueues[item.key]||[]} navigate={navigate}/>}
             {item.key!=='site-completion-sync'&&queue.total > 1 && (
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/35 p-1.5">
+              <div className={alertsOnly?'pl-11':'rounded-xl border border-zinc-800/80 bg-zinc-950/35 p-1.5'}>
                 <button type="button" aria-expanded={expandedQueue === item.key}
                   aria-controls={`dfl-action-queue-${queueId}-${item.key}`}
                   onClick={() => setExpandedQueue((current) => current === item.key ? null : item.key)}
@@ -413,7 +445,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
         })}
       </div>
       {settlementTasks.length > 1 && (
-        <div className="mt-2 rounded-2xl border border-amber-500/20 bg-zinc-950/60 p-2">
+        <div className={alertsOnly?'border-t border-zinc-800/70 pt-1':'mt-2 rounded-2xl border border-amber-500/20 bg-zinc-950/60 p-2'}>
           <button type="button" aria-expanded={showSettlementQueue}
             onClick={() => setShowSettlementQueue((value) => !value)}
             className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-xs font-black text-amber-200">

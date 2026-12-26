@@ -66,13 +66,7 @@ jobs:
 
       - name: Gerar identidade visual do app
         run: |
-          python3 scripts/generate-brand-assets.py dfl-entregas-icon-master.png public
-          test -s public/icon-192.png
-          test -s public/icon-512.png
-          test -s public/icon-maskable-192.png
-          test -s public/icon-maskable-512.png
-          test -s public/apple-touch-icon.png
-          test -s public/favicon.ico
+          node scripts/test-brand-r06.cjs
 
       # O APK Capacitor é um cliente estático. As Route Handlers abaixo
       # pertencem exclusivamente ao deploy servidor e importam firebase-admin.
@@ -85,11 +79,26 @@ jobs:
             mkdir -p .dfl-apk-server-only
             mv app/api .dfl-apk-server-only/api
           fi
+          # Centro de Homologação (/hml): exclusivo do projeto Vercel de HML; jamais entra no APK.
+          if [ -d app/hml ]; then
+            mv app/hml .dfl-apk-server-only/hml
+          fi
           test ! -d app/api
+          test ! -d app/hml
+          test -f .dfl-apk-server-only/hml/page.tsx
           test -f .dfl-apk-server-only/api/integration/events/route.ts
           test -f .dfl-apk-server-only/api/integration/outbox/drain/route.ts
           test -f .dfl-apk-server-only/api/integration/worker/route.ts
           echo "APIs server-only isoladas do build estático do APK."
+
+      # Gate operacional fail-closed: candidatas fora da main só saem com o perfil de produção
+      # (config/apk-operational-profile.json). Grava public/dfl-build-profile.json para o pacote.
+      - name: Gate operacional pré-build (perfil de produção)
+        run: python3 scripts/apk-operational-gate.py prepare
+        env:
+          NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1: ${{ ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.DFL_FINANCIAL_EPOCH1 == 'true' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' && inputs.financial_epoch1 == true)) && 'true' || 'false' }}
+          NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED: ${{ ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.DFL_SITE_CASH_PIX_V1_ENABLED == 'true' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' && inputs.site_cash_pix_v1 == true)) && 'true' || 'false' }}
+          NEXT_PUBLIC_DFL_SERVER_ORIGIN: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' && inputs.financial_epoch1 == true && inputs.financial_server_origin || '' }}
 
       - name: Build estático do Next.js
         run: |
@@ -125,6 +134,9 @@ jobs:
           test -d out
           test -f out/index.html
           echo "Export Next.js válido."
+
+      - name: Gate operacional do export (perfil e marcadores compilados)
+        run: python3 scripts/apk-operational-gate.py verify-out out
 
       - name: Criar e sincronizar Android
         run: |
@@ -171,23 +183,9 @@ jobs:
 
       - name: Gerar ícones e splash Android
         run: |
-          mkdir -p assets
-
-          # icon.png: ícone legado/fallback Android.
-          cp public/icon-512.png assets/icon.png
-
-          # O adaptive icon precisa receber foreground transparente.
-          # NÃO usar icon-maskable aqui: ele já possui fundo #09090b
-          # e safe-zone própria do PWA, o que causaria dupla moldura.
-          cp dfl-entregas-icon-master.png assets/icon-only.png
-
-          cp public/icon-512.png assets/splash.png
-
-          npx @capacitor/assets generate --android \
-            --iconBackgroundColor '#09090b' \
-            --iconBackgroundColorDark '#09090b'
-          test -d android/app/src/main/res/mipmap-mdpi
-          test -d android/app/src/main/res/mipmap-xxxhdpi
+          node scripts/apply-android-brand-r06.cjs
+          test -s android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
+          test -s android/app/src/main/res/drawable/ic_launcher_monochrome.xml
 
       - name: Restaurar ícone Android de notificações
         shell: bash
@@ -199,7 +197,7 @@ jobs:
           test -s android/app/src/main/res/drawable/ic_stat_dfl.xml
           grep -F 'android:fillColor="#FFFFFFFF"' android/app/src/main/res/drawable/ic_stat_dfl.xml
           grep -F '"smallIcon": "ic_stat_dfl"' capacitor.config.json
-          grep -F '"iconColor": "#F59E0B"' capacitor.config.json
+          grep -F '"iconColor": "#38BDF8"' capacitor.config.json
 
       - name: Restaurar e fixar assinatura Android estável
         shell: bash
@@ -337,6 +335,10 @@ jobs:
         run: |
           test -s android/app/build/outputs/apk/debug/app-debug.apk
           ls -lh android/app/build/outputs/apk/debug/app-debug.apk
+
+      # Valida o artefato final que será enviado: perfil embutido e marcadores nos bundles do APK.
+      - name: Gate operacional do APK (artefato final)
+        run: python3 scripts/apk-operational-gate.py verify-apk android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4

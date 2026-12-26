@@ -4,7 +4,7 @@ import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useOperationalDialog} from '@/hooks/useOperationalDialog';
-import {Bell,X,CheckCircle2,Inbox,Clock3,ClipboardCheck} from 'lucide-react';
+import {Bell,X,CheckCircle2,Inbox,Clock3,ClipboardCheck,Bike,Search} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {useAppStore} from '@/store/useAppStore';
 import {OperationalCommandCenterView,useOperationalActionProjection,type OperationalActionProjection} from '@/components/home/OperationalCommandCenter';
@@ -17,7 +17,16 @@ import {REMINDER_DELAY_MS,reminderSignature,reminderDeferred,reminderStateFromJs
 import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
 import {toast} from '@/lib/operational-toast';
 import {LiveHealthContext} from '@/components/operation/LiveHealth';
+import {useLiveHealth} from '@/lib/operation/client/live-health-client';
 import {headerInboxSignal} from '@/lib/operation/inboxPresentation';
+import {ligeiroCashChecks,stockPriorityAdvice} from '@/lib/operation/ligeiro-attention';
+import {committedStockQuantityMap} from '@/lib/stock-shopping';
+import {LigeiroNote} from '@/components/assistant/LigeiroNote';
+
+function useCashChecks(){
+ const routes=useAppStore(s=>s.routes),deliveries=useAppStore(s=>s.deliveries),motoboys=useAppStore(s=>s.motoboys);
+ return useMemo(()=>ligeiroCashChecks({routes,deliveries,motoboys,dateKey:saoPauloDateKey(new Date())}),[routes,deliveries,motoboys]);
+}
 
 export function useAlertScope(){
  const routes=useAppStore(s=>s.routes);const deliveries=useAppStore(s=>s.deliveries);
@@ -58,7 +67,8 @@ function useDeferredReminders(uid:string|undefined,stockSignature:string,consent
    window.dispatchEvent(new Event('dfl:alert-reminders-change'));temporalTouch();
   }catch{toast.error('Não foi possível atualizar o lembrete neste dispositivo.');}
  };
- return {stock:stockDeferred,consent:consentDeferred,defer:(key:ReminderKey)=>change(key,true),restore:(key:ReminderKey)=>change(key,false)};
+ const returned=(key:ReminderKey,deferred:boolean)=>{const entry=state[key];if(deferred||!entry||now-entry.until>86_400_000)return '';return entry.signature!==signature(key)?'Voltou a alertar: os dados mudaram desde o adiamento.':'Voltou a alertar: o adiamento de 1 hora terminou.';};
+ return {stockReturned:returned('stock-low',stockDeferred),stock:stockDeferred,consent:consentDeferred,defer:(key:ReminderKey)=>change(key,true),restore:(key:ReminderKey)=>change(key,false)};
 }
 type DeferredReminders=ReturnType<typeof useDeferredReminders>;
 
@@ -74,9 +84,12 @@ export function useOperationalAlerts(){
  const reminders=useDeferredReminders(uid,stockSignature,consentSignature);
  const visibleProjection=useMemo(()=>({...projection,visibleActionRows:projection.visibleActionRows.filter(row=>row.key!=='notice-consent'||!reminders.consent)}),[projection,reminders.consent]);
  const lowStock=lowProducts.length;
- const actionCount=visibleProjection.visibleActionRows.length+Number(lowStock>0&&!reminders.stock);
+ const cashChecks=useCashChecks();
+ // Ordem v2: serviço em atenção conta como frente de atenção; nunca "0 frentes" com item pedindo atenção na central.
+ const healthAffected=useLiveHealth().rows.filter(row=>row.state==='attention'||row.state==='unavailable'||row.state==='recovering').length;
+ const actionCount=visibleProjection.visibleActionRows.length+Number(lowStock>0&&!reminders.stock)+cashChecks.length+healthAffected;
  const critical=projection.visibleActionRows.some(row=>row.tone==='red');
- const attention=(lowStock>0&&!reminders.stock)||visibleProjection.visibleActionRows.some(row=>row.tone==='amber');
+ const attention=healthAffected>0||cashChecks.length>0||(lowStock>0&&!reminders.stock)||visibleProjection.visibleActionRows.some(row=>row.tone==='amber');
  return {scope,projection:visibleProjection,lowStock,reminders,actionCount,critical,attention};
 }
 export function OperationalAlertBell({open,onOpen,onClose}:{open:boolean;onOpen:()=>void;onClose:()=>void}){
@@ -93,29 +106,62 @@ export function OperationalNotifications({onClose,scope,projection,reminders}:{o
  const router=useRouter();const uid=useAppStore(s=>s.user?.uid);const notices=useNotificationInbox(uid);const closeRef=useRef<HTMLButtonElement>(null),panelRef=useRef<HTMLDivElement>(null);
  const lowStock=useAppStore(s=>s.stockProducts.filter(stockBelowConfiguredMinimum).length);
  const visibleStock=lowStock>0&&!reminders.stock;
+ const healthCount=useLiveHealth().rows.filter(row=>row.state==='attention'||row.state==='unavailable'||row.state==='recovering').length;
  const deferredStock=lowStock>0&&reminders.stock;
  const deferredConsent=Boolean(projection.actionQueues['notice-consent']?.length)&&reminders.consent;
  const deferredCount=Number(deferredStock)+Number(deferredConsent);
  // Shared dfl:native-back-request and focus/scroll lifecycle.
  useOperationalDialog(panelRef,onClose,{enabled:isSuperadminUid(uid),priority:170,initialFocus:closeRef});
  if(!isSuperadminUid(uid))return null;
- const activeCount=projection.visibleActionRows.length+Number(visibleStock),hasActions=activeCount>0||deferredCount>0,hasNotices=notices.rows.length>0||!notices.available;
- return createPortal(<div role="presentation" className="fixed inset-0 z-[170] flex items-end justify-center bg-black/75 p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:items-center" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div ref={panelRef} role="dialog" aria-modal="true" aria-label="Central de alertas operacionais" className="dfl-bottom-sheet max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl"><header className="mb-4 flex items-center gap-3"><Bell size={22} className="text-sky-300"/><div className="min-w-0 flex-1"><h2 className="text-lg font-black text-zinc-100">Central de alertas</h2><p className="text-xs text-zinc-400">{activeCount} {activeCount===1?'frente':'frentes'} de atenção · {!notices.available?'Histórico indisponível':notices.unread?notices.unread+' avisos novos':'Tudo lido'}</p></div><button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar central de alertas" className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 text-zinc-300"><X size={20}/></button></header>{hasActions&&<section className="mb-4 space-y-2" aria-label="Ações operacionais"><h3 className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">Ações operacionais</h3><OperationalAlertActions scope={scope} projection={projection} reminders={reminders} onNavigate={onClose}/></section>}<LiveHealthContext onNavigate={onClose}/>{hasNotices&&<NotificationInbox compact onNavigate={onClose}/>} {!hasActions&&!hasNotices&&<div className="flex flex-col items-center gap-2 rounded-2xl bg-emerald-500/[.04] py-8 text-center"><CheckCircle2 size={36} className="text-emerald-400"/><h3 className="text-base font-black text-zinc-100">Nenhuma ação pendente</h3><p className="px-4 text-xs text-zinc-400">Nenhuma ação pendente ou aviso registrado.</p></div>}
+ const cashCount=useCashChecks().length;
+ const activeCount=projection.visibleActionRows.length+Number(visibleStock)+cashCount,hasActions=activeCount>0||deferredCount>0,hasNotices=notices.rows.length>0||!notices.available;
+ return createPortal(<div role="presentation" className="fixed inset-0 z-[170] flex items-end justify-center bg-black/75 p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:items-center" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div ref={panelRef} role="dialog" aria-modal="true" aria-label="Central de alertas operacionais" className="dfl-bottom-sheet max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl"><header className="mb-4 flex items-center gap-3"><Bell size={22} className="text-sky-300"/><div className="min-w-0 flex-1"><h2 className="text-lg font-black text-zinc-100">Central de alertas</h2><p className="text-xs text-zinc-400">{activeCount+healthCount} {activeCount+healthCount===1?'frente':'frentes'} em aberto · {!notices.available?'Histórico indisponível':notices.unread?notices.unread+(notices.unread===1?' aviso novo':' avisos novos'):'avisos lidos'}{notices.unread>0&&activeCount+healthCount>0?` · ${activeCount+healthCount+notices.unread} no sino`:''}</p>{hasActions&&<p className="text-[11px] text-zinc-500">Ler não resolve: cada item sai quando a situação é corrigida.</p>}</div><button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar central de alertas" className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 text-zinc-300"><X size={20}/></button></header>{hasActions&&<section className="mb-4 space-y-2" aria-label="Ações operacionais"><h3 className="text-[11px] font-bold text-zinc-400">Ações operacionais</h3><OperationalAlertActions scope={scope} projection={projection} reminders={reminders} onNavigate={onClose}/></section>}<LiveHealthContext onNavigate={onClose}/>{hasNotices&&<NotificationInbox compact onNavigate={onClose}/>} {!hasActions&&!hasNotices&&<div className="flex flex-col items-center gap-2 rounded-2xl bg-emerald-500/[.04] py-8 text-center"><CheckCircle2 size={36} className="text-emerald-400"/><h3 className="text-base font-black text-zinc-100">Nenhuma ação pendente</h3><p className="px-4 text-xs text-zinc-400">Nenhuma ação pendente ou aviso registrado.</p></div>}
  <button type="button" onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/mais/notificacoes?tab='+(hasActions?'actions':'inbox'),true));}} className="mt-4 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300"><Inbox size={16} className="mr-2 inline text-sky-300"/> Abrir central completa</button></div></div>,document.body);
 }
 
-export function OperationalAlertActions({scope,projection,reminders,onNavigate}:{scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection;reminders:DeferredReminders;onNavigate?:()=>void}){
+export function OperationalAlertActions({scope,projection,reminders,onNavigate,searchable=false}:{scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection;reminders:DeferredReminders;onNavigate?:()=>void;searchable?:boolean}){
  const router=useRouter();
+ const products=useAppStore(s=>s.stockProducts),movements=useAppStore(s=>s.stockMovements),supplies=useAppStore(s=>s.stockSupplies);
+ const stockAdvice=useMemo(()=>stockPriorityAdvice({products,movements,committed:committedStockQuantityMap(supplies)}),[products,movements,supplies]);
+ const [query,setQuery]=useState('');
+ const plain=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const matches=(value:string)=>!query.trim()||plain(value).includes(plain(query.trim()));
+ const rows=projection.visibleActionRows.filter(row=>matches(row.label+' '+row.description));
+ const cashChecks=useCashChecks().filter(({signal})=>matches(signal.title+' caixa troco'));
  const lowStock=useAppStore(s=>s.stockProducts.filter(stockBelowConfiguredMinimum).length);
- const visibleStock=lowStock>0&&!reminders.stock;
+ const visibleStock=lowStock>0&&!reminders.stock&&matches('produtos abaixo do mínimo estoque reposição');
  const deferredStock=lowStock>0&&reminders.stock;
  const deferredConsent=Boolean(projection.actionQueues['notice-consent']?.length)&&reminders.consent;
  const deferredCount=Number(deferredStock)+Number(deferredConsent);
- return <div className="space-y-3">{visibleStock&&<section aria-label="Conferência de estoque" className="mb-3 space-y-2 rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3">
+ return <div className="divide-y divide-zinc-800/80 [&>*]:py-3 [&>*:first-child]:pt-0">{searchable&&<label className="dfl-searchbox"><Search size={16} className="text-zinc-500" aria-hidden="true"/><input aria-label="Buscar avisos" placeholder="Buscar avisos" value={query} onChange={e=>setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-xs text-zinc-100 outline-none"/></label>}{cashChecks.length>0&&<section aria-label="Caixa a conferir">{cashChecks.map(({signal,href})=><LigeiroNote key={signal.id} domain="financeiro" text={`${signal.title}: troco acima do fundo.`} action="Conferir" onAction={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo(href,true));}}/>)}</section>}{visibleStock&&<section aria-label="Conferência de estoque" className="space-y-2">
  <div className="flex items-center gap-2"><ClipboardCheck size={20} className="shrink-0 text-amber-300"/><div><p className="text-xs font-black text-zinc-100">{lowStock} {lowStock===1?'produto abaixo':'produtos abaixo'} do mínimo</p><p className="mt-1 text-[11px] text-zinc-400">Confira as quantidades ou organize a reposição. O alerta some quando o estoque atingir o mínimo.</p></div></div>
- <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo('/estoque?filter=baixo&review=1',true));}} className="min-h-11 rounded-xl bg-amber-400 px-2 text-xs font-black text-zinc-950">Conferir estoque</button><button type="button" onClick={()=>reminders.defer('stock-low')} className="min-h-11 rounded-xl border border-zinc-700 px-2 text-xs font-bold text-zinc-300"><Clock3 size={14} className="mr-1 inline"/> Adiar 1h</button></div>
- </section>}{projection.visibleActionRows.length>0&&<OperationalCommandCenterView routes={scope.routes} deliveries={scope.deliveries} projection={projection} alertsOnly onNavigate={onNavigate} onDeferOptional={()=>reminders.defer('notice-consent')}/>}
- {deferredCount>0&&<details open={!visibleStock&&!projection.visibleActionRows.length} className="mt-3 rounded-xl border border-zinc-800 p-3"><summary className="cursor-pointer text-xs font-bold text-zinc-300"><Clock3 size={15} className="mr-2 inline text-zinc-400"/>Adiados neste aparelho · {deferredCount}</summary><p className="mt-2 text-[11px] text-zinc-500">Voltam em até 1 hora ou se os dados mudarem. Nenhuma pendência foi concluída.</p>{deferredStock&&<button type="button" onClick={()=>reminders.restore('stock-low')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-amber-200">Reativar alerta de estoque</button>}{deferredConsent&&<button type="button" onClick={()=>reminders.restore('notice-consent')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-sky-200">Reativar lembrete de avisos</button>}</details>}
- {!visibleStock&&!projection.visibleActionRows.length&&!deferredCount&&<div className="rounded-2xl border border-emerald-500/20 p-4 text-center text-xs font-bold text-emerald-300">Nenhuma ação pendente.</div>}
+ {reminders.stockReturned&&<p className="text-[11px] font-semibold text-amber-300">{reminders.stockReturned}</p>}
+ {stockAdvice&&<LigeiroNote domain="estoque" text={stockAdvice}/>}
+ <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo('/estoque?filter=baixo&review=1',true));}} className="min-h-11 rounded-xl bg-amber-400 px-2 text-xs font-black text-zinc-950">Conferir estoque</button><button type="button" onClick={()=>reminders.defer('stock-low')} className="min-h-11 rounded-xl px-2 text-xs font-bold text-zinc-300 active:bg-zinc-900"><Clock3 size={14} className="mr-1 inline"/> Adiar 1h</button></div>
+ </section>}{rows.length>0&&<OperationalCommandCenterView routes={scope.routes} deliveries={scope.deliveries} projection={{...projection,visibleActionRows:rows}} alertsOnly onNavigate={onNavigate} onDeferOptional={()=>reminders.defer('notice-consent')}/>}
+ {deferredCount>0&&<details open={!visibleStock&&!projection.visibleActionRows.length} ><summary className="cursor-pointer text-xs font-bold text-zinc-300"><Clock3 size={15} className="mr-2 inline text-zinc-400"/>Adiados neste aparelho · {deferredCount}</summary><p className="mt-2 text-[11px] text-zinc-500">Voltam em até 1 hora ou se os dados mudarem. Nenhuma pendência foi concluída.</p>{deferredStock&&<button type="button" onClick={()=>reminders.restore('stock-low')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-amber-200">Reativar alerta de estoque</button>}{deferredConsent&&<button type="button" onClick={()=>reminders.restore('notice-consent')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-sky-200">Reativar lembrete de avisos</button>}</details>}
+ {!cashChecks.length&&!visibleStock&&!rows.length&&!deferredCount&&<div className="text-center text-xs font-bold text-emerald-300">{query.trim()?'Nenhum aviso corresponde à busca.':'Nenhuma ação pendente.'}</div>}
+ <RecentRouteActivity routes={scope.routes} onOpen={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo('/rotas',true));}}/>
  </div>;
+}
+
+/** Atividade recente: somente eventos reais de rota (saída/conclusão) já gravados; nada projetado. */
+function RecentRouteActivity({routes,onOpen}:{routes:Route[];onOpen:()=>void}){
+ const events=routes.flatMap(route=>{
+  const rows:{key:string;at:string;label:string;done:boolean}[]=[];
+  const start=route.started_at||route.departure_time;
+  if(start)rows.push({key:route.id+':start',at:start,label:route.name+' iniciada',done:false});
+  if(route.end_time)rows.push({key:route.id+':end',at:route.end_time,label:route.name+' concluída',done:true});
+  return rows;
+ }).filter(item=>Number.isFinite(new Date(item.at).getTime())).sort((a,b)=>new Date(b.at).getTime()-new Date(a.at).getTime()).slice(0,4);
+ if(!events.length)return null;
+ return <section aria-label="Atividade recente">
+  <p className="mb-2 text-[10px] font-black text-zinc-500">Atividade recente</p>
+  <ul className="divide-y divide-zinc-800">{events.map(item=><li key={item.key} className="flex min-h-11 items-center gap-2.5 py-1.5">
+   <span className={'grid h-7 w-7 shrink-0 place-items-center rounded-lg '+(item.done?'bg-emerald-500/10 text-emerald-300':'bg-sky-500/10 text-sky-300')}>{item.done?<CheckCircle2 size={14}/>:<Bike size={14}/>}</span>
+   <span className="min-w-0 flex-1 truncate text-xs font-semibold text-zinc-200">{item.label}</span>
+   <time dateTime={item.at} className="text-[11px] tabular-nums text-zinc-500">{new Date(item.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</time>
+  </li>)}</ul>
+  <button type="button" onClick={onOpen} className="mt-1 flex min-h-11 w-full items-center justify-center rounded-xl text-xs font-black text-emerald-300 active:bg-zinc-800">Ver histórico completo ›</button>
+ </section>;
 }

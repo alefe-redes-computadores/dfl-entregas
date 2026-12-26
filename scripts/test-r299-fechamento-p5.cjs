@@ -60,7 +60,7 @@ ok(!/fetch\(|runTransaction\(|setDoc\(|localStorage/.test(read('lib/customer-rel
 
 const returnRules=load('lib/operation/return-to-store.ts');
 eq(returnRules.confirmedAttemptVisits([],new Set(['r1']),'2026-11-08',{id:'m1',name:'Willian'}).length,0,'sem evidencia fisica nao cria visita');
-const analytics=load('lib/motoboy-analytics.ts',{
+const analytics=load('lib/motoboy-analytics.ts',{'@/lib/format-money':load('lib/format-money.ts'),
  '@/lib/route-stops':{groupDeliveriesByStop:items=>items.map(item=>({representative:item,deliveries:[item]}))},
  '@/lib/route-closure-eligibility':{activeRouteDeliveries:items=>items},
  '@/lib/route-cash-flow':{routeCashFlow:()=>({cashOrders:[],customerCharges:0,tenderedCash:0})},
@@ -90,7 +90,7 @@ ok(routes.includes('routeOrderingMode')&&routes.includes('Ordenação ')&&routes
 const whatsapp=read('lib/whatsapp.ts');
 ok(whatsapp.includes('const compactChecklist: string[] = []')&&whatsapp.includes('const compactStops = groupDeliveriesByStop(deliveries);'),'checklist compacto agrupado por parada');
 ok(whatsapp.includes('COBRANÇAS POR PARADA E CLIENTE')&&whatsapp.includes('pixCents/100')&&whatsapp.includes('cardCents/100'),'Pix/cartão detalhados por pedido e pagamento dividido');
-ok(whatsapp.includes('código(s) iFood a solicitar')&&whatsapp.includes('stop.deliveries.filter(item => item.origin'), 'código por entrega e parada');
+ok(whatsapp.includes('iFood a solicitar')&&whatsapp.includes('stop.deliveries.filter(item => item.origin'), 'código por entrega e parada');
 ok(whatsapp.includes('PEGAR BEBIDAS')&&whatsapp.includes('EQUIPAMENTOS E TROCO'),'equipamentos antes de códigos');
 ok(whatsapp.includes("messageDetailMode === 'guided' ? msg2 : compactChecklist"),'modo guiado preservado');
 const clients=read('app/clientes/details/page.tsx');

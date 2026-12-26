@@ -20,6 +20,7 @@ const win=load('lib/operation/progressiveWindow.ts');let count=win.progressiveCo
 const finance=load('lib/delivery-finance.ts');
 const pending=load('lib/operation/routeCollection.ts',{
  '@/lib/delivery-finance':finance,
+ '@/lib/operation/return-to-store':load('lib/operation/return-to-store.ts'),
  '@/lib/integration/site-order':{isCancelledSiteDelivery:(d)=>d.source_system==='dfl_site'&&d.site_order_status==='cancelado'},
 });
 const make=(d={})=>({value:125,customer_charge:91,payment_method:'dinheiro',is_paid:false,source_system:'manual',site_order_status:'',...d});

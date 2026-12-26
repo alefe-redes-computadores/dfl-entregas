@@ -1,4 +1,5 @@
 'use client';
+import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import {NotificationInbox,useNotificationInbox} from '@/components/operation/NotificationInbox';
 import {useOperationalAlerts,OperationalAlertActions} from '@/components/operation/OperationalNotifications';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -36,6 +37,7 @@ import {
 } from '@/lib/native/notification-delivery-policy';
 
 import { useAppStore } from '@/store/useAppStore';
+import { Segmented } from '@/components/ui/premium/Segmented';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   notificationPermissionStatus,
@@ -79,17 +81,7 @@ function ToggleRow({
           {description}
         </span>
       </span>
-      <span
-        className={`relative h-7 w-12 shrink-0 rounded-full transition ${
-          checked ? 'bg-emerald-500' : 'bg-zinc-700'
-        }`}
-      >
-        <span
-          className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition ${
-            checked ? 'left-6' : 'left-1'
-          }`}
-        />
-      </span>
+      <SwitchTrack on={checked} />
     </button>
   );
 }
@@ -152,7 +144,7 @@ export default function NotificationSettingsPage() {
   const uid=useAppStore(s=>s.user?.uid);
   const inbox=useNotificationInbox(uid);
   const {scope,projection,reminders,actionCount}=useOperationalAlerts();
-  const [tab,setTab]=useState<'actions'|'inbox'|'settings'>('inbox');
+  const [tab,setTab]=useState<'actions'|'inbox'|'settings'>('actions');
   useEffect(()=>{const requested=new URLSearchParams(window.location.search).get('tab');if(requested==='actions'||requested==='inbox'||requested==='settings')setTab(requested);},[]);
   const storeSettings = useAppStore((state) => state.storeSettings);
   const updateStoreSettings = useAppStore((state) => state.updateStoreSettings);
@@ -350,14 +342,14 @@ export default function NotificationSettingsPage() {
     <div className="pb-28">
       <PageHeader title="Notificações" subtitle="Ações, avisos e preferências" to="/mais"/>
 
-      <nav aria-label="Seções de notificações" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-1">{([['actions','Ações',actionCount],['inbox','Avisos',inbox.unread],['settings','Preferências',0]] as const).map(([key,label,count])=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>{setTab(key);const url=new URL(window.location.href);url.searchParams.set('tab',key);window.history.replaceState(window.history.state,'',url);}} className={`min-h-12 rounded-xl px-1 text-xs font-black ${tab===key?'bg-zinc-700 text-zinc-100':'text-zinc-400'}`}>{label}{count>0&&<span className="ml-1 text-amber-300">{count}</span>}</button>)}</nav>
-      {tab==='actions'?<OperationalAlertActions scope={scope} projection={projection} reminders={reminders}/>:tab==='inbox'?<NotificationInbox/>:<>
+      <Segmented as="nav" className="mb-4" label="Seções de notificações" value={tab} onChange={key=>{setTab(key);const url=new URL(window.location.href);url.searchParams.set('tab',key);window.history.replaceState(window.history.state,'',url);}} items={[{value:'actions',label:'Avisos',count:actionCount},{value:'inbox',label:'Atividade',count:inbox.unread},{value:'settings',label:'Preferências'}]}/>
+      {tab==='actions'?<OperationalAlertActions searchable scope={scope} projection={projection} reminders={reminders}/>:tab==='inbox'?<NotificationInbox/>:<>
       <p className="mb-3 text-xs leading-relaxed text-zinc-400">Escolha quais avisos chegam ao dispositivo. Pausar as notificações externas não resolve pendências nem apaga o histórico interno.</p>
-      <div className="mb-3 flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/35 p-3"><Search size={16} className="text-zinc-500"/><input id="dfl-notification-category-search" aria-label="Buscar preferências" value={categorySearch} onChange={e=>setCategorySearch(e.target.value)} placeholder="Buscar preferências" className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none"/></div>
+      <div className="dfl-searchbox mb-3"><Search size={16} className="text-zinc-500"/><input id="dfl-notification-category-search" aria-label="Buscar preferências" value={categorySearch} onChange={e=>setCategorySearch(e.target.value)} placeholder="Buscar preferências" className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none"/></div>
       {saving && <p role="status" className="mb-3 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2 text-xs text-sky-200">Salvando suas preferências…</p>}
       <fieldset disabled={saving} className="min-w-0">
 
-      <section className="mb-4 rounded-[26px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.10] to-zinc-900/40 p-4">
+      <section className="mb-4 rounded-[24px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.10] to-zinc-900/40 p-4">
         <div className="flex items-center gap-3">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500/15 text-emerald-400">
             <BellRing size={21} />
@@ -370,22 +362,7 @@ export default function NotificationSettingsPage() {
               Pausa os avisos externos sem apagar a central interna.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void toggleMaster()}
-            className={`relative h-8 w-14 shrink-0 rounded-full transition ${
-              preferences.enabled ? 'bg-emerald-500' : 'bg-zinc-700'
-            }`}
-            aria-label="Ativar ou desativar notificações"
-            role="switch"
-            aria-checked={preferences.enabled}
-          >
-            <span
-              className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition ${
-                preferences.enabled ? 'left-7' : 'left-1'
-              }`}
-            />
-          </button>
+          <button type="button" role="switch" aria-checked={preferences.enabled} aria-label="Ativar ou desativar notificações" onClick={() => void toggleMaster()} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={preferences.enabled} /></button>
         </div>
 
         <div className="mt-4 flex items-center gap-2 rounded-2xl bg-zinc-950/45 p-3">

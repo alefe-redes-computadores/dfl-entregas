@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+const real=(file)=>{const path=require('node:path'),m={exports:{}};const at=(n)=>n.startsWith('@/')?n.slice(2):path.join(path.dirname(file),n);new Function('module','exports','require',require('typescript').transpileModule(require('node:fs').readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports,(n)=>n.startsWith('.')||n.startsWith('@/')?real(at(n)+'.ts'):require(n));return m.exports;};
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm'),ts=require('typescript');
 const read=(name)=>fs.readFileSync(name,'utf8');
 let total=0;
@@ -20,7 +21,7 @@ for(const file of touched){
 function load(file,deps={}){
   const js=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText;
   const mod={exports:{}};
-  vm.runInNewContext('(function(require,module,exports){'+js+'\n})',{}, {filename:file})((name)=>{if(!(name in deps))throw Error('unexpected dependency: '+name+' in '+file);return deps[name];},mod,mod.exports);
+  vm.runInNewContext('(function(require,module,exports){'+js+'\n})',{}, {filename:file})((name)=>{if(name==='@/lib/format-money')return real('lib/format-money.ts');if(!(name in deps))throw Error('unexpected dependency: '+name+' in '+file);return deps[name];},mod,mod.exports);
   return mod.exports;
 }
 const rules=load('lib/operation/return-to-store.ts');

@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, ClipboardCopy, LockKeyhole, ShieldAlert, ShieldCheck } from 'lucide-react';
@@ -19,7 +20,7 @@ export default function ReleaseReadinessPage() {
     items.includes(id) ? items.filter(item => item !== id) : [...items, id]);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(releaseChecklistText(checked, 'pendente'));
+      await writeClipboardText(releaseChecklistText(checked, 'pendente'));
       toast.success('Checklist copiado. Ele nao e comprovante de homologacao.');
     } catch { toast.error('Nao foi possivel copiar o checklist.'); }
   };
@@ -27,11 +28,11 @@ export default function ReleaseReadinessPage() {
   if (!isOwner) return <div className="dfl-page p-5"><div className="rounded-2xl border border-rose-500/25 bg-rose-500/5 p-5 text-center"><LockKeyhole className="mx-auto text-rose-400"/><h1 className="mt-2 font-black">Acesso restrito</h1><p className="mt-2 text-xs text-zinc-400">Somente o superadministrador pode consultar esta central.</p></div></div>;
 
   return <main className="dfl-page space-y-4 pb-28">
-    <header className="flex items-center gap-3"><button type="button" onClick={()=>router.push('/mais/acessos')} aria-label="Voltar para equipe" className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 bg-zinc-900"><ArrowLeft size={19}/></button><div><p className="text-[10px] font-black uppercase tracking-widest text-sky-400">Operacao segura</p><h1 className="font-heading text-xl font-black">Homologacao de producao</h1></div></header>
+    <header className="flex items-center gap-3"><button type="button" onClick={()=>router.push('/mais/acessos')} aria-label="Voltar para equipe" className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 bg-zinc-900"><ArrowLeft size={19}/></button><div><p className="text-[10px] font-black text-sky-400">Operação segura</p><h1 className="font-heading text-xl font-black">Homologação de produção</h1></div></header>
     <section className="rounded-3xl border border-amber-500/25 bg-amber-500/[.055] p-4">
-      <div className="flex items-center gap-2"><ShieldAlert className="text-amber-400" size={20}/><h2 className="text-sm font-black text-amber-100">Publicacao pendente</h2></div>
-      <p className="mt-2 text-xs leading-relaxed text-zinc-300">Regras Firestore realmente publicadas: <strong>NAO VERIFICADAS NESTA TELA.</strong> A auditoria R203 via API autenticada e indispensavel. Este checklist apenas organiza testes manuais e nunca libera o acesso da equipe.</p>
-      <div className="mt-3 flex items-center justify-between rounded-xl bg-zinc-950/55 p-3"><span className="text-xs font-semibold text-zinc-300">Verificacoes marcadas nesta sessao</span><span className="text-lg font-black tabular-nums text-amber-200">{summary.done}/{summary.total}</span></div>
+      <div className="flex items-center gap-2"><ShieldAlert className="text-amber-400" size={20}/><h2 className="text-sm font-black text-amber-100">Publicação pendente</h2></div>
+      <p className="mt-2 text-xs leading-relaxed text-zinc-300">Regras Firestore realmente publicadas: <strong>NÃO VERIFICADAS NESTA TELA.</strong> A auditoria autenticada via API é indispensável. Este checklist apenas organiza testes manuais e nunca libera o acesso da equipe.</p>
+      <div className="mt-3 flex items-center justify-between rounded-xl bg-zinc-950/55 p-3"><span className="text-xs font-semibold text-zinc-300">Verificações marcadas nesta sessão</span><span className="text-lg font-black tabular-nums text-amber-200">{summary.done}/{summary.total}</span></div>
       <p aria-live="polite" className="mt-2 text-[11px] text-amber-200">{summary.note}</p>
     </section>
     <section className="space-y-2" aria-label="Checklist de homologacao real">
@@ -42,7 +43,7 @@ export default function ReleaseReadinessPage() {
         {checked.includes(item.id) && <CheckCircle2 className="mt-0.5 shrink-0 text-emerald-400" size={16}/>}
       </label>)}
     </section>
-    <button type="button" onClick={()=>void copy()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm font-black text-sky-200 active:scale-[.99]"><ClipboardCopy size={17}/> Copiar relatorio manual</button>
-    <p className="text-[11px] leading-relaxed text-zinc-500">Os itens marcados nao sao salvos nem enviados ao servidor. Nenhum botao desta tela publica codigo, altera regras Firestore ou concede acesso. A aprovacao final permanece um procedimento separado e explicito.</p>
+    <button type="button" onClick={()=>void copy()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm font-black text-sky-200 active:scale-[.99]"><ClipboardCopy size={17}/> Copiar relatório manual</button>
+    <p className="text-[11px] leading-relaxed text-zinc-500">Os itens marcados não são salvos nem enviados ao servidor. Nenhum botão desta tela publica código, altera regras Firestore ou concede acesso. A aprovação final permanece um procedimento separado e explícito.</p>
   </main>;
 }

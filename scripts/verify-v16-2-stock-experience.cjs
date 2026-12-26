@@ -3,8 +3,8 @@ const fs=require('fs');
 const read=p=>fs.readFileSync(p,'utf8');
 const display=read('lib/stock-commercial-display-v2.ts');
 const move=read('app/estoque/movimentar/page.tsx');
-const edit=read('app/estoque/editar/page.tsx');
-const novo=read('app/estoque/novo/page.tsx');
+const edit=read('app/estoque/editar/page.tsx')+read('components/stock/StockProductForm.tsx');
+const novo=read('app/estoque/novo/page.tsx')+read('components/stock/StockProductForm.tsx');
 const editor=read('components/stock/StockPresentationEditor.tsx');
 const health=read('lib/stock-commercial-health.ts');
 

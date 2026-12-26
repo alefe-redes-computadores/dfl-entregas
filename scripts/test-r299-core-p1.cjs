@@ -73,7 +73,7 @@ for(const file of ['app/clientes/page.tsx','app/clientes/details/page.tsx','comp
 const clients=read('app/clientes/page.tsx');
 check(clients.includes("['keeta','Keeta']")&&clients.includes("customerOrigin==='keeta'"),'clientes com filtro e identidade Keeta');
 const detail=read('app/clientes/details/page.tsx');
-check(detail.includes("customer.origin==='keeta'?'Keeta':'Loja'"),'ficha de cliente identifica Keeta corretamente');
+check(detail.includes("customer.origin==='keeta'?'Keeta':")&&detail.includes("'não registrada'"),'ficha de cliente identifica Keeta corretamente');
 const card=read('components/home/DeliveryCard.tsx');
 check(!card.includes('Vizinha {neighborPosition'),'card nao confunde pedido agrupado com endereco proximo');
 const routeCard=read('components/home/RouteAccordion.tsx');

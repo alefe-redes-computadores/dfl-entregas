@@ -1,0 +1,11 @@
+{
+  "description": "Perfil operacional da candidata APK do DFL Entregas, igual à produção e à homologação de 19/12/2026. Aplica-se a builds fora de main/master.",
+  "financial_epoch1": "true",
+  "site_cash_pix_v1": "true",
+  "server_origin": "https://dfl-entregas.vercel.app",
+  "markers": {
+    "epoch1_present": "dfl-epoch1:dfl-delivery-inbox-v1:",
+    "fin01_on_present": "canConvertSiteCashPix()))throw Error(\"A convers",
+    "fin01_off_absent": "if(ep)throw Error(\"A convers"
+  }
+}

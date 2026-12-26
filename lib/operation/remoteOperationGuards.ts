@@ -1,3 +1,4 @@
+import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE } from './returned-handover';
 import type { Delivery, MotoboyAdjustment, Route } from '@/types';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 
@@ -56,6 +57,7 @@ export function assertRemoteDeliveryTransition(
   if (!remote || remote.id !== local.id) {
     throw new Error('Pedido ausente ou diferente no servidor. Sincronize antes de continuar.');
   }
+  assertPreparationReviewTransition(remote,updated);
   if (isCancelledSiteDelivery(remote)) {
     throw new Error('Pedido cancelado no Site. Sincronize antes de modificar.');
   }
@@ -79,6 +81,10 @@ export function assertRemoteDeliveryTransition(
         !updated.delivery_attempts?.some(item => item.id === current.attempt_id && item.route_id === current.route_id && item.physical_visit_confirmed === true)) {
       throw new Error('Retorno fisico nao comprovado no servidor. Sincronize antes de confirmar.');
     }
+  }
+  // Outro aparelho pode ter registrado o retorno depois que esta tela foi aberta.
+  if (completionBlockedByReturn(remote, updated)) {
+    throw new Error(RETURN_BLOCK_MESSAGE);
   }
   if (updated.completed === true && requiresRoute && route && !route.started_at && !route.departure_time) {
     throw new Error('A rota ainda não foi iniciada no servidor. Aguarde ou sincronize.');
@@ -131,4 +137,13 @@ export function assertRemoteSettlementAdjustment(
       remote.operational_date !== local.operational_date) {
     throw new Error('Vale ou acréscimo alterado em outro aparelho. Atualize o acerto antes de fechar.');
   }
+}
+
+/** Readiness and local handoff require the latest kitchen review. A delivery
+ * already on the street must still be allowed to record physical completion. */
+export function assertPreparationReviewTransition(delivery:Delivery,updated:Partial<Delivery>){
+  if(!delivery.preparation_review||delivery.preparation_review.acknowledged_at)return;
+  if(updated.preparation_ready_at||updated.pickup_ready_at||
+    (updated.completed===true&&(delivery.fulfillment_mode==='pickup'||delivery.fulfillment_mode==='counter')))
+    throw Error('Confira as alterações do preparo antes de registrar prontidão ou concluir.');
 }

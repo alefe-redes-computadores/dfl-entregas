@@ -23,9 +23,9 @@ for(const path of targets){
  ok(ast.parseDiagnostics.length===0,'AST '+path);
 }
 const portal=read(targets[0]);
-ok(portal.includes('relative flex min-h-0 flex-1 flex-col bg-white'),'portal em coluna, sem sobreposicao do iframe');
-ok(portal.includes('relative z-10 shrink-0 border-b border-zinc-800'),'acoes acima do portal');
-ok(portal.includes('className="min-h-0 w-full flex-1 border-none"')&&!portal.includes('className="absolute inset-0 h-full w-full border-none"'),'iframe nao cobre botoes');
+ok(/flex-col/.test(portal)&&/min-h-0[^"]*flex-1/.test(portal),'portal em coluna, sem sobreposicao do iframe');
+ok(portal.indexOf('shrink-0')>-1&&portal.indexOf('shrink-0')<portal.indexOf('<iframe'),'acoes acima do portal');
+ok(!/<iframe[^>]*className="[^"]*\babsolute\b/.test(portal)&&/<iframe[\s\S]{0,400}?flex-1/.test(portal),'iframe nao cobre botoes');
 ok(portal.indexOf('onClick={confirmExternalAndLeave}')<portal.indexOf('<iframe'),'confirmacao acessivel antes do portal');
 ok(portal.includes("isSubmitting ? 'Registrando...' : 'Funcionou · próximo'"),'feedback de baixa durante persistencia');
 ok(portal.includes('if (submittingRef.current) return false;')&&portal.includes('if (!beginSubmit()) return;'),'duplo toque bloqueado');

@@ -44,7 +44,7 @@ export function summarizeRoutePerformance(route: Route, deliveries: Delivery[], 
   const perStop = rule?.type === 'per_delivery';
   const calculated = perStop ? calculateMotoboyFee(rule, completedStops) : null;
   const fee = calculated && Number.isFinite(calculated.amount) ? Math.max(0, calculated.amount) : null;
-  const feeDetail = perStop ? `${completedStops} paradas físicas concluídas × ${moneyBR(Math.max(0, rule?.delivery_fee || 0))}`
+  const feeDetail = perStop ? `${completedStops} ${completedStops===1?'parada física concluída':'paradas físicas concluídas'} × ${moneyBR(Math.max(0, rule?.delivery_fee || 0))}`
     : rule ? 'Regra diária/fixa: valor apurado no acerto do motoboy' : 'Regra de pagamento não encontrada';
   return {
     routeName: route.name || 'Rota', motoboyName: route.motoboy_name || 'Entregador',
@@ -61,8 +61,8 @@ export function routePerformanceText(report: RoutePerformanceReport): string {
   return [
     `🏍️ *${report.routeName} · ${report.motoboyName}*`,
     `📅 ${report.date || 'Data não informada'} · ${report.status}`,
-    `📦 ${report.completedOrders}/${report.orders} pedidos concluídos`,
-    `📍 ${report.completedStops}/${report.stops} paradas concluídas`,
+    `📦 ${report.completedOrders}/${report.orders} ${report.orders===1?'pedido concluído':'pedidos concluídos'}`,
+    `📍 ${report.completedStops}/${report.stops} ${report.stops===1?'parada concluída':'paradas concluídas'}`,
     `⏱️ ${report.durationLabel}`,
     `💰 ${report.fee === null ? report.feeLabel : `Ganho calculado: ${report.feeLabel}`}`,
     `_${report.feeDetail}_`,

@@ -3,6 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import type { NextRequest } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/integration/server/admin';
 import { isSuperadminUid } from '@/lib/access/roles';
+import { hmlOwnerAllowed, adminProjectIdFrom } from '@/lib/tracking/hml/policy';
 
 export function hexSha256(value: string) { return createHash('sha256').update(value, 'utf8').digest('hex'); }
 export function randomSecret() { return randomBytes(32).toString('base64url'); }
@@ -29,7 +30,12 @@ export async function authorizedOwner(request: NextRequest): Promise<string | nu
   if (!auth.startsWith('Bearer ') || auth.length > 8192) return null;
   try {
     const user = await adminAuth.verifyIdToken(auth.slice(7), true);
-    return isSuperadminUid(user.uid) ? user.uid : null;
+    // Dono de teste do HML: inerte em produção (exige opt-in, tenant HML, UID registrado e credencial dfl-finance).
+    const hmlOwner = hmlOwnerAllowed(process.env, user.uid, adminProjectIdFrom(process.env.FIREBASE_SERVICE_ACCOUNT_JSON));
+    if (!(isSuperadminUid(user.uid) || hmlOwner)) return null;
+    // Só a identidade HML passa pela consulta de revogação; o superadministrador de produção não muda.
+    // Mesmo documento que as regras do Firestore consultam (hml_revoked_uids/{uid}); falha de leitura nega.
+    return !isSuperadminUid(user.uid) && (await adminDb.collection('hml_revoked_uids').doc(user.uid).get()).exists ? null : user.uid;
   } catch { return null; }
 }
 function keys() {

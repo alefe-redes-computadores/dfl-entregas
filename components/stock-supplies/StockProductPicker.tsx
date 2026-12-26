@@ -10,6 +10,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { StockProductTile } from '@/components/stock/SemanticIcon';
 import { toast } from '@/lib/operational-toast';
 
 import { useAppStore } from '@/store/useAppStore';
@@ -127,6 +128,11 @@ export function StockProductPicker({
         }),
     [preferredRank, products, query],
   );
+
+  // Produto que existe mas não pode ser escolhido aqui: dizer o motivo em vez de "não encontrado".
+  const unavailable = useMemo(() => query.trim()
+    ? rankStockProducts(allProducts, query).filter((product) => !products.some((item) => item.id === product.id)).slice(0, 3)
+    : [], [allProducts, products, query]);
 
   const visibleFiltered = useMemo(() => filtered.slice(0, visibleLimit), [filtered, visibleLimit]);
   const remainingCount = Math.max(0, filtered.length - visibleFiltered.length);
@@ -295,12 +301,7 @@ export function StockProductPicker({
             : 'border-zinc-800'
         }`}
       >
-        <Boxes
-          size={17}
-          className={
-            invalid ? 'text-red-400' : 'text-amber-400'
-          }
-        />
+        {selected ? <StockProductTile name={selected.name} category={selected.category} size="sm" /> : <Boxes size={17} className={invalid ? 'text-red-400' : 'text-amber-400'} />}
         <span className="min-w-0 flex-1">
           <b
             className={`block truncate text-sm ${
@@ -349,7 +350,7 @@ export function StockProductPicker({
                 <h3 className="font-heading text-lg font-black text-zinc-100">
                   {creating
                     ? 'Cadastrar produto'
-                    : 'Selecionar produto'}
+                    : 'Produto'}
                 </h3>
                 <p className="text-xs text-zinc-600">
                   {creating
@@ -388,8 +389,8 @@ export function StockProductPicker({
                     value={query}
                     onChange={(event) => { setQuery(event.target.value); setVisibleLimit(30); }}
                     aria-label="Buscar produto ativo para compra"
-                    placeholder="Buscar produto ativo"
-                    className="h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 pl-11 pr-3 text-sm text-zinc-100 outline-none focus:border-amber-500"
+                    placeholder="Buscar produto"
+                    className="h-14 w-full rounded-full border border-zinc-700 bg-zinc-950 pl-11 pr-4 text-base text-zinc-100 outline-none focus:border-zinc-500"
                   />
                 </div>
 
@@ -408,19 +409,20 @@ export function StockProductPicker({
                   </button>
                 )}
 
-                <p className="mt-2 text-[9px] leading-relaxed text-zinc-600">
-                  Produtos arquivados não entram em novas compras. Se não
-                  encontrar um item, você pode cadastrá-lo aqui.
-                </p>
-
                 {filtered.length === 0 ? (
                   <div className="mt-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 text-center">
                     <p className="text-sm font-bold text-zinc-400">
-                      Nenhum produto encontrado
+                      {unavailable.length ? 'Produto já cadastrado' : 'Nenhum produto encontrado'}
                     </p>
-                    <p className="mt-1 text-[10px] text-zinc-600">
-                      Ajuste a busca ou cadastre um novo produto.
-                    </p>
+                    {unavailable.length ? unavailable.map((product) => (
+                      <p key={product.id} className="mt-1 text-[11px] text-zinc-400">
+                        {product.name} {product.active ? 'já está nesta compra.' : 'está arquivado. Reative em Estoque para usar.'}
+                      </p>
+                    )) : (
+                      <p className="mt-1 text-[10px] text-zinc-600">
+                        Ajuste a busca ou cadastre um novo produto.
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-3 space-y-5">
@@ -454,7 +456,7 @@ export function StockProductPicker({
                                 className="flex w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/45 px-3 py-3 text-left"
                               >
                                 <span>
-                                  <b className="block text-[10px] font-black uppercase tracking-wider text-zinc-400">
+                                  <b className="block text-[10px] font-black text-zinc-400">
                                     Outros produtos
                                   </b>
                                   <small className="mt-0.5 block text-[9px] text-zinc-600">
@@ -476,7 +478,7 @@ export function StockProductPicker({
                               </button>
                             ) : (
                               <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/[.04] px-3 py-2.5">
-                                <p className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                                <p className="text-[10px] font-black text-emerald-300">
                                   {section.label}
                                 </p>
                                 <p className="mt-0.5 text-[9px] text-zinc-600">
@@ -499,11 +501,7 @@ export function StockProductPicker({
                               {section.groups.map(
                                 ([categoryName, items]) => (
                                   <div key={categoryName}>
-                                    <p className="mb-2 text-[9px] font-black uppercase tracking-wider text-zinc-600">
-                                      {categoryName}
-                                    </p>
-
-                                    <div className="space-y-2">
+                                    <div className="divide-y divide-zinc-800">
                                       {items.map(
                                         (product) => {
                                           const level =
@@ -528,19 +526,9 @@ export function StockProductPicker({
                                                   '',
                                                 );
                                               }}
-                                              className="flex w-full items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/55 p-3 text-left"
+                                              className="flex min-h-16 w-full items-center gap-3 py-3 text-left active:bg-zinc-900"
                                             >
-                                              <span
-                                                className={`h-9 w-1 rounded-full ${
-                                                  level ===
-                                                  'zero'
-                                                    ? 'bg-red-500'
-                                                    : level ===
-                                                        'baixo'
-                                                      ? 'bg-amber-500'
-                                                      : 'bg-emerald-500'
-                                                }`}
-                                              />
+                                              <StockProductTile name={product.name} category={product.category} size="sm" />
 
                                               <span className="min-w-0 flex-1">
                                                 <b className="block truncate text-sm text-zinc-200">
@@ -549,45 +537,21 @@ export function StockProductPicker({
                                                   }
                                                 </b>
 
-                                                <small className="block text-[9px] text-zinc-600">
-                                                  {formatStockQuantity(
+                                                <small className={`block text-xs ${level === 'zero' ? 'text-red-300' : level === 'baixo' ? 'text-amber-300' : 'text-zinc-400'}`}>
+                                                  {canonicalStockCategory(product.category)} · {formatStockQuantity(
                                                     projectedQuantity(
                                                       product,
                                                     ),
                                                     product.unit,
                                                   )}{' '}
-                                                  {draftIncoming[product.id]>0?'projetado nesta compra':'em estoque físico'} · custo{' '}
-                                                  {(
-                                                    product.average_cost ||
-                                                    0
-                                                  ).toLocaleString(
-                                                    'pt-BR',
-                                                    {
-                                                      style:
-                                                        'currency',
-                                                      currency:
-                                                        'BRL',
-                                                    },
-                                                  )}
-                                                  /
-                                                  {SUPPLY_UNIT_LABELS[
-                                                    product
-                                                      .unit
-                                                  ].toLocaleLowerCase(
-                                                    'pt-BR',
-                                                  )}
+                                                  {draftIncoming[product.id]>0?'projetado nesta compra':'em estoque físico'}
+                                                  {(product.average_cost || 0) > 0 && ` · custo ${(product.average_cost || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}/${SUPPLY_UNIT_LABELS[product.unit].toLocaleLowerCase('pt-BR')}`}
                                                 </small>
                                               </span>
 
-                                              {value ===
-                                                product.id && (
-                                                <Check
-                                                  size={
-                                                    16
-                                                  }
-                                                  className="text-emerald-400"
-                                                />
-                                              )}
+                                              {value === product.id
+                                                ? <Check size={18} className="shrink-0 text-emerald-400" />
+                                                : <Plus size={18} aria-hidden="true" className="shrink-0 text-zinc-300" />}
                                             </button>
                                           );
                                         },
@@ -603,11 +567,27 @@ export function StockProductPicker({
                     })}
                     {remainingCount > 0 && (
                       <button type="button" onClick={() => setVisibleLimit(limit => limit + 30)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900/50 px-3 text-xs font-bold text-zinc-300 active:bg-zinc-800">
-                        Ver mais {Math.min(30, remainingCount)} · {visibleFiltered.length} de {filtered.length} produtos
+                        Ver mais {Math.min(30, remainingCount)} · {visibleFiltered.length} de {filtered.length} {filtered.length===1?'produto':'produtos'}
                         <ChevronDown size={15} />
                       </button>
                     )}
                   </div>
+                )}
+
+                {!(canCreate && filtered.length === 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const typed = canCreate ? query.trim() : '';
+                      setName(typed);
+                      setCategory(typed ? suggestStockCategory(typed) : 'Mercearia');
+                      setCreating(true);
+                    }}
+                    className="mt-3 flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 pt-3 text-sm font-semibold text-sky-300"
+                  >
+                    <Plus size={15} />
+                    Novo produto
+                  </button>
                 )}
               </>
             ) : (
@@ -658,7 +638,7 @@ export function StockProductPicker({
                   type="button"
                   disabled={busy}
                   onClick={create}
-                  className="h-14 w-full rounded-2xl bg-amber-500 px-4 text-sm font-black text-zinc-950 shadow-lg shadow-amber-500/10 active:scale-[.99] disabled:opacity-40"
+                  className="h-14 w-full px-4 text-sm rounded-2xl bg-emerald-500 font-bold text-zinc-950 transition-all active:scale-[0.98] hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 >
                   {busy
                     ? 'Cadastrando...'

@@ -1,0 +1,35 @@
+name: DFL HML - Protecao do Centro de Acompanhamento
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hml-tracking-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Gate do Centro de Homologacao do Acompanhamento
+        run: |
+          node scripts/test-hml-tracking-gate.cjs
+          node scripts/test-hml-muse-client.cjs
+          node scripts/test-hml-entregas-rules.cjs
+      - name: Variante Android HML (identidade, gate de ambiente, patches contra projeto Capacitor gerado)
+        run: |
+          FX="$RUNNER_TEMP/capfx"
+          mkdir -p "$FX/out" && cp capacitor.config.json package.json "$FX/" && ln -s "$PWD/node_modules" "$FX/node_modules"
+          echo '<html></html>' > "$FX/out/index.html"
+          (cd "$FX" && npx cap add android)
+          DFL_ANDROID_FIXTURE="$FX/android" node scripts/test-app-variant-hml.cjs
+      - name: Regressao do nucleo de acompanhamento
+        run: |
+          node scripts/test-r249-gate1-tracking.cjs
+          node scripts/test-r254-bridge-handshake.cjs
+      - name: TypeScript
+        run: node node_modules/typescript/bin/tsc --noEmit

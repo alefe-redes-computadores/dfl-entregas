@@ -2,8 +2,9 @@
 import type { Customer } from '@/types';
 import { customerPhones, customerAddresses } from '@/lib/customer-contact-book';
 
+// Cidade/estado/país só saem quando NÃO fazem parte do nome do logradouro ("Avenida Brasil", "Rua Minas Gerais").
 const CITY_WORDS =
-  /\b(?:patos de minas|minas gerais|brasil|mg|cep)\b/gi;
+  /(?<!\b(?:avenida|av|rua|r|travessa|praca|alameda|estrada|rodovia)\.?\s+)\b(?:patos de minas|minas gerais|brasil|mg|cep)\b/gi;
 
 const STREET_ALIASES: Array<[RegExp, string]> = [
   [/\bav\.?\b/gi, 'avenida'],
@@ -44,7 +45,12 @@ export const extractHouseNumber = (value?: string) => {
     ),
   ];
 
-  return matches[0]?.[1]?.toLocaleLowerCase('pt-BR') || '';
+  // Número indicado (nº/numero) ou o primeiro após a vírgula vence número do nome da rua ("Avenida 31 de Março, 1200").
+  const explicit = input.match(/\b(?:numero|número|num|nº|n°|no|n)[\s:.º°]*(\d{1,6}[A-Za-z]?)(?=$|[\s,;/-])/i)?.[1];
+  if (explicit) return explicit.toLocaleLowerCase('pt-BR');
+  const comma = input.indexOf(',');
+  const afterComma = comma >= 0 ? matches.find(match => (match.index ?? 0) >= comma) : undefined;
+  return (afterComma ?? matches[0])?.[1]?.toLocaleLowerCase('pt-BR') || '';
 };
 
 export const normalizeCustomerAddress = (value?: string) => {
@@ -59,7 +65,8 @@ export const normalizeCustomerAddress = (value?: string) => {
 
   return normalized
     .replace(CITY_WORDS, ' ')
-    .replace(/\b(?:n|nº|numero)\s*[:.]?\s*/g, ' ')
+    // Só o marcador de número seguido de dígito ("n 12", "nº 12", "numero 12"); nunca a letra inicial de "Nova".
+    .replace(/\b(?:numero|num|nº|n°|no|n)(?=[\s:.º°]*\d)[\s:.º°]*/g, ' ')
     .replace(/\b\d{5}-?\d{3}\b/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\s+/g, ' ')

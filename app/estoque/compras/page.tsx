@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { physicalPurchaseContent } from '@/lib/stock-presentation-content';
 import {
   useCallback,
@@ -29,6 +30,7 @@ import {
   ShieldCheck,
   WifiOff,
 } from 'lucide-react';
+import { StockProductTile } from '@/components/stock/SemanticIcon';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -45,6 +47,7 @@ import { stockOperationLabel, stockOperationPriority, stockOperationRank, stockO
 import {
   buildStockRecommendations,
 } from '@/lib/stock-intelligence';
+import { lastPurchaseEvidence } from '@/lib/stock-supplier-insights';
 import { formatStockQuantity, parseStockQuantityInput } from '@/lib/stock-quantity';
 import {
   committedStockQuantityMap,
@@ -69,6 +72,7 @@ import type {
   StockProduct,
   StockSupply,
 } from '@/types';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 const prioritySort = (
   a: StockProduct,
@@ -445,19 +449,7 @@ function AccountShoppingList({uid}:{uid:string}) {
     if (!canExportMarket) { toast.error('Corrija as quantidades selecionadas antes de exportar.'); return; }
     try {
       const text = marketText();
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const helper = document.createElement('textarea');
-        helper.value = text;
-        helper.setAttribute('readonly', '');
-        helper.style.position = 'fixed';
-        helper.style.opacity = '0';
-        document.body.appendChild(helper);
-        helper.select();
-        try { if (!document.execCommand('copy')) throw new Error('clipboard unavailable'); }
-        finally { helper.remove(); }
-      }
+      await writeClipboardText(text);
       marketHaptic();
       toast.success('Lista copiada. Cole no Samsung Notes ou WhatsApp.');
     } catch { toast.error('Não foi possível copiar. Use Compartilhar ou PDF.'); }
@@ -649,35 +641,22 @@ function AccountShoppingList({uid}:{uid:string}) {
         }}
       />
 
-      <nav aria-label="Etapas da compra" className="mb-3 grid grid-cols-3 gap-2 rounded-xl border border-zinc-800 bg-zinc-900/35 p-2">
-        <button type="button" onClick={()=>document.getElementById('dfl-purchase-review')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-amber-300">Revisar produtos</button>
-        <button type="button" onClick={()=>document.getElementById('dfl-purchase-market')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-emerald-300">Lista de mercado</button>
-        <button type="button" onClick={()=>document.getElementById('dfl-purchase-final')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-sky-300">Finalizar</button>
-      </nav>
+      {selectedProducts.length > 0 && (
+        <nav aria-label="Etapas da compra" className="mb-3 grid grid-cols-3 gap-2 rounded-xl border border-zinc-800 bg-zinc-900/35 p-2">
+          <button type="button" onClick={()=>document.getElementById('dfl-purchase-review')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-amber-300">Revisar produtos</button>
+          <button type="button" onClick={()=>document.getElementById('dfl-purchase-market')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-emerald-300">Lista de mercado</button>
+          <button type="button" onClick={()=>document.getElementById('dfl-purchase-final')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-sky-300">Finalizar</button>
+        </nav>
+      )}
       <div className="mb-3 min-w-0">
         <ContextualAssistantCard scope="compras" signals={purchaseContextSignals({invalid:invalidSelected.length,selected:selectedProducts.length,suggested:suggested.length,checklistRemaining:Math.max(0,marketPreview.rows.length-marketPurchased)})}
           onAction={target=>{if(target==='selecionados'){setShowOnlySelected(true);setShowAll(true);setQuery('');}else if(target==='checklist'){setMarketExpanded(true);}else if(target==='sugestoes'){setShowAll(false);setShowOnlySelected(false);setQuery('');}}} />
       </div>
       {/* R131_COBERTURA_DE_COMPRAS */}
       <StockPurchaseCoveragePanel products={products} committed={committedMap}/>
-      {leavePrompt && typeof document !== 'undefined' && createPortal(<div ref={leavePanel} role="dialog" aria-modal="true" aria-label="Sair da compra" className="fixed inset-0 z-[170] flex max-h-[100dvh] items-end justify-center overflow-y-auto overscroll-contain bg-black/80 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"><section className="w-full max-w-md max-h-[calc(100dvh-28px)] overflow-y-auto overscroll-contain rounded-[24px] border border-amber-500/25 bg-zinc-950 p-4 shadow-2xl"><p className="text-[10px] font-black uppercase tracking-[.14em] text-amber-400">Compra em andamento</p><h2 className="mt-2 font-heading text-lg font-black text-zinc-100">Deseja realmente sair?</h2><p className="mt-2 text-xs leading-relaxed text-zinc-400">Sua seleção, quantidades e embalagens serão preservadas no rascunho deste aparelho. Nenhuma compra será registrada sem sua confirmação.</p><div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => {leaveAction.current=null;setLeavePrompt(false);}} className="h-12 rounded-xl bg-emerald-500 font-black text-zinc-950">Continuar compra</button><button type="button" onClick={() => { if(!persistPurchaseDraft(true)){toast.error('Não foi possível salvar o rascunho. A compra continua aberta.');return;}setLeavePrompt(false); const proceed=leaveAction.current;leaveAction.current=null;if(proceed)proceed();else router.replace('/estoque'); }} disabled={busy} className="h-12 rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-300 disabled:opacity-50">Sair e salvar</button></div></section></div>, document.body)}
+      {leavePrompt && typeof document !== 'undefined' && createPortal(<div ref={leavePanel} role="dialog" aria-modal="true" aria-label="Sair da compra" className="fixed inset-0 z-[170] flex max-h-[100dvh] items-end justify-center overflow-y-auto overscroll-contain bg-black/80 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"><section className="w-full max-w-md max-h-[calc(100dvh-28px)] overflow-y-auto overscroll-contain rounded-[24px] border border-amber-500/25 bg-zinc-950 p-4 shadow-2xl"><p className="text-[10px] font-black text-amber-400">Compra em andamento</p><h2 className="mt-2 font-heading text-lg font-black text-zinc-100">Deseja realmente sair?</h2><p className="mt-2 text-xs leading-relaxed text-zinc-400">Sua seleção, quantidades e embalagens serão preservadas no rascunho deste aparelho. Nenhuma compra será registrada sem sua confirmação.</p><div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => {leaveAction.current=null;setLeavePrompt(false);}} className="h-12 rounded-xl bg-emerald-500 font-black text-zinc-950">Continuar compra</button><button type="button" onClick={() => { if(!persistPurchaseDraft(true)){toast.error('Não foi possível salvar o rascunho. A compra continua aberta.');return;}setLeavePrompt(false); const proceed=leaveAction.current;leaveAction.current=null;if(proceed)proceed();else router.replace('/estoque'); }} disabled={busy} className="h-12 rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-300 disabled:opacity-50">Sair e salvar</button></div></section></div>, document.body)}
 
-      <section className="mb-4 rounded-[24px] border border-amber-500/20 bg-amber-500/[.06] p-4">
-        <div className="flex gap-3">
-          <BrainCircuit
-            size={20}
-            className="text-amber-400"
-          />
-          <div>
-            <p className="text-sm font-black text-zinc-100">
-              Revisão rápida da compra
-            </p>
-            <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
-              Ajuste quantidades e embalagens antes de registrar a compra. Nenhum produto é comprado automaticamente.
-            </p>
-          </div>
-        </div>
-      </section>
+      <p className="mb-3 px-1 text-[11px] leading-relaxed text-zinc-400"><b className="text-zinc-200">Revisão rápida da compra</b> · ajuste quantidades e embalagens antes de registrar. Nada é comprado sozinho.</p>
 
       <PurchaseAttemptRecovery uid={uid} attemptKey={attemptKey} draftKeys={[STOCK_PURCHASE_DRAFT_KEY,STOCK_MARKET_CHECKLIST_KEY]} conflictId={conflictId} busy={busy} onRecovered={()=>{purchaseCompletedRef.current=true;purchaseCommitted.current=true;setRecovered(true);}}/>
       {draftStorageFailed && (
@@ -718,23 +697,23 @@ function AccountShoppingList({uid}:{uid:string}) {
           <input aria-label="Buscar produto para comprar" type="search" enterKeyHint="search" autoComplete="off" maxLength={110} value={query} onChange={(event) => setQuery(event.target.value)} onFocus={(event) => event.currentTarget.scrollIntoView({block:'nearest',behavior:'smooth'})} placeholder="Buscar por nome ou categoria" className="h-12 min-w-0 flex-1 scroll-mt-24 bg-transparent text-sm text-zinc-100 outline-none placeholder:text-zinc-600" />
           {query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca"><X size={16} className="text-zinc-400" /></button>}
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        {(selectedProducts.length > 0 || showOnlySelected) && <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <div aria-live="polite" className="flex items-center gap-2 text-xs font-bold text-zinc-300"><ShoppingBasket size={16} className="text-amber-400" />{selectedProducts.length} {selectedProducts.length === 1 ? 'item escolhido' : 'itens escolhidos'}</div>
           <button type="button" aria-pressed={showOnlySelected} onClick={() => {setShowOnlySelected((current) => !current); if(!showOnlySelected) { setShowAll(true); setQuery(''); }}} className={`min-h-10 rounded-xl border px-3 text-[11px] font-bold ${showOnlySelected ? 'border-amber-500/50 bg-amber-500/10 text-amber-300' : 'border-zinc-700 text-zinc-400'}`}>{showOnlySelected ? 'Exibindo escolhidos' : 'Revisar escolhidos'}</button>
-        </div>
+        </div>}
         {reviewNeeded.length > 0 && <div role="status" className="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2.5 text-[11px] leading-relaxed text-amber-200">
-          <strong>{reviewNeeded.length} produto(s) precisam de conferência</strong> de meta ou embalagem antes de entrar automaticamente na compra. Eles seguem visíveis para seleção manual; nada foi corrigido no cadastro.
+          <strong>{reviewNeeded.length} {reviewNeeded.length===1?'produto precisa':'produtos precisam'} de conferência</strong> de meta ou embalagem antes de entrar automaticamente na compra. {reviewNeeded.length===1?'Ele segue visível':'Eles seguem visíveis'} para seleção manual; nada foi corrigido no cadastro.
         </div>}
         {!!invalidSelected.length && <div role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-500/[.07] px-3 py-2 text-[11px] font-bold text-red-300">
-          {invalidSelected.length} item(ns) selecionado(s) com quantidade inválida ou arredondada para zero. Corrija antes de montar a compra. Primeiro: {invalidSelected[0].name}.
+          {invalidSelected.length} {invalidSelected.length===1?'item selecionado':'itens selecionados'} com quantidade inválida ou arredondada para zero. Corrija antes de montar a compra. Primeiro: {invalidSelected[0].name}.
           <button type="button" onClick={()=>{setShowAll(true);setShowOnlySelected(true);setQuery('')}} className="ml-2 underline underline-offset-2">Revisar</button>
         </div>}
         {!!displayed.length && <div role="group" aria-label="Seleção em lote de todos os produtos do filtro" className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 pt-2">
           <span role="status" aria-live="polite" className="text-[11px] text-zinc-400">{displayed.length} no filtro · {selectedDisplayedCount} selecionados no filtro</span>
           <button type="button" onClick={toggleVisibleSelection} disabled={busy} className="min-h-11 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-[11px] font-bold text-amber-300 disabled:opacity-50">{selectableDisplayed.length ? 'Selecionar no filtro' : 'Desmarcar no filtro'}</button>
         </div>}
-        {displayed.length > renderedProducts.length && <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">A seleção em lote vale para todos os {displayed.length} produtos do filtro — inclusive os que ainda não aparecem na tela. O botão Montar compra considera todos os itens escolhidos.</p>}
-        {hiddenSelectedCount > 0 && !showOnlySelected && <button type="button" onClick={()=>{setShowOnlySelected(true);setShowAll(true);setQuery('')}} className="mt-2 flex min-h-11 w-full items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 text-left text-[11px] font-semibold text-amber-200"><span>{hiddenSelectedCount} item(ns) escolhidos fora do filtro</span><span className="font-black">Revisar agora →</span></button>}
+        {displayed.length > renderedProducts.length && <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">A seleção em lote vale para todos os {displayed.length} {displayed.length===1?'produto':'produtos'} do filtro — inclusive os que ainda não aparecem na tela. O botão Montar compra considera todos os itens escolhidos.</p>}
+        {hiddenSelectedCount > 0 && !showOnlySelected && <button type="button" onClick={()=>{setShowOnlySelected(true);setShowAll(true);setQuery('')}} className="mt-2 flex min-h-11 w-full items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 text-left text-[11px] font-semibold text-amber-200"><span>{hiddenSelectedCount} {hiddenSelectedCount===1?'item escolhido':'itens escolhidos'} fora do filtro</span><span className="font-black">Revisar agora →</span></button>}
       </section>
 
       <div className="space-y-2">
@@ -806,6 +785,8 @@ function AccountShoppingList({uid}:{uid:string}) {
                     <Plus size={17} />
                   )}
                 </button>
+
+                <StockProductTile name={product.name} category={product.category} size="sm" />
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-black text-zinc-200">
@@ -887,7 +868,7 @@ function AccountShoppingList({uid}:{uid:string}) {
               <div className={`mt-1.5 grid gap-1.5 border-t border-zinc-800/70 pt-1.5 ${(product.presentations || []).filter((item) => item.active && item.conversion_quantity > 0).length > 1 ? "grid-cols-1 min-[400px]:grid-cols-[minmax(0,1fr)_140px]" : "grid-cols-[minmax(0,160px)]"}`}>
                 {(product.presentations || []).filter((item) => item.active && item.conversion_quantity > 0).length > 1 && (
                   <div className="min-w-0">
-                    <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-zinc-600">Forma de compra</label>
+                    <label className="mb-1 block text-[10px] font-black text-zinc-600">Forma de compra</label>
                     <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label={`Forma de compra de ${product.name}`}>
                       {(product.presentations || []).filter((item)=>item.active&&item.conversion_quantity>0).map((item)=>{const active=(presentationIds[product.id]||purchasePlan?.presentation?.id)===item.id;return <button type="button" role="radio" aria-checked={active} key={item.id} onClick={()=>{const id=item.id;setPresentationIds(value=>({...value,[product.id]:id}));const current=netRecommendationMap.get(product.id);const next=commercialPurchasePlan(product,current?.gross||0,current?.committed||0,id);setQuantities(value=>({...value,[product.id]:manualPurchaseQuantities.current.has(product.id)&&value[product.id]!==undefined?value[product.id]:String(Number(next.purchaseQuantity.toFixed(3)))}))}} className={`min-h-11 shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-bold ${active?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 bg-zinc-950 text-zinc-500'}`}><span className="block">{item.label}</span><span className="mt-0.5 block text-[10px] opacity-70">contém {physicalPurchaseContent(item.conversion_quantity,product.unit,product.loose_units_per_package)}</span></button>})}
                     </div>
@@ -895,7 +876,7 @@ function AccountShoppingList({uid}:{uid:string}) {
                 )}
 
                 <div className="min-w-0">
-                  <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-zinc-600">
+                  <p className="mb-1 text-[10px] font-black text-zinc-600">
                     Qtd. ({purchasePlan?.presentation?.purchase_unit || product.unit})
                   </p>
                   <div className="flex items-center gap-1"><button type="button" aria-label={`Diminuir quantidade de ${product.name}`} onClick={()=>{manualPurchaseQuantities.current.add(product.id);setQuantities(value=>({...value,[product.id]:String(Number(Math.max(0,parseStockQuantityInput(value[product.id]??String(purchasePlan?.purchaseQuantity||1))-1).toFixed(3)))}));marketHaptic();}} className="grid h-11 w-10 shrink-0 place-items-center rounded-xl border border-zinc-700 text-zinc-300"><Minus size={16}/></button><input
@@ -958,7 +939,7 @@ function AccountShoppingList({uid}:{uid:string}) {
                     {` Prazo de reposição: ${recommendation.leadTimeDays.toLocaleString(
                       'pt-BR',
                       { maximumFractionDigits: 1 },
-                    )} dia(s).`}
+                    )} ${recommendation.leadTimeDays === 1 ? 'dia' : 'dias'}.`}
                     {(purchasePlan?.committed || 0) > 0
                       ? ` Já descontamos ${formatStockQuantity(
                           purchasePlan?.committed || 0,
@@ -966,6 +947,10 @@ function AccountShoppingList({uid}:{uid:string}) {
                         )} de compras em andamento.`
                       : ''}
                   </p>
+                  {(() => {
+                    const last = lastPurchaseEvidence(supplies, product.id);
+                    return last && <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">Última compra recebida: <b className="text-zinc-200">R$ {last.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> por {last.unit}{last.supplier ? ` · ${last.supplier}` : ''} · {new Date(last.date).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</p>;
+                  })()}
                 </details>
               )}
             </article>
@@ -974,29 +959,32 @@ function AccountShoppingList({uid}:{uid:string}) {
 
         {displayed.length > renderedProducts.length && (
           <button type="button" onClick={() => setVisibleLimit(limit => limit + 35)} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/[.05] px-4 text-xs font-bold text-amber-300">
-            Mostrar mais {Math.min(35, displayed.length - renderedProducts.length)} de {displayed.length} produtos
+            Mostrar mais {Math.min(35, displayed.length - renderedProducts.length)} de {displayed.length} {displayed.length===1?'produto':'produtos'}
           </button>
         )}
 
         {!displayed.length && (
-          <div className="rounded-2xl border border-dashed border-zinc-700/70 bg-zinc-900/30 px-4 py-12 text-center" role="status">
-            <PackagePlus className="mx-auto text-emerald-500" />
-            <p className="mt-3 text-sm font-bold text-zinc-300">
-              {query ? 'Nenhum produto corresponde à busca' : showOnlySelected ? 'Nenhum item escolhido' : 'Nenhuma reposição sugerida agora'}
-            </p>
-            {query&&<button type="button" onClick={()=>setQuery('')} className="mt-3 min-h-11 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 text-xs font-black text-amber-300">Limpar busca</button>}
-            {!query&&showOnlySelected&&<button type="button" onClick={()=>setShowOnlySelected(false)} className="mt-3 min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-black text-zinc-300">Ver produtos</button>}
-            {!query&&!showOnlySelected&&!showAll&&<button type="button" onClick={()=>setShowAll(true)} className="mt-3 min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-black text-zinc-300">Ver todos os produtos</button>}
-          </div>
+          <PremiumEmptyState
+            role="status"
+            icon={<PackagePlus size={20} />}
+            title={query ? 'Nenhum produto corresponde à busca' : showOnlySelected ? 'Nenhum item escolhido' : 'Nenhuma reposição sugerida agora'}
+            action={<>
+              {query&&<button type="button" onClick={()=>setQuery('')} className="min-h-11 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 text-xs font-black text-amber-300">Limpar busca</button>}
+              {!query&&showOnlySelected&&<button type="button" onClick={()=>setShowOnlySelected(false)} className="min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-black text-zinc-300">Ver produtos</button>}
+              {!query&&!showOnlySelected&&!showAll&&<button type="button" onClick={()=>setShowAll(true)} className="min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-black text-zinc-300">Ver todos os produtos</button>}
+            </>}
+          />
         )}
       </div>
 
+      {/* Sem item escolhido não há lista, orçamento nem conferência para mostrar. */}
+      {selectedProducts.length > 0 && <>
       <div className="mt-4"><section className="mb-4 overflow-hidden rounded-[24px] border border-emerald-500/25 bg-gradient-to-br from-zinc-900/90 via-zinc-900/75 to-emerald-950/15 p-3.5 shadow-[0_18px_38px_rgba(0,0,0,.15)]" id="dfl-purchase-market" aria-label="Lista de mercado">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-400"><ListChecks size={20} /></span>
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-black text-zinc-100">Lista para levar ao mercado</h2>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-400">{marketPreview.rows.length} itens selecionados · {marketPurchased} marcados como comprados</p>
+            <p className="mt-1 text-xs leading-relaxed text-zinc-400">{marketPreview.rows.length} {marketPreview.rows.length===1?'item selecionado':'itens selecionados'} · {marketPurchased} marcados como comprados</p>
             <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">Planejamento local, separado do recebimento real do estoque.</p>
           </div>
         </div>
@@ -1004,7 +992,7 @@ function AccountShoppingList({uid}:{uid:string}) {
           <div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-[width] duration-150" style={{ width: `${marketPreview.rows.length ? (marketPurchased / marketPreview.rows.length) * 100 : 0}%` }} />
         </div>
         {marketStorageWarning && <p role="alert" className="mt-2 flex items-start gap-1.5 rounded-xl border border-amber-500/20 bg-amber-500/10 p-2.5 text-xs text-amber-200"><WifiOff size={15} className="mt-0.5 shrink-0" />Não foi possível guardar o checklist neste aparelho. Ele continua disponível enquanto esta tela estiver aberta.</p>}
-        {marketPreview.invalid.length > 0 && <p role="alert" className="mt-3 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300">{marketPreview.invalid.length} quantidade(s) inválida(s). Revise antes de exportar: {marketPreview.invalid[0]}.</p>}
+        {marketPreview.invalid.length > 0 && <p role="alert" className="mt-3 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300">{marketPreview.invalid.length} {marketPreview.invalid.length===1?'quantidade inválida':'quantidades inválidas'}. Revise antes de exportar: {marketPreview.invalid[0]}.</p>}
         <div className="mt-3 grid grid-cols-3 gap-2">
           <button type="button" disabled={!canExportMarket || marketExportBusy} onClick={() => void downloadMarket()} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2 text-xs font-black text-emerald-300 transition-colors active:bg-emerald-500/20 disabled:opacity-40" aria-label="Gerar ou compartilhar PDF da lista de mercado"><FileText size={14} />{marketExportBusy ? 'Gerando...' : 'PDF'}</button>
           <button type="button" disabled={!canExportMarket} onClick={() => void shareMarket()} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/80 px-2 text-xs font-black text-zinc-200 transition-colors active:bg-zinc-800 disabled:opacity-40" aria-label="Compartilhar lista para Samsung Notes"><Share2 size={14} />Enviar</button>
@@ -1016,14 +1004,14 @@ function AccountShoppingList({uid}:{uid:string}) {
             const done = stockMarketChecked(row, marketChecked);
             const group = index === 0 || visible[index - 1]?.category !== row.category;
             return <div key={row.id}>
-              {group && <p className="px-2 pb-1 pt-2 text-xs font-black uppercase tracking-widest text-emerald-400/75">{row.category}</p>}
+              {group && <p className="px-2 pb-1 pt-2 text-xs font-black text-emerald-400/75">{row.category}</p>}
               <button type="button" disabled={busy} aria-pressed={done} onClick={() => { setMarketChecked(current => ({ ...current, [row.id]: done ? '' : row.signature })); marketHaptic(); }} className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${done ? 'border-emerald-500/20 bg-emerald-500/[.065]' : 'border-zinc-800/80 bg-zinc-900/55'}`}>
                 <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border ${done ? 'border-emerald-500 bg-emerald-500 text-zinc-950' : 'border-zinc-600 text-zinc-600'}`}>{done && <Check size={15} />}</span>
                 <span className="min-w-0 flex-1"><span className={`block text-xs font-bold ${done ? 'text-zinc-500 line-through' : 'text-zinc-100'}`}>{row.name}</span><span className="block text-xs text-zinc-500">{row.purchaseText}</span></span>
               </button>
             </div>;
           })}
-          {marketPreview.rows.length > marketVisibleLimit && <button type="button" onClick={() => setMarketVisibleLimit(value => value + 20)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Ver mais {Math.min(20, marketPreview.rows.length - marketVisibleLimit)} itens da lista</button>}
+          {marketPreview.rows.length > marketVisibleLimit && <button type="button" onClick={() => setMarketVisibleLimit(value => value + 20)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Ver mais {Math.min(20, marketPreview.rows.length - marketVisibleLimit)} {(Math.min(20, marketPreview.rows.length - marketVisibleLimit))===1?'item':'itens'} da lista</button>}
         </div><footer className="shrink-0 space-y-2 border-t border-zinc-800 p-3"><p className="text-[11px] text-zinc-400">Os itens e quantidades seguem para a compra. Informe os preços reais e confirme o recebimento antes de integrar o estoque.</p><button type="button" disabled={busy||!canExportMarket} onClick={()=>void create(true)} className="min-h-12 w-full rounded-xl bg-emerald-500 px-3 text-sm font-black text-zinc-950 disabled:opacity-40">{busy?'Montando…':'Iniciar compra e informar preços'}</button></footer></section>,document.body)}
         {!marketPreview.rows.length && <p className="mt-3 text-xs text-zinc-500">Escolha produtos na revisão para montar a lista do mercado. Não é necessário salvar uma compra antes de exportar.</p>}
       </section>
@@ -1034,23 +1022,24 @@ function AccountShoppingList({uid}:{uid:string}) {
         invalid={marketPreview.invalid.length > 0 || invalidSelected.length > 0}
       /></div>
 
-      <section id="dfl-purchase-final" aria-label="Conferência final da compra" className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[.04] p-3"><h2 className="text-sm font-black text-zinc-100">Conferência final</h2><p className="mt-1 text-xs text-zinc-300">{selectedProducts.length} item(ns) escolhido(s) · {invalidSelected.length ? `${invalidSelected.length} quantidade(s) a revisar` : 'quantidades prontas para conferência'}</p><p className="mt-1 text-xs text-zinc-400">Montar compra registra uma solicitação. A entrada no estoque depende da confirmação de recebimento; o checklist não movimenta o saldo.</p></section>
+      <section id="dfl-purchase-final" aria-label="Conferência final da compra" className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[.04] p-3"><h2 className="text-sm font-black text-zinc-100">Conferência final</h2><p className="mt-1 text-xs text-zinc-300">{selectedProducts.length} {selectedProducts.length===1?'item escolhido':'itens escolhidos'} · {invalidSelected.length ? `${invalidSelected.length} ${invalidSelected.length===1?'quantidade':'quantidades'} a revisar` : 'quantidades prontas para conferência'}</p><p className="mt-1 text-xs text-zinc-400">Montar compra registra uma solicitação. A entrada no estoque depende da confirmação de recebimento; o checklist não movimenta o saldo.</p></section>
       <a href="#dfl-purchase-review" className="mb-2 mt-5 flex min-h-10 items-center justify-center rounded-xl border border-zinc-800 text-[11px] font-bold text-zinc-400">Voltar à busca e revisão</a>
       <button
         type="button"
         onClick={()=>void create()}
         disabled={busy || !selectedProducts.length}
-        className="sticky bottom-[calc(var(--dfl-safe-bottom)+12px)] z-20 mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-500 font-black text-zinc-950 shadow-[0_8px_35px_rgba(0,0,0,.45)] disabled:opacity-40"
+        className="sticky bottom-[calc(var(--dfl-safe-bottom)+12px)] z-20 mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
       >
         <Save size={18} />
         {busy
           ? 'Montando...'
           : invalidSelected.length
-            ? `Revisar ${invalidSelected.length} quantidade(s)`
-            : `Montar compra com ${chosen.length} item${
-                chosen.length === 1 ? '' : 's'
+            ? `Revisar ${invalidSelected.length} ${invalidSelected.length===1?'quantidade':'quantidades'}`
+            : `Montar compra com ${chosen.length} ${
+                chosen.length === 1 ? 'item' : 'itens'
               }`}
       </button>
+      </>}
     </div>
   );
 }

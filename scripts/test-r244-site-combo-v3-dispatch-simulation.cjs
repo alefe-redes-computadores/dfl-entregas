@@ -23,7 +23,7 @@ function load(path, allowed={}) {
  return module.exports;
 }
 const modelLib=load('lib/integration/site-combo-v3-certification.ts');
-const thermal=load('lib/integration/site-combo-v3-thermal-preview.ts');
+const thermal=load('lib/integration/site-combo-v3-thermal-preview.ts',{'@/lib/format-money':load('lib/format-money.ts')});
 const dispatch=load('lib/integration/site-combo-v3-dispatch-simulation.ts',{'./site-combo-v3-thermal-preview':thermal});
 const raw=JSON.parse(read('scripts/fixtures/r243-site-r249-certification-only.json'));
 const input=JSON.stringify(raw);

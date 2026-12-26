@@ -43,8 +43,14 @@ const dedupe = (items: string[]) => {
   });
 };
 
+// "Av. Brasil" é nome de logradouro, não país: protege o nome (marca invisível) antes da limpeza e restaura depois.
+const STREET_COUNTRY_NAME =
+  /(\b(?:av|avenida|rua|r|pça|praça|praca|rod|rodovia|tv|travessa|al|alameda|estrada|est|beco|vila)\.?\s+)(Brasil|Brazil)\b/gi;
+const protectStreetCountryName = (value: string) =>
+  value.replace(STREET_COUNTRY_NAME, (_match, prefix: string, name: string) => `${prefix}${name[0]}\u0001${name.slice(1)}`);
+
 const stripKnownGeoNoise = (value: string) =>
-  compactWhitespace(value)
+  compactWhitespace(protectStreetCountryName(value))
     .replace(/,?\s*Patos de Minas\s*(?:[-/,]\s*MG)?\b/gi, ' ')
     .replace(/,?\s*Minas Gerais\b/gi, ' ')
     .replace(/,?\s*Brasil\b/gi, ' ')
@@ -53,6 +59,7 @@ const stripKnownGeoNoise = (value: string) =>
     .replace(/\s+/g, ' ')
     .replace(/\s*-\s*-\s*/g, ' - ')
     .replace(/^[,\s-]+|[,\s-]+$/g, '')
+    .replace(/\u0001/g, '')
     .trim();
 
 const cleanObservation = (value: string) =>
@@ -288,6 +295,28 @@ export function bestOperationalAddress(
   // R52: endereco do pedido tem autoridade; o endereco principal do contato
   // nunca deve substitui-lo silenciosamente, mesmo quando e mais detalhado.
   return delivery || customer;
+}
+
+/** Bairro do cadastro só completa o pedido quando o destino é o mesmo do cadastro (R52: o pedido manda).
+ * Destino diferente sem bairro fica sem bairro, em vez de herdar o do cliente. */
+export function customerNeighborhoodForDestination(
+  deliveryAddress?: string,
+  customerAddress?: string,
+  neighborhood?: string,
+): string | undefined {
+  const own = canonicalizeOperationalAddress(deliveryAddress);
+  if (own.neighborhood) return undefined;
+  const delivery = compactWhitespace(deliveryAddress);
+  const customer = compactWhitespace(customerAddress);
+  if (delivery && customer && !sameAddressPinAnchor(delivery, customer)) return undefined;
+  return neighborhood;
+}
+
+/** Para mostrar a uma pessoa: o endereço enxuto mais o que leva até a porta (apto, bloco, interfone,
+ * referência). Agrupamento, número da casa e mapa continuam usando o endereço sem complemento. */
+export function addressWithComplement(shown: string, raw?: string): string {
+  const missing = canonicalizeOperationalAddress(raw).observations.filter((part) => !normalizeToken(shown).includes(normalizeToken(part)));
+  return missing.length ? `${shown}, ${missing.join(', ')}` : shown;
 }
 
 export function compactAddressForCard(

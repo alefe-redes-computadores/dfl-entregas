@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ExternalLink,
+  History,
   PackageCheck,
   ShieldCheck,
   ShoppingBag,
@@ -133,7 +134,7 @@ export function SiteAdminHub({
       className={`dfl-v26-site overflow-hidden rounded-[20px] border transition-colors ${
         hasAttention
           ? 'border-amber-400/25 bg-amber-400/[.045]'
-          : 'border-zinc-800/70 bg-zinc-900/25'
+          : 'border-transparent bg-sky-500/[.08]'
       }`}
     >
       <button
@@ -173,9 +174,9 @@ export function SiteAdminHub({
         </span>
 
         <span className="text-right">
-          <span className="block text-xs font-black text-zinc-200">
+          {stats.total > 0 && <span className="block text-xs font-black text-zinc-200">
             {money(stats.totalValue)}
-          </span>
+          </span>}
           <span className="mt-0.5 block text-[8px] font-bold text-zinc-600">
             {selectedDateLabel}
           </span>
@@ -188,7 +189,8 @@ export function SiteAdminHub({
         </span>
       </button>
 
-      {selectedDateOrders.filter(d=>d.source_system==='dfl_site'&&!d.completed&&!isCancelledSiteDelivery(d)).length>0&&<div className="space-y-1 border-t border-zinc-800 p-2">{selectedDateOrders.filter(d=>d.source_system==='dfl_site'&&!d.completed&&!isCancelledSiteDelivery(d)).map(d=><button key={d.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(d.id),true))} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-zinc-950/50 px-3 text-left"><span className="min-w-0 truncate text-xs font-bold text-zinc-200">{d.customer_name||'Pedido do Site'}</span><span className={'shrink-0 text-[10px] font-bold '+(isSiteOrderAwaitingConfirmation(d)?'text-amber-300':'text-sky-300')}>{siteStatusLabel(d.site_order_status)} ›</span></button>)}</div>}
+      {/* HL66: a lista fica na divulgação do cartão; fechada, os mesmos pedidos já constam em "Pontos para conferir". */}
+      {expanded&&selectedDateOrders.filter(d=>d.source_system==='dfl_site'&&!d.completed&&!isCancelledSiteDelivery(d)).length>0&&<div className="space-y-1 border-t border-zinc-800 p-2">{selectedDateOrders.filter(d=>d.source_system==='dfl_site'&&!d.completed&&!isCancelledSiteDelivery(d)).map(d=><button key={d.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(d.id),true))} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-zinc-950/50 px-3 text-left"><span className="min-w-0 truncate text-xs font-bold text-zinc-200">{d.customer_name||'Pedido do Site'}</span><span className={'shrink-0 text-[10px] font-bold '+(isSiteOrderAwaitingConfirmation(d)?'text-amber-300':'text-sky-300')}>{siteStatusLabel(d.site_order_status)} ›</span></button>)}</div>}
       {expanded && (
         <div className="border-t border-zinc-800/80 px-4 pb-4 pt-3">
           <div className="grid grid-cols-4 gap-1.5">
@@ -256,6 +258,8 @@ export function SiteAdminHub({
             </span>
             <ExternalLink size={15} />
           </button>
+
+          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada?aba=site&historico=1',true))} aria-label="Consultar histórico dos pedidos do Site" className="mt-2 flex w-full min-h-11 items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.055] p-3 text-left"><History size={19} className="shrink-0 text-sky-300"/><span className="min-w-0"><b className="block text-[11px]">Histórico do Site</b><small className="text-[10px] text-zinc-400">Pedidos anteriores</small></span></button>
 
           {focusPending && stats.awaitingConfirmation > 0 && (
             <p className="mt-2 rounded-xl border border-amber-400/15 bg-amber-400/[.05] px-3 py-2 text-[9px] font-bold leading-relaxed text-amber-200/80">

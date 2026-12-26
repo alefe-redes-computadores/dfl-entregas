@@ -27,7 +27,7 @@ export function PeakHoursChart({ data }: PeakHoursChartProps) {
         <div className="bg-zinc-900/95 border border-zinc-700/50 rounded-xl p-3 backdrop-blur-sm shadow-lg">
           <p className="text-sm font-medium text-zinc-200 mb-2 border-b border-zinc-700/50 pb-1">{label}</p>
           {/* TEXTO ATUALIZADO PARA EXPLICAR QUE É UMA MÉDIA */}
-          <p className="text-sm text-sky-400 font-semibold">{`Média : ${payload[0].value} pedidos / dia`}</p>
+          <p className="text-sm text-sky-400 font-semibold">{`Média : ${payload[0].value} ${payload[0].value===1?'pedido':'pedidos'} / dia`}</p>
         </div>
       );
     }

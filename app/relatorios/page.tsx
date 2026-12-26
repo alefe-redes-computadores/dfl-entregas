@@ -1,13 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { PremiumDateField } from '@/components/ui/PremiumTemporalFields';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
+import { reportContextSignals, revenueExplanation } from '@/lib/operation/ligeiro-signals';
+import { feeCoverageFact } from '@/lib/operation/route-cost';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
   Activity,
   Banknote,
   BarChart3,
   Bike,
   CalendarDays,
+  Share2,
   ChevronDown,
   ChevronLeft,
   Clock3,
@@ -26,27 +32,35 @@ import { ReportChartCard } from '@/components/reports/ReportChartCard';
 import { OriginChart } from '@/components/reports/Charts/OriginChart';
 import { commercialOriginChartRows } from '@/lib/reports/commercial-origin-chart';
 import { ReportOrderPulse } from '@/components/reports/ReportOrderPulse';
+import { ReportOriginBars } from '@/components/reports/ReportOriginBars';
+import { ReportTopicLinks } from '@/components/reports/ReportTopicLinks';
 import { DataQualityCard } from '@/components/reports/DataQualityCard';
 import { NeighborhoodAuditPanel } from '@/components/reports/NeighborhoodAuditPanel';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { toast } from '@/lib/operational-toast';
+import { exportTextReportPdf } from '@/lib/reports/text-report-pdf';
 import { FilterSheet } from '@/components/ui/FilterSheet';
 import { ReportDrilldownSheet } from '@/components/reports/ReportDrilldownSheet';
 import { ReportIntelligencePanel } from '@/components/reports/ReportIntelligencePanel';
 import { buildReportModel } from '@/lib/reports/buildReportModel';
-import { buildOperationalIntelligence } from '@/lib/delivery-intelligence';
-import { saoPauloDateKey } from '@/lib/reports/time';
+import { buildOperationalIntelligence, selectOperationalHighlights } from '@/lib/delivery-intelligence';
+import { saoPauloDateKey, todayKey } from '@/lib/reports/time';
 import type {
   DrilldownSelection,
   ReportPeriodKey,
 } from '@/lib/reports/types';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 type TabType = 'geral' | 'financeiro' | 'operacao' | 'qualidade';
 
 const PERIODS: Array<{ value: ReportPeriodKey; label: string }> = [
   { value: 'today', label: 'Hoje' },
+  { value: 'yesterday', label: 'Ontem' },
   { value: '7d', label: 'Últimos 7 dias' },
   { value: '14d', label: 'Últimos 14 dias' },
   { value: '30d', label: 'Últimos 30 dias' },
+  { value: 'month', label: 'Este mês' },
+  { value: 'lastMonth', label: 'Mês anterior' },
   { value: 'all', label: 'Todo o período' },
 ];
 
@@ -59,7 +73,7 @@ const money = (value: number) =>
 function variationSubtitle(value: number | null, label: string): string | undefined {
   if (value == null) return undefined;
   if (value === 0) return `Sem variação ${label}`;
-  return `${value > 0 ? '+' : ''}${value.toFixed(1)}% ${label}`;
+  return `${value > 0 ? '+' : ''}${value.toFixed(1).replace('.', ',')}% ${label}`;
 }
 
 export default function RelatoriosPage() {
@@ -72,9 +86,22 @@ export default function RelatoriosPage() {
   const stockSupplies = useAppStore((state) => state.stockSupplies);
 
   const [periodKey, setPeriodKey] = useState<ReportPeriodKey>('7d');
+  const [customRange, setCustomRange] = useState({ startKey: '', endKey: '' });
+  const [customDraft, setCustomDraft] = useState<{ startKey: string; endKey: string } | null>(null);
+  // Atalhos da Visão rápida: /relatorios?periodo=today|7d|30d (valor inválido é ignorado).
+  useEffect(()=>{const requested=new URLSearchParams(window.location.search).get('periodo');if(requested==='today'||requested==='7d'||requested==='30d')setPeriodKey(requested);},[]);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('geral');
   const [drilldown, setDrilldown] = useState<DrilldownSelection | null>(null);
+
+  // A janela "Hoje/7 dias…" vira à meia-noite de São Paulo mesmo com a tela aberta.
+  const [dayKey, setDayKey] = useState(() => todayKey());
+  useEffect(() => {
+    const refresh = () => { const next = todayKey(); setDayKey(current => current === next ? current : next); };
+    const timer = window.setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, []);
 
   const model = useMemo(
     () =>
@@ -86,8 +113,11 @@ export default function RelatoriosPage() {
         ownerUid,
         stockSupplies,
         periodKey,
+        customRange,
       }),
-    [customers, deliveries, motoboys, ownerUid, periodKey, routes, stockSupplies],
+    // dayKey: recalcula a janela quando o dia operacional muda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [customers, customRange, deliveries, motoboys, ownerUid, periodKey, routes, stockSupplies, dayKey],
   );
 
   const intelligence = useMemo(() => {
@@ -125,22 +155,42 @@ export default function RelatoriosPage() {
     routes,
   ]);
 
+  const driver = reportContextSignals({ periodKey, current: model.metrics.deliveryOrigins.current, previous: model.metrics.deliveryOrigins.previous, labels: { ifood: 'iFood', food99: '99Food', keeta: 'Keeta', loja: 'Loja' } })[0];
+  const revenueWhy = revenueExplanation({ periodKey, ...model.metrics.sales, money });
+  const feeWhy = activeTab === 'financeiro' ? feeCoverageFact({ deliveries: model.deliveries, routes, motoboys }) : null;
   const currentPeriodLabel =
-    PERIODS.find((period) => period.value === periodKey)?.label ?? 'Período';
+    PERIODS.find((period) => period.value === periodKey)?.label ?? model.period.label;
 
   // R99: ranking derivado apenas quando o modelo do relatório muda.
   const topHour = useMemo(() => model.hours.reduce<(typeof model.hours)[number] | undefined>((best, hour) => !best || hour.count > best.count ? hour : best, undefined), [model.hours]);
   const topNeighborhood = model.neighborhoods[0];
   const topMotoboy = model.motoboys[0];
 
+  const exportSummary=async()=>{
+    if(!model.origins.length){toast.info('Não há pedidos neste período para exportar.');return;}
+    try{
+      const result=await exportTextReportPdf(`dfl-relatorio-${periodKey}.pdf`,`Relatorio DFL - ${currentPeriodLabel}`,[
+        {text:'Pedidos no periodo',right:String(model.origins.reduce((sum,item)=>sum+item.count,0)),strong:true},
+        {text:'Receita',right:money(model.metrics.totalRevenue),strong:true},
+        {text:'Entregas DFL no período',right:String(model.metrics.totalDeliveries)},
+        {text:'Entregas DFL concluídas',right:String(model.metrics.completedDeliveries)},
+        {text:'Pedidos ainda em aberto',right:String(model.metrics.openOrders)},
+        {text:'Pedidos por origem',strong:true},
+        ...model.origins.map(item=>({text:item.key,right:String(item.count)})),
+      ]);
+      toast.success(result==='shared'?'Relatório pronto para enviar.':'Relatório baixado.');
+    }catch{toast.error('Não foi possível gerar o relatório.');}
+  };
+
   return (
     <div className="relative flex flex-col gap-3 pb-28">
-      <PageHeader root title="Relatórios" to="/" rootDescription="Desempenho da operação" action={<button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={15}/>{currentPeriodLabel}<ChevronDown size={15}/></button>}/>
+      <PageHeader root title="Relatórios" to="/" rootDescription="Desempenho da operação" action={<div className="flex items-center gap-2"><button type="button" aria-label="Exportar resumo em PDF" onClick={()=>void exportSummary()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-zinc-800 text-zinc-300"><Share2 size={16}/></button><button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={15}/>{currentPeriodLabel}<ChevronDown size={15}/></button></div>}/>
 
+      {activeTab !== 'geral' && (
       <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/50 p-1.5">
         <div className="grid grid-cols-4 gap-1">
           <TabButton
-            active={activeTab === 'geral'}
+            active={false}
             onClick={() => setActiveTab('geral')}
             icon={<Activity size={13} />}
             label="Geral"
@@ -165,16 +215,16 @@ export default function RelatoriosPage() {
           />
         </div>
       </section>
+      )}
 
       <main className="flex min-w-0 flex-col gap-4">
         <section className="grid grid-cols-2 gap-3">
           <SummaryCard
-            title="Entregas em rota"
+            title="Entregas DFL"
             value={model.metrics.totalDeliveries}
-            subtitle={variationSubtitle(
-              model.metrics.deliveryVariation,
-              'vs período anterior equivalente',
-            )}
+            subtitle={model.metrics.openOrders>0
+              ? `${model.metrics.completedDeliveries} concluídas · o período inclui ${model.metrics.openOrders} ${model.metrics.openOrders===1?'pedido':'pedidos'} em aberto`
+              : variationSubtitle(model.metrics.deliveryVariation,'vs período anterior equivalente')}
             icon={<PackageOpen size={20} />}
             accentColor="emerald"
           />
@@ -188,6 +238,7 @@ export default function RelatoriosPage() {
             icon={<Wallet size={20} />}
             accentColor="amber"
           />
+          {(driver || revenueWhy) && <div data-ligeiro-band className="col-span-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.055] px-3.5 pb-1.5 pt-1">{driver && <LigeiroNote domain="financeiro" text={`${driver.title}: ${driver.message}`} action={driver.action} onAction={() => setActiveTab('operacao')} />}{revenueWhy && (driver ? <p className="pb-1.5 text-[11px] leading-relaxed text-zinc-300">{revenueWhy}</p> : <LigeiroNote domain="financeiro" text={revenueWhy} />)}</div>}
           <SummaryCard
             title="Clientes novos"
             value={model.metrics.newCustomerCount}
@@ -204,7 +255,9 @@ export default function RelatoriosPage() {
           />
         </section>
 
-        <ReportOrderPulse statuses={model.statuses} origins={model.origins} onStatus={(key) => setDrilldown({kind:'status',key,title:`Pedidos ${key.toLowerCase()}`,subtitle:'Pedidos reais deste período, com exclusões de teste respeitadas.'})} onOrigin={(key) => setDrilldown({kind:'origin',key,title:`Pedidos ${key}`,subtitle:'Origem comercial do pedido; independente do responsável pela entrega.'})}/>
+        {activeTab === 'geral' && <ReportOriginBars origins={model.origins} onOrigin={(key) => setDrilldown({kind:'origin',key,title:`Pedidos ${key}`,subtitle:'Origem comercial do pedido; independente do responsável pela entrega.'})}/>}
+
+        <ReportOrderPulse statuses={model.statuses} hideOrigins={activeTab === 'geral'} origins={model.origins} onStatus={(key) => setDrilldown({kind:'status',key,title:`Pedidos ${key.toLowerCase()}`,subtitle:'Pedidos reais deste período, com exclusões de teste respeitadas.'})} onOrigin={(key) => setDrilldown({kind:'origin',key,title:`Pedidos ${key}`,subtitle:'Origem comercial do pedido; independente do responsável pela entrega.'})}/>
 
         {model.metrics.ignoredDateCount > 0 && periodKey === 'all' && (
           <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
@@ -222,6 +275,9 @@ export default function RelatoriosPage() {
               periodLabel={currentPeriodLabel}
             />
 
+            <details className="group rounded-2xl bg-zinc-900/40 px-1">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-3 text-sm font-bold text-zinc-100">Evolução, horários e dias<ChevronDown size={18} className="text-zinc-500 transition group-open:rotate-180" aria-hidden="true"/></summary>
+              <div className="flex flex-col gap-4">
             <ReportChartCard
               title="Evolução diária de entregas"
               description="Cada ponto representa uma data completa. Meses e anos nunca são misturados pelo número do dia."
@@ -275,19 +331,19 @@ export default function RelatoriosPage() {
               }
               footer={
                 topHour
-                  ? `Maior volume no período: ${topHour.label} · ${topHour.count} pedidos`
+                  ? `Maior volume no período: ${topHour.label} · ${topHour.count} ${topHour.count===1?'pedido':'pedidos'}`
                   : undefined
               }
             />
 
             <ReportChartCard
-              title="Dias da semana normalizados"
+              title="Dias da semana"
               description="Média de entregas por ocorrência de cada dia da semana no período; não privilegia um dia só porque apareceu mais vezes."
               icon={<CalendarDays size={18} />}
               data={model.weekdays}
               dataKey="average"
               valueLabel="Média por ocorrência"
-              valueFormatter={(value) => value.toFixed(2)}
+              valueFormatter={(value) => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}
               onExplore={() =>
                 setDrilldown({
                   kind: 'weekday',
@@ -306,11 +362,16 @@ export default function RelatoriosPage() {
                 })
               }
             />
+              </div>
+            </details>
+            <ReportTopicLinks onOpen={(topic) => { if (topic === 'despesas') router.push(withCurrentOperationalReturnTo('/despesas', true)); else if (topic === 'estoque') router.push(withCurrentOperationalReturnTo('/estoque/relatorios', true)); else { setActiveTab(topic); window.scrollTo({ top: 0 }); } }}/>
           </>
         )}
 
         {activeTab === 'financeiro' && (
           <>
+            {revenueWhy && <LigeiroNote domain="financeiro" text={revenueWhy} />}
+            {feeWhy && <LigeiroNote domain="financeiro" text={feeWhy} />}
             <section className="grid grid-cols-2 gap-3">
               <SummaryCard
                 title="Cobrado dos clientes"
@@ -326,6 +387,27 @@ export default function RelatoriosPage() {
                 icon={<Store size={20} />}
                 accentColor="amber"
               />
+              {!!model.metrics.deliveryFees?.known && <SummaryCard
+                title="Taxas de entrega"
+                value={money(model.metrics.deliveryFees.total)}
+                subtitle={`Já dentro do cobrado · informada em ${model.metrics.deliveryFees.known} de ${model.metrics.deliveryFees.orders}${model.metrics.deliveryFees.free ? ` · ${model.metrics.deliveryFees.free} grátis` : ''}`}
+                icon={<Banknote size={20} />}
+                accentColor="blue"
+              />}
+              {!!model.metrics.totalRedeliveryFees && <SummaryCard
+                title="Taxas de nova entrega"
+                value={money(model.metrics.totalRedeliveryFees)}
+                subtitle="Recebidas, fora do valor dos pedidos"
+                icon={<Banknote size={20} />}
+                accentColor="blue"
+              />}
+              {!!model.metrics.totalRefunds && <SummaryCard
+                title="Reembolsos registrados"
+                value={money(model.metrics.totalRefunds)}
+                subtitle="De retornos encerrados; confira a devolução"
+                icon={<Banknote size={20} />}
+                accentColor="amber"
+              />}
               <SummaryCard
                 title="Ticket médio"
                 value={money(model.metrics.averageTicket)}
@@ -432,7 +514,7 @@ export default function RelatoriosPage() {
             <section className="mt-2 border-t border-zinc-800/70 pt-5">
               <div className="mb-3 flex items-center justify-between">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[.18em] text-amber-500">
+                  <p className="text-[10px] font-black text-amber-500">
                     Custos operacionais
                   </p>
                   <h2 className="mt-1 font-heading text-base font-black text-zinc-100">
@@ -520,10 +602,10 @@ export default function RelatoriosPage() {
               footer="Abrir compras e conferir responsáveis cadastrados"
             />
 
-            <section className="rounded-[26px] border border-zinc-800/80 bg-zinc-900/55 p-5">
+            <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-wider text-violet-400">
+                  <p className="text-[10px] font-black text-violet-400">
                     Cobertura das compras
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -557,9 +639,10 @@ export default function RelatoriosPage() {
 
         {activeTab === 'operacao' && intelligence && (
           <>
+            {(()=>{const top=selectOperationalHighlights(intelligence.insights.filter(i=>i.category==='routes'||i.category==='geography'),{limit:1,minimumSample:5})[0];return top?<LigeiroNote domain="rotas" text={`${top.title}. ${top.summary}`}/>:null;})()}
             <ReportChartCard
               title="Bairros com cobertura cadastrada"
-              description="Usa o bairro estruturado do cliente. Endereço com hífen não é usado para inventar bairro."
+              description="Usa o bairro informado do cliente. Endereço com hífen não é usado para inventar bairro."
               icon={<MapPin size={18} />}
               data={model.neighborhoods.slice(0, 12)}
               dataKey="count"
@@ -576,13 +659,13 @@ export default function RelatoriosPage() {
                   key: bucket.key,
                   title: bucket.label,
                   subtitle:
-                    'Entregas com bairro estruturado vinculadas a este recorte.',
+                    'Entregas com bairro informado vinculadas a este recorte.',
                 })
               }
               footer={
                 topNeighborhood
                   ? `Maior volume cadastrado: ${topNeighborhood.label} · ${topNeighborhood.count}`
-                  : 'Sem bairros estruturados suficientes para esta análise'
+                  : 'Faltam entregas com bairro informado para esta análise'
               }
             />
 
@@ -612,15 +695,15 @@ export default function RelatoriosPage() {
               }
               footer={
                 topMotoboy
-                  ? `Maior volume: ${topMotoboy.label} · ${topMotoboy.count} entregas`
+                  ? `Maior volume: ${topMotoboy.label} · ${topMotoboy.count} ${topMotoboy.count===1?'entrega':'entregas'}`
                   : undefined
               }
             />
 
-            <section className="rounded-[26px] border border-zinc-800/80 bg-zinc-900/55 p-5">
+            <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[.18em] text-violet-400">
+                  <p className="text-[10px] font-black text-violet-400">
                     Histórico de pedidos
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -647,13 +730,13 @@ export default function RelatoriosPage() {
                             {customer.customerName}
                           </p>
                           <p className="mt-1 text-[10px] text-zinc-600">
-                            {customer.deliveries} pedidos · {customer.distinctAddresses}{' '}
+                            {customer.deliveries} {customer.deliveries===1?'pedido':'pedidos'} · {customer.distinctAddresses}{' '}
                             {customer.distinctAddresses === 1 ? 'endereço' : 'endereços'}
                           </p>
                         </div>
 
                         <div className="shrink-0 text-right">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-600">
+                          <p className="text-[11px] font-bold text-zinc-600">
                             Intervalo típico
                           </p>
                           <p className="mt-0.5 text-xs font-black text-violet-300">
@@ -676,17 +759,15 @@ export default function RelatoriosPage() {
                   ))}
 
                 {intelligence.memory.recurringCustomers.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-zinc-800 px-3 py-8 text-center text-xs text-zinc-600">
-                    Ainda não há clientes com pedidos recorrentes suficientes neste período.
-                  </div>
+                  <PremiumEmptyState compact title="Ainda não há clientes com pedidos recorrentes suficientes neste período."/>
                 )}
               </div>
             </section>
 
-            <section className="rounded-[26px] border border-zinc-800/80 bg-zinc-900/55 p-5">
+            <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[.18em] text-sky-400">
+                  <p className="text-[10px] font-black text-sky-400">
                     Ritmo da operação
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -728,17 +809,15 @@ export default function RelatoriosPage() {
                   ))}
 
                 {intelligence.memory.routeGaps.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-zinc-800 px-3 py-8 text-center text-xs text-zinc-600">
-                    Ainda não há rotas consecutivas suficientes no mesmo dia.
-                  </div>
+                  <PremiumEmptyState compact title="Ainda não há rotas consecutivas suficientes no mesmo dia."/>
                 )}
               </div>
             </section>
 
-            <section className="rounded-[26px] border border-zinc-800/80 bg-zinc-900/55 p-5">
+            <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[.18em] text-emerald-400">
+                  <p className="text-[10px] font-black text-emerald-400">
                     Sequências aprendidas
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -770,7 +849,7 @@ export default function RelatoriosPage() {
                         </div>
 
                         <div className="shrink-0 text-right">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-600">
+                          <p className="text-[11px] font-bold text-zinc-600">
                             Mediana
                           </p>
                           <p className="mt-0.5 text-xs font-black text-emerald-300">
@@ -784,9 +863,7 @@ export default function RelatoriosPage() {
                   ))}
 
                 {intelligence.memory.routeSequences.patterns.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-zinc-800 px-3 py-8 text-center text-xs text-zinc-600">
-                    Ainda não há sequências com bairro estruturado suficientes para formar memória.
-                  </div>
+                  <PremiumEmptyState compact title="Ainda não há sequências com bairro informado suficientes para formar memória."/>
                 )}
               </div>
 
@@ -824,7 +901,7 @@ export default function RelatoriosPage() {
               </p>
             </section>
 
-            <section className="overflow-hidden rounded-[26px] border border-zinc-800/80 bg-zinc-900/55 p-5">
+            <section className="overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2">
@@ -868,7 +945,7 @@ export default function RelatoriosPage() {
                     <div>
                       <div className="text-xs font-bold text-zinc-200">{route.routeName}</div>
                       <div className="mt-0.5 text-[10px] text-zinc-600">
-                        {route.motoboyName} · {route.deliveryCount} entregas
+                        {route.motoboyName} · {route.deliveryCount} {route.deliveryCount===1?'entrega':'entregas'}
                       </div>
                     </div>
                     <div className="text-sm font-black text-sky-300">
@@ -877,9 +954,7 @@ export default function RelatoriosPage() {
                   </button>
                 ))}
                 {model.routeTimings.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-zinc-800 px-3 py-8 text-center text-xs text-zinc-600">
-                    Nenhuma rota fechada com duração confiável neste período.
-                  </div>
+                  <PremiumEmptyState compact title="Nenhuma rota fechada com duração confiável neste período."/>
                 )}
               </div>
             </section>
@@ -888,6 +963,7 @@ export default function RelatoriosPage() {
 
         {activeTab === 'qualidade' && (
           <>
+            {(()=>{const top=[...model.quality].sort((a,b)=>b.count-a.count)[0];return top&&top.count>0?<LigeiroNote domain="clientes" text={`Comece por “${top.label}”: ${top.count} ${top.count===1?'registro':'registros'}. ${top.description}`}/>:null;})()}
             <NeighborhoodAuditPanel customers={customers} />
             <DataQualityCard
               issues={model.quality}
@@ -921,9 +997,15 @@ export default function RelatoriosPage() {
       </main>
 
       {periodOpen && <FilterSheet title="Selecionar período" closeLabel="Fechar período" headerIcon={<CalendarDays size={20}/>} onClose={()=>setPeriodOpen(false)}>
-        <div role="group" aria-label="Período do relatório" className="space-y-2">
+        <div role="group" aria-label="Período do relatório" className="grid grid-cols-2 gap-2">
           {PERIODS.map(period=><button key={period.value} type="button" aria-pressed={periodKey===period.value} onClick={()=>{setPeriodKey(period.value);setPeriodOpen(false);}} className={`flex min-h-12 w-full items-center justify-between rounded-xl border px-3 py-3 text-sm font-bold ${periodKey===period.value?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-zinc-800 bg-zinc-900/60 text-zinc-300'}`}>{period.label}{periodKey===period.value&&<Activity size={16}/>}</button>)}
+        <button type="button" aria-pressed={periodKey==='custom'} aria-expanded={Boolean(customDraft)} onClick={()=>setCustomDraft(customDraft?null:{...customRange})} className={`col-span-2 flex min-h-12 w-full items-center justify-center rounded-xl border px-3 text-sm font-bold ${periodKey==='custom'?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-zinc-800 bg-zinc-900 text-zinc-200'}`}>Personalizado</button>
         </div>
+        {customDraft && <div className="mt-3 space-y-3">
+          <PremiumDateField label="De" value={customDraft.startKey} onChange={startKey=>setCustomDraft(current=>current&&{...current,startKey})}/>
+          <PremiumDateField label="Até" value={customDraft.endKey} onChange={endKey=>setCustomDraft(current=>current&&{...current,endKey})}/>
+          <button type="button" disabled={!customDraft.startKey||!customDraft.endKey} onClick={()=>{setCustomRange(customDraft);setPeriodKey('custom');setCustomDraft(null);setPeriodOpen(false);}} className="min-h-12 w-full rounded-xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40">Aplicar datas</button>
+        </div>}
       </FilterSheet>}
 
       <ReportDrilldownSheet

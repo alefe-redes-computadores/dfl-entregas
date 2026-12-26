@@ -6,7 +6,7 @@ const BLOCKED = new Set(['r235:routes:street']);
 export function assistantSignalPriority(signal: ContextualSignal): number {
   if (BLOCKED.has(signal.id.split(/:\d{4}-\d{2}-\d{2}$/)[0])) return -1;
   const title = signal.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
-  if (/duplicad|invalida|revisa|zerad/.test(title)) return 400;
+  if (/duplicad|invalida|revisa|zerad|troco/.test(title)) return 400;
   if (/abaixo|sem rota|penden|montagem/.test(title)) return 300;
   if (/liberado|pronta|checklist/.test(title)) return 220;
   if (/aberta|disponivel|aguardando/.test(title)) return 130;

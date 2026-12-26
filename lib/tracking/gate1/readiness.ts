@@ -1,5 +1,5 @@
 /** DFL R250 — evidence-only owner readiness. No side effects or PII. */
-import { commercialState, iso, r74MarketplaceConsent, type Raw, type TrackingEvent, type PublicProjection, type TrackingStatus } from './core';
+import { commercialState, hasCurrentAttempt, iso, r74MarketplaceConsent, type Raw, type TrackingEvent, type PublicProjection, type TrackingStatus } from './core';
 
 export type ReadinessLevel = 'ready_for_internal_review' | 'needs_attention' | 'blocked';
 export type ReadinessSignal = { code: string; severity: 'info' | 'warning' | 'blocker'; label: string };
@@ -16,6 +16,7 @@ export type TrackingInspection = {
   readiness: { level: ReadinessLevel; signals: ReadinessSignal[]; source: 'confirmed_server_snapshot'; last_confirmed_at: string | null };
   gate: { code_enabled: boolean; customer_access_certified: boolean; mode: string; kill_switch: boolean; public_tracking: boolean; issue_tracking_link: boolean; origin_eligible: boolean; site_connected: false; real_notifications: false };
   public_projection: PublicProjection | null;
+  link?: { state: 'active' | 'revoked'; opens: number; last_opened_at: string | null } | null;
   events: Array<{id: string; kind: string; at: string; source: string}>;
 };
 const str = (v: unknown, length = 90) => typeof v === 'string' ? v.trim().slice(0,length) : '';
@@ -25,7 +26,7 @@ export function readinessOrigin(d: Raw): TrackingInspection['delivery']['origin'
 export function readinessStatus(d: Raw, route: Raw | null, accepted: boolean): TrackingStatus {
   if (commercialState(d.site_order_status) === 'cancelled' || d.operational_dismissed_at != null) return 'cancelled';
   if (d.completed === true && iso(d.completed_at)) return 'delivered';
-  if (Array.isArray(d.delivery_attempts) && d.delivery_attempts.length && d.completed !== true) return 'delivery_issue';
+  if (hasCurrentAttempt(d)) return 'delivery_issue';
   if (route && d.route_id === route.id && (iso(route.started_at) || iso(route.departure_time))) return 'out_for_delivery';
   if (route && d.route_id === route.id) return 'assigned';
   const commercial = commercialState(d.site_order_status);

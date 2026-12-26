@@ -1,8 +1,10 @@
 // components/deliveries/AddressAutocomplete.tsx
 'use client';
 
+import { CLIPBOARD_MANUAL_HINT, readClipboard } from '@/lib/native/clipboard';
 import {
   ClipboardPaste,
+  Map as MapIcon,
   Loader2,
   MapPin,
   Mic,
@@ -33,6 +35,8 @@ interface AddressAutocompleteProps {
   label?: string;
   onMapsLinkDetected?: (url: string) => void;
   localityHint?: string;
+  /** V31: terceiro atalho, abre a conferência do ponto no mapa quando a tela a oferece. */
+  onLocation?: () => void;
 }
 
 const GOOGLE_MAPS_URL =
@@ -54,6 +58,7 @@ export function AddressAutocomplete({
   label = 'Rua e Número*',
   onMapsLinkDetected,
   localityHint = 'Busca priorizada em Patos de Minas · MG',
+  onLocation,
 }: AddressAutocompleteProps) {
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -121,14 +126,12 @@ export function AddressAutocomplete({
   };
 
   const handlePaste = async () => {
-    try {
-      const clipboard = await navigator.clipboard.readText();
-      const text = clipboard.trim();
-
-      if (!text) {
-        toast.info('A área de transferência está vazia.');
-        return;
-      }
+    const read = await readClipboard();
+    if (read.state === 'unavailable') { toast.error('Não foi possível acessar a área de transferência.', { description: CLIPBOARD_MANUAL_HINT }); return; }
+    if (read.state === 'empty') { toast.info('A área de transferência está vazia.'); return; }
+    const previous = value;
+    const undo = previous.trim() ? { action: { label: 'Desfazer', onClick: () => onChange(previous) } } : {};
+      const text = read.text.trim();
 
       const mapsMatch = text.match(GOOGLE_MAPS_URL);
 
@@ -147,10 +150,7 @@ export function AddressAutocomplete({
       }
 
       onChange(normalizeInput(text));
-      toast.success('Endereço colado.');
-    } catch {
-      toast.error('Não foi possível acessar a área de transferência.');
-    }
+      toast.success('Endereço colado.', undo);
   };
 
   const selectSuggestion = async (
@@ -224,25 +224,6 @@ export function AddressAutocomplete({
           </p>
         </div>
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={handlePaste}
-            className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 active:bg-zinc-800"
-            aria-label="Colar endereço"
-          >
-            <ClipboardPaste size={15} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleMicClick}
-            className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 active:bg-zinc-800"
-            aria-label="Ditado"
-          >
-            <Mic size={15} />
-          </button>
-        </div>
       </div>
 
       <div className="relative">
@@ -251,7 +232,8 @@ export function AddressAutocomplete({
           className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-600"
         />
 
-        <input
+        <textarea
+          rows={2}
           value={value}
           onFocus={() => setIsFocused(true)}
           onBlur={() => {
@@ -260,12 +242,12 @@ export function AddressAutocomplete({
           onChange={(event) => {
             requestId.current += 1;
             selectedValue.current = '';
-            onChange(event.target.value);
+            onChange(event.target.value.replace(/\n+/g, ' '));
           }}
           autoComplete="off"
           spellCheck={false}
           placeholder={placeholder}
-          className="h-13 w-full rounded-xl border border-zinc-800 bg-zinc-900/50 py-3 pl-10 pr-20 text-sm text-zinc-100 outline-none placeholder:text-zinc-700 focus:border-emerald-500"
+          className="min-h-[68px] w-full resize-none rounded-2xl border border-zinc-800 bg-zinc-900/50 py-3 pl-10 pr-20 text-sm text-zinc-100 outline-none placeholder:text-zinc-700 focus:border-emerald-500"
         />
 
         <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
@@ -289,9 +271,18 @@ export function AddressAutocomplete({
         </div>
       </div>
 
+      <div className={`grid gap-2 ${onLocation ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        {([['Colar endereço', 'Colar', ClipboardPaste, handlePaste], ['Ditado', 'Ditado', Mic, handleMicClick], ...(onLocation ? [['Conferir localização', 'Localização', MapIcon, onLocation] as const] : [])] as const).map(([name, text, Icon, action]) => (
+          <button key={name} type="button" onClick={action} aria-label={name}
+            className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl bg-zinc-900 text-xs font-semibold text-zinc-300 active:bg-zinc-800">
+            <Icon size={17} className="text-amber-300" aria-hidden="true" />{text}
+          </button>
+        ))}
+      </div>
+
       {isFocused && suggestions.length > 0 && (
         <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/50">
-          <div className="flex items-center gap-2 border-b border-zinc-900 px-3 py-2 text-[9px] font-black uppercase tracking-[0.14em] text-zinc-600">
+          <div className="flex items-center gap-2 border-b border-zinc-900 px-3 py-2 text-[9px] font-black text-zinc-600">
             <Search size={11} />
             Sugestões em Patos de Minas
           </div>

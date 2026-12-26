@@ -69,7 +69,7 @@ ok(full.includes('PRECOS A COTAR') && full.includes('UNKNOWN') && full.includes(
 ok(full.includes('[x] CHEESE') && full.includes('[ ] BREAD'),'checklist preserva situação');
 ok(full.includes('Estimativa PARCIAL'),'exportação explica total incompleto');
 const filtered=stockSupplierPurchaseText(result,{},new Date(fixed),'id:s2');
-ok(filtered.includes('FORNECEDOR: ATACADO') && filtered.includes('1 produto(s) da lista sem preco'),'roteiro individual identifica itens sem cotação');
+ok(filtered.includes('FORNECEDOR: ATACADO') && filtered.includes('1 produto da lista sem preço'),'roteiro individual identifica itens sem cotação');
 ok(!filtered.includes('PRECOS A COTAR'),'roteiro individual não se passa por roteiro global');
 const sparse=buildStockPurchaseForecast(rows,[],vendors,fixed);
 ok(sparse.pricedItems===0 && sparse.partialTotal===0 && sparse.unpriced.length===3,'histórico vazio seguro');
@@ -82,11 +82,11 @@ ok(alias.lines[0].best.supplierKey==='id:s2','nome unico legado mapeia cadastro 
 for(const fragment of ['getDocs(', 'setDoc(', 'updateDoc(', 'onSnapshot(', 'setInterval(', 'runTransaction('])ok(!helperSource.includes(fragment),'helper não abre Firebase: '+fragment);
 for(const needle of ['StockPurchaseIntelligencePanel','marketPreview.rows','marketChecked','marketPreview.invalid.length'])ok(rootSource.includes(needle),'painel conectado ao rascunho R96: '+needle);
 ok(panelSource.includes('useMemo(() => buildStockPurchaseForecast') && panelSource.includes('stockSupplies'),'histórico cacheado e índice memoizado');
-ok(panelSource.includes('aria-expanded={expanded}') && panelSource.includes('min-h-11') && panelSource.includes('aria-label="Inteligência de compras e fornecedores R97"'),'design acessível e toques Android');
+ok(panelSource.includes('aria-expanded={expanded}') && require('./lib/design-contracts.cjs').touchTarget(panelSource) && panelSource.includes('aria-label="Inteligência de compras e fornecedores"'),'design acessível e toques Android');
 ok(panelSource.includes('void Haptics.impact') && panelSource.includes('.catch(() => undefined)'),'feedback tátil não bloqueante');
 ok(panelSource.includes("toast.error(") && panelSource.includes('busyAction') && panelSource.includes('actionLock.current'),'feedback de falha e lock contra duplo toque');
 ok(panelSource.includes('exportStockMarketPdf') && panelSource.includes('Share.share') && panelSource.includes('copyToClipboard'),'PDF por fornecedor e envio de texto');
-ok(panelSource.includes('Itens sem histórico permanecem na lista geral R96'),'PDF restrito não finge lista completa');
+ok(panelSource.includes('Itens sem histórico permanecem na lista geral'),'PDF restrito não finge lista completa');
 ok(!panelSource.includes('getDocs(') && !panelSource.includes('setDoc('),'painel não lê/grava no Firestore');
 const gate=fs.readFileSync('scripts/pre-apk.cjs','utf8');
 ok(gate.includes('scripts/test-v112-r97-supplier-planning.cjs'),'R97 registrada no pré-APK');

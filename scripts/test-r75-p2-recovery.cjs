@@ -55,7 +55,7 @@ eq(review({...audit,records:[rec('order.ready','dead_letter')]},{...base,fulfill
 eq(review({...audit,records:[rec('delivery.started','failed')]},{...base,fulfillment_mode:'pickup'}).reason,'no_reviewable_events','route not pickup');
 eq(review({...audit,records:[rec('order.created','failed')]},{...base,fulfillment_mode:'delivery'}).reason,'ready','failed allows manual assistance only');
 const card=fs.readFileSync(cardPath,'utf8'),page=fs.readFileSync(pagePath,'utf8');
-for(const item of ['customerChecked','uncertaintyAcknowledged','navigator.clipboard.writeText','r75RecoveryReview','r75RecoveryReason','review.allowed','auditedDeliveryId'])ok(card.includes(item),'card guard '+item);
+for(const item of ['customerChecked','uncertaintyAcknowledged','writeClipboardText','r75RecoveryReview','r75RecoveryReason','review.allowed','auditedDeliveryId'])ok(card.includes(item),'card guard '+item);
 for(const bad of ['sendWhatsApp','kickManualPickup','kickManualCreated','issueGrant','sendTracking','window.open','fetch(','wa.me','onSubmit='])ok(!card.includes(bad),'card no dispatch '+bad);
 for(const item of ['R75RecoveryAssistCard','auditedDeliveryId','<MessagingOrderPicker deliveries={deliveries} selectedId={deliveryId} onSelect={setDeliveryId}','<R75ProviderAuditCard'])ok(page.includes(item),'legacy and binding '+item);
 ok(fs.readFileSync('scripts/pre-apk.cjs','utf8').includes("'scripts/test-r75-p2-recovery.cjs'"),'PRE-APK registered');

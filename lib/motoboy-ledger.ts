@@ -33,7 +33,7 @@ export function describePaymentRule(
     return `${money(rule.delivery_fee || 0)} por entrega concluída`;
   }
 
-  return `${money(rule.fixed_amount || 0)} até ${rule.threshold || 0} entregas · + ${money(rule.extra_fee || 0)} por entrega adicional`;
+  return `${money(rule.fixed_amount || 0)} até ${rule.threshold || 0} ${(rule.threshold || 0)===1?'entrega':'entregas'} · + ${money(rule.extra_fee || 0)} por entrega adicional`;
 }
 
 /*

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, ChevronDown, ChevronRight, CreditCard, Package, Search, ShoppingBag, X } from 'lucide-react';
 import type { Delivery } from '@/types';
 import { operationalAttentionTasks, type AttentionKind } from '@/lib/operational-attention';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 const labels: Record<AttentionKind, string> = {
   site_confirmation: 'Site · confirmar comercialmente',
@@ -12,6 +13,8 @@ const labels: Record<AttentionKind, string> = {
   pix_pending: 'Pix · verificar pagamento',
   collect: 'Cobrança na entrega',
 };
+// HL66/DV64: cada filtro precisa de nome próprio; os dois do Site não podem se chamar 'Site'.
+const chipLabels: Record<AttentionKind, string> = {site_confirmation:'Confirmar Site',site_dispatch:'Site sem rota',pix_pending:'Pix',collect:'Cobrança'};
 const actionLabels: Record<AttentionKind,string> = {site_confirmation:'Abrir caixa de entrada',site_dispatch:'Organizar na Caixa',pix_pending:'Conferir financeiro',collect:'Conferir cobrança'};
 const statusStyles: Record<AttentionKind, string> = {
   site_confirmation: 'text-amber-300 bg-amber-400/10',
@@ -70,16 +73,16 @@ export function OperationalAttentionQueue({orders,selectedDateKey,onFinance}:{or
     else if(kind==='site_dispatch')router.push('/loja/caixa-de-entrada?aba=site');
     else onFinance();
   };
-  return <section className="overflow-hidden rounded-[22px] border border-amber-500/20 bg-gradient-to-br from-amber-500/[.07] to-zinc-900/30" aria-label="Pendências operacionais">
+  return <section className="overflow-hidden rounded-[24px] border border-amber-500/20 bg-gradient-to-br from-amber-500/[.07] to-zinc-900/30" aria-label="Pendências operacionais">
     <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} aria-controls="dfl-operational-attention-details" className="flex w-full items-center gap-2.5 p-3.5 text-left">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-300"><AlertCircle size={18}/></span>
-      <span className="min-w-0 flex-1"><strong className="block text-[13px] font-black text-zinc-100">Pontos para conferir</strong><span className="block text-[10px] text-zinc-500">{tasks.length} {tasks.length===1?'ação pendente':'ações pendentes'} · {new Set(tasks.map(task=>task.deliveryId)).size} pedidos · toque para conferir</span></span>
+      <span className="min-w-0 flex-1"><strong className="block text-[13px] font-black text-zinc-100">Pontos para conferir</strong><span className="block text-[10px] text-zinc-500">{tasks.length} {tasks.length===1?'ação pendente':'ações pendentes'} · {new Set(tasks.map(task=>task.deliveryId)).size} {(new Set(tasks.map(task=>task.deliveryId)).size)===1?'pedido':'pedidos'} · toque para conferir</span></span>
       <ChevronDown size={17} className={`text-zinc-400 transition-transform ${expanded?'rotate-180':''}`}/>
     </button>
     {expanded&&<div id="dfl-operational-attention-details" className="border-t border-zinc-800/80 px-3.5 pb-3.5 pt-3">
       <div className="flex gap-1.5 overflow-x-auto overscroll-contain pb-1" role="group" aria-label="Filtrar pendências">
         <button type="button" aria-pressed={effectiveFilter==='all'} onClick={()=>{setFilter('all');setShowAll(false)}} className={`min-h-10 shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] font-bold ${effectiveFilter==='all'?'border-zinc-500 bg-zinc-700/60 text-white':'border-zinc-800 text-zinc-400'}`}>Todas · {tasks.length}</button>
-        {entries.map(({kind})=>{const count=counts[kind];return count>0?<button key={kind} type="button" aria-pressed={effectiveFilter===kind} onClick={()=>{setFilter(kind);setShowAll(false)}} className={`min-h-10 shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] font-bold ${effectiveFilter===kind?'border-amber-500/50 bg-amber-500/10 text-amber-200':'border-zinc-800 text-zinc-400'}`}>{labels[kind].split(' · ')[0]} · {count}</button>:null;})}
+        {entries.map(({kind})=>{const count=counts[kind];return count>0?<button key={kind} type="button" aria-pressed={effectiveFilter===kind} onClick={()=>{setFilter(kind);setShowAll(false)}} className={`min-h-10 shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] font-bold ${effectiveFilter===kind?'border-amber-500/50 bg-amber-500/10 text-amber-200':'border-zinc-800 text-zinc-400'}`}>{chipLabels[kind]} · {count}</button>:null;})}
       </div>
       <div className="mt-3 flex h-11 items-center gap-2 rounded-xl border border-zinc-700/80 bg-zinc-950/60 px-3 focus-within:border-amber-500/60">
         <Search size={16} className="shrink-0 text-zinc-400" aria-hidden="true" />
@@ -87,14 +90,14 @@ export function OperationalAttentionQueue({orders,selectedDateKey,onFinance}:{or
         {query&&<button type="button" onClick={()=>{setQuery('');setShowAll(false)}} aria-label="Limpar busca de pendências" className="grid min-h-9 min-w-9 place-items-center text-zinc-400"><X size={16}/></button>}
       </div>
       {hasActiveSearch&&<div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-zinc-900/70 px-2 py-1.5"><span className="truncate text-[10px] text-zinc-400">Filtro ativo · {effectiveFilter==='all'?'Todas':labels[effectiveFilter]}</span><button type="button" onClick={()=>{setFilter('all');setQuery('');setShowAll(false)}} className="min-h-9 shrink-0 rounded-lg border border-zinc-700 px-3 text-[10px] font-bold text-zinc-200">Limpar filtros</button></div>}
-      <p role="status" aria-live="polite" className="mt-2 text-[11px] text-zinc-400">{visible.length} {visible.length===1?'ação encontrada':'ações encontradas'} · {new Set(visible.map(item=>item.deliveryId)).size} pedidos</p>
+      <p role="status" aria-live="polite" className="mt-2 text-[11px] text-zinc-400">{visible.length} {visible.length===1?'ação encontrada':'ações encontradas'} · {new Set(visible.map(item=>item.deliveryId)).size} {(new Set(visible.map(item=>item.deliveryId)).size)===1?'pedido':'pedidos'}</p>
       <div className="mt-2.5 max-h-[min(48dvh,440px)] space-y-2 overflow-y-auto overscroll-contain pr-0.5" aria-label="Lista de pendências filtradas">
       {shown.map(task=><button key={task.key} type="button" onClick={()=>navigate(task.kind)} aria-label={`${labels[task.kind]} · ${task.customer} · ${money(task.amount)} · ${actionLabels[task.kind]}`} className="flex min-h-16 w-full items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/35 px-3 py-2.5 text-left transition-colors hover:border-zinc-700 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
         <span className="min-w-0 flex-1"><span className={`inline-flex rounded-md px-1.5 py-0.5 text-[9px] font-black ${statusStyles[task.kind]}`}>{labels[task.kind]}</span>{urgentDeliveryIds.has(task.deliveryId)&&<span className="ml-1 inline-flex rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-black text-amber-200">URGENTE</span>}<strong className="mt-1 block truncate text-xs font-bold text-zinc-100">{task.customer}{task.orderRef?` · #${task.orderRef.slice(-10)}`:''}</strong><span className="mt-0.5 block truncate text-[10px] text-zinc-500">{task.address||'Endereço não informado'}<span className="ml-1 font-semibold text-zinc-300">· {money(task.amount)}</span></span></span>
         <span className="flex max-w-[40%] shrink-0 flex-col items-end gap-1"><span className="text-right text-[10px] font-bold leading-tight text-zinc-300">{actionLabels[task.kind]}</span><ChevronRight size={16} className="text-zinc-500"/></span>
       </button>)}
       </div>
-      {!visible.length&&<div role="status" className="mt-2 rounded-xl border border-dashed border-zinc-700 p-4 text-center text-xs text-zinc-400">Nenhuma pendência encontrada. Ajuste a busca ou selecione “Todas”.</div>}
+      {!visible.length&&<div className="mt-2"><PremiumEmptyState compact role="status" title="Nenhuma pendência encontrada. Ajuste a busca ou selecione “Todas”."/></div>}
       {visible.length>8&&<button type="button" aria-expanded={showAll} onClick={()=>{if(!showAll){setShowAll(true);setAdditionalLimit(20)}else if(remaining>0){setAdditionalLimit(limit=>limit+20)}else{setShowAll(false);setAdditionalLimit(20)}}} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-zinc-700/70 bg-zinc-900/60 px-3 text-xs font-bold text-zinc-200">{showAll?(remaining>0?`Ver mais ${Math.min(20,remaining)} ações · ${shown.length} de ${visible.length}`:'Mostrar menos'):`Ver mais ações · ${visible.length} no total`}</button>}
       <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">Confirmação comercial pertence ao DFL Site. Os atalhos abrem a tela responsável; nenhuma ação é executada automaticamente.</p>
     </div>}

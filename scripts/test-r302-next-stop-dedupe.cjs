@@ -57,6 +57,7 @@ const load=(p,deps)=>{
  equal((compiled.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,'transpile '+p);
  const ctx={module,exports:module.exports,require:id=>{
   if(Object.prototype.hasOwnProperty.call(deps,id))return deps[id];
+  if(id==='@/lib/integration/server/siteFetch')return{siteFetch:(url,init)=>ctx.fetch(url,init)};
   throw Error('R302: import não previsto '+id+' de '+p);
  },process:{env},Date,Number,String,Math,Map,Set,JSON,RegExp,crypto,URL,AbortController,setTimeout,clearTimeout,console,
  fetch:async(url,opts)=>{

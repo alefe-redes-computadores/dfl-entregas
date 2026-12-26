@@ -30,3 +30,13 @@ export function mergeDeliveriesPreservingExpansion<T extends { id: string; is_ex
   }
   return merged;
 }
+
+/** Sem item novo, trocado ou reordenado, devolve a própria lista anterior: telas e persistência não refazem trabalho. */
+export function keepUnchanged<T>(previous: T[], next: T[]): T[] {
+  return previous.length === next.length && next.every((item, index) => Object.is(item, previous[index])) ? previous : next;
+}
+
+/** Para objetos pequenos recriados a cada leitura (configurações): mesmo conteúdo, mesma referência. */
+export function keepSameContent<T>(previous: T, next: T): T {
+  return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+}

@@ -85,3 +85,17 @@ for(const [line,change,review] of [['50 (troco para 100)','100,00',false],['50 (
 const keetaRaw='Keeta\nPedido: LAB-123\nCliente: Teste Laboratório\nTotal: R$ 50,00\nPagamento: pix';
 assert.deepEqual(keeta.parseKeetaOrdersText(keetaRaw)[0],editParser.parseMarketplaceText('keeta',keetaRaw),'mesmo parser Keeta nos dois fluxos');
 console.log('R85 GOLD: paridade de troco e importação real em criação/edição aprovada.');
+
+// Cadastro + pedido do mesmo cliente: o pedido aparece como pedido, não como segundo cliente.
+{
+  const fs=require('fs'),path=require('path'),assert=require('assert'),ts=require('typescript'),root=path.resolve(__dirname,'..'),cache={};
+  const load=file=>{if(cache[file])return cache[file].exports;const m={exports:{}};cache[file]=m;
+    new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9,esModuleInterop:true}}).outputText)(id=>{
+      const base=id.startsWith('@/')?path.join(root,id.slice(2)):id.startsWith('.')?path.join(path.dirname(file),id):null;return base?load(base+'.ts'):require(id);},m,m.exports);return m.exports;};
+  const {searchAssistantSnapshotPremium:search}=load(path.join(root,'lib/operation/assistant-search-premium.ts'));
+  const snapshot={deliveries:[{id:'d1',order_id:'9001',customer_id:'c1',customer_name:'Maria Teste',address_string:'Rua A, 1'}],customers:[{id:'c1',name:'Maria Teste'}],routes:[],products:[]};
+  const found=search('Maria',snapshot);
+  assert.deepStrictEqual(found.map(r=>r.title).sort(),['Maria Teste','Pedido 9001 · Maria Teste']);
+  assert.strictEqual(search('Maria',{...snapshot,customers:[]})[0].title,'Maria Teste','sem cadastro, o título segue o nome');
+  console.log('busca: cadastro e pedido distinguidos');
+}

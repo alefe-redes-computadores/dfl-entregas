@@ -1,4 +1,5 @@
 /** R243: renderizador de TEXTO SIMULADO, não é um driver de impressora. */
+import { amountBR } from '@/lib/format-money';
 import type { SiteV3CertificationModel, SiteV3Unit } from './site-combo-v3-certification';
 export type ThermalWidth = 58 | 80;
 
@@ -26,7 +27,7 @@ export function wrapThermal(value: string, width: number, prefix = '', continued
   output.push(line);
   return output;
 }
-const money = (cents: number) => `R$ ${(cents / 100).toFixed(2).replace('.', ',')}`;
+const money = (cents: number) => `R$ ${amountBR(cents / 100)}`;
 function unitLines(unit: SiteV3Unit, width: number): string[] {
   const first = `${unit.unitNumber}/${unit.groupQuantity} ${unit.componentLabel} [${unit.key}]`;
   const lines = wrapThermal(first, width);
@@ -42,7 +43,7 @@ export function simulatedComboV3Receipt(model: SiteV3CertificationModel, width: 
     model.canRelay !== false || model.canCharge !== false) throw Error('THERMAL_OPERATION_NOT_ALLOWED');
   const columns = width === 58 ? 30 : 42;
   const result: string[] = ['NAO IMPRIMIR / NAO ENVIAR', `SIMULACAO ${width} mm`,
-    `Combo: ${model.productId}`, `${model.comboCount} combo(s) | ${model.unitCount} unidade(s)`];
+    `Combo: ${model.productId}`, `${model.comboCount} ${model.comboCount===1?'combo':'combos'} | ${model.unitCount} ${model.unitCount===1?'unidade':'unidades'}`];
   for (let n=1;n<=model.comboCount;n++) {
     result.push('------------------------------'.slice(0,columns), `COMBO ${n}/${model.comboCount}`);
     for (const unit of model.units.filter(value => value.comboNumber === n)) {

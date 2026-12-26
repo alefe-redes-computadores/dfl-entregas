@@ -41,9 +41,10 @@ eq(rules.configuredMarketplaceMode(undefined,'loja'),null,'Loja não vira market
 const state=read('store/useAppStore.ts');
 ok(state.includes('marketplaceDeliveryModes?:')&&state.includes("keeta?: 'dfl' | 'platform'"),'configurações opcionais em documento existente');
 const loja=read('app/loja/page.tsx');
-ok(loja.includes("(['ifood','food99','keeta'] as const)")&&loja.includes('mergeMarketplacePreference'),'três padrões persistentes sem perda');
-ok(loja.includes('Logística, plataformas e preferências')&&loja.includes('Entrega por plataforma')&&loja.includes('Ordenação das entregas')&&loja.includes('routeOrderingMode'),'hierarquia da Loja preservada');
-ok(loja.includes('min-h-12')&&loja.includes('aria-pressed={mode===next}'),'controles premium com tamanho tátil');
+const prefs=read('app/mais/preferencias/page.tsx');
+ok(loja.includes("(['ifood','food99','keeta'] as const)")&&prefs.includes('mergeMarketplacePreference'),'três padrões persistentes sem perda');
+ok(loja.includes('Logística, plataformas e preferências')&&loja.includes('Entrega por plataforma')&&loja.includes('Alterar em Preferências')&&prefs.includes('routeOrderingMode'),'hierarquia da Loja preservada e um só lugar de edição');
+ok(require('./lib/design-contracts.cjs').touchTarget(loja)&&/aria-pressed|selected=\{current ===/.test(prefs),'controles premium com tamanho tátil');
 const create=read('app/entregas/nova/page.tsx');
 ok(create.includes("defaultMarketplaceFulfillment(marketplaceModes, draftOrigin)") && create.includes("defaultMarketplaceFulfillment(marketplaceModes,'keeta')"),'rascunho e Keeta respeitam preferência');
 ok(create.includes("marketplaceModes?.food99 === 'dfl'")||create.includes("marketplaceModes?.food99 !== 'dfl'"),'padrão R69 99Food preservado');
@@ -53,7 +54,7 @@ ok(!create.includes("origin==='keeta'&&fulfillmentMode!=='external_delivery'"),'
 ok(create.includes("logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer'"),'persistência por modalidade para todos os canais');
 ok(!create.includes("origin==='food99'?'food99':origin==='ifood'"),'sem comparação impossível com iFood no ramo externo de cadastro');
 ok(create.includes('if(fulfillmentMode===\'delivery\'&&!openRoutes.some')&&create.includes('firstRequiredDeliveryIssue'),'rota própria valida antes da escrita');
-ok(create.includes("origin==='keeta'&&!keetaMethodKnown&&!splitEnabled")&&create.includes("if(origin==='keeta')setKeetaMethodKnown(true)")&&create.includes("if(parsed.paymentReview){if(isKeeta)setKeetaMethodKnown(false)"),'Keeta: método conhecido por evidência ou escolha; contradição volta à revisão');
+ok(create.includes("origin==='keeta'&&!keetaMethodKnown&&!splitActive")&&create.includes("if(origin==='keeta')setKeetaMethodKnown(true)")&&create.includes("if(parsed.paymentReview){if(isKeeta)setKeetaMethodKnown(false)"),'Keeta: método conhecido por evidência ou escolha; contradição volta à revisão');
 ok(create.includes('manual_messaging_opt_in_v1: notifyWhatsapp && origin === \'loja\' && fulfillmentMode === \'delivery\''),'mensageria não dispara por plataforma');
 const edit=read('app/entregas/editar/page.tsx');
 ok(edit.includes('setFulfillmentMode(getFulfillmentMode(delivery))'),'edição abre com modo histórico');
@@ -69,7 +70,7 @@ ok(report.includes('totalDeliveries: dflLogisticsCurrent.length'),'produtividade
 const reports=read('app/relatorios/page.tsx');
 ok(reports.includes('channelColors')&&reports.includes('OriginChart data=')&&reports.includes('Responsável pela entrega'),'gráficos comerciais e logísticos distintos');
 const chart=read('components/reports/ReportChartCard.tsx');
-for(const hue of ['#ef4444','#facc15','#8b5cf6','#10b981']) ok(chart.includes(hue),'barra de origem cor '+hue);
+for(const hue of ['#ef4444','#ffbf24','#ffd100','#10b981']) ok(chart.includes(hue),'barra de origem cor '+hue);
 ok(chart.includes('<Cell key={bucket.key}')&&chart.includes('channelColors &&'),'cores se aplicam só à origem');
 const origin=read('components/reports/Charts/OriginChart.tsx');
 ok(origin.includes('Ticket médio')&&origin.includes('style.text')&&origin.includes('leadingPercent'),'origem colorida, percentuais e ticket');

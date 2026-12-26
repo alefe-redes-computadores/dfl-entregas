@@ -125,7 +125,7 @@ export function FuelingForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5 pb-28">
-      <section className="rounded-[26px] border border-amber-500/20 bg-amber-500/[.05] p-4">
+      <section className="rounded-[24px] border border-amber-500/20 bg-amber-500/[.05] p-4">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-400">
             <Fuel size={20} />
@@ -307,7 +307,7 @@ export function FuelingForm({
 
       <button
         disabled={busy || parseDecimal(total) <= 0 || !occurredAt}
-        className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-black text-zinc-950 disabled:opacity-40"
+        className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
       >
         <Save size={18} />
         {busy ? 'Salvando...' : submitLabel}

@@ -9,7 +9,7 @@ export function TrackingBatchAudit({value,onCopy,onInspect}:{
 }){
   return <section className="space-y-3" aria-label="Resultado da auditoria de acompanhamento">
     <div className="rounded-[24px] border border-zinc-800 bg-zinc-900/65 p-4">
-      <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[.16em] text-cyan-400">Gate 3 · Leitura confirmada</p><h2 className="mt-1 text-base font-black text-zinc-100">Qualidade do acompanhamento</h2><p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Amostra de {value.sample_size} pedido(s). Não representa o histórico total nem libera clientes.</p></div><SearchCheck size={20} className="shrink-0 text-cyan-300"/></div>
+      <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black text-cyan-400">Leitura confirmada</p><h2 className="mt-1 text-base font-black text-zinc-100">Qualidade do acompanhamento</h2><p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Amostra de {value.sample_size} {value.sample_size===1?'pedido':'pedidos'}. Não representa o histórico total nem libera clientes.</p></div><SearchCheck size={20} className="shrink-0 text-cyan-300"/></div>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {([
           ['Revisão interna',value.internal_reviewable,'text-emerald-300'],

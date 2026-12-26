@@ -1,5 +1,6 @@
 'use client';
 
+import { amountBR } from '@/lib/format-money';
 import { useEffect, useState } from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { CreditCard, Maximize2, Minimize2 } from 'lucide-react';
@@ -25,8 +26,8 @@ export function PaymentChart({ data }: PaymentChartProps) {
       return (
         <div className="bg-zinc-900/95 border border-zinc-700/50 rounded-xl p-3 backdrop-blur-sm shadow-lg">
           <p className="text-sm font-bold text-zinc-200">{data.method}</p>
-          <p className="text-sm text-zinc-400">{`${data.count} entregas`}</p>
-          <p className="text-sm font-bold text-emerald-500">{`R$ ${data.total.toFixed(2)}`}</p>
+          <p className="text-sm text-zinc-400">{`${data.count} ${data.count===1?'entrega':'entregas'}`}</p>
+          <p className="text-sm font-bold text-emerald-500">{`R$ ${amountBR(data.total)}`}</p>
         </div>
       );
     }

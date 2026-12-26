@@ -10,7 +10,9 @@ export function committedStockQuantityMap(supplies: StockSupply[], options: { ex
   const committed = new Map<string, number>();
   supplies.forEach((supply) => {
     if (options.excludeSupplyId && supply.id === options.excludeSupplyId) return;
-    if (!OPEN_SUPPLY_STATUSES.has(supply.status) || supply.stock_reversed_at) return;
+    // Recebido e ainda não lançado já está na loja: ignorá-lo mandava comprar o mesmo item de novo.
+    const incoming = OPEN_SUPPLY_STATUSES.has(supply.status) || (supply.status === 'recebido' && !supply.stock_integrated_at);
+    if (!incoming || supply.stock_reversed_at) return;
     supply.items.forEach((item) => {
       if (!item.stock_product_id) return;
       const quantity = Number(item.quantity);

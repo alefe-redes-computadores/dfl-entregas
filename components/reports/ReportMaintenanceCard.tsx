@@ -109,10 +109,10 @@ export function ReportMaintenanceCard() {
   const checking=needsCheck||manualReportRunning(state);
   const healthy = !!state?.lastReportsAt && state?.lastManualStatus !== 'error' && state?.lastManualStatus !== 'quota' && !checking && (!message||message.startsWith('Atualização concluída'));
   return (
-    <section className="rounded-[26px] border border-emerald-500/15 bg-gradient-to-br from-emerald-500/10 to-zinc-900/70 p-5">
+    <section className="rounded-[24px] border border-emerald-500/15 bg-gradient-to-br from-emerald-500/10 to-zinc-900/70 p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[.18em] text-emerald-400">Controle de leituras</p>
+          <p className="text-[10px] font-black text-emerald-400">Controle de leituras</p>
           <h2 className="mt-1 font-heading text-lg font-black text-zinc-100">Relatórios sob controle</h2>
           <p className="mt-1 text-xs leading-relaxed text-zinc-500">Atualização automática {state?.nextAutomaticReports || 'terça-feira às 04:00'}. O histórico visível nunca é apagado se uma tentativa falhar.</p>
         </div>
@@ -131,7 +131,7 @@ export function ReportMaintenanceCard() {
         <RefreshCw size={17} className={running ? 'animate-spin' : ''} />
         {running ? 'Consultando com segurança…' : checking?'Conferir situação':'Atualizar relatórios agora'}
       </button>
-      <p className="mt-2 text-center text-[9px] font-bold uppercase tracking-wider text-zinc-600">Proteção contra repetição: {state?.manualCooldownMinutes || 30} minutos</p>
+      <p className="mt-2 text-center text-[9px] font-bold text-zinc-600">Proteção contra repetição: {state?.manualCooldownMinutes || 30} minutos</p>
     </section>
   );
 }

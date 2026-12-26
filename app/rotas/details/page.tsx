@@ -1,8 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { sameAddressSignals } from '@/lib/operation/ligeiro-signals';
+import { operationalRouteIndex, orderOperationalDate } from '@/lib/operation/contextual-orders';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { PremiumButton, PremiumEmptyState } from '@/components/ui/premium';
 import Link from 'next/link';
+import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { AttemptEntry } from '@/components/operation/AttemptEntry';
 import { operationalBackTarget, withOperationalReturnTo, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
   ArrowLeft,
@@ -22,8 +27,13 @@ import {
 import { toast } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import { useAppStore } from '@/store/useAppStore';
+import { RouteCostLine } from '@/components/operation/RouteCostLine';
 import { firstValidTimestamp, type TimestampLike } from '@/lib/reports/time';
 import { RouteOperationalMemory } from '@/components/intelligence/EntityOperationalMemory';
+import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
+import { routeStageSignals } from '@/lib/operation/contextual-signals';
+import { departureChangeShortfalls } from '@/lib/operation/departure-change';
+import { routeOutstandingPayment } from '@/lib/operation/routeCollection';
 import { groupDeliveriesByStop, type DeliveryStopGroup } from '@/lib/route-stops';
 import { routeOperationalDateKey } from '@/lib/operational-time';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -67,13 +77,15 @@ export default function RouteDetailsPage() {
   const deliveries = useMemo(
     () =>
       allDeliveries
-        .filter((item) => item.route_id === id && !isCancelledSiteDelivery(item)),
+        .filter((item) => item.route_id === id && !isCancelledSiteDelivery(item) && !isAwaitingRedelivery(item)),
     [allDeliveries, id],
   );
+  const returnedCount = useMemo(() => allDeliveries.filter((item) => item.route_id === id && isAwaitingRedelivery(item)).length, [allDeliveries, id]);
   const physicalStops = useMemo(() => groupDeliveriesByStop(deliveries), [deliveries]);
   const transferDestinations = useMemo(() => allRoutes.filter(item => item.status === 'aberta' && item.id !== id && route && routeOperationalDateKey(item) === routeOperationalDateKey(route)), [allRoutes, id, route]);
   const startRoute = useAppStore((state) => state.startRoute);
   const setRouteDepartureReady = useAppStore((state) => state.setRouteDepartureReady);
+  const saveRouteDepartureTaskDraft=useAppStore(state=>state.saveRouteDepartureTaskDraft);
   const closeRoute = useAppStore((state) => state.closeRoute);
   const reopenRoute = useAppStore((state) => state.reopenRoute);
   const getCustomerById = useAppStore((state) => state.getCustomerById);
@@ -86,7 +98,7 @@ export default function RouteDetailsPage() {
   const [departureChecklistOpen, setDepartureChecklistOpen] = useState(false);
   const [visibleStops, setVisibleStops] = useState(8);
 
-  useEffect(() => setVisibleStops(route?.status === 'fechada' ? 0 : 8), [id, route?.status]);
+  useLayoutEffect(() => setVisibleStops(route?.status === 'fechada' ? 0 : 8), [id, route?.status]);
 
   if (!route) {
     return (
@@ -144,16 +156,16 @@ export default function RouteDetailsPage() {
     const target = transferDestinations.find(r=>r.id===targetRouteId);
     if (targetRouteId && !target) { toast.error('A rota de destino mudou. Sincronize.'); return; }
     const destination = target?.name || 'Fila sem rota';
-    const notice = `${stop.pending.length} pedido(s) da parada ${route.name} → ${destination}.` +
+    const notice = `${stop.pending.length} ${stop.pending.length===1?'pedido':'pedidos'} da parada ${route.name} → ${destination}.` +
       (routeStartedAt || (target && (target.started_at || target.departure_time))
         ? '\nUma rota já saiu. A posição de entrega poderá mudar. Confirma a reatribuição?' : '\nConfirma a reatribuição?');
     setTransferBusy(true);
     try {
-      if (!await confirmOperationalAction({title:'Reatribuir parada',description:notice,confirmLabel:'Confirmar reatribuição',danger:true})) return;
+      if (!await confirmOperationalAction({title:'Reatribuir parada',description:notice+'\nSerão atualizados: paradas e mapa das duas rotas. Rota já copiada para o motoboy passa a avisar a mudança. Pagamento e tentativas não mudam.',confirmLabel:'Confirmar reatribuição',danger:true})) return;
       const total = await moveRouteStop(stop.representative.id, targetRouteId, stop.deliveries.map(d=>d.id));
       setTransferStopKey(null);
       setTransferTargetId('');
-      toast.success(`${total} pedido(s) reatribuído(s) em uma única transação.`, {
+      toast.success(`${total} ${total===1?'pedido reatribuído':'pedidos reatribuídos'} em uma única transação.`, {
         description: 'A rota comercial e o pagamento não foram concluídos por esta ação.',
       });
     } catch (error) {
@@ -170,6 +182,24 @@ export default function RouteDetailsPage() {
         : routeStartedAt
           ? 'rua'
           : departureReady ? 'pronta-saida' : 'montando';
+
+  const openPayments = deliveries.map(routeOutstandingPayment).filter(item => item.pending);
+  const nextStopIndex = physicalStops.findIndex(stop => stop.pending.length > 0);
+  const nextStop = nextStopIndex < 0 ? null : { number: nextStopIndex + 1, label: physicalStops[nextStopIndex].deliveries[0]?.address_string || 'Endereço não informado' };
+  const change = departureChangeShortfalls([route], deliveries)[0] ?? null;
+  const stageSignals = routeStageSignals({
+    routeId: route.id,
+    routeName: route.name,
+    stage: state,
+    stops: totalStops,
+    groupedStops: physicalStops.filter(stop => stop.deliveries.length > 1).length,
+    nextStop,
+    pendingStops: physicalStops.filter(stop => stop.pending.length > 0).length,
+    openOrders: openPayments.length,
+    openTotal: openPayments.reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100,
+    change,
+  });
+  const sameAddress = sameAddressSignals({ route, routes: allRoutes, deliveries: allDeliveries, dayKey: order => orderOperationalDate(order, operationalRouteIndex(allRoutes)) || null });
 
   const action = async (kind: 'start' | 'close' | 'reopen') => {
     if (busy) return;
@@ -234,7 +264,7 @@ export default function RouteDetailsPage() {
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-500">
+          <p className="text-[10px] font-black text-sky-500">
             Rota operacional
           </p>
           <h1 className="truncate font-heading text-xl font-black text-zinc-50">
@@ -254,12 +284,12 @@ export default function RouteDetailsPage() {
       </header>
 
       <section
-        className={`rounded-[28px] border p-5 ${
+        className={`rounded-[24px] p-4 ${
           state === 'rua'
-            ? 'border-sky-500/25 bg-sky-500/[.05]'
+            ? 'bg-sky-500/[.07]'
             : state === 'finalizada'
-              ? 'border-emerald-500/25 bg-emerald-500/[.045]'
-              : 'border-zinc-800 bg-zinc-900/50'
+              ? 'bg-emerald-500/[.06]'
+              : 'bg-zinc-900/70'
         }`}
       >
         <div className="flex items-start gap-3">
@@ -303,8 +333,8 @@ export default function RouteDetailsPage() {
         </div>
 
         <div className="mt-3 border-t border-zinc-800 pt-3 text-xs text-zinc-400">Montagem: {assemblyMember?<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/equipe?id=${encodeURIComponent(assemblyMember.id)}`,true))} className="min-h-10 font-bold text-sky-300">{assemblyMember.name} <ChevronRight size={12} className="inline"/></button>:<span>{route.assembly_member_name||'Não informada'}</span>}</div>
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/55 p-3">
+        <div className="mt-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-3">
+          <div className="py-1">
             <Package size={15} className="text-sky-400" />
             <p className="mt-2 text-xl font-black text-zinc-100">
               {completed}/{deliveries.length}
@@ -312,9 +342,9 @@ export default function RouteDetailsPage() {
             <p className="text-[10px] text-zinc-600">Entregas concluídas</p>
           </div>
 
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/55 p-3">
+          <div className="py-1">
             <Wallet size={15} className="text-emerald-400" />
-            <p className="mt-2 text-lg font-black text-emerald-400">
+            <p className="mt-2 whitespace-nowrap text-lg font-black tabular-nums text-emerald-400">
               {isPrivacyMode ? 'R$ •••' : `R$ ${total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
             </p>
             {Math.abs(total - customerCharge) > 0.009 && (
@@ -325,6 +355,8 @@ export default function RouteDetailsPage() {
             <p className="text-[10px] text-zinc-600">Valor dos pedidos</p>
           </div>
         </div>
+
+        <RouteCostLine deliveries={deliveries} driver={courier} hidden={isPrivacyMode} />
 
         <div className="mt-4">
           <div className="flex items-center justify-between text-[10px] font-bold">
@@ -350,9 +382,15 @@ export default function RouteDetailsPage() {
         </div>
       </section>
 
+      <ContextualAssistantCard scope="rota" signals={[...stageSignals, ...sameAddress.signals]} onAction={target => {
+        if (target === 'mesmo-endereco') { router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(sameAddress.deliveryId || '')}`, true)); return; }
+        if (target === 'saida') { setDepartureChecklistOpen(true); return; }
+        document.getElementById('paradas-da-rota')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }} />
+
       <RouteOperationalMemory routeId={route.id} />
 
-      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
+      <section className="border-b border-zinc-800 px-1 py-3">
         <div className="flex items-center gap-2">
           <Clock3 size={15} className="text-zinc-500" />
           <h2 className="font-black text-zinc-200">Linha do tempo</h2>
@@ -382,10 +420,10 @@ export default function RouteDetailsPage() {
         </div>
       </section>
 
-      <section>
+      <section id="paradas-da-rota">
         <div className="mb-3 flex items-end justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-600">
+            <p className="text-[10px] font-black text-zinc-600">
               Sequência
             </p>
             <h2 className="mt-1 font-heading text-base font-black text-zinc-100">
@@ -396,6 +434,10 @@ export default function RouteDetailsPage() {
             {deliveries.length} pedido{deliveries.length === 1 ? '' : 's'} · {totalStops} parada{totalStops === 1 ? '' : 's'}{state === 'finalizada' && visibleStops === 0 ? ' · recolhida' : ''}
           </span>
         </div>
+
+        {returnedCount > 0 && <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo('/entregas/retornos', true))} className="mb-2 flex min-h-11 w-full items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/[.07] px-3 text-xs font-bold text-amber-200">
+          <span>{returnedCount} {returnedCount === 1 ? 'pedido voltou à loja' : 'pedidos voltaram à loja'}</span><span>Replanejar ›</span>
+        </button>}
 
         <div className="space-y-2">
           {visibleStopGroups.map((stop, index) => {
@@ -430,11 +472,11 @@ export default function RouteDetailsPage() {
                       Parada {index + 1}
                       {stop.deliveries.length > 1 && (
                         <span className="ml-2 text-[10px] font-semibold text-zinc-500">
-                          {stop.deliveries.length} pedidos
+                          {stop.deliveries.length} {stop.deliveries.length===1?'pedido':'pedidos'}
                         </span>
                       )}
                     </p>
-                    <p className="mt-1 truncate text-[11px] text-zinc-500">
+                    <p className="mt-1 line-clamp-2 break-words text-[11px] leading-snug text-zinc-500">
                       <MapPin size={10} className="mr-1 inline" />
                       {main.address_string || 'Endereço não informado'}
                     </p>
@@ -459,11 +501,11 @@ export default function RouteDetailsPage() {
                       aria-label={`Abrir detalhes de ${delivery.customer_name || `pedido ${delivery.order_id || delivery.ifood_id || delivery.external_order_id || delivery.id}`}`}
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold text-zinc-200">
+                        <p className="break-words text-xs font-semibold leading-snug text-zinc-200">
                           {delivery.customer_name || `Pedido ${delivery.order_id || delivery.ifood_id || delivery.external_order_id?.slice(-8).toUpperCase() || 'sem referência'}`}
                         </p>
                         {(delivery.order_id || delivery.ifood_id || delivery.external_order_id) && (
-                           <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                           <p className="mt-0.5 break-words text-[10px] text-zinc-500">
                              {delivery.source_system === 'dfl_site' ? `Site #${delivery.external_order_id?.slice(-8).toUpperCase() || delivery.order_id}` : delivery.order_id ? `Pedido #${delivery.order_id}${delivery.ifood_id ? ` · ID iFood ${delivery.ifood_id}` : ''}` : delivery.ifood_id ? `ID iFood ${delivery.ifood_id}` : `Ref. #${delivery.external_order_id?.slice(-8).toUpperCase()}`}
                            </p>
                          )}
@@ -476,6 +518,7 @@ export default function RouteDetailsPage() {
                     </Link>
                   ))}
                 </div>
+                {stop.pending.length > 0 && <div className="px-3 pb-2 empty:hidden"><AttemptEntry route={route} deliveries={stop.deliveries} /></div>}
                 {route.status === 'aberta' && stop.pending.length > 0 && isSuperadminUid(ownerUid) && (
                   <div className="border-t border-zinc-800/70 px-3 py-2">
                     {stop.completed.length ? (
@@ -513,7 +556,7 @@ export default function RouteDetailsPage() {
               onClick={() => setVisibleStops((count) => Math.min(totalStops, count + 8))}
               className="min-h-11 w-full rounded-2xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-xs font-bold text-zinc-200 active:bg-zinc-800"
             >
-              {visibleStops === 0 ? `Ver sequência · ${totalStops} parada${totalStops === 1 ? '' : 's'}` : `Mostrar mais ${Math.min(8, totalStops - visibleStopGroups.length)} paradas`}
+              {visibleStops === 0 ? `Ver sequência · ${totalStops} parada${totalStops === 1 ? '' : 's'}` : `Mostrar mais ${Math.min(8, totalStops - visibleStopGroups.length)} ${(Math.min(8, totalStops - visibleStopGroups.length))===1?'parada':'paradas'}`}
             </button>
           )}
           {visibleStops > 8 && (
@@ -526,13 +569,8 @@ export default function RouteDetailsPage() {
             </button>
           )}
 
-          {deliveries.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-zinc-800 py-9 text-center">
-              <Package className="mx-auto text-zinc-700" size={22} />
-              <p className="mt-3 text-xs font-bold text-zinc-500">
-                Nenhuma entrega vinculada
-              </p>
-            </div>
+          {deliveries.length === 0 && returnedCount === 0 && (
+            <PremiumEmptyState compact icon={<Package size={22}/>} title="Nenhuma entrega vinculada"/>
           )}
         </div>
       </section>
@@ -550,20 +588,21 @@ export default function RouteDetailsPage() {
         <button
           disabled={busy}
           onClick={() => action('reopen')}
-          className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-black text-zinc-950 disabled:opacity-40"
+          className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
         >
           <RotateCcw size={18} />
           Reabrir rota
         </button>
       ) : !routeStartedAt ? (
-        <button
+        <PremiumButton
           disabled={busy || deliveries.length === 0}
           onClick={() => action('start')}
-          className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-sky-500 font-black text-zinc-950 disabled:opacity-40"
+          size="lg"
+          fullWidth
+          icon={<Play size={18} />}
         >
-          <Play size={18} />
           {deliveries.length === 0 ? 'Adicione entregas para iniciar' : 'Conferir e iniciar rota'}
-        </button>
+        </PremiumButton>
       ) : (
         <button
           disabled={busy || pending > 0}
@@ -589,6 +628,16 @@ export default function RouteDetailsPage() {
           onClose={() => setDepartureChecklistOpen(false)}
           onConfirm={confirmStartRoute}
           onPrepare={signature=>changeDepartureReady(true,signature)}
+          onSavePartial={async(expected,receipts)=>{
+            if(busy)return;
+            setBusy(true);
+            try{
+              await saveRouteDepartureTaskDraft(route.id,expected,receipts);
+              setDepartureChecklistOpen(false);
+              toast.success('Conferência parcial salva. A rota continua em montagem.');
+            }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível salvar a conferência.');}
+            finally{setBusy(false);}
+          }}
         />
       )}
 

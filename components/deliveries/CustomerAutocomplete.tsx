@@ -37,14 +37,15 @@ export function useCustomerHistory(deliveries:readonly Delivery[]){
  },[deliveries]);
 
 }
-export function IdentifiedCustomer({id,name,deliveries,onAlter}:{id:string;name:string;deliveries:readonly Delivery[];onAlter:()=>void}){
+export function IdentifiedCustomer({id,name,deliveries,addressCount=0,onAlter}:{id:string;name:string;deliveries:readonly Delivery[];addressCount?:number;onAlter:()=>void}){
  const row=useCustomerHistory(deliveries).get(id);
- return <div data-identified-customer aria-live="polite" className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/10 px-3 py-3">
-  <User size={20} className="shrink-0 text-emerald-300"/>
-  <div className="min-w-0 flex-1"><strong className="block break-words text-sm text-emerald-200">{name}</strong>
-   {row&&<div className="flex flex-wrap items-center gap-1 text-xs text-zinc-300">{row.count} {row.count===1?'pedido vinculado':'pedidos vinculados'}{[...row.channels].map(channel=><DeliveryOriginBadge key={channel} channel={channel} size="compact"/>)}</div>}
+ const facts=['Cliente existente',addressCount>0?addressCount+(addressCount===1?' endereço':' endereços'):'',row?row.count+(row.count===1?' pedido vinculado':' pedidos vinculados'):''].filter(Boolean).join(' · ');
+ return <div data-identified-customer aria-live="polite" className="flex items-center gap-3">
+  <User size={22} className="shrink-0 text-emerald-300" aria-hidden="true"/>
+  <div className="min-w-0 flex-1"><strong className="block break-words text-base font-bold text-zinc-50">{name}</strong>
+   <div className="flex flex-wrap items-center gap-1 text-xs text-zinc-400">{facts}{row&&[...row.channels].map(channel=><DeliveryOriginBadge key={channel} channel={channel} size="compact"/>)}</div>
   </div>
-  <button type="button" className="min-h-11 px-2 text-xs font-bold text-emerald-300" onClick={onAlter}>Alterar</button>
+  <button type="button" className="min-h-11 shrink-0 px-1 text-sm font-bold text-emerald-300" onClick={onAlter}>Alterar</button>
  </div>;
 }
 export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveries=EMPTY,addressContext,strictMatch=false,linkedCustomerId,allowNew=true,showAddress=true,enablePlaces=false}:CustomerAutocompleteProps){
@@ -101,7 +102,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
  return <div ref={wrapperRef} className="relative flex flex-col gap-2">
   <label className="text-sm font-semibold text-zinc-400">Nome do Cliente</label>
   <div className="relative"><Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/>
-   <input data-customer-search aria-label="Buscar cliente" type="text" placeholder="Nome, telefone, endereço ou pedido" value={value} onChange={event=>{setNewQuery("");onChange(event.target.value);openSuggestions();}} onFocus={openSuggestions} onKeyDown={event=>{if(event.key==='Escape')setShowSuggestions(false);}} className="h-14 w-full rounded-2xl border border-zinc-800 bg-zinc-900/50 pl-11 pr-4 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" autoComplete="off"/>
+   <input data-customer-search aria-label="Buscar cliente" type="text" placeholder="Nome, telefone ou pedido" value={value} onChange={event=>{setNewQuery("");onChange(event.target.value);openSuggestions();}} onFocus={openSuggestions} onKeyDown={event=>{if(event.key==='Escape')setShowSuggestions(false);}} className="h-14 w-full rounded-2xl border border-zinc-800 bg-zinc-900/50 pl-11 pr-4 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" autoComplete="off"/>
   </div>
   {strictMatch&&!!value.trim()&&<p role="status" className="text-[10px] text-zinc-500">iFood: vínculo exige nome e destino completos correspondentes.</p>}
   {showSuggestions&&enablePlaces&&!strictMatch&&isSuperadminUid(uid)&&!placesOpen&&<button type="button" onClick={()=>{temporalTouch();setPlaceQuery(value);setPlacesOpen(true);}} className="flex min-h-11 items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.04] px-3 text-left text-xs font-bold text-sky-300"><Building2 size={17}/>Consultar condomínios, torres e unidades</button>}

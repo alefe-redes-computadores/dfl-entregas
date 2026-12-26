@@ -1,5 +1,6 @@
 'use client';
 /** R75 P2: protected operator assistance; copies generic text only after two confirmations. */
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, ClipboardCopy, LockKeyhole, ShieldCheck } from 'lucide-react';
 import type { R75AuditView } from '@/lib/integration/messagingAuditPolicyR75';
@@ -30,8 +31,7 @@ export function R75RecoveryAssistCard({audit,delivery,selectedDeliveryId,audited
       setError('A auditoria expirou ou mudou. Atualize o panorama.');return;
     }
     try {
-      if (!navigator.clipboard?.writeText) throw new Error('clipboard_unavailable');
-      await navigator.clipboard.writeText(choice.text);
+      await writeClipboardText(choice.text);
       setCopied(v=>({...v,[choice.fingerprint]:true}));
       setError('');
     } catch { setError('Não foi possível copiar. Nenhuma mensagem foi enviada.'); }
@@ -57,6 +57,6 @@ export function R75RecoveryAssistCard({audit,delivery,selectedDeliveryId,audited
       {choice && copied[choice.fingerprint] && <p role="status" className="mt-3 text-[11px] text-emerald-300">Texto copiado. Nenhum WhatsApp foi enviado automaticamente.</p>}
     </>}
     {error && <p role="alert" className="mt-2 text-[11px] text-rose-300">{error}</p>}
-    <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Não inclui telefone, endereço, token ou URL. A cópia não prova entrega e não marca a outbox como enviada. Links privados exigem nova autorização e um fluxo separado.</p>
+    <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Não inclui telefone, endereço, token ou URL. A cópia não prova entrega e não marca o aviso como enviado. Links privados exigem nova autorização e um fluxo separado.</p>
   </section>;
 }

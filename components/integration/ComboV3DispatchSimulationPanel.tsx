@@ -10,7 +10,7 @@ export function ComboV3DispatchSimulationPanel() {
     <section aria-label="Conferência operacional simulada Combo V3" className="mb-3 rounded-2xl border border-cyan-500/20 bg-zinc-900/55 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[.16em] text-cyan-400">Gate E · R244 · ensaio operacional</p>
+          <p className="text-[10px] font-black text-cyan-400">Ensaio operacional</p>
           <h2 className="mt-1 text-sm font-black text-zinc-100">Dois pedidos no mesmo endereço</h2>
           <p className="mt-1 max-w-xl text-xs leading-relaxed text-zinc-400">Conferência de códigos, unidades e bobinas por pedido. Todos os dados são fictícios. Nenhuma ação é enviada.</p>
         </div>
@@ -37,7 +37,7 @@ export function ComboV3DispatchSimulationPanel() {
         <summary className="cursor-pointer text-xs font-semibold text-zinc-200">Prévia de conferência para o motoboy (sem envio)</summary>
         <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed text-zinc-300">{batch.driverPreview.join('\n')}</pre>
       </details>
-      <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Sem API, Firebase, impressão, compartilhamento ou cobrança. Para pedidos V3 reais, o Gate E ainda exige transação, integração assinada, testes físicos e aprovação explícita.</p>
+      <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Sem API, Firebase, impressão, compartilhamento ou cobrança. Para pedidos V3 reais, ainda são exigidos transação, integração assinada, testes físicos e aprovação explícita.</p>
     </section>
   );
 }

@@ -1,0 +1,434 @@
+# ONE — continuidade e índice de autoridade (DFL Entregas e Ligeiro)
+
+Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; aqui, só onde estamos e onde procurar. Conferir o estado real com `git log` e a PR antes de agir: este arquivo pode estar atrasado.
+
+## Índice
+| Assunto | Onde |
+|---|---|
+| Governança, autoridade, testes, proteções | `AGENTS.md` |
+| Design e critérios de aceitação | `docs/ONE-PREMIUM-DESIGN-DNA.md` |
+| Contratos de experiência para testes | `scripts/lib/design-contracts.cjs` |
+| Inteligência operacional e convergência GPT | `docs/DFL-INTELIGENCIA-OPERACIONAL-MAPA-20261221.md` |
+| Convergência GPT (matriz por capacidade) | `docs/ONE-CONVERGENCIA-GPT-20261222.md` |
+| Homologação (HML) | `docs/DFL-HML-*.md` |
+| Retentativas de entrega (preparação) | `docs/ONE-RETENTATIVAS-PREPARACAO-20261223.md` |
+| Suíte local antes do APK | `node scripts/pre-apk.cjs` (não roda `tsc`; rodar à parte) |
+| Laboratório de navegador | `scripts/test-r85-browser-lab.cjs` (variáveis no próprio arquivo; CI `chromium`) |
+
+## Estado em 26/12/2026 — R13 (candidata 957c295d não homologada)
+- Matriz cumulativa: `docs/ONE-ENTREGAS-R13-MATRIZ-20261226.md`. Correções na PR #33, ainda sem HML nem APK.
+
+## Estado em 25/12/2026 — mandato "Terminal Engineering & Experience GOLD"
+- Sobre a candidata homologada `4069aed7`; a candidata completa deste mandato foi enviada à HML em 25/12 (conferir a identidade em `/api/system/release`).
+- Fechado na branch, com contratos em `scripts/test-terminal-import-gold.cjs`: importação sem perda e sem forma inventada (G01, G02, G04, G07, G08); troca de origem/modalidade sem perda e parcelas visíveis (G03, G05, G09); Relatórios no mesmo dia operacional de Pedidos (G06); Ligeiro responde perguntas do dia (§07); retorno com prévia e acesso em Mais (§08).
+- Filtro de estoque não é mais lembrado numa entrada nova por decisão de 21/12 (M05); volta só no retorno explícito. Não é regressão.
+- APK de homologação: envio à branch com `[apk-hml]` dispara `apk-hml.yml`. A execução de 25/12 parou no gate: faltam no repositório as variáveis e o segredo `DFL_HML_*` (lista em `docs/DFL-HML-ANDROID-INFRAESTRUTURA-20261221.md`). A variante não tem servidor nem Epoch1.
+- O MASTER GOLD chegou depois, em duas partes (261 páginas); o fechamento está na seção seguinte.
+
+## Estado em 25/12/2026 — MASTER GOLD e adendos (cumulativos)
+Adendos: Residual Closure, Parallel Homologation, Absolute Surface Coverage, Ligeiro Intelligence Fidelity, Semantic Iconography Fidelity e Visual Fidelity Mais & Loja. Cobertura rota a rota em `docs/ONE-MATRIZ-COBERTURA-20261225.md`.
+- Central de Alertas: lista sem caixas aninhadas; ler não resolve; lembrete adiado diz por que voltou; "Ligeiro" só em linha com análise; prioridade de reposição pela mesma autoridade da busca e da central do Ligeiro.
+- Relatórios: Destaques identificados como Ligeiro; Financeiro, Entregas/motoboys e Qualidade com diagnóstico quando há dado.
+- Ícones: `components/stock/SemanticIcon.tsx` é a fonte de ícone de categoria e produto; fornecedores usam a mesma paleta. Sem tipo salvo, o símbolo é sugerido pelo nome, só na exibição.
+- Loja (C09) e Mais (C05): reordenação, grupos e ícones.
+- Aberto: conferir L01–L28 um a um contra o app atual; modais não capturados (lista na matriz); medição de desempenho em aparelho; GR07–GR10 e itens do caderno sem certificação própria.
+
+## Estado em 25/12/2026 (noite) — fechamento de engenharia e adendo iFood
+- Caderno visual: V41, V43, V44, V45, V46, V66, V71, DS48 e DS49 conferidos em tela de 390 px (emuladores). DS49: atribuição de vários pedidos a uma rota ainda não iniciada (`lib/operation/batch-route.ts`).
+- Pedido que voltou à loja: a ficha oferece "Resolver retorno"; concluir exige motivo, verificado no app, na conferência com o servidor e na integração (`lib/operation/returned-handover.ts`). O Site não finaliza um retorno aberto. As regras do servidor em `app/api` ainda não estão publicadas.
+- Estoque: ativo × arquivado × legado é decidido só por `readStockProduct` (sincronização e cache local).
+- Combinado do Site: horário aparece como "prefere … (não confirmado)", sob "Pedido pelo cliente"; o Entregas HML publicado ainda não lê o envelope.
+- iFood pago antecipado (regressão de `e70bcd56`, corrigida): pago explícito sem forma vira Pix pago só no iFood; pendente, contraditório, "cliente paga" e troco não viram pago. Contratos em `scripts/test-one-ifood-prepaid.cjs`. O app não registra nem concilia o repasse da plataforma.
+
+## Estado em 22/12/2026
+- Engenharia: branch `claude/epic-fermat-is4y8s`, PR #33. Sem merge e sem push em `main`.
+- Persistência local em IndexedDB (Dexie), aviso de envio pendente e prova de durabilidade: `docs/ONE-PERSISTENCIA-LOCAL-20261222.md`. Falta conferir em aparelho físico na homologação.
+- Candidata HML publicada: commit `64387f67`. Preservar até nova autorização; commit com `[hml]` publica, então só com autorização.
+- Pendentes de autorização ou de terceiros: APK, assinatura, publicação, merge, homologação física, certificação independente, retentativas.
+- Convergência com `engineering/one-absolute-intelligence-gold` (`dcfc7b8f`) feita na branch em 22/12. Itens que dependem do Site estão marcados na matriz; o fence de revisão comercial não existe na `main` do Site.
+- Decisão do proprietário em aberto: como registrar o pagamento quando o troco passa do fundo. Contrato vigente: o acerto espera a devolução de tudo que os clientes entregaram e não guarda como o troco excedente foi pago. Pix da loja: confere. Dinheiro de outros clientes: volta menos, sem ser retenção (na conferência manual seria contado como retido). Dinheiro do motoboy: a loja deve a ele. Até haver política, a tela sinaliza e nada é lançado sozinho.
+- Keeta passou a amarelo em todas as superfícies (guarda `test-one-channel-identity`). Em pedidos do Site, urgência, código e itens de preparo voltaram a funcionar sem conexão; homologar a reconexão.
+- Nenhuma área está congelada, inclusive Acerto (ver `AGENTS.md`).
+- Experiência ainda não revisada tela a tela: estados de carregamento, erro e sem conexão; revisão visual (não só geométrica) em 390, 412 e 430 px; texto técnico em telas administrativas de diagnóstico; imagens e mensagens geradas sob a Governança V2.
+
+## Guardas fora do pré-APK (22/12/2026, classificadas)
+549 scripts em `scripts/`, 138 fora do pré-APK, 58 falhando na leitura sobre `1c3b3ffb`.
+
+**Defeito real (1, corrigido):** o aviso de baixa mandava usar "Sincronizar Site", botão que não existe mais; agora nomeia "Reprocessar integração do Site". `test-v17-3-r2-recovery-action` e `test-reverse-worker-runtime-v1` (cerca de sessão financeira) foram atualizados e entraram no pré-APK.
+
+**Dependência ambiental:** `audit-stock-*`, `audit-v24-8-r4a`, `audit-v111-r67` (credencial administrativa ou `/root/storage`); `*-emulator` (biblioteca de regras e emulador próprios); `test-one-firestore-durability-browser`, `test-one-real-tracking`, `test-one-kitchen-visual`, `test-r85-browser-lab` (portões de CI); `test-dfl-msg-m2`, `verify-site-inbound-v56-3-r1` (clone do Site em caminho fixo); `verify-p360-android-generated` (projeto Android gerado).
+
+**Contrato vigente, conferido no código (teste preso ao texto antigo):** recorrência de cliente e operacional, rascunho da caixa entregue ao cadastro, trava de reordenação, lembrete de rota sem repetição, divergência de expediente, unidades discretas de compra, produto zerado, motivo da compra, parada não reaproveitada, estágio antes da gravação, urgência sem trava, alocação do Site em transação, acesso à homologação de mensageria.
+
+**Expectativa estrutural, comportamento NÃO verificado um a um:** `verify-stock-*` restantes (brain-v5b, v7 a v11c, super-v6, final, final-polish), `test-analytics-worker-v13*` (pulso de 15 min trocado por tentativa diária), `test-v112-r82-r3/r4`, `test-dfl-msg-m4/m8`, `test-pr33-audit-contract`, `test-r68-fix1-duplicate`, `audit-r73-360`, `verify-intelligence-routes-v2`, `verify-final-discharge-v1/v2`, `verify-release-candidate-v8d`, `verify-alta-*`, `verify-pre-apk-core`, `verify-toast-android-safe-top-v24-3`, `verify-v112-r70/r73`. Ausência de regressão nova não é resolução: seguem abertas. Resolvidos depois: `test-v17-1/2/3` (contrato íntegro no cliente `routeKick`, testes atualizados e no pré-APK); briefing de turno (`verify-pre-apk-core`) segue renderizado na Loja, o teste procura o texto antigo.
+
+## Absorção do Ligeiro nas funções existentes (22/12/2026)
+
+- Busca: pedidos esperando rota aparecem primeiro; consulta "sem rota" abre os pendentes.
+- Estoque: antecipa reposição só com consumo registrado suficiente e prazo cadastrado.
+- Compras: o plano mostra a última compra recebida (preço, unidade, fornecedor, data), como evidência, não cotação.
+- Relatórios: variação do valor dos pedidos decomposta em quantidade e valor médio (mínimo de 10 pedidos por período).
+- ONE SHARE: troco por parada na imagem do checklist; mensagens usam o nome real da rota.
+- Aberto: conferir o mapa L01–L28 contra estas entregas; laboratório visual das imagens de rota unificada.
+
+## DE04 · checklist de saída em imagem (22/12/2026)
+
+Referência enviada pelo proprietário (proposta visual, piso de qualidade). Aplicada em `lib/route-share-card.ts`: indicadores, valores previstos por forma, paradas com cobrança e troco, ID/código iFood no próprio pedido e "Ligeiro · Antes de sair" só com pendências reais. Corrigido de passagem: o total a receber somava pedidos Pix duas vezes. Regras financeiras e motor de caixa inalterados. Mensagens: checklist em texto com o mesmo aviso de falta de troco e cabeçalho; no acerto, o total em espécie do cenário é dito como estimativa.
+
+## DE05–DE07 · primeira aplicação (22/12/2026)
+
+Feito: "Operação de hoje" com indicadores e atenções nomeadas (mesma autoridade da Central); dinheiro nas rotas em superfície única com a própria conta e troco complementar como previsão a conferir; seletor compacto de equipe; rota recolhida diz o que conferir; "Fundo de troco" como nome único.
+Mantido de propósito: os cartões de pedido dentro da rota (padrão que o proprietário mandou preservar).
+Descobertas a tratar em sequência: rota expandida ainda tem caixa de progresso com três filtros mesmo sem nada concluído; "Desempenho" e a distribuição por modalidade empilham caixas; aplicar os princípios a Rotas, Loja e Relatórios.
+
+## DE08 · número comercial nos cards (23/12/2026)
+
+Feito no cartão de pedido da Home e da rota (`DeliveryCard`). A conferir em sequência: cartões de Pedidos, detalhe da rota, caixa de entrada e histórico, para a mesma posição e hierarquia.
+
+## DE09–DE15 · em curso (23/12/2026)
+
+Regra anti-congelamento em AGENTS.md. Ordem: DE15 (linha única de pedido), DE10 (rota contínua), DE09 (fase), DE11, DE14, DE12/DE13; depois estender a Pedidos, Loja e Relatórios. Cada item só conta como feito com captura conferida.
+
+Estado DE09–DE15 (23/12/2026): aplicados na Home (linha única de pedido, rota contínua com resumo por fase, desempenho sob demanda, operação tranquila, histórico com horário e valor). A estender: Pedidos, Loja, Relatórios, detalhe da rota e demais superfícies equivalentes.
+
+## Maturidade visual transversal (23/12/2026)
+
+Causa encontrada: Inter e Poppins eram declaradas e não carregadas; o aparelho usava a fonte do sistema e o laboratório, não. Corrigido com Figtree hospedada no app e nas imagens, pesos e bordas calibrados nos tokens, Ligeiro com identidade única (inclusive na imagem de checklist), Pedidos em lista, indicadores de Loja/Relatórios sem caixas coloridas.
+
+`b3a102cb`: gate local, CI e laboratório de navegador (320–430 px) verdes. `c0a1852a`: gate local verde; prévia da mensagem formatada e imagem de checklist.
+
+Ainda abaixo do padrão: cadastro de pedido (leitor iFood), cartões aninhados no detalhe da rota, modais/menus/formulários sem revisão visual tela a tela, imagens de acerto e de ganhos sem conferência renderizada, mensagens.
+
+## Candidata HML intermediária (23/12/2026)
+
+Publicação pedida pelo proprietário para a auditoria do Muse. Código certificado: `5eadd366` (gate local com 416 suítes, CI completo e laboratório de navegador 320–430 px verdes); o commit marcado difere dele só neste registro. Antes de qualquer seed, reset ou restauração hospedados: `status` do Muse aprovando os gates. Sem merge e sem publicação produtiva.
+
+## Cobertura HML e APK 757 (23/12/2026)
+- APK candidata 757 gerada de `14b36f06` (run 51304497426), entregue ao proprietário para homologação física. Não muda com a infraestrutura HML abaixo.
+- HML web passa a abrir o app real para contas de teste autorizadas (perfil Epoch1/FIN01, revogação por UID e provas em `DFL-HML-AUTORIDADE-PERMANENTE-20261221.md`). Pendências do proprietário: `DFL_TRACKING_HML_TESTER_UIDS` no projeto HML e publicação das regras mescladas no `dfl-finance`.
+- 23/12/2026: proprietário autorizou o deploy `[hml]` da candidata integral antes da publicação das regras. Sem GO integral até as regras definitivas (arquivo cumulativo do Site) e os testes hospedados. Sem merge e sem produção.
+
+## Protocolo de sucessão e especificações aprovadas (23/12/2026)
+
+Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda todos os requisitos aprovados, com o estado de cada um. Sem prova de exercício, o estado é "aguardando certificação", nunca "certificado".
+
+### Estado em 23/12/2026 (frente corretiva após o parecer Muse)
+
+| Requisito | Estado |
+| --- | --- |
+| Importação em lote, número repetido e troco (ME01–ME03) | implementado, aguardando certificação (c9f282be) |
+| D04: encerramento humano do retorno com reembolso registrado | implementado para pedidos manuais e de plataforma, aguardando certificação; pedido do Site é cancelado pelo Admin do Site. Os relatórios mostram os reembolsos (conferido no código em 24/12); o caixa da rota não é abatido porque a devolução é feita pela loja, não pelo motoboy. Tela ainda não conferida visualmente |
+| Integridade em retentativas (estoque, remuneração, caixa) | parcial: certificado em teste de comportamento (devolver, reenviar, concluir, desfazer, repetir); 25/12: decisão, aceite, atualização, encerramento e reembolso passam a exigir a versão lida (antes o último aparelho sobrescrevia o registro, inclusive um reembolso); exercitado no navegador com emuladores (alteração de outro aparelho recusada com aviso; encerramento com devolução pendente gravado). Exigem conexão. Não exercitado: correção depois de acerto registrado |
+| Projeções zeradas (compra → estoque → preços → entrega → acerto) | jornada reproduzida no app com emuladores; causas corrigidas: "Conferido" no formulário prendia a compra fora do saldo; recebido sem lançamento sumia da reposição; custo desconhecido aparecia como R$ 0,00; regra de pagamento sem valor era salva e exibida como bruto R$ 0,00. Saldo, preço e valor conferem em sessão nova. O "0 paradas" não se reproduziu (1 parada confirmada). Não exercitado: compra por embalagem/peso, produto com unidade alterada depois de compras, dois aparelhos |
+| Tentativa frustrada alcançável fora do Início (parecer, item 5) | implementado e exercitado com emuladores: "Não consegui entregar" na ficha do pedido e na parada da rota; devolvido sai das paradas, totais e valores a receber da rota e é listado para replanejar |
+| Importação: Keeta com letras, texto rotulado e repetido no mesmo lote | implementado, coberto por teste de comportamento; lote do parecer reconstruído (o original não está disponível) |
+| Responsividade 320/390/430 | medida no app com emuladores: 15 telas principais sem transbordamento horizontal nem texto cortado (dados de laboratório, poucos registros). Desempenho não medido nesta rodada |
+| Movimentar estoque e produto indisponível (ME04) | parcial: becos sem saída corrigidos; o caso exato do parecer não foi reproduzido (f9981df9) |
+| Diagnóstico na homologação e selo permanente (ME05, ME06) | implementado, aguardando certificação (9d9e810b) |
+| Controle de detalhes da parada | implementado; conferido em captura 320 px (c96a78ec) |
+| Retentativas: devolvido volta à fila e evento de tentativa | parcial: implementado atrás de DFL_DELIVERY_FAILED_EMIT, desligado (d856e071); a posição persistida já leva afterAttemptId |
+| D02/D01: pedido do cliente, decisão da loja em Retornos, taxa opcional com aceite, trava de saída e evento de volta ao Site | implementado e exercitado na tela com emuladores e rota de integração assinada (pedido, taxa, aceite, reentrada, recebimento, acerto); DFL_REDELIVERY_REQUEST_ENABLED desligada. Taxa aceita entra na cobrança da parada, na mensagem e imagem ao motoboy e, se recebida em dinheiro, no acerto; o valor do pedido não muda. Relatórios (Financeiro) mostram à parte a taxa recebida e os reembolsos registrados (a venda não é cancelada nem abatida, D04). Taxa em pedido manual: o operador registra o pedido do cliente em "Atualizar informações do cliente", propõe a taxa e marca o aceite (implementado em 24/12; conferido no código em 25/12). Não exercitado na tela: recusa, dois aparelhos |
+| D03 (mensagens automáticas) | não implementado; só após homologação |
+| D05: link durante o pedido e 48 h após o encerramento; cada credencial vale no máximo 30 dias; renovação só pela loja | implementado, aguardando certificação conjunta; capacidade link_policy='reusable_v1' desligada; emissão automática segue de uso único |
+| Ligeiro aponta pedido aberto há mais de 30 dias, sem encerrar | implementado, aguardando certificação |
+| Nova rota com toque duplo; erros crus do Firebase em inglês | implementado, aguardando certificação (0ba375ff, f947005e) |
+| Ligeiro transversal, ME08–ME13, mensagens e imagens | parcial (patrimônio anterior), não reconciliado nesta rodada |
+| Caderno Ligeiro R6 (142 páginas) | leitura parcial: páginas 1–31, 36–37 e 49–58; L01–L28 estão todos "homologação pendente"; reconciliação não concluída |
+| Identidade visual ONE R06 (ícones, PWA, favicon, login, carregamento, notificação, imagens compartilhadas, selo HML) | implementado, aguardando certificação física (S24 Ultra); ver docs/ONE-IDENTIDADE-R06.md |
+
+## Ponto de retomada (23/12/2026, franquia semanal no fim — interrupção, não conclusão)
+
+Código: PR #33, branch `claude/epic-fermat-is4y8s`. CI de `cc101371` aprovado (5/5). O commit seguinte (cor de abertura Android + este registro) passou só `test-brand-r06` localmente: conferir o CI. Vercel recusa publicação por limite de builds (não contornar).
+
+Outros repositórios, mesma branch, sem PR/merge/publicação: `dfl-finance` e `vault-app` (passagem em `docs/ONE-IDENTIDADE-R06.md` de cada um). Site é de outro executor (session_01SLJ5tktuhXBD7PwPMxU81c).
+
+Próximos passos, nesta ordem:
+1. Conferir o CI do último commit.
+2. Ensaio conjunto Site × Entregas: executado pelo Site, 16/16 em emuladores (contra cc101371); tela do Entregas exercitada à parte em 23/12.
+3. Finance/VAULT: comparação de testes fechada (nenhuma falha nova); as falhas antigas são dos donos dessas engenharias.
+4. Retentativas: reembolso já aparece nos relatórios; faltam o ensaio hospedado com o Site e o retorno ao Site da taxa recebida (aguarda o contrato do Site); flags seguem desligadas em produção.
+5. Ler `GET /api/public/store` do Site quando publicado (horário público = Site; expediente operacional = Entregas).
+6. Ligeiro transversal (R6 págs. 59–142, L01–L28), ME04/ME08–ME13, HV, C01–C12, desempenho não medido, plurais/idioma, leiaute desktop. D03 só após homologação.
+7. Depois: próxima candidata cumulativa (sem APK só visual) e homologação física no S24 Ultra.
+
+Decisões do dono: confirmação visual de COMMAND e VAULT antes de publicar; marca da abertura do Admin do Site (ele disse que mandaria a resposta; até lá, vale Da Família Lanches).
+
+## Refinamento visual e convergência (23/12/2026, fim do dia)
+
+- Feito e verificado em laboratório (390/320/430 px e computador; 430 suítes locais): Loja (C09/R4), Mais (R2), ficha do pedido, Preferências em lista, pesos tipográficos mais leves, cartões sem contorno nas telas internas, barra inferior mantida e destacada nas listas internas, leitura do cadastro do Site com sugestão do Ligeiro.
+- Ainda não certificado: tema claro (o app é escuro), aparelho Android físico, teclado aberto e rolagem em cada tela interna, formulários e modais um a um, Estoque/Nova Entrega/Nova Rota/Relatórios contra o caderno R6, auditoria do Ligeiro em todas as áreas.
+
+## Vídeos do Muse (23/12/2026) — estado por achado
+
+Tabela histórica. O estado vigente destes achados está em "Ordem única v2", logo abaixo, que os tratou; o que segue aberto é a certificação em tela.
+
+| Achado | Estado |
+| --- | --- |
+| Cinco respostas para "rotas abertas" | Corrigido: fonte única `lib/operation/open-routes.ts`; hoje e dias anteriores declarados. Falta conferir no aparelho |
+| Relatório de despesas bloqueado | Corrigido: PDF no aparelho. Envio não exercitado em Android físico |
+| Movimentar estoque com zero dava erro | Corrigido: conferência sem alteração |
+| Último pedido "em data futura (2026)" | Não reproduzido: a lista só traz pedidos há 30 dias ou mais, e 2026 é o ano corrente |
+| Fornecedores duplicados em massa | Pendente |
+| Despesas sem detalhe e edição | Pendente |
+| Cor da ação principal sem semântica | Pendente; aguarda o caderno visual do proprietário |
+| Horários e preferências editáveis em dois lugares | Pendente |
+| Equipe × Motoboys com contadores que divergem | Pendente |
+| Toast cobrindo o título; seletor de endereço nativo; Caixa vazia pesada | Pendente |
+| Saúde e Diagnóstico com IDs técnicos; alertas misturando histórico | Pendente |
+| Ligeiro ausente em Despesas, Fornecedores, Preços, Equipe, Motoboys, Saúde, Diagnóstico | Pendente |
+
+## Ordem única v2 (Guardian R10) — estado em 23/12/2026
+
+Fila: `docs/ONE-ORDEM-UNICA-V2-20261223.md`. "Aguardando certificação" = implementado e coberto por suíte local; falta evidência em tela da candidata.
+
+| Item (bloco A, Entregas) | Estado |
+| --- | --- |
+| Rotas abertas com uma só conta e recorte declarado | aguardando certificação |
+| Importação (duplicidade, linha, troco) | aguardando certificação (correções anteriores à ordem) |
+| Fornecedores agrupados sem fundir históricos | aguardando certificação |
+| Equipe e Motoboys como uma gestão com duas visões | parcial: visões ligadas; contadores e cadastro seguem separados por tela |
+| Despesas: detalhe, edição, exclusão e PDF no app | aguardando certificação |
+| Nova tentativa alcançável | aguardando certificação |
+| Movimentar estoque com saldo e quantidade zero | parcial: o caso exato do parecer não foi reproduzido |
+| Inteligência sem data futura | aguardando certificação (datas futuras já são ignoradas no cálculo) |
+| Um único lugar de edição de horários e preferências | aguardando certificação (horários na Loja, preferências em Preferências; o outro lado é leitura com atalho) |
+
+| Item (bloco B, Entregas) | Estado |
+| --- | --- |
+| Saúde dos serviços e Comunicação com estado ou erro acionável; diagnóstico completo | aguardando certificação (VF65); "Não verificado" continua quando o servidor não tem evidência |
+| Sem "servidor real" / "pedidos reais" em HML | aguardando certificação (só restam em comentários de código) |
+| Faixa de homologação fixa | aguardando certificação (correção anterior à ordem) |
+| Alertas sem "0 frentes" com item em atenção | aguardando certificação |
+
+| Item (bloco C, Entregas) | Estado |
+| --- | --- |
+| Compra futura explicada, com o que cada contagem soma | aguardando certificação |
+| Caixa de Entrada: histórico recolhido e estado vazio com ação | aguardando certificação |
+
+| Item (bloco D, Entregas) | Estado |
+| --- | --- |
+| Uma cor para criar em todos os módulos (amarelo) | aguardando certificação: criar e importar em amarelo, seleção em azul, interruptor ligado em verde |
+| Ligeiro em Despesas, Fornecedores, Motoboys, Preços e Saúde com fato e ação; central passa a se chamar Ligeiro | aguardando certificação (inclui Equipe e a ação junto ao score do cliente) |
+| Rótulo truncado do simulador de preços | aguardando certificação |
+| Seletor de endereço sem folha branca nativa | aguardando certificação (nenhum seletor nativo no código, com guarda automática) |
+| Cadastro unificado (Nova entrega, Nova rota, Despesa) | aguardando certificação |
+| Toasts abaixo do título | aguardando certificação |
+| Minha Loja sem zeros e indicadores repetidos; Motoboys com menos blocos | aguardando certificação |
+
+Atualização: Movimentar estoque com zero vale como conferência, sem erro e sem movimentação (aguardando certificação; guarda automática em test-ord-v2-stock-zero). Equipe e Motoboys: um cadastro, duas visões, entrada única em "Novo integrante" e mesmo total de motoboys ativos (aguardando certificação).
+
+## 24/12 — GR07 a GR12 (critérios do proprietário)
+
+- GR07 Equipe × Motoboys: vínculo explícito `teamMember.motoboy_id`, confirmado por pessoa e reversível; pessoa nas duas funções conta uma vez e aparece num cartão só. Sem fusão nem exclusão de cadastro. Aguardando certificação. Lacuna: a escala do expediente ainda lista as duas funções separadas.
+- GR08 Despesas: detalhe, edição, exclusão e PDF no aparelho; origem real (compra ou acerto) com atalho; despesa protegida não oferece excluir. Aguardando certificação. Correção de 25/12 (conferido no código): Compras não guarda arquivo de comprovante; o que ela tem é a leitura do cupom para preencher itens (`ReceiptImportSheet`), que não se aplica a uma despesa de valor único. Não há lacuna de anexo entre as duas.
+- GR09 Movimentar estoque (parecer: "Nenhum produto encontrado" com produto de saldo 10): no build avaliado (3cd0cfe3) o texto existe só no seletor de produto da compra; desde f9981df9 ele diz o motivo (arquivado ou já na compra) e a movimentação sem produto oferece a escolha. **Não reproduzido em aparelho: defeito permanece registrado como aberto.** 25/12: causa compatível corrigida (produto antigo sem a marca de ativo contava no valor do estoque e sumia dos seletores; agora só o arquivado some, sem gravar nos dados). Não comprovado que era o caso do parecer.
+- GR10 Retentativas: sem evidência nova nesta rodada; contrato preservado, não concluído.
+- GR12 Desempenho do detalhe da compra: o estouro local foi com servidor de desenvolvimento compilando e testes em paralelo. **Velocidade no aparelho não medida: permanece aberta.** 25/12, exportação estática com emuladores, processador 4× mais lento, 7 aberturas intercaladas: 1ª 1473 ms (estável) e 1472 ms; 2ª 371 ms e 476 ms (banco local). Estoque: 1747/1746 e 445/558. Falta o aparelho.
+- Caderno estoque (24/12): V39 ficha do produto, V44 fornecedores, V45 ficha do fornecedor e V46 preços refeitos no padrão dos desenhos. Aguardando certificação (fotos pelo laboratório e aparelho). Fora do desenho por falta de dado confiável: "Coletas vinculadas" na ficha do fornecedor. V40–V43 ainda não conferidos nesta rodada.
+- GR11 cores (24/12): botões de salvar e confirmar que estavam roxos ou azuis passaram ao verde. Filtros, gráficos, avatares e sugestões do Ligeiro não mudaram. Revisão do sistema inteiro: aguardando certificação.
+- Observações de parecer externo (print do dono, 24/12): Arquivar e hierarquia da ficha do fornecedor ajustados. Frequência e duração da tela de carregamento no aparelho: **não medidas, pendente**.
+
+## 24/12 — Integração Site HML (autorizada pelo proprietário)
+
+- Leitura pública do Site: já estava no Entregas (`/api/integration/site-store`); agora envia o segredo de automação só no servidor de homologação, recusa o Site de produção na HML e o aparelho de homologação sem servidor próprio não consulta a produção.
+- Falta, nesta ordem: proprietário cadastrar `DFL_SITE_HML_BYPASS_SECRET` no projeto Vercel do Entregas HML; cadastrar `DFL_SITE_INTEGRATION_URL`; publicar a candidata na HML; conferir ao vivo. **Integração ao vivo não validada.**
+
+## 24/12/2026 — publicação da candidata na HML com a ponte do Site
+
+- A pedido do proprietário, o executor cadastrou o segredo de automação: um segredo novo e dedicado no Site HML e `DFL_SITE_HML_BYPASS_SECRET` (Sensitive) no projeto HML do Entregas. Nenhum valor no repositório.
+- Laboratório de telas 5/5 larguras e CI verdes em `f0b628ed`; a publicação inclui ainda um ajuste de espaçamento na ficha do produto.
+- A leitura hospedada do Site só conta como validada depois da conferência no ar.
+- Pendências visuais vistas nas fotos: V40 usa botões (não lista) para unidade e mantém embalagens e limites em caixas; V67 sem exportação no topo.
+
+## 24/12/2026 — Adendo Guardian R10 "Preventive Engineering & Anti-Rework Gold" (vigente, sobre a PR #33)
+
+1. Ligeiro: reconciliar L01–L28 com o que funciona de fato (presença de função, componente ou teste não conclui requisito); diagnóstico, contexto, ação, navegação e silêncio sem evidência; DFL Intelligence e Ligeiro sob uma identidade, sem motor concorrente; autoridade temporal; levar a maturidade dos Relatórios às demais telas.
+2. Design System: corrigir na fundação, sem variantes locais; nenhum peso acima de 700; desenhos aprovados como piso; identidade das plataformas, cores semânticas e divulgação progressiva.
+3. Reconciliar HV, VF, V, DS e L: comprovado, parcial, não implementado, depende de homologação física, bloqueado. Atualizar o caderno existente, sem documentação paralela.
+4. Retentativas: operação, histórico, acompanhamento, cobrança adicional, remuneração do motoboy e mensageria juntos; preservar pagamentos, estoque, idempotência, Local First e eventos; sem mudança produtiva no BOT, só contratos.
+5. Gate da segunda homologação: confrontar telas com desenhos e reprovações anteriores, com estados alternativos, navegação, carregamento, erros e ações do Ligeiro. Cinco larguras e CI verde não bastam.
+
+Sem merge nem publicação produtiva.
+
+Estado: peso já limitado a 600 pela calibração em `tailwind.config.ts` (`font-black` renderiza 600; sem CSS acima de 700 encontrado); autoridade temporal corrigida em `c0fa9986`; DS60/DS61 parciais em `dfe496c6`. Itens 01, 03, 04 e 05 seguem abertos.
+
+## 24/12/2026 — acelerar sem perder qualidade (determinação do proprietário)
+
+Lotes maiores, um laboratório por lote, escopo que termine.
+
+Proposta de corte, a confirmar com o proprietário:
+- **Candidata agora:** o que está implementado, mais correções que o laboratório apontar; publicar na HML e homologar no aparelho.
+- **Depois da candidata:** acabamento das telas de gestão (V65, V66, V70–V73), Avisos (V68) e itens DS sem uso diário (DS48, DS49, DS64).
+
+Ponte com o Site conferida no ar em 24/12: `GET /api/integration/site-store` na HML respondeu 200 com a loja fictícia do Site. Falta conferir indisponibilidade e recuperação hospedadas.
+
+Ambiente de sessão "DFL Entregas e Site" criado (pessoal), com o endereço da HML liberado. A leitura autenticada pela Vercel criou um link temporário (23 h) na HML do Entregas.
+
+## 24/12/2026 — adendo "Preventive Engineering, Cross-System Maturity" e aceleração sem redução de escopo
+
+O corte proposto mais acima nesta data foi **recusado** e está sem efeito: todo o escopo autorizado permanece obrigatório.
+
+Recebido o adendo Guardian R10 amplo (G01–G03, DV01–DV04, BA01–BA07, LI01–LI06, EN01–EN06, RET01–RET09, IN01–IN04, PF01–PF04, gate pré-Muse). Os itens BA são do executor do Site.
+
+- RET01 (Entregas): encerramento distingue sem pagamento, devolvido, devolução pendente e valor mantido por acordo; pendência aparece em Retornos e no Ligeiro. Pedido do Site segue cancelado pelo Admin do Site (distinção operacional × comercial para ele depende de contrato).
+- RET03 (Entregas): campo ausente preserva, vazio remove; repetição idêntica não reabre decisão. O lado do Site (RET02/RET03/RET04) é do executor do Site.
+- DV01: `font-black` e `font-extrabold` renderizam 600 por `tailwind.config.ts`; nenhum peso acima de 700 é exibido.
+
+## 24/12/2026 13:2x UTC — gate de evolução perceptível: identidade das publicações
+
+- Homologação (`dfl-entregas-tracking-hml`): última publicação é `31f91eb2` (deploy dpl_Fcf1mrKj55gi7QjFffS8NxaAwsRy, 12:44 UTC). A anterior era `3cd0cfe3`, de 23/12, 98 commits antes.
+- Produção (`dfl-entregas`): `d36a8789` (main, PR #32). Nada deste trabalho chegou lá; o app normal aberto pelo proprietário é o antigo por definição.
+- Ainda não se sabe qual endereço ou instalação o proprietário abriu. O selo de homologação passa a mostrar a revisão.
+- Pendente do gate: publicar a candidata atual e produzir o antes × depois por superfície reprovada.
+
+## Adendo Guardian R10 transversal (24/12/2026)
+
+Texto integral em `docs/ONE-ADENDO-GUARDIAN-R10-TRANSVERSAL-20261224.md`; vale para a PR #33.
+
+Feito neste lote: confirmações de salvar em verde (Nova despesa, edição de entrega, rota de retorno, código iFood, fornecedor); "Criar rota" e "Cadastrar pedido" continuam amarelos porque V32 e V31D os desenham assim; cadastro rápido de motoboy unificado em `QuickDriverSheet`; asterisco de obrigatório em Nova despesa e Nova rota; DS09 reconciliado.
+
+Em aberto: desenho aprovado do menu Adicionar (+) ainda não localizado (procurado nos prints recebidos e pelo nome nos ZIPs; faltam as 82 páginas do caderno em PDF e o conteúdo das imagens dos ZIPs; ENTREGAS-REDESIGN e AREA01 não aparecem pelo nome nos anexos desta sessão); ações do Adicionar por superfície e a folha de Equipe, inalcançável porque o botão central é oculto ali; DS05 e DS06; consumidores de FilterSheet; EN02; L01–L28; Loja; Relatórios.
+
+### Lote 24/12 (tarde), adoção de componentes
+- Feito no código, falta conferir na tela: DS05 (cliente e endereço), DS06 (motoboy nas despesas, com cadastro e confirmação), seletores de fornecedor/produto/equipe com confirmar em verde, data e horário em abas (Compras), três atalhos de endereço (V31), texto do mínimo no Estoque.
+- Em aberto do adendo de adoção: V31A–V31G campo a campo (rua/número/bairro separados não existem no contrato), DS02, DS04, DS12, DS21–26, DS45–49, DS60–65, Loja, coletas, expediente.
+- Desenho do menu do botão "+": não consta nos pacotes AREA01 e REDESIGN.
+
+- Retentativas (contrato bilateral, 24/12): ausente mantém; texto vazio ou localização nula remove; `clear` continua aceito. Certificado em conjunto com o código do Site (candidata atual e anterior). Sem mudança necessária no Site.
+
+## Lote 24/12 certificado em `a57fe962`
+Tipos e suíte locais, laboratório de telas nas 5 larguras e CI do GitHub aprovados. Conferidos na imagem: Retornos, destino do cliente, data e horário em abas, Nova Entrega e Estoque. **Não conferido na imagem:** a folha "Atualizar informações" aberta (incluir no laboratório). Homologação pedida com este registro; não é certificação física.
+Próximo lote: "Amanhã" não faz sentido em "Quando aconteceu a compra?"; salvar destino melhorado no cadastro; copiar só o que mudou na rota; vincular atualização com dois pedidos; "Para resolver" nas notificações.
+
+## Candidata certificada `277e881b` (24/12, tarde)
+CI do GitHub verde (inclui o laboratório de telas). Laboratório local nas 5 larguras em `2dcd3ed9`; a única mudança depois é o número comercial no aviso de outro pedido. Entraram: atualizações de rota, destino aprendido no cadastro, pedido de retorno no alerta, registro manual com o pedido certo, contato no cartão de retorno, compra sem data futura.
+Publicação HML: regra do dono — janela rolante da Vercel; se recusar, repetir o mesmo SHA a cada 20 minutos, sem envios extras.
+Próximo lote: envio de eventos ao Site com `x-vercel-protection-bypass` (só HML, só `*.vercel.app`, `DFL_SITE_HML_BYPASS_SECRET`; o segredo depende do dono).
+
+## 24/12 à noite — candidata para a homologação
+
+- A CI (inclusive o laboratório de navegador) passou em 21c932bc: toque no cartão abre a ficha, arraste à direita expande; Ligeiro com recortes; Sincronização; teclado do código; compras, fornecedores e preços revistos; contrato `locationConfirmedAt` com o Site.
+- Depois dele: resumo financeiro (DS61) e compilação na faixa de homologação.
+- Pendências externas: teste real do Geoapify no aparelho, APK assinado e homologação física, reauditoria do Muse. Merge e produção em HOLD.
+
+## Paridade criar × editar — estado em 25/12/2026
+
+| Entidade | Estado |
+|---|---|
+| Cliente, integrante (entregador), compra | Já compartilhavam formulário; conferidos lado a lado (compra pelo código). |
+| Despesa manual | Unificada em `components/expenses/ExpenseForm.tsx`; gravação conferida nas duas. |
+| Produto de estoque | Unificado em `components/stock/StockProductForm.tsx`; gravação conferida nas duas. |
+| Rota | Campos unificados em `components/routes/RouteFields.tsx`; gravação conferida nas duas. |
+| Entrega | Uma implementação por bloco em `components/deliveries/form/` (origem/identificação, destino, valor e cupom, pagamento, opções, barra de total, importador). Ciclo criar → conferir o gravado → reabrir → salvar sem mudar → alterar, em Keeta, 99Food, loja e iFood com recebimento pela loja. Recebimento pela plataforma (emulador com a liberação financeira simulada), pagamento dividido e lote de três pedidos iFood ensaiados em seguida: criar, reabrir sem mudar e alterar, sem efeito em outro pedido. Pagamento dividido já registrado não pode ser desfeito na edição (regra mantida). |
+| Fornecedor | Criar e editar são o mesmo diálogo (`app/estoque/fornecedores`). |
+
+### Contratos de gravação (25/12/2026)
+
+- Campo apagado na edição voltava do banco em fornecedor, despesa e pedido (comprovado no navegador antes e depois). Corrigido também em integrante, abastecimento, motoboy, produto e compra (`patchForFirebase`, teste `test-cleared-fields-persist.cjs`). Integrante, motoboy, produto e compra ensaiados depois no navegador. Abastecimento de combustível não tem tela ligada ao formulário.
+- Retirada paga que saiu com o entregador da plataforma: a modalidade pode ser corrigida sem desfazer a baixa, só com recebimento pela loja (`lib/operation/classification-correction.ts`). Passar o recebimento para a plataforma continua recusado.
+- Encaminhamento de homologação: recusas e revogação testadas executando a rota com Firebase simulado (`test-hml-relay-access.cjs`); falta repetir na HML hospedada.
+- Rodapé com cupom: destaque "Cliente paga" e, abaixo, total do pedido e parte da plataforma. Cartão do lote informa quando há endereços diferentes.
+
+## 25/12/2026 — publicação na HML
+
+Candidata certificada `35dcb911` (CI completo verde) enviada à HML de acompanhamento. Ensaios hospedados e físicos pendentes; merge e produção em HOLD.
+
+## Adendo "Ligeiro Unified Intelligence Authority" (25/12/2026, vinculante)
+
+Contrato em `AGENTS.md`, seção Ligeiro. Nesta rodada: compras (diagnóstico, cobertura de preços e próximo passo), integridade dos vínculos, sincronização e confirmações, saúde dos serviços, destaques dos relatórios, inteligência de preços, estoque e clientes passam à identidade única; "bairro estruturado" virou "bairro informado"; limpar o histórico técnico pede confirmação e não toca em lançamentos nem em operações sem confirmação. O botão central aparece em Início, Relatórios e Mais e não nas subtelas de Mais: comportamento por contexto, mantido.
+
+## L01–L28: situação honesta (25/12/2026)
+
+"Implementado" quer dizer que há código em uso na tela; nenhum item está homologado.
+
+| Item | Situação |
+|---|---|
+| L01 pedido parado, L02 triagem de importação, L04 risco antes da saída, L06 janela de saída, L07 fila de preparo, L13 fila Pix, L15 pendências do fechamento, L20 anomalia financeira, L24 divergência com o Site, L26 sinal no formulário | Implementado; gate completo de cada um não ensaiado |
+| L08 equilíbrio de rotas | Implementado em Rotas (25/12), com teste próprio |
+| L03 nova tentativa | Parcial: cobrança da nova visita separada; replay não ensaiado |
+| L09 visita compartilhada | Parcial: aviso de mesmo endereço; agrupamento N:1 não comprovado |
+| L10, L11, L12 conferência, acerto explicado, troco | L11: diferença declarada no acerto com causas ligadas por ID (ou "sem causa identificada"); L12: cédulas por parada. Aguardando homologação |
+| L14 caixa por certeza, L16 ruptura, L19 compra por fornecedor, L21 sincronização, L22 memória de endereço, L25 vazio explicado | Parcial: há base em uso; gate não demonstrado |
+| L17 frete e remuneração | Implementado em parte (25/12, depois de a4c70a87): taxa opcional no lançamento e na edição (não informada, grátis, cobrada), lida do Site e do texto da plataforma; cartão por rota, total nos Relatórios e aviso do Ligeiro quando a taxa não cobre a remuneração por parada. Não implementado: decomposição por motivo (urgência, cancelamento) e navegação até o pedido |
+| L05 custo marginal | Implementado (25/12, depois de a4c70a87): linha na escolha de rota, no lançamento e na edição; distância em linha reta; silêncio sem coordenada, com uma só rota ou diferença abaixo de 300 m. Testado em código e conferido no navegador com dados fictícios |
+| L18 custo por rota | Implementado (25/12, depois de a4c70a87): valor por km opcional em Preferências; diária não é rateada por rota. Testado em código e conferido no navegador com dados fictícios |
+| L23 contato proativo | Não implementado. Dependência (docs/DFL-ONE-DEPENDENCIAS-BOT.md): o Entregas não recebe a resposta do cliente nem o pedido de não receber mensagens, então não consegue cumprir o silêncio exigido; precisa de contrato com o BOT/Guardian |
+| L27 saúde do link | Parcial (25/12, depois de a4c70a87): o servidor conta aberturas e a tela Acompanhamento mostra o estado. O detalhe do pedido em rota mostra a mesma linha quando há link (25/12; depende do servidor, não ensaiado ao vivo). Falta a sugestão em anomalia; abertura feita pelo operador no próprio link ainda conta |
+| L28 envelope Bão-Ligeiro | Lado Entregas implementado e inativo: o Site ainda não envia. Ver docs/DFL-ONE-CONTRATO-COMBINADO-BAO-LIGEIRO.md |
+
+## Desempenho medido (25/12/2026, refeito)
+
+Exportação estática, emuladores, 390 px, processador 4× mais lento, mediana de 11 aberturas intercaladas entre as versões, até o conteúdo completo (ms).
+
+| Tela | main d36a8789 (1ª / 2ª) | a4c70a87 | Lote da taxa de entrega |
+| --- | --- | --- | --- |
+| Início | 2063 / 555 | 2046 / 579 | 2127 / 627 |
+| Entregas | 1648 / 447 | 1800 / 530 | 1733 / 522 |
+| Mais | 542 / 446 | 639 / 507 | 607 / 513 |
+
+A medição anterior (diferença de até 0,6 s) rodava uma versão inteira depois da outra e não se confirmou. O que resta é de 0,05 a 0,1 s neste aparelho simulado: mais JavaScript no carregamento inicial e leitura do banco local (60 a 130 ms simulados, no lugar da leitura síncrona anterior). Investigação de otimização (25/12, depois desta tabela):
+
+- Separar o cálculo das frentes de atenção da tela e baixar o portão HML sob demanda reduziu o JavaScript inicial de Mais de 471 para 433 kB, mas não mudou o tempo (15 aberturas intercaladas: Mais 547 → 548 e 596 → 607; Início 2280 → 2207 e 645 → 652). Desfeito por não ter benefício comprovado.
+- Perfil de processador do Início: na 1ª abertura o tempo se divide entre espera, trabalho do próprio navegador, Firestore e React; o código do app é fração pequena e sem função dominante. Na 2ª, a mesma distribuição.
+- Sobra como caminho de maior porte, ainda sem evidência de ganho: mostrar o conteúdo salvo antes de confirmar a sessão (mexe em segurança de acesso) e adiar o Firestore. Não feito. Medir no aparelho físico antes.
+
+## Contratos entre Site, Entregas e BOT (25/12/2026)
+
+- **Retentativas:** o envio do Site (`order.redelivery_requested` e `order.redelivery_fee_accepted`) e a recepção do Entregas foram comparados no código: omissão mantém, texto vazio ou localização nula remove, `clear` também, versão repetida não altera. Falta a certificação conjunta em ambiente.
+- **Mensageria 360 e campanhas:** o Entregas não envia `campaign_message` em pedido manual; o contrato do Site prevê que esses avisos saiam sem o texto sazonal. Para incluí-lo seria preciso uma consulta ao Site que ainda não existe. Pendências fora deste repositório: o BOT publicado não grava o campo e não há textos aprovados para as etapas de nova tentativa.
+- **Bão × Ligeiro:** ver docs/DFL-ONE-CONTRATO-COMBINADO-BAO-LIGEIRO.md (Site ainda não envia).
+
+## Campos, rotas e comunicação (25–26/12/2026)
+
+| Frente | Implementado | Testes automatizados | Revisão visual (390 px, emulador) | Homologação independente |
+| --- | --- | --- | --- | --- |
+| DS08 campos | Sim | Sim | Parcial: falta teclado Android e escala de fonte | Pendente |
+| GOLD ROTA 01/02 e caso das três entregas | Sim, em linha reta quando não há matriz viária | Sim, com pontos sintéticos | Sim | Pendente; conferir no aparelho com endereços reais |
+| MSG01–MSG09 recuperação na ficha | Sim no Entregas; causa do erro relatado não determinada | Sim, com respostas simuladas | Sim | Pendente; depende de Site e BOT (ver DFL-ONE-DEPENDENCIAS-BOT.md) |
+
+A APK 758 (a4c70a87) continua congelada e não contém este lote.
+
+## Área de transferência e importação (26/12/2026)
+
+Achado físico: "Colar" na Caixa de Entrada respondia "Não consegui ler a área de transferência". Causa: o app só usava a API do navegador, que o WebView do Android não libera para leitura; não havia plugin nativo. Correção: `@capacitor/clipboard` e autoridade única em `lib/native/clipboard.ts`.
+
+| Item | Estado |
+| --- | --- |
+| Implementado | Sim |
+| Testes automatizados (plugin e navegador simulados) | Sim |
+| Revisão visual (390 px, emulador; o app só tem tema escuro) | Caixa de Entrada |
+| Android real (colar, voltar de outro app, retomar do segundo plano) | Pendente: exige APK nova; a 758 não tem o plugin |
+
+## APK B759 para homologação física (26/12/2026)
+
+| Item | Valor |
+| --- | --- |
+| SHA de origem | `ad3e97adc72ac56668772a88b463f7d060054246` |
+| versionCode | 759 (run 51876897540); `com.dfl.entregas` |
+| SHA-256 do `.apk` | `d0c3409f5d0c205eca0095d0ed2a17a358eb3840135650f1133e8345703d539a` (28.494.978 bytes) |
+| Certificado SHA-256 | `23EC9C8D4D153AB0F5D99DA3E36519A51BD1D3F116357CFCEE2C7F0826130CFB` (o mesmo da B758) |
+| Perfil | Epoch1 e FIN01 ligados; servidor de produção |
+
+Gerar a APK não encerra as pendências. Merge e publicação em HOLD.
+
+## Web HML alinhada à B759 (26/12/2026)
+
+A HML de acompanhamento estava em `a4c70a87` (código da B758). Este commit, só de documentação, publica nela o código de `ad3e97ad`, o mesmo da APK B759. Diferenças por ambiente: a HML usa o projeto de homologação com dados fictícios e tem a Central de Homologação; a APK usa o servidor de produção e a área de transferência nativa.
+
+
+## Lotes Ligeiro após a APK B759 (26/12/2026)
+
+Estes itens estão na branch e **não** estão na APK B759 nem na Web HML (`957c295d`).
+
+| Item | Estado |
+|---|---|
+| L03 nova tentativa | Efeito em cobrança e diária visível antes de registrar; replay não duplica |
+| L09 mesma visita | Só o aviso de mesmo prédio. Agrupar numa visita única mudaria a remuneração por parada: decisão do proprietário |
+| L11, L12, L14, L16, L22, L25, L27 | Implementados, com teste; aguardando homologação |
+| L21 sincronização | O diário de gravação guarda só metadados, sem IDs de pedido, de propósito; mantido |
+
+Verificação de 26/12/2026 sobre esses lotes (emuladores, navegador; não é aparelho físico):
+- Laboratório completo aprovado nas larguras 320, 360, 390, 412 e 430.
+- Fonte a 130% em 360 px: início, nova entrega, ficha do pedido, rota, acerto, estoque, despesas, nova compra e comunicação sem transbordo horizontal.
+- Teclado (altura reduzida, tratamento Android do app ativo): campos focados visíveis em nova entrega, despesas e nova compra.
+- Segue com o proprietário conferir teclado e escala de fonte no aparelho.

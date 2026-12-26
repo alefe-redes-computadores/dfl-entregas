@@ -1,3 +1,4 @@
+import { unresolvedReturn } from '@/lib/operation/returned-handover';
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
@@ -101,6 +102,10 @@ async function run(req: NextRequest) {
         completed: true,
         completed_at: text(data.completed_at) || null,
       };
+    }
+
+    if (unresolvedReturn(data as Parameters<typeof unresolvedReturn>[0])) {
+      throw new Error('Pedido voltou para a loja: resolva o retorno no aplicativo antes de concluir.');
     }
 
     const now = new Date().toISOString();

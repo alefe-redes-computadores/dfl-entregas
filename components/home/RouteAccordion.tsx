@@ -1,50 +1,36 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
+import { deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
+import { amountBR } from '@/lib/format-money';
 import { resolveProfileAvatar } from '@/components/customers/ProfileAvatar';
+import { PremiumButton } from '@/components/ui/premium';
 
 import { RouteStopBriefing } from '@/components/home/RouteStopBriefing';
 import { routeStopBriefing } from '@/lib/operation/route-stop-briefing';
 import { PreRouteIntelligence } from '@/components/home/PreRouteIntelligence';
 import { RouteSequenceAdvisor } from '@/components/home/RouteSequenceAdvisor';
+import { RouteSequenceSheet } from '@/components/home/RouteSequenceSheet';
+import { geometricMatrix, planRouteStrategies } from '@/lib/operation/route-strategies';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import {
-  AlertTriangle,
-  ArrowRight,
-  Bike,
-  CheckCircle2,
-  ClipboardCheck,
-  ChevronDown,
-  Copy,
-  Crosshair,
-  MapPinned,
-  MessageCircle,
-  Navigation,
-  RotateCcw,
-  Send,
-  Sparkles,
-  Timer,
-  Trash2,
-  Undo2,
-  User,
-  Plus,
-  Wallet,
-  Wrench,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, ArrowRight, Bike, CheckCircle2, ClipboardCheck, ChevronDown, Copy, Crosshair, MapPinned, MessageCircle, Navigation, RotateCcw, Send, Timer, Trash2, Undo2, User, Plus, Wallet, Wrench, X, ChevronRight, FileText, ListOrdered, Zap } from 'lucide-react';
 import { toast, operationalErrorExplanation, feedbackWithDetails } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import clsx from 'clsx';
 
 import type { Route } from '@/types';
+import type { Delivery } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { recordActionLatency } from '@/lib/operation/action-latency';
 import { DeliveryCard } from '@/components/home/DeliveryCard';
 import { RouteDepartureChecklist } from '@/components/routes/RouteDepartureChecklist';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
+import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { useOptimizedDeliveries } from '@/hooks/useOptimizedDeliveries';
 
 import { Capacitor } from '@capacitor/core';
@@ -59,13 +45,13 @@ import {
 import {
   generateClientDispatchUrl,
   generateRouteMessages,
+  driverCollectionInstruction,
   routeOrganizationLabel,
 } from '@/lib/whatsapp';
+import { routeShareSnapshot, routeUpdates, routeUpdatesMessage, routeUpdatesSummary } from '@/lib/operation/route-updates';
 import {
   buildGoogleMapsRouteUrl,
-  distanceMeters,
   extractLatLngFromMapsUrl,
-  formatDistance,
   resolveStopLocation,
   type LatLngPoint,
 } from '@/lib/maps';
@@ -82,6 +68,7 @@ import { deliveryStopKey, groupDeliveriesByStop } from '@/lib/route-stops';
 import { routeDeliveryRevision as indexedRouteDeliveryRevision } from '@/lib/route-card-revision';
 import { routeCardMetrics } from '@/lib/operation/route-card-metrics';
 import { buildRouteShareCard } from '@/lib/route-share-card';
+import { ImagePreviewSheet } from '@/components/ui/ImagePreviewSheet';
 import { calculateMotoboyFee } from '@/lib/motoboy-analytics';
 import { deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { hasPhysicalCashForRoute } from '@/lib/route-cash-flow';
@@ -92,6 +79,7 @@ import { OperationalFilterBar } from '@/components/ui/OperationalFilterBar';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { OneShareSheet, OneShareOption } from '@/components/ui/premium/OneShare';
 
 const stopFilterChoices=['all','pending','completed'] as const;
 type StopFilter=typeof stopFilterChoices[number];
@@ -107,8 +95,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [stopFilter,setStopFilter]=useState<StopFilter>('all');
-  const [sequenceExpanded, setSequenceExpanded] = useState(false);
-  const [sequenceShowAll, setSequenceShowAll] = useState(false);
   const [showRouteTools, setShowRouteTools] = useState(false);
   const routeToolsOwner=useAppStore(s=>s.user?.uid);
   const routeToolsKey=routeToolsOwner?`route-tools:${routeToolsOwner}:${route.id}`:'';
@@ -143,6 +129,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const [optimizerResolvedPoints, setOptimizerResolvedPoints] = useState<Record<string, LatLngPoint>>({});
   const [lastAppliedOrder, setLastAppliedOrder] = useState<string[] | null>(null);
   const [routeCardBusy, setRouteCardBusy] = useState(false);
+  const [routeCardPreview, setRouteCardPreview] = useState<{ dataUrl: string; message: string; mode: 'full' | 'checklist'; usedRealMap: boolean; filename: string } | null>(null);
   const [routeCopyBusy, setRouteCopyBusy] = useState(false);
   const routeCopyLock = useRef(false);
   const routeActionLock = useRef(false);
@@ -193,11 +180,13 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   }, [route.id, isOpen, routeDeliveryRevision]);
   const selectedDate = useAppStore((state) => state.selectedDate);
   const getCustomerById = useAppStore((state) => state.getCustomerById);
+  const updateRoute = useAppStore((state) => state.updateRoute);
   const closeRoute = useAppStore((state) => state.closeRoute);
   const closingRoute = useAppStore((state) => state.closingRouteIds.includes(route.id));
   const reopenRoute = useAppStore((state) => state.reopenRoute);
   const startRoute = useAppStore((state) => state.startRoute);
   const setRouteDepartureReady = useAppStore((state) => state.setRouteDepartureReady);
+  const saveRouteDepartureTaskDraft=useAppStore(state=>state.saveRouteDepartureTaskDraft);
   const deleteRoute = useAppStore((state) => state.deleteRoute);
   const isPrivacyMode = useAppStore((state) => state.isPrivacyMode);
   const allRoutes = useAppStore((state) => state.routes);
@@ -228,6 +217,11 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   // Um único índice para os cards, preview e organizador. Quando um cliente
   // altera endereço/bairro, o snapshot invalida a geografia da rota.
   const deliveries = useMemo(() => routeRows.filter((delivery) => !isCancelledSiteDelivery(delivery) && !isAwaitingRedelivery(delivery)), [routeRows]);
+  const routeChecks = useMemo(() => [
+    departureChangeShortfalls([route], deliveries).length ? 'troco' : '',
+    deliveries.some((d) => d.origin === 'ifood' && !d.completed && !orderConfirmationCode(d.confirmation_code)) ? 'código iFood' : '',
+  ].filter(Boolean), [route, deliveries]);
+  const changeShortfall = useMemo(() => departureChangeShortfalls([route], deliveries)[0]?.shortfall || 0, [route, deliveries]);
   const returnedCount = useMemo(() => routeRows.filter(isAwaitingRedelivery).length, [routeRows]);
   const { sortedDeliveries, pendingDeliveries, neighborMeta, stopMeta, allStopGroups, pendingStopGroups } = useOptimizedDeliveries(deliveries, getCustomerById, customers);
   // Derived operational figures share one snapshot instead of regrouping per JSX render.
@@ -239,6 +233,8 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   }, [deliveries, allStopGroups, pendingStopGroups]);
   const visibleStopGroups=useMemo(()=>allStopGroups.filter(group=>stopFilter==='all'||(stopFilter==='pending'?group.pending.length>0:group.pending.length===0)),[allStopGroups,stopFilter]);
   const attentionCount=useMemo(()=>routeStopBriefing(sortedDeliveries).filter(stop=>stop.pending>0&&(stop.needsAddress||stop.missingIfoodCode>0)).length,[sortedDeliveries]);
+  const nextStop = pendingStopGroups[0]?.pending[0] || pendingStopGroups[0]?.representative;
+  const nextStopName = nextStop ? deliveryCustomerDisplayName(nextStop, getCustomerById(nextStop.customer_id)?.name) : '';
   const operationalRouteDate = routeDate(route);
   const operationalRouteDateKey = operationalRouteDate ? dateKey(operationalRouteDate) : '';
   const routeDetailsHref = operationalRouteDateKey
@@ -279,8 +275,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     if (previousRouteStatus.current !== 'fechada' && route.status === 'fechada') {
       setIsOpen(false);
       writeAccordionFlag(`route:${route.id}`, false);
-      setSequenceExpanded(false);
-      setSequenceShowAll(false);
       setRouteToolsOpen(false);
     }
     previousRouteStatus.current = route.status;
@@ -299,8 +293,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       const next = !previous;
       if (!next) {
         setRouteToolsOpen(false);
-        setSequenceExpanded(false);
-        setSequenceShowAll(false);
         }
       if (next && !isVirtualRoute) rememberOpenRouteId(route.id);
       if (!isVirtualRoute) writeAccordionFlag(`route:${route.id}`, next);
@@ -326,14 +318,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     : null;
 
   const { Icon: MotoIcon } = resolveProfileAvatar(motoboyObj?.avatar,'bike','sky');
-
-  const routePreviewStops = useMemo(() => pendingStopGroups.map((group, index) => {
-    const delivery = group.representative;
-    const customer = getCustomerById(delivery.customer_id);
-    const address = bestOperationalAddress(delivery.address_string, customer?.address) || 'Endereço pendente';
-    const parts = address.split(',').map((part) => part.trim()).filter(Boolean);
-    return { number:stopMeta.get(delivery.id)?.stopNumber ?? index + 1, customer:customer?.name || delivery.customer_name || `Parada ${index + 1}`, place:parts.at(-1) || parts[0] || 'Endereço pendente', grouped:group.deliveries.length };
-  }), [getCustomerById, pendingStopGroups, stopMeta]);
 
   const previewSignature=(groups:typeof pendingStopGroups)=>JSON.stringify(groups.map(g=>[g.key,g.representative.id,g.locked,g.urgent,g.deliveries.map(d=>[d.id,d.address_string,d.maps_link,d.order_locked,d.is_urgent,d.completed])]));
   const currentOptimizerSignature=previewSignature(pendingStopGroups);
@@ -379,6 +363,26 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     const after=optimizerRoadMatrix?roadCircuitMeters(optimizerRoadMatrix,optimizerRows.map(row=>row.delivery.id)):geometricCircuitMeters(optimizerOrigin,optimizerRows);
     return before===null||after===null?null:{before,after};
   },[optimizerOrigin,optimizerRows,optimizerPreviousOrder,optimizerRoadMatrix,optimizerStale]);
+
+  const sequenceRows = useMemo(() => optimizerRows.map(row => {
+    const group = pendingStopGroups.find(item => item.representative.id === row.delivery.id);
+    return { id: row.delivery.id, title: row.customer?.name || row.delivery.customer_name || `Pedido ${row.delivery.order_id || ''}`,
+      neighborhood: row.customer?.neighborhood || '', address: row.delivery.address_string || row.customer?.address || 'Endereço não informado',
+      orders: group?.pending.length || 1, locked: Boolean(row.delivery.order_locked), urgent: Boolean(row.delivery.is_urgent), point: row.approximate ? null : row.point };
+  }), [optimizerRows, pendingStopGroups]);
+  // Matriz pelas ruas quando existe; senão linha reta entre pontos confirmados. Com ponto faltando, nenhuma.
+  const sequenceMatrix = useMemo(() => {
+    if (optimizerRoadMatrix) return optimizerRoadMatrix;
+    const byId = new Map(optimizerRows.map(row => [row.delivery.id, row] as const));
+    const stops = optimizerPreviousOrder.map(id => byId.get(id)).filter(Boolean) as typeof optimizerRows;
+    return stops.length === optimizerRows.length && stops.every(row => !row.approximate) ? geometricMatrix(optimizerOrigin, stops) : null;
+  }, [optimizerRoadMatrix, optimizerRows, optimizerPreviousOrder, optimizerOrigin]);
+  const routePlan = useMemo(() => {
+    const byId = new Map(sequenceRows.map(row => [row.id, row] as const));
+    const current = optimizerPreviousOrder.map(id => byId.get(id));
+    if (optimizerStale || current.some(row => !row)) return null;
+    return planRouteStrategies(sequenceMatrix, current.map(row => ({ id: row!.id, orders: row!.orders, fixed: row!.locked || row!.urgent })));
+  }, [sequenceMatrix, sequenceRows, optimizerPreviousOrder, optimizerStale]);
 
   // Clientes com telefone para disparo de aviso de saída
   const hasPhysicalCash = useMemo(
@@ -703,12 +707,32 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     if(routeCopyLock.current||routeCardBusy)return;
     routeCopyLock.current=true;setRouteCopyBusy(true);
     try{
-      await navigator.clipboard.writeText(routeCashScopeMessage(route.name,sortedDeliveries,route.change_money||0,getCustomerById,scope));
+      await writeClipboardText(routeCashScopeMessage(route.name,sortedDeliveries,route.change_money||0,getCustomerById,scope));
       toast.success('Conferência de dinheiro copiada.',{description:scope==='all'?'Inclui baixadas, sem orientar nova cobrança.':'Somente pedidos pendentes.'});
       setIsCopyMenuOpen(false);
     }catch{toast.error('Não foi possível copiar a conferência.');}
     finally{routeCopyLock.current=false;setRouteCopyBusy(false);}
   };
+  // Copiar a rota (completa ou só as mudanças) passa a ser a referência da próxima comparação.
+  const describeStop = (item: Delivery) => ({ name: getCustomerById(item.customer_id)?.name || item.customer_name || 'Cliente', collection: driverCollectionInstruction(item) });
+  const rememberSharedRoute = () => {
+    if (isVirtualRoute || isCompleted) return;
+    void updateRoute(route.id, { shared_snapshot: routeShareSnapshot(route, routeRows, describeStop, new Date().toISOString()) })
+      .catch(() => toast.warning('A cópia foi feita, mas não ficou registrada para comparar mudanças.'));
+  };
+  const pendingUpdates = isCompleted || isVirtualRoute ? [] : routeUpdates(route.shared_snapshot, route, routeRows, describeStop);
+  const copyRouteUpdates = async () => {
+    if (routeCopyLock.current || !pendingUpdates.length) return;
+    routeCopyLock.current = true;
+    setRouteCopyBusy(true);
+    try {
+      await writeClipboardText(routeUpdatesMessage(route, pendingUpdates));
+      toast.success('Atualizações copiadas.', { description: 'Envie ao motoboy: copiar não confirma o envio.' });
+      rememberSharedRoute();
+    } catch { toast.error('Não foi possível copiar. Verifique a permissão da área de transferência.'); }
+    finally { routeCopyLock.current = false; setRouteCopyBusy(false); }
+  };
+
   const handleCopyMessage = async (msgType: 1 | 2 | 3) => {
     if (routeCopyLock.current || routeCardBusy) return;
     routeCopyLock.current = true;
@@ -736,8 +760,8 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const copyGeneratedRouteMessage = async (msgType: 1 | 2 | 3, messages: string[]) => {
     const message = messages[msgType - 1];
     if (!message?.trim()) throw new Error('Mensagem sem conteúdo');
-    if (!navigator.clipboard?.writeText) throw new Error('Área de transferência indisponível');
-    await navigator.clipboard.writeText(message);
+    await writeClipboardText(message);
+    if (msgType === 1) rememberSharedRoute();
     const feedback = {
       1: ['Rota e contatos copiados!', 'Paradas, endereços, contatos e mapa prontos para o WhatsApp.'],
       2: ['Checklist de saída copiado!', ifoodConfirmationMode === 'motoboy' ? 'Bebidas, ID iFood, códigos e link oficial de confirmação.' : 'Bebidas, maquininha e códigos prontos para conferência.'],
@@ -766,6 +790,61 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     }
   };
 
+  const saveRouteCard = () => {
+    if (!routeCardPreview) return;
+    const link = document.createElement('a');
+    link.href = routeCardPreview.dataUrl;
+    link.download = routeCardPreview.filename;
+    link.click();
+    toast.success('Imagem salva.');
+  };
+
+  const copyRouteCardMessage = async () => {
+    if (!routeCardPreview) return;
+    try {
+      await writeClipboardText(routeCardPreview.message);
+      toast.success('Mensagem copiada.');
+    } catch {
+      toast.error('Não foi possível copiar a mensagem.');
+    }
+  };
+
+  const sendRouteCard = async () => {
+    const preview = routeCardPreview;
+    if (!preview || routeCardLock.current) return;
+    routeCardLock.current = true;
+    setRouteCardBusy(true);
+    try {
+      const { message, mode, filename, dataUrl } = preview;
+      if (Capacitor.isNativePlatform()) {
+        const saved = await Filesystem.writeFile({ path: `dfl-rotas/${filename}`, data: dataUrl.split(',')[1], directory: Directory.Cache, recursive: true });
+        await Share.share({ title: `${route.name} · ${route.motoboy_name}`, text: message, files: [saved.uri], dialogTitle: mode === 'checklist' ? 'Compartilhar checklist com imagem' : 'Compartilhar rota completa' });
+      } else {
+        const blob = await (await fetch(dataUrl)).blob();
+        const file = new File([blob], filename, { type: 'image/png' });
+        if (navigator.share && navigator.canShare?.({ files: [file] })) await navigator.share({ title: route.name, text: message, files: [file] });
+        else {
+          saveRouteCard();
+          await writeClipboardText(message);
+          toast.success('Imagem salva e mensagem copiada.');
+        }
+      }
+      // No Android e no Web Share, concluir o diálogo não prova o envio ao destinatário.
+      toast.success('Compartilhamento preparado.', { description: preview.usedRealMap ? 'Confira o destinatário e envie no aplicativo escolhido.' : 'Confira o destinatário; imagem operacional sem mapa fictício.' });
+      setRouteCardPreview(null);
+    } catch (error) {
+      if (error instanceof Error && /abort|cancel/i.test(error.name + ' ' + error.message)) {
+        toast.info('Compartilhamento cancelado. O DFL não enviou nenhuma mensagem.');
+      } else {
+        console.error('[ROUTE CARD]', error);
+        toast.error('Imagem indisponível. Copie a rota em texto.');
+      }
+    } finally {
+      routeCardLock.current = false;
+      setRouteCardBusy(false);
+    }
+  };
+
   const shareRouteCard = async (mode: 'full' | 'checklist' = 'full') => {
     if (routeCardBusy || routeCardLock.current) return;
     routeCardLock.current = true;
@@ -776,7 +855,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       const message = mode === 'checklist' ? (generated.messages[1] || '') : [generated.messages[0], generated.messages[1]].filter(Boolean).join('\n\n');
       if (mode === 'full' && generated.hasFuzzyAddresses) {
         toast.error('Confira os endereços incompletos antes de compartilhar.', { description: 'Use o texto da rota para revisar os endereços e o link de navegação.' });
-        await navigator.clipboard.writeText(message);
+        await writeClipboardText(message);
         setIsCopyMenuOpen(false);
         return;
       }
@@ -793,29 +872,13 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           return [delivery.id, point ? `${point.lat},${point.lng}` : null];
         }),
       );
-      const card = await buildRouteShareCard(route, pendingDeliveries, storeAddr, {
+      // Mesmo nome da mensagem de texto: o cadastro atual, com o do pedido como reserva.
+      const namedDeliveries = pendingDeliveries.map(item => ({ ...item, customer_name: getCustomerById(item.customer_id)?.name || item.customer_name }));
+      const card = await buildRouteShareCard(route, namedDeliveries, storeAddr, {
         origin: storePoint ? `${storePoint.lat},${storePoint.lng}` : null,
         stops: stopPoints,
       }, ifoodConfirmationMode, messageDetailMode);
-      const filename = `rota-${route.id}-${Date.now()}.png`;
-      if (Capacitor.isNativePlatform()) {
-        const saved = await Filesystem.writeFile({ path: `dfl-rotas/${filename}`, data: card.dataUrl.split(',')[1], directory: Directory.Cache, recursive: true });
-        await Share.share({ title: `${route.name} · ${route.motoboy_name}`, text: message, files: [saved.uri], dialogTitle: mode === 'checklist' ? 'Compartilhar checklist com imagem' : 'Compartilhar rota completa' });
-      } else {
-        const blob = await (await fetch(card.dataUrl)).blob();
-        const file = new File([blob], filename, { type: 'image/png' });
-        if (navigator.share && navigator.canShare?.({ files: [file] })) await navigator.share({ title: route.name, text: message, files: [file] });
-        else {
-          const link = document.createElement('a');
-          link.href = card.dataUrl;
-          link.download = filename;
-          link.click();
-          await navigator.clipboard.writeText(message);
-          toast.success('Imagem salva e mensagem copiada.');
-        }
-      }
-      // No Android e no Web Share, concluir o diálogo não prova o envio ao destinatário.
-      toast.success('Compartilhamento preparado.', { description: card.usedRealMap ? 'Confira o destinatário e envie no aplicativo escolhido.' : 'Confira o destinatário; imagem operacional sem mapa fictício.' });
+      setRouteCardPreview({ dataUrl: card.dataUrl, message, mode, usedRealMap: card.usedRealMap, filename: `rota-${route.id}-${Date.now()}.png` });
       setIsCopyMenuOpen(false);
     } catch (error) {
       if (error instanceof Error && /abort|cancel/i.test(error.name + ' ' + error.message)) {
@@ -860,7 +923,8 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     }
   };
 
-  const buildOptimizerPreview = async () => {
+  /** `organize` abre com a ordem atual; a sugestão continua visível para quem quiser. */
+  const buildOptimizerPreview = async (mode: 'suggest' | 'organize' = 'suggest') => {
     if (optimizerLock.current || optimizerBusy || pendingStopGroups.length < 2) return;
     optimizerLock.current=true;
     setOptimizerBusy(true);
@@ -930,7 +994,9 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       const smartStops = resolvedStops.map(({ delivery, customer, point }) => ({ delivery, customer, point }));
       const matrix=await fetchRoadMatrix(current.point,smartStops);
       setOptimizerRoadMatrix(matrix);
-      const nextIds = (matrix?buildRoadRoutePreview(matrix,smartStops):buildReturnAwareRoutePreview(current.point,smartStops)).map((item) => item.delivery.id);
+      const orders = new Map(pendingStopGroups.map(group => [group.representative.id, group.pending.length] as const));
+      const plan = planRouteStrategies(matrix || geometricMatrix(current.point, smartStops), representatives.map(delivery => ({ id: delivery.id, orders: orders.get(delivery.id) || 1, fixed: Boolean(delivery.order_locked || delivery.is_urgent) })));
+      const nextIds = mode === 'organize' || !plan ? previousIds : plan[plan.recommended];
 
       setOptimizerOrder(nextIds);
       setOptimizerOpen(true);
@@ -963,7 +1029,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
 
   const applyOptimizerOrder = async () => {
     if (optimizerLock.current||optimizerBusy||optimizerOrder.length < 2 || !optimizerOrigin||optimizerStale) return;
-    if(circuitComparison&&circuitComparison.after>circuitComparison.before+0.01&&!acceptWorseCircuit)return;
+    if(circuitComparison&&circuitComparison.after>circuitComparison.before+1&&!acceptWorseCircuit)return;
     const latest=useAppStore.getState().deliveries.filter(d=>d.route_id===route.id&&!isCancelledSiteDelivery(d));
     const latestGroups=groupDeliveriesByStop(latest).flatMap(g=>g.pending.length?[{...g,representative:g.pending[0],deliveries:g.pending,completed:[]}]:[]);
     if(previewSignature(latestGroups)!==optimizerSignature){toast.warning('A rota mudou. Refaça a prévia.');return;}
@@ -1064,8 +1130,8 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   };
 
   return (
-    <div data-dfl-op-route="true" data-dfl-op-route-state={isNotStarted ? "montando" : isInProgress ? "na-rua" : "concluida"} data-dfl-op-route-expanded={isOpen ? "true" : "false"} className={clsx("overflow-hidden rounded-[20px] border transition-colors duration-150 relative", isNotStarted ? "bg-zinc-900/60 border-zinc-700/80" : isInProgress ? "bg-zinc-900/70 border-zinc-600/70" : "bg-emerald-500/10 border-emerald-500/30 shadow-[0_0_15px_rgba(16,185,129,0.05)]")}>
-      {totalDeliveries > 0 && isInProgress && !isCompleted && (
+    <div data-dfl-op-route="true" data-dfl-op-route-state={isNotStarted ? "montando" : isInProgress ? "na-rua" : "concluida"} data-dfl-op-route-expanded={isOpen ? "true" : "false"} className={clsx("overflow-hidden rounded-[20px] border transition-colors duration-150 relative", isNotStarted ? "bg-zinc-900 border-zinc-700/80" : isInProgress ? "bg-zinc-900 border-zinc-600/70" : "bg-emerald-500/10 border-emerald-500/30 shadow-[0_0_15px_rgba(16,185,129,0.05)]")}>
+      {!isOpen && totalDeliveries > 0 && isInProgress && !isCompleted && (
         <div className="absolute top-0 left-0 h-1 bg-zinc-800 w-full">
           <div role="progressbar" aria-label={`Progresso da rota ${route.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent} className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${progressPercent}%` }} />
         </div>
@@ -1081,7 +1147,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
               {isNotStarted && <span className="shrink-0 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">Montando</span>}
               {isInProgress && <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[9px] font-bold uppercase text-white shadow-sm shadow-sky-500/30">{isReview ? "Em conferência" : "Na rua"}</span>}
             </div>
-            {!isOpen && !isCompleted && pendingDeliveriesCount>0 && <span className="mt-0.5 text-[10px] text-zinc-400">{pendingStopsCount===pendingDeliveriesCount?`${pendingDeliveriesCount} pendente${pendingDeliveriesCount!==1?'s':''}`:`${pendingDeliveriesCount} pedidos · ${pendingStopsCount} paradas`}</span>}
+            {!isOpen && !isCompleted && pendingDeliveriesCount>0 && <span className="mt-0.5 text-[10px] text-zinc-400">{pendingStopsCount===pendingDeliveriesCount?`${pendingDeliveriesCount} pendente${pendingDeliveriesCount!==1?'s':''}`:`${pendingDeliveriesCount} ${pendingDeliveriesCount===1?'pedido':'pedidos'} · ${pendingStopsCount} ${pendingStopsCount===1?'parada':'paradas'}`}</span>}
 
           </div>
         </div>
@@ -1091,7 +1157,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           {!isCompleted ? (
             closingRoute || (pendingDeliveriesCount === 0 && totalDeliveries > 0) ? (
               <span className="max-w-[100px] rounded-lg bg-emerald-500/15 px-2 py-1 text-center text-[10px] font-bold leading-tight text-emerald-300">{closingRoute ? 'Conferindo fechamento…' : isReview ? 'Conferência pendente' : 'A finalizar'}</span>
-            ) : totalDeliveries > 0 ? <span className="text-[10px] font-medium text-zinc-500">Pedidos</span> : null
+            ) : totalDeliveries > 0 ? <span className="text-[10px] font-medium text-zinc-500">Total dos pedidos</span> : null
           ) : (
             <div className="flex min-w-0 items-center gap-1.5">
               {routeDuration && (
@@ -1116,11 +1182,21 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       <div className="mx-3 mb-1 flex items-center gap-2 pl-[50px]">
         {route.motoboy_id&&motoboyObj?.id===route.motoboy_id&&ownerCanOpenSettlement&&!hideMotoboyActions&&!isVirtualRoute?<button type="button" aria-label={`Motoboy ${route.motoboy_name}`} onClick={()=>{void safeRouteHaptic();router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(route.motoboy_id!)}`,true));}} className="inline-flex min-h-11 min-w-0 items-center gap-1.5 text-left text-xs font-semibold text-sky-300"><MotoIcon size={15} className="shrink-0"/><span className="break-words">{route.motoboy_name}</span><ArrowRight size={12} className="shrink-0"/></button>:<span className="flex min-h-8 items-center gap-1.5 text-xs font-semibold text-zinc-400"><MotoIcon size={13}/>{route.motoboy_name}</span>}
       </div>
+      {/* DE07: o cartão recolhido já diz o que conferir, sem painel à parte. */}
+      {pendingUpdates.length > 0 && <div data-route-updates className="mx-3 mb-2 rounded-2xl bg-amber-500/10 p-3">
+        <p className="flex items-center gap-2 text-xs font-bold text-amber-200"><RotateCcw size={14} aria-hidden="true"/>A rota recebeu alterações</p>
+        <p className="mt-1 text-[11px] text-zinc-400">{routeUpdatesSummary(pendingUpdates)}</p>
+        <button type="button" disabled={routeCopyBusy} onClick={() => void copyRouteUpdates()} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-400/40 text-xs font-bold text-amber-100 disabled:opacity-40"><Copy size={14} aria-hidden="true"/>Copiar atualizações</button>
+      </div>}
+      {!isOpen && !isCompleted && routeChecks.length > 0 && <button type="button" onClick={toggleRouteOpen} className="mx-3 mb-1 flex min-h-11 w-[calc(100%-24px)] items-center justify-between gap-2 border-t border-zinc-800/80 text-left text-[11px]">
+        <span className="min-w-0 font-bold text-amber-300">Conferir {routeChecks.join(' e ')}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 font-bold text-emerald-300">Abrir rota <ArrowRight size={12}/></span>
+      </button>}
       {isOpen && emptyAssembly && <section data-empty-route="true" aria-label="Rota vazia em montagem" className="space-y-2 border-t border-zinc-800/80 px-3 py-2">
         <button type="button" onClick={()=>{void safeRouteHaptic();router.push(withCurrentOperationalReturnTo('/entregas/nova?route='+encodeURIComponent(route.id),true));}} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-xs font-black text-emerald-300"><Plus size={18}/> Adicionar pedido</button>
         <div className="flex items-center gap-2"><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))} className="flex min-h-11 flex-1 items-center justify-center gap-1 text-xs font-bold text-zinc-400">Ver detalhes da rota <ArrowRight size={14}/></button><button type="button" disabled={actionBusy} onClick={handleDeleteEmptyRoute} aria-label="Excluir Rota Vazia" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-red-500/20 text-red-400 disabled:opacity-40"><Trash2 size={17}/></button></div>
       </section>}
-      {returnedCount>0 && <div role="status" className="mx-3 mb-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2 text-xs text-amber-200">{returnedCount} retorno(s) à loja nesta rota · <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} className="font-black underline">Ver pendências</button></div>}
+      {returnedCount>0 && <div role="status" className="mx-3 mb-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2 text-xs text-amber-200">{returnedCount} {returnedCount===1?'retorno':'retornos'} à loja nesta rota · <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} className="font-black underline">Ver pendências</button></div>}
       {closingRoute && <div role="status" aria-live="polite" className="mx-3 mb-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-[11px] font-semibold text-sky-200">Última entrega salva. Conferindo e fechando a rota no servidor…</div>}
       {isOpen && !isCompleted && !isVirtualRoute && (totalDeliveries > 0 || returnedCount > 0) && pendingDeliveriesCount === 0 && (
         <div className="mx-3 mb-2 flex min-w-0 items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.055] px-3 py-2.5 text-[11px] leading-relaxed text-sky-200" role="status" aria-live="polite">
@@ -1128,28 +1204,32 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           <span>{isReview ? 'Revise os dados e conclua a conferência. O encerramento original será preservado.' : storeSettings.autoCloseCompletedRoutes !== false ? 'Todas as paradas foram atendidas. Retornos, se houver, continuam na fila de reentrega.' : 'Todas as paradas foram atendidas. Finalize a rota quando estiver pronto.'}</span>
         </div>
       )}
-      {isOpen && totalStops>0 && <section aria-label="Resumo operacional da rota" className="mx-3 mb-2 space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/30 p-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-xs font-black tabular-nums text-zinc-100">{totalStops-pendingStopsCount} de {totalStops} paradas concluídas</strong>{!isVirtualRoute&&<span className="text-[11px] font-semibold text-sky-300">{routeOrganizationLabel(pendingDeliveries.length?pendingDeliveries:deliveries,route.id)}</span>}</div>
-        {totalDeliveries!==totalStops&&<p className="text-[11px] tabular-nums text-zinc-400">{totalDeliveries} pedidos · {pendingDeliveriesCount} pendentes</p>}
-        <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${progressPercent}%`}}/></div><span className="text-[10px] font-bold tabular-nums text-zinc-400">{Math.round(progressPercent)}%</span></div>
-        <OperationalFilterBar<StopFilter> label="Filtrar paradas da rota" value={stopFilter} onChange={changeStopFilter} options={[{value:'all',label:'Todas',count:totalStops},{value:'pending',label:'Pendentes',count:pendingStopsCount},{value:'completed',label:'Concluídas',count:totalStops-pendingStopsCount}]}/>
+      {/* DE09/DE10: o resumo muda com a fase e faz parte da própria rota, sem caixa. */}
+      {isOpen && totalStops>0 && <section aria-label="Resumo operacional da rota" className="mx-3 space-y-2 border-t border-zinc-800/80 py-3">
+        {isNotStarted ? <>
+          {route.change_money > 0 && <p className="flex items-baseline justify-between gap-2"><span className="text-[11px] font-semibold text-zinc-400">Fundo de troco</span><strong className="text-base font-black tabular-nums text-zinc-100">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(route.change_money)}`}</strong></p>}
+          {changeShortfall > 0 && <LigeiroNote domain="financeiro" text={`Faltam ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(changeShortfall)}`} de troco: reforce o fundo ou combine Pix antes da saída.`}/>}
+          {routeChecks.includes('código iFood') && <p className="text-xs font-bold text-amber-300">Conferir código iFood antes da entrega.</p>}
+        </> : <>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-xs font-black tabular-nums text-zinc-100">{totalStops-pendingStopsCount} de {totalStops} {totalStops===1?'parada concluída':'paradas concluídas'}</strong>{route.change_money > 0 && <span className="text-[11px] tabular-nums text-zinc-400">Fundo de troco: {isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(route.change_money)}`}</span>}</div>
+          <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${progressPercent}%`}}/></div><span className="text-[10px] font-bold tabular-nums text-zinc-400">{Math.round(progressPercent)}%</span></div>
+          {!isCompleted && nextStopName && <p className="text-[11px] text-zinc-400">Próxima parada na sequência: <strong className="text-zinc-100">{nextStopName}</strong></p>}
+        </>}
+        {!isVirtualRoute&&<p className="text-[11px] text-zinc-500">{routeOrganizationLabel(pendingDeliveries.length?pendingDeliveries:deliveries,route.id)}</p>}
+        {totalDeliveries!==totalStops&&<p className="text-[11px] tabular-nums text-zinc-400">{totalDeliveries} {totalDeliveries===1?'pedido':'pedidos'} · {pendingDeliveriesCount} {pendingDeliveriesCount===1?'pendente':'pendentes'}</p>}
+        {/* Sem parada concluída os três filtros mostrariam a mesma lista. */}
+        {(pendingStopsCount < totalStops || stopFilter !== 'all') && <OperationalFilterBar<StopFilter> label="Filtrar paradas da rota" value={stopFilter} onChange={changeStopFilter} options={[{value:'all',label:'Todas',count:totalStops},{value:'pending',label:'Pendentes',count:pendingStopsCount},{value:'completed',label:'Concluídas',count:totalStops-pendingStopsCount}]}/>}
       </section>}
 
       {isOpen && !emptyAssembly && (
-        <div className="flex flex-col gap-2.5 border-t border-zinc-800/80 p-3.5 pt-3 pb-4">
+        <div className="flex flex-col gap-1 border-t border-zinc-800/80 px-2 pt-2 pb-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-black text-zinc-200">Paradas · {totalStops}</span>
             {!isVirtualRoute&&!isCompleted&&attentionCount>0&&<button type="button" onClick={()=>{setRouteToolsOpen(true);}} className="min-h-9 text-[11px] font-bold text-amber-300">{attentionCount} com atenção</button>}
-            {route.change_money > 0 && (
-              <span className="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-500">
-                <Wallet size={13} /> Troco na bag: {isPrivacyMode ? 'R$ •••••' : `R$ ${route.change_money.toFixed(2).replace('.', ',')}`}
-              </span>
-            )}
-
             {!isCompleted && !isVirtualRoute && clientsWithPhone.length > 0 && (
               <button
                 onClick={() => setIsDispatchModalOpen(true)}
-                className="flex items-center gap-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 px-3 py-1 rounded-full text-xs font-bold active:scale-95 transition-all shadow-sm"
+                className="flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-emerald-300 active:scale-95"
               >
                 <Send size={12} /> Avisar Clientes ({clientsWithPhone.length})
               </button>
@@ -1217,37 +1297,11 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             })
           )}
 
-          {!isVirtualRoute && !isCompleted && sortedDeliveries.length>0 && route.status==='aberta'&&<section data-dfl-route-tools-r4="true" className="rounded-2xl border border-zinc-800 bg-zinc-950/35">
-            <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-toolbar-${route.id}`} onClick={()=>{void safeRouteHaptic();setRouteToolsOpen(!showRouteTools);setSequenceExpanded(false);setSequenceShowAll(false);}} className="flex min-h-14 w-full items-center gap-3 p-3 text-left"><Wrench size={19} className="shrink-0 text-zinc-400"/><span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Ferramentas da rota</strong><small className="mt-1 block text-[10px] text-zinc-400">Sequência, compartilhamento e trajeto</small></span><ChevronDown size={16} className={clsx('shrink-0 text-zinc-500',showRouteTools&&'rotate-180')}/></button>
-            {showRouteTools&&<div id={`route-toolbar-${route.id}`} className="space-y-2 border-t border-zinc-800 p-2">
-      {showRouteTools && !isCompleted && !isVirtualRoute && totalStops>0 && (
-        <section id={`route-planning-${route.id}`} aria-label="Planejamento e sequência" className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-2.5">
-
-          {isOpen && !isCompleted && !isVirtualRoute && routePreviewStops.length > 0 && (
-        <div className="pb-1" aria-label="Prévia da sequência da rota">
-          <div className={`rounded-2xl border px-3 py-2.5 ${isInProgress?'border-amber-500/25 bg-amber-500/[.04]':'border-zinc-800 bg-zinc-950/40'}`}>
-            <button type="button" onClick={() => { setSequenceExpanded(value => !value); setSequenceShowAll(false); }} aria-expanded={sequenceExpanded} aria-controls={`sequence-${route.id}`} aria-label={`${sequenceExpanded ? 'Recolher' : 'Expandir'} sequência da ${route.name}`} className="flex min-h-10 w-full items-center justify-between gap-2 text-left">
-              <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[.10em] text-sky-300"><MapPinned size={13}/> Sequência da rota</span>
-              <span className="flex items-center gap-1 text-[10px] font-bold text-zinc-400">{routePreviewStops.length} parada{routePreviewStops.length===1?'':'s'}<ChevronDown size={14} className={`transition-transform ${sequenceExpanded?'rotate-180':''}`}/></span>
-            </button>
-            {sequenceExpanded && (
-              <div id={`sequence-${route.id}`}>
-                <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">{routePreviewStops.slice(0, sequenceShowAll ? undefined : 3).map((stop,index)=><div key={`${stop.number}-${stop.customer}`} className={`flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 ${index===0&&isInProgress?'border-amber-500/35 bg-amber-500/[.08]':'border-zinc-800 bg-zinc-950/45'}`}><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[11px] font-black ${index===0&&isInProgress?'bg-amber-400 text-zinc-950':'bg-zinc-800 text-zinc-200'}`}>{stop.number}</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-bold text-zinc-200">{stop.customer}</p><p className="truncate text-[9px] text-zinc-500">{stop.place}{stop.grouped>1?` · ${stop.grouped} pedidos`:''}</p></div>{index===0&&isInProgress&&<span className="shrink-0 text-[8px] font-black uppercase text-amber-300">Próxima</span>}</div>)}</div>
-                {routePreviewStops.length>3&&<button type="button" onClick={()=>setSequenceShowAll(value=>!value)} aria-expanded={sequenceShowAll} className="mt-2 min-h-10 w-full rounded-lg border border-zinc-800/80 text-[10px] font-black text-sky-300 active:bg-sky-500/5">{sequenceShowAll?'Mostrar apenas 3 paradas':`Ver todas · mais ${routePreviewStops.length-3}`}</button>}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-          {isNotStarted && <div className="space-y-2">
-            <PreRouteIntelligence route={route} deliveries={sortedDeliveries} customers={customers} />
-            <RouteSequenceAdvisor route={route} deliveries={sortedDeliveries} customers={customers} />
-          </div>}
-        </section>
-      )}
-
-      {showRouteTools && sortedDeliveries.length>0 && route.status==='aberta' && !isVirtualRoute && (
-        <div id={`route-tools-${route.id}`} role="region" aria-label="Ferramentas e compartilhamento" className="flex flex-col gap-2 rounded-[18px] border border-zinc-800 bg-zinc-950/55 p-2">
+          {!isVirtualRoute && !isCompleted && sortedDeliveries.length>0 && route.status==='aberta'&&<section data-dfl-route-tools-r4="true" className="border-t border-zinc-800">
+            <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-toolbar-${route.id}`} onClick={()=>{void safeRouteHaptic();setRouteToolsOpen(!showRouteTools);}} className="flex min-h-14 w-full items-center gap-3 p-3 text-left"><Wrench size={19} className="shrink-0 text-zinc-400"/><span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Ferramentas da rota</strong><small className="mt-1 block text-[10px] text-zinc-400">Organização e deslocamento</small></span><ChevronDown size={16} className={clsx('shrink-0 text-zinc-500',showRouteTools&&'rotate-180')}/></button>
+            {showRouteTools&&<div id={`route-toolbar-${route.id}`} className="border-t border-zinc-800">
+      {!isVirtualRoute && (
+        <div id={`route-tools-${route.id}`} className="flex flex-col">
                 {isInProgress && hasSiteDelivery && (
                   <button
                     type="button"
@@ -1267,47 +1321,37 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
                     <ArrowRight size={15} className="text-sky-400" />
                   </button>
                 )}
-                <button
-                  onClick={buildOptimizerPreview}
-                  disabled={optimizerBusy || pendingDeliveries.length < 2}
-                  className="flex w-full items-center justify-between rounded-xl border border-violet-500/20 bg-violet-500/[.07] px-3 py-2.5 text-left active:scale-[0.99] disabled:opacity-40"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
-                      <Sparkles size={18} />
-                    </span>
-                    <div>
-                      <p className="text-xs font-black text-zinc-100">Otimizar sequência</p>
-                      <p className="mt-0.5 text-[10px] text-zinc-500">Sugere a melhor sequência sem alterar suas travas manuais</p>
-                    </div>
-                  </div>
-                  <ArrowRight size={16} className="text-violet-300" />
-                </button>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => { setPreviewKind('route'); setShareMode(null); setChecklistOptionsOpen(false); setIsCopyMenuOpen(true); }} className="flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[.05] p-2.5 text-left active:scale-[.98]">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-400"><MessageCircle size={16}/></span>
-                    <span><b className="block text-[11px] text-zinc-100">Enviar rota</b><small className="mt-0.5 block text-[9px] text-zinc-500">WhatsApp</small></span>
-                  </button>
-                  <button onClick={handleOpenMaps} className="flex min-h-12 items-center gap-2 rounded-xl border border-sky-500/15 bg-sky-500/[.05] p-2.5 text-left active:scale-[.98]">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-500/15 text-sky-400"><Navigation size={16}/></span>
-                    <span><b className="block text-[11px] text-zinc-100">Abrir trajeto</b><small className="mt-0.5 block text-[9px] text-zinc-500">Google Maps</small></span>
-                  </button>
-                </div>
-
-                <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-bold text-zinc-300">Ver detalhes da rota <ArrowRight size={14}/></button>
-                {lastAppliedOrder && (
-                  <button
-                    onClick={undoOptimizerOrder}
-                    className="flex h-10 items-center justify-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 text-[11px] font-black text-amber-300 active:scale-95"
-                  >
-                    <Undo2 size={14} />
-                    Desfazer organização
-                  </button>
-                )}
-                </div>
+          {pendingStopGroups.length > 1 && <button type="button" onClick={() => void buildOptimizerPreview('organize')} disabled={optimizerBusy} className="flex min-h-14 w-full items-center gap-3 p-3 text-left active:bg-zinc-800/40 disabled:opacity-50">
+            <ListOrdered size={19} className="shrink-0 text-sky-300" aria-hidden="true"/>
+            <span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Organizar paradas</strong><small className="mt-1 block text-[11px] text-zinc-400">{pendingStopGroups.length} {pendingStopGroups.length===1?'parada':'paradas'} · Alterar sequência</small></span>
+            <ChevronRight size={16} className="shrink-0 text-zinc-500" aria-hidden="true"/>
+          </button>}
+          {(pendingStopGroups.length > 1 || isNotStarted) && <section id={`route-planning-${route.id}`} aria-label="Planejamento e sequência" className="mx-3 rounded-2xl bg-emerald-500/[.07] px-4 py-3">
+            <p className="flex items-center gap-2 text-xs font-black text-emerald-300"><Zap size={15} aria-hidden="true"/>Ligeiro<span className="ml-auto text-[11px] font-medium text-zinc-400">Inteligência da rota</span></p>
+            {pendingStopGroups.length > 1 ? <>
+              <p className="mt-2 text-sm font-black text-zinc-50">Posso ajudar a organizar o percurso.</p>
+              <p className="mt-1 text-[11px] text-zinc-400">{isNotStarted ? 'Analise a sequência das paradas antes de sair.' : 'Analise a ordem das paradas que faltam.'} Posições fixadas não mudam.</p>
+              <button type="button" onClick={() => void buildOptimizerPreview('suggest')} disabled={optimizerBusy} className="flex min-h-11 items-center gap-2 text-xs font-black text-emerald-300 disabled:opacity-50">{optimizerBusy ? 'Analisando…' : 'Analisar sequência'}<ArrowRight size={14} aria-hidden="true"/></button>
+            </> : <p className="mt-2 text-[11px] text-zinc-400">Com uma só parada não há sequência a comparar.</p>}
+            {lastAppliedOrder && <button type="button" onClick={undoOptimizerOrder} className="flex min-h-11 items-center gap-2 text-xs font-black text-amber-300"><Undo2 size={14} aria-hidden="true"/>Desfazer organização</button>}
+            {isNotStarted && <div className="border-t border-emerald-500/15">
+              <PreRouteIntelligence route={route} deliveries={sortedDeliveries} customers={customers} />
+              <RouteSequenceAdvisor route={route} deliveries={sortedDeliveries} customers={customers} />
+            </div>}
+          </section>}
+          <div role="region" aria-label="Ferramentas e compartilhamento" className="grid grid-cols-3 gap-1 border-b border-zinc-800 px-2 py-2">
+            <button type="button" aria-label="Enviar rota pelo WhatsApp" onClick={() => { setPreviewKind('route'); setShareMode(null); setChecklistOptionsOpen(false); setIsCopyMenuOpen(true); }} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl active:bg-zinc-800/50">
+              <MessageCircle size={20} className="text-emerald-300" aria-hidden="true"/><b className="text-[11px] text-zinc-100">Enviar rota</b><small className="text-[11px] text-zinc-500">WhatsApp</small>
+            </button>
+            <button type="button" aria-label="Abrir trajeto no Google Maps" onClick={handleOpenMaps} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl active:bg-zinc-800/50">
+              <Navigation size={20} className="text-sky-300" aria-hidden="true"/><b className="text-[11px] text-zinc-100">Abrir trajeto</b><small className="text-[11px] text-zinc-500">Maps</small>
+            </button>
+            <button type="button" aria-label="Ver detalhes da rota" onClick={() => router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl active:bg-zinc-800/50">
+              <FileText size={20} className="text-zinc-300" aria-hidden="true"/><b className="text-[11px] text-zinc-100">Detalhes</b><small className="text-[11px] text-zinc-500">Da rota</small>
+            </button>
+          </div>
+        </div>
       )}
-
 
               <RouteStopBriefing deliveries={sortedDeliveries} routeName={route.name}/>
             </div>}
@@ -1324,14 +1368,16 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             )}
             {!isVirtualRoute && route.status === 'aberta' && totalDeliveries > 0 ? (
               !startedAt ? (
-                <button
+                <PremiumButton
                   data-dfl-route-departure="true"
                   onClick={handleStartRoute}
                   disabled={actionBusy}
-                  className={clsx("flex w-full items-center justify-center gap-2 rounded-[20px] border py-3.5 text-sm font-black active:scale-95 disabled:opacity-50", departureReady ? "border-emerald-500 bg-emerald-500 text-zinc-950" : "border-amber-500/30 bg-amber-500/10 text-amber-300")}
+                  size="lg"
+                  fullWidth
+                  icon={<ClipboardCheck size={18} />}
                 >
-                  <ClipboardCheck size={18} /> {departureReady ? 'Conferir e iniciar rota' : 'Conferir saída'}
-                </button>
+                  {departureReady ? 'Conferir e iniciar rota' : 'Conferir saída'}
+                </PremiumButton>
               ) : (
                 <button
                   onClick={handleCloseRoute}
@@ -1383,177 +1429,42 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           onClose={() => setDepartureChecklistOpen(false)}
           onConfirm={confirmStartRoute}
           onPrepare={signature=>handleDepartureReady(true,signature)}
+          onSavePartial={async(expected,receipts)=>{
+            if(actionBusy)return;
+            setActionBusy(true);
+            try{
+              await saveRouteDepartureTaskDraft(route.id,expected,receipts);
+              setDepartureChecklistOpen(false);
+              toast.success('Conferência parcial salva. A rota continua em montagem.');
+            }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível salvar a conferência.');}
+            finally{setActionBusy(false);}
+          }}
         />
       )}
 
       {optimizerOpen && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[310] flex flex-col justify-end overflow-hidden bg-black/85 backdrop-blur-sm animate-in fade-in">
-          <div className="flex max-h-[calc(100dvh-12px)] min-h-0 flex-col overflow-hidden rounded-t-[28px] border-t border-zinc-700 bg-[#151515]">
-            <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-5 pb-4 pt-5">
-              <div className="flex items-start gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-300">
-                  <Sparkles size={20} />
-                </span>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-violet-400">Prévia inteligente</p>
-                  <h3 className="mt-1 font-heading text-xl font-black text-zinc-50">Nova sequência</h3>
-                  <p className="mt-1 text-[11px] text-zinc-500">Nada muda até você confirmar.</p>
-                </div>
-              </div>
-              <button onClick={() => setOptimizerOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-900 text-zinc-400">
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-2xl border border-sky-500/20 bg-sky-500/[.07] p-3">
-                  <p className="flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-sky-400">
-                    <Crosshair size={11} /> Origem
-                  </p>
-                  <p className="mt-1 text-xs font-bold text-zinc-200">{optimizerOriginLabel}</p>
-                </div>
-                <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.07] p-3">
-                  <p className="flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-emerald-400">
-                    <MapPinned size={11} /> Precisão
-                  </p>
-                  <p className="mt-1 text-xs font-bold text-zinc-200">
-                    {pendingStopGroups.length - optimizerApproximateIds.length}/{pendingStopGroups.length} paradas
-                  </p>
-                </div>
-              </div>
-
-              {optimizerApproximateIds.length > 0 && (
-                <div className="mt-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.06] p-3">
-                  <p className="flex items-center gap-2 text-[10px] font-black text-amber-300">
-                    <AlertTriangle size={13} />
-                    {optimizerApproximateIds.length} parada{optimizerApproximateIds.length !== 1 ? 's' : ''} não localizada{optimizerApproximateIds.length !== 1 ? 's' : ''}
-                  </p>
-                  <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
-                    A comparação está incompleta. A sugestão automática conserva a sequência atual; ajuste manualmente se necessário.
-                  </p>
-                </div>
-              )}
-
-              {!optimizerOrigin && (
-                <div className="mt-3 rounded-2xl border border-red-500/20 bg-red-500/[.06] p-3">
-                  <p className="text-[10px] font-black text-red-300">GPS indisponível</p>
-                  <p className="mt-1 text-[10px] text-zinc-500">
-                    {optimizerLocationError || 'Não foi possível determinar a origem.'}
-                  </p>
-                  <div className="mt-3"><LocationPermissionGuide code={optimizerLocationFailure} compact /></div>
-                  <button onClick={buildOptimizerPreview} disabled={optimizerBusy} className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-red-500/10 text-[10px] font-black text-red-300 disabled:opacity-40"><Crosshair size={13}/>{optimizerBusy?'Consultando GPS...':'Tentar GPS novamente'}</button>
-                </div>
-              )}
-
-              <p className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/40 px-3 py-2 text-[9px] leading-relaxed text-zinc-600">
-                {optimizerRoadMatrix?'Distância viária estimada pela Geoapify (modo automóvel), considerando ida e retorno. Não é previsão de trânsito nem garantia de trajeto de moto.':'Estimativa em linha reta: matriz viária indisponível ou fora do limite de consulta (10 paradas). Não é distância pelas ruas.'} A sugestão respeita posições fixadas.
-              </p>
-
-              {circuitComparison && <div className="mt-3 rounded-xl border border-violet-500/20 bg-violet-500/[.05] p-3 text-[11px] text-zinc-300"><p className="font-black text-violet-300">{optimizerRoadMatrix?'Circuito viário estimado':'Circuito aproximado'} · ida e retorno</p><p className="mt-1">Atual: {formatDistance(circuitComparison.before)} · Prévia: {formatDistance(circuitComparison.after)}</p>{circuitComparison.after>circuitComparison.before+0.01&&<label className="mt-2 flex min-h-11 items-center gap-2 font-bold text-amber-300"><input type="checkbox" checked={acceptWorseCircuit} onChange={e=>setAcceptWorseCircuit(e.target.checked)}/> Confirmo que a alteração manual aumenta a estimativa.</label>}</div>}
-              {optimizerStale&&<div role="status" className="mt-3 rounded-xl border border-amber-500/20 p-3 text-xs text-amber-300">A rota mudou desde a consulta. <button type="button" className="ml-2 min-h-10 font-black underline" onClick={buildOptimizerPreview} disabled={optimizerBusy}>Refazer prévia</button></div>}
-              <div className="mt-4 space-y-2">
-                {optimizerRows.map((row, index) => {
-                  const previousIndex = optimizerPreviousOrder.indexOf(row.delivery.id);
-                  const changed = previousIndex !== index;
-
-                  let legDistance: string | null = null;
-                  let storeDistance: string | null = null;
-                  if (optimizerOrigin && row.point && !optimizerStale) {
-                    const previousPrecise = optimizerRows.slice(0, index).reverse().find((item) => item.point);
-                    const from = previousPrecise?.point || optimizerOrigin;
-                    legDistance = optimizerRoadMatrix ? formatDistance(optimizerRoadMatrix.distances[previousPrecise?optimizerRoadMatrix.ids.indexOf(previousPrecise.delivery.id)+1:0][optimizerRoadMatrix.ids.indexOf(row.delivery.id)+1]) : formatDistance(distanceMeters(from, row.point));
-                    storeDistance = formatDistance(distanceMeters(optimizerOrigin, row.point));
-                  }
-
-                  return (
-                    <div
-                      key={row.delivery.id}
-                      style={{ viewTransitionName: `dfl-stop-${row.delivery.id.replace(/[^a-zA-Z0-9_-]/g, '-')}` }}
-                      className={`rounded-[20px] border p-3 transition-colors duration-200 ${
-                        row.approximate
-                          ? 'border-amber-500/15 bg-amber-500/[.04]'
-                          : changed
-                            ? 'border-violet-500/20 bg-violet-500/[.06]'
-                            : 'border-zinc-800 bg-zinc-900/60'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className={`flex h-9 w-9 items-center justify-center rounded-xl text-xs font-black ${
-                          row.approximate
-                            ? 'bg-amber-500/10 text-amber-300'
-                            : 'bg-violet-500/10 text-violet-300'
-                        }`}>
-                          {index + 1}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-black text-zinc-200">
-                            {row.customer?.name || row.delivery.customer_name || `Pedido ${row.delivery.order_id || ''}`}
-                          </p>
-                          {row.customer?.neighborhood && (
-                            <p className="mt-1 text-[10px] font-black text-zinc-400">
-                              {row.customer.neighborhood}
-                            </p>
-                          )}
-                          <p className="mt-0.5 break-words text-[10px] leading-snug text-zinc-500">
-                            {row.delivery.address_string || row.customer?.address || 'Endereço não informado'}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <div className="text-right">
-                          {row.approximate ? (
-                            <span className="text-[9px] font-black text-amber-400">Aproximado</span>
-                          ) : (
-                            <>
-                              <span className="block text-[9px] font-black text-emerald-400">{legDistance ? `~${legDistance} ${optimizerRoadMatrix?'por vias':'em linha reta'} do ponto anterior` : 'Ponto localizado'}</span>
-                              {storeDistance && <span className="mt-0.5 block text-[10px] font-bold text-zinc-400">~{storeDistance} em linha reta da loja</span>}
-                            </>
-                          )}
-                          {changed && (
-                            <p className="mt-1 text-[9px] font-bold text-zinc-600">era {previousIndex + 1}º</p>
-                          )}
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <button type="button" disabled={optimizerStale||index===0||row.delivery.order_locked||row.delivery.is_urgent||optimizerRows[index-1]?.delivery.order_locked||optimizerRows[index-1]?.delivery.is_urgent} onClick={() => moveOptimizerItem(index, -1)}
-                              className="h-7 w-8 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-black disabled:opacity-20">↑</button>
-                            <button type="button" disabled={optimizerStale||index===optimizerRows.length-1||row.delivery.order_locked||row.delivery.is_urgent||optimizerRows[index+1]?.delivery.order_locked||optimizerRows[index+1]?.delivery.is_urgent} onClick={() => moveOptimizerItem(index, 1)}
-                              className="h-7 w-8 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-black disabled:opacity-20">↓</button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="shrink-0 border-t border-zinc-800 bg-zinc-950/80 p-4 pb-[calc(12px+env(safe-area-inset-bottom))]">
-              <button
-                onClick={applyOptimizerOrder}
-                disabled={optimizerBusy || optimizerOrder.length < 2 || !optimizerOrigin||optimizerStale||Boolean(circuitComparison&&circuitComparison.after>circuitComparison.before+0.01&&!acceptWorseCircuit)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-500 py-3.5 text-sm font-black text-white disabled:opacity-40"
-              >
-                {optimizerBusy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" /> : <Navigation size={17} />}
-                {optimizerBusy ? 'Salvando ordem…' : optimizerEdited ? 'Aplicar ordem corrigida' : 'Aplicar ordem sugerida'}
-              </button>
-              <button onClick={() => setOptimizerOpen(false)} className="mt-2 flex h-11 w-full items-center justify-center text-xs font-bold text-zinc-500">
-                Manter ordem atual
-              </button>
-            </div>
-          </div>
-        </div>
+        <RouteSequenceSheet
+          origin={optimizerOrigin} originLabel={optimizerOriginLabel} rows={sequenceRows} previousIds={optimizerPreviousOrder}
+          matrix={sequenceMatrix} isRoad={Boolean(optimizerRoadMatrix)} plan={routePlan} costPerKm={storeSettings?.displacementCostPerKm}
+          stale={optimizerStale} busy={optimizerBusy} edited={optimizerEdited} acceptLonger={acceptWorseCircuit} onAcceptLonger={setAcceptWorseCircuit}
+          onMove={moveOptimizerItem} onStrategy={(ids) => { setAcceptWorseCircuit(false); setOptimizerEdited(false); setOptimizerOrder(ids); }}
+          onApply={applyOptimizerOrder} onRetry={() => void buildOptimizerPreview()} onClose={() => setOptimizerOpen(false)}
+          notice={!optimizerOrigin ? <div className="mt-3 rounded-2xl bg-red-500/10 p-3">
+              <p className="text-xs font-black text-red-200">GPS indisponível</p>
+              <p className="mt-1 text-[11px] text-zinc-400">{optimizerLocationError || 'Não foi possível determinar a origem.'}</p>
+              <div className="mt-3"><LocationPermissionGuide code={optimizerLocationFailure} compact /></div>
+              <button type="button" onClick={() => void buildOptimizerPreview()} disabled={optimizerBusy} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-red-500/10 text-xs font-black text-red-200 disabled:opacity-40"><Crosshair size={14}/>{optimizerBusy?'Consultando GPS...':'Tentar GPS novamente'}</button>
+            </div> : undefined}
+        />
       , document.body)}
 
       {/* MODAL BOTTOM SHEET DE CÓPIA DO WHATSAPP */}
+      {routeCardPreview && <ImagePreviewSheet title="Prévia da rota" src={routeCardPreview.dataUrl} alt={`Imagem da rota ${route.name}`} busy={routeCardBusy}
+        onClose={() => setRouteCardPreview(null)} onSend={() => void sendRouteCard()} onSave={Capacitor.isNativePlatform() ? undefined : saveRouteCard} onCopy={() => void copyRouteCardMessage()} sendLabel={Capacitor.isNativePlatform() ? 'Enviar ou salvar' : 'Enviar'} />}
       {isCopyMenuOpen && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[310] flex flex-col justify-end overflow-hidden bg-black/80 animate-in fade-in" onClick={() => setIsCopyMenuOpen(false)}>
-          <div className="dfl-bottom-sheet safe-bottom relative flex max-h-[calc(100dvh-12px)] flex-col overflow-y-auto overscroll-contain rounded-t-[30px] p-5 pb-[max(34px,env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,0.5)] animate-in slide-in-from-bottom duration-200" onClick={(event) => event.stopPropagation()}>
-             <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-zinc-700" />
-             <div className="mb-4 flex items-center justify-between gap-3">
-               <div><h3 className="flex items-center gap-2 font-heading text-lg font-black text-zinc-50"><Copy size={18} className="text-emerald-400"/> {routeCopyBusy ? 'Copiando mensagem…' : 'Copiar para o motoboy'}</h3><p className="mt-1 text-[10px] text-zinc-500">{ifoodConfirmationMode === 'motoboy' ? 'Motoboy confirma iFood · link do portal incluso.' : 'Loja confirma iFood · coletar o código com o cliente.'} Logística e checklist por parada.</p></div>
-               <button aria-label="Fechar" onClick={() => setIsCopyMenuOpen(false)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-zinc-800 text-zinc-400 active:scale-90"><X size={18}/></button>
-             </div>
-
+        <OneShareSheet title={routeCopyBusy ? 'Copiando mensagem…' : 'Copiar para o motoboy'} label="Copiar para o motoboy" onClose={() => setIsCopyMenuOpen(false)}
+          subtitle={ifoodConfirmationMode === 'motoboy' ? 'Motoboy confirma iFood · link do portal incluso.' : 'Loja confirma iFood · coletar o código com o cliente.'}
+          note="Copiar ou compartilhar não confirma que a mensagem foi recebida.">
              <div className="flex flex-col gap-2.5">
                {!isPrivacyMode && <section aria-label="Prévia da mensagem" className="space-y-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.045] p-3">
                  <div className="flex gap-1" role="group" aria-label="Conteúdo da prévia">
@@ -1569,25 +1480,25 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
                      className="min-h-11 flex-1 rounded-xl bg-zinc-900 text-xs font-bold text-zinc-400 aria-pressed:text-emerald-300 aria-pressed:ring-1 aria-pressed:ring-emerald-500/40">
                      {mode==='compact'?'Compacta':'Orientada'}</button>)}
                  </div>}
-                 <p tabIndex={0} className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-zinc-200 [overflow-wrap:anywhere]">{preview?.input===previewInput ? preview.text : 'Preparando prévia…'}</p>
+                 <p tabIndex={0} className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-zinc-200 [overflow-wrap:anywhere]">{preview?.input===previewInput
+                   ? preview.text.split(/\*([^*\n]+)\*/g).map((part,index)=>index%2 ? <b key={index} className="font-bold text-zinc-50">{part}</b> : part)
+                   : 'Preparando prévia…'}</p>
                </section>}
-               <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(1)} className="flex min-h-[70px] items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/[.09] p-3.5 text-left transition active:scale-[.99] disabled:opacity-50">
-                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300"><MapPinned size={21}/></span>
-                 <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Rota unificada</b><small className="mt-0.5 block text-[11px] text-zinc-400">Sequência de paradas, contatos e mapa</small></span><Copy size={16} className="shrink-0 text-emerald-300"/>
-               </button>
-               <button type="button" aria-expanded={checklistOptionsOpen} disabled={routeCopyBusy || routeCardBusy} onClick={() => setChecklistOptionsOpen(open => !open)} className="flex min-h-[70px] items-center gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/75 p-3.5 text-left transition active:scale-[.99] disabled:opacity-50">
-                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-300"><ClipboardCheck size={21}/></span>
-                 <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Checklist de saída</b><small className="mt-0.5 block text-[11px] text-zinc-400">Toque e escolha: texto ou imagem pronta para compartilhar</small></span><ChevronDown size={17} className={`shrink-0 text-zinc-400 transition-transform ${checklistOptionsOpen ? 'rotate-180' : ''}`}/>
-               </button>
+               <div className="flex flex-col">
+                 <OneShareOption icon={<MapPinned size={21}/>} title="Rota unificada" description="Sequência de paradas, contatos e mapa" trailing={<Copy size={17}/>}
+                   disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(1)}/>
+                 <OneShareOption icon={<ClipboardCheck size={21}/>} title="Checklist de saída" description="Texto ou imagem pronta para compartilhar" expanded={checklistOptionsOpen}
+                   trailing={<ChevronDown size={18} className={`transition-transform ${checklistOptionsOpen ? 'rotate-180' : ''}`}/>}
+                   disabled={routeCopyBusy || routeCardBusy} onClick={() => setChecklistOptionsOpen(open => !open)}/>
+               </div>
                {checklistOptionsOpen && <div className="grid grid-cols-2 gap-2 rounded-2xl border border-sky-500/20 bg-sky-500/[.035] p-2" role="group" aria-label="Como enviar o checklist?">
                  <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(2)} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-[11px] font-bold text-zinc-200 disabled:opacity-50"><Copy size={17}/>Somente texto</button>
                  <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void shareRouteCard('checklist')} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-sky-500/25 bg-sky-500/15 px-2 text-[11px] font-bold text-sky-200 disabled:opacity-50"><Send size={17}/>Checklist com imagem</button>
                </div>}
-               {hasPhysicalCash && <section aria-label="Dinheiro da rota" className="rounded-2xl border border-amber-500/20 bg-amber-500/[.05] p-3"><div className="flex items-center gap-2 text-sm font-black text-amber-200"><Wallet size={18}/> Dinheiro da rota</div><p className="mt-1 text-[11px] text-zinc-400">{hasCompletedForCashCopy ? 'Baixadas entram apenas para conferência.' : 'Recebimentos, trocos e retorno previstos.'}</p><div className="mt-3 grid gap-2">{hasCompletedForCashCopy && <button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('all')} className="flex min-h-11 items-center justify-between rounded-xl border border-amber-500/25 px-3 text-left text-xs font-bold text-amber-200">Todas as entregas da rota<Copy size={15}/></button>}<button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('pending')} className="flex min-h-11 items-center justify-between rounded-xl border border-zinc-700 px-3 text-left text-xs font-bold text-zinc-200">{hasCompletedForCashCopy ? 'Somente pendentes' : 'Copiar dinheiro da rota'}<Copy size={15}/></button></div></section>}
+               {hasPhysicalCash && <section aria-label="Dinheiro da rota" className="rounded-2xl bg-zinc-900/70 p-3"><div className="flex items-center gap-2 text-sm font-black text-zinc-100"><Wallet size={18} className="text-emerald-300"/> Dinheiro da rota</div><p className="mt-1 text-[11px] text-zinc-400">{hasCompletedForCashCopy ? 'Baixadas entram apenas para conferência.' : 'Recebimentos, trocos e retorno previstos.'}</p><div className="mt-3 grid gap-2">{hasCompletedForCashCopy && <button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('all')} className="flex min-h-11 items-center justify-between rounded-xl border border-amber-500/25 px-3 text-left text-xs font-bold text-amber-200">Todas as entregas da rota<Copy size={15}/></button>}<button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('pending')} className="flex min-h-11 items-center justify-between rounded-xl border border-zinc-700 px-3 text-left text-xs font-bold text-zinc-200">{hasCompletedForCashCopy ? 'Somente pendentes' : 'Copiar dinheiro da rota'}<Copy size={15}/></button></div></section>}
 
              </div>
-          </div>
-        </div>
+        </OneShareSheet>
       , document.body)}
 
       {/* MODAL PARA O BALCÃO AVISAR CLIENTES DA SAÍDA */}
@@ -1642,7 +1553,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             </p>
             <p className="text-xs text-zinc-400 leading-relaxed px-1">Reabrir a rota reiniciará o status para aberta e permitirá edições. O tempo original de entrega da rota está seguro.</p>
             <div className="flex flex-col gap-2.5 pt-3">
-              <button onClick={confirmReopenRoute} className="w-full h-12 bg-amber-500 hover:bg-amber-400 rounded-xl font-bold text-zinc-950 text-sm active:scale-95 transition-all shadow-lg shadow-amber-500/20">Sim, Reabrir para Alterações</button>
+              <button onClick={confirmReopenRoute} className="w-full h-12 text-sm rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60">Sim, Reabrir para Alterações</button>
               <button onClick={() => setIsReopenModalOpen(false)} className="w-full h-11 bg-zinc-800 hover:bg-zinc-700 rounded-xl font-semibold text-zinc-300 text-xs active:scale-95 transition-all">Cancelar e Manter Fechada</button>
             </div>
           </div>

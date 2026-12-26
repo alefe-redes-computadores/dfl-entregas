@@ -10,7 +10,7 @@ const cards = read('components/home/DeliveryCard.tsx');
 const nav = read('components/layout/BottomNav.tsx');
 let checks = 0;
 const ok = (condition, message) => {assert.ok(condition, message); checks++;};
-ok(site.includes('Pedidos do Site') && site.includes('projection.total'), 'Caixa preserva contador principal');
+ok(site.includes('>Pedidos ativos</h2>') && site.includes('projection.total'), 'Caixa preserva contador principal');
 ok(!site.includes('projection.scheduled+projection.review'), 'Caixa nao repete grades de numeros');
 ok(site.includes('projection.ready') && site.includes('projection.commercial') && site.includes('projection.review'), 'Filtros seguem completos');
 ok(
@@ -39,7 +39,7 @@ ok(!command.includes('pendingSiteOrders = useMemo('), 'Home nao ordena backlog d
 ok(shift.includes('stockAttention > 0 && <button') && shift.includes("router.push('/estoque')"), 'Estoque abertura acionavel');
 ok(!shift.includes('Bebidas conferidas') && !shift.includes('Saldos sem alerta'), 'Sem placeholders de alertas resolvidos');
 ok(home.includes('Valor dos pedidos') && home.includes('Valor dos concluídos') && home.includes('Pedidos em dia') && home.includes('const pendingOrders = pendingDeliveries + pendingStoreOrders.length'), 'Sem rótulo financeiro ambiguo na Home');
-ok(cards.includes('pedidos nesta parada') && !cards.includes('pedidos · 1 parada'), 'Sem numero de pedidos duplicado no titulo');
+ok(cards.includes("'pedido':'pedidos'} nesta parada") && !cards.includes('pedidos · 1 parada'), 'Sem numero de pedidos duplicado no titulo');
 ok(cards.includes('groupedPending'), 'Pendencias agrupadas visiveis');
 ok(nav.includes('siteInboxProjection(deliveries).total'), 'Badge sincronizado nao regrediu');
 ok(!read('lib/operation/siteInboxSummary.ts').includes('onSnapshot'), 'Resumo sem Firestore');

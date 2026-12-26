@@ -8,7 +8,7 @@ const palette:Record<Origin,{label:string;accent:string;tag:string;active:string
   site:{label:'Site',accent:'text-sky-300 bg-sky-500/10',tag:'text-sky-300 border-sky-500/30',active:'border-sky-500/50 bg-sky-500/[.06]'},
   ifood:{label:'iFood',accent:'text-red-300 bg-red-500/10',tag:'text-red-300 border-red-500/30',active:'border-red-500/50 bg-red-500/[.06]'},
   food99:{label:'99Food',accent:'text-amber-300 bg-amber-500/10',tag:'text-amber-300 border-amber-500/30',active:'border-amber-500/50 bg-amber-500/[.06]'},
-  keeta:{label:'Keeta',accent:'text-violet-300 bg-violet-500/10',tag:'text-violet-300 border-violet-500/30',active:'border-violet-500/50 bg-violet-500/[.06]'},
+  keeta:{label:'Keeta',accent:'text-keeta-soft bg-keeta/10',tag:'text-keeta-soft border-keeta/30',active:'border-keeta/50 bg-keeta/[.06]'},
   manual:{label:'Loja',accent:'text-emerald-300 bg-emerald-500/10',tag:'text-emerald-300 border-emerald-500/30',active:'border-emerald-500/50 bg-emerald-500/[.06]'},
 };
 export function OwnerTrackingCard({delivery,active,onClick}:{delivery:Delivery;active:boolean;onClick:()=>void}) {

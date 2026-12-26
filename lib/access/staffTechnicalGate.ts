@@ -19,12 +19,12 @@ export function assessTechnicalGate(readiness:ReadinessSummary|null):TechnicalGa
    readiness.projectionHealth?.unsafe||readiness.projectionHealth?.unknown||
    readiness.requests.pending||readiness.requests.inFlight));
  const checks:TechnicalCheck[]=[
-  {id:'local',label:'TypeScript e PRE-APK',detail:'Exige certificação da versão instalada; relatórios antigos não comprovam a versão atual.',state:'pending'},
+  {id:'local',label:'Verificação da versão',detail:'Exige certificação da versão instalada; relatórios antigos não comprovam a versão atual.',state:'pending'},
   {id:'diff',label:'Integridade da versão',detail:'Exige identidade e integridade da versão conferidas externamente.',state:'pending'},
   {id:'emulator',label:'Firebase Emulator isolado',detail:'Exige evidência de testes isolados. Uma configuração de teste não é uma execução aprovada.',state:'pending'},
-  {id:'cloud',label:'CI e Vercel',detail:'Conferir execução da Action e implantação somente após publicação autorizada; não há verificação automática nesta tela.',state:'pending'},
+  {id:'cloud',label:'Testes e publicação',detail:'Conferir os testes automáticos e a publicação somente após publicação autorizada; não há verificação automática nesta tela.',state:'pending'},
   {id:'rules',label:'Firestore Rules em produção',detail:'Conferir OWNER-ONLY no Console. Não presumir que arquivo local está implantado.',state:'pending'},
-  {id:'flags',label:'Portas operacionais de equipe',detail:!checked?'Ainda não consultadas; configuração em produção é desconhecida.':!allFlagsReported?'A quarta flag não foi informada pelo servidor; atualizar e revisar o backend.':flagsEnabled?`${flagsEnabled} porta(s) configurada(s); verificar imediatamente.`:'Quatro portas reportadas desligadas nesta amostra de leitura.',state:!checked||!allFlagsReported||flagsEnabled?'blocked':'observed'},
+  {id:'flags',label:'Portas operacionais de equipe',detail:!checked?'Ainda não consultadas; configuração em produção é desconhecida.':!allFlagsReported?'A quarta flag não foi informada pelo servidor; atualizar e revisar o backend.':flagsEnabled?`${flagsEnabled} ${flagsEnabled===1?'porta configurada':'portas configuradas'}; verificar imediatamente.`:'Quatro portas reportadas desligadas nesta amostra de leitura.',state:!checked||!allFlagsReported||flagsEnabled?'blocked':'observed'},
   {id:'sample',label:'Prontidão e projeções',detail:!checked?'Diagnóstico ausente, inválido ou com mais de 15 minutos; consulte novamente.':unexpected?'Há ressalvas ou divergências na amostra.':'Amostra sem alertas declarados; não garante cobertura completa.',state:!checked||unexpected?'blocked':'observed'},
   {id:'identity',label:'Identidade, domínios e dispositivo',detail:'Homologação separada de login Google, revogação/offline, isolamento e fluxo real continua obrigatória.',state:'pending'},
  ];

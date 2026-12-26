@@ -2,7 +2,7 @@
 import {useEffect,useSyncExternalStore} from 'react';
 import {Capacitor} from '@capacitor/core';
 import {auth} from '@/lib/firebase';
-import {isSuperadminUid} from '@/lib/access/roles';
+import {isSuperadminUid,isHmlOperator} from '@/lib/access/roles';
 import {useAppStore} from '@/store/useAppStore';
 import {createHealthReader,EMPTY_HEALTH,HEALTH_TTL_MS,combinedHealthRows,siteHealthEvidence,healthSummary} from '@/lib/operation/live-health';
 let sessionEpoch=0;
@@ -53,7 +53,8 @@ function attach(reader:Reader){
 // Clear cached observations when the authorized account departs, including logout.
 useAppStore.subscribe((state,old)=>{if(state.user?.uid!==old.user?.uid){sessionEpoch++;current=null;}});
 export function useLiveHealth(){
- const uid=useAppStore(s=>s.user?.uid),reader=uid&&isSuperadminUid(uid)&&typeof window!=='undefined'?readerFor(uid):null;
+ // Conta de teste da homologação: o servidor não dá diagnóstico de proprietário a ela, então não consultamos.
+ const uid=useAppStore(s=>s.user?.uid),reader=uid&&isSuperadminUid(uid)&&!isHmlOperator(uid)&&typeof window!=='undefined'?readerFor(uid):null;
  const state=useSyncExternalStore(reader?.subscribe||noop,reader?.getSnapshot||empty,empty);
  useEffect(()=>reader?attach(reader):undefined,[reader]);
  const rows=combinedHealthRows(state,state.now||Date.now());

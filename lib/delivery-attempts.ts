@@ -37,3 +37,13 @@ export function appendDeliveryAttempt(history: DeliveryAttempt[] | undefined, it
   const normalizedNote = String(note || '').trim().slice(0, 240);
   return [...previous, { ...base, ...(normalizedNote ? { note: normalizedNote } : {}) }];
 }
+
+/** Uma linha por tentativa registrada, em ordem de ocorrência; nenhuma sobrescreve outra. */
+export function deliveryAttemptTimeline(history: DeliveryAttempt[] | undefined) {
+  return deliveryAttemptSummary(history).history.reverse().map((item, index) => ({
+    key: 'attempt:' + item.id,
+    at: item.at,
+    label: `${index + 1}ª tentativa não concluída`,
+    detail: [deliveryAttemptLabel(item.reason), item.motoboy_name, item.returned_to_store ? 'voltou à loja' : '', item.note].filter(Boolean).join(' · '),
+  }));
+}

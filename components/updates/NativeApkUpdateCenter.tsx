@@ -154,14 +154,14 @@ export function NativeApkUpdateCenter() {
 
   return (
     <section aria-label="Atualização certificada do Android" className="space-y-3">
-      <div className="overflow-hidden rounded-[26px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.12] via-zinc-900/65 to-zinc-950 p-4 shadow-[0_16px_40px_rgba(0,0,0,.15)]">
+      <div className="overflow-hidden rounded-[24px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.12] via-zinc-900/65 to-zinc-950 p-4 shadow-[0_16px_40px_rgba(0,0,0,.15)]">
         <div className="flex items-start gap-3">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-300"><Smartphone size={23}/></span>
-          <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">Android · APK instalado</p><h2 className="mt-1 text-lg font-black leading-tight">Atualização do Entregas</h2><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Build certificado, sem confundir mudanças do site com a versão instalada no celular.</p></div>
+          <div className="min-w-0 flex-1"><p className="text-[10px] font-black text-emerald-400">Android · APK instalado</p><h2 className="mt-1 text-lg font-black leading-tight">Atualização do Entregas</h2><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Build certificado, sem confundir mudanças do site com a versão instalada no celular.</p></div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-2xl border border-zinc-700/40 bg-zinc-950/55 p-3"><p className="text-[9px] font-black uppercase tracking-wide text-zinc-500">Neste aparelho</p><p className="mt-1 text-xl font-black tabular-nums">{installed?.build ? `#${installed.build}` : '—'}</p><p className="mt-1 truncate text-[10px] text-zinc-500">{installed?.version ? `Versão ${installed.version}` : 'Versão Android indisponível'}</p></div>
-          <div className="rounded-2xl border border-zinc-700/40 bg-zinc-950/55 p-3"><p className="text-[9px] font-black uppercase tracking-wide text-zinc-500">Mais recente certificado</p><p className="mt-1 text-xl font-black tabular-nums">{apk ? `#${apk.build}` : '—'}</p><p className="mt-1 text-[10px] text-zinc-500">{apk ? 'GitHub Release verificada' : 'Ainda não confirmado'}</p></div>
+          <div className="rounded-2xl border border-zinc-700/40 bg-zinc-950/55 p-3"><p className="text-[9px] font-black text-zinc-500">Neste aparelho</p><p className="mt-1 text-xl font-black tabular-nums">{installed?.build ? `#${installed.build}` : '—'}</p><p className="mt-1 truncate text-[10px] text-zinc-500">{installed?.version ? `Versão ${installed.version}` : 'Versão Android indisponível'}</p></div>
+          <div className="rounded-2xl border border-zinc-700/40 bg-zinc-950/55 p-3"><p className="text-[9px] font-black text-zinc-500">Mais recente certificado</p><p className="mt-1 text-xl font-black tabular-nums">{apk ? `#${apk.build}` : '—'}</p><p className="mt-1 text-[10px] text-zinc-500">{apk ? 'GitHub Release verificada' : 'Ainda não confirmado'}</p></div>
         </div>
         <div className="mt-3 flex items-center gap-2 rounded-xl border border-zinc-700/50 bg-zinc-950/40 px-3 py-2.5 text-xs">
           {status === 'checking' ? <LoaderCircle className="shrink-0 animate-spin text-sky-300" size={17}/> : status === 'error' ? <WifiOff className="shrink-0 text-amber-300" size={17}/> : newer ? <Download className="shrink-0 text-emerald-300" size={17}/> : <CheckCircle2 className="shrink-0 text-zinc-400" size={17}/>}

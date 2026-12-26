@@ -27,6 +27,7 @@ const tones = {
   emerald: { label: 'Verde', className: 'bg-emerald-500/10 text-emerald-400', dot: 'bg-emerald-400' },
   amber: { label: 'Âmbar', className: 'bg-amber-500/10 text-amber-300', dot: 'bg-amber-400' },
   orange: { label: 'Laranja', className: 'bg-orange-500/10 text-orange-300', dot: 'bg-orange-400' },
+  yellow: { label: 'Amarelo', className: 'bg-keeta/10 text-keeta-soft', dot: 'bg-keeta' },
   violet: { label: 'Violeta', className: 'bg-violet-500/10 text-violet-300', dot: 'bg-violet-400' },
   red: { label: 'Vermelho', className: 'bg-red-500/10 text-red-400', dot: 'bg-red-400' },
   zinc: { label: 'Neutro', className: 'bg-zinc-800 text-zinc-400', dot: 'bg-zinc-400' },
