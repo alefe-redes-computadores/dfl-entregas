@@ -130,6 +130,7 @@ const tests=[
   'scripts/test-one-import-integrity.cjs',
   'scripts/test-muse-p0-import.cjs',
   'scripts/test-muse-p0-finance.cjs',
+  'scripts/test-compact-operational-messages.cjs',
   'scripts/test-muse-p0-isolation.cjs',
   'scripts/test-stock-relational-integrity.cjs',
   'scripts/test-one-same-building.cjs',

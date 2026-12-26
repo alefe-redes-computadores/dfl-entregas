@@ -367,10 +367,9 @@ export async function generateRouteMessages(
     const stopsNeedingCall: { num: number; name: string; phone: string }[] = [];
     const stopsNeedingPosMachine: { num: number; name: string; neighborhood: string; amount: number }[] = [];
 
-    msg1.push(`──────────────`);
     // O nome é o da rota: nunca inventar "Rota 1" para uma rota sem número.
     const routeLabel = route.name?.trim() || 'Rota';
-    msg1.push(`🏍️ *${routeLabel} · ${route.motoboy_name}*`);
+    msg1.push(`🏍️ *${[routeLabel, route.motoboy_name?.trim()].filter(Boolean).join(' · ')}*`);
     msg1.push(totalStops===totalDeliveries?`📦 *${totalDeliveries} ${totalDeliveries===1?'entrega':'entregas'}*`:`📦 *${totalDeliveries} ${totalDeliveries===1?'pedido':'pedidos'} · ${totalStops} ${totalStops===1?'parada':'paradas'}*`);
 
     if (previousRoute) {
@@ -386,7 +385,6 @@ export async function generateRouteMessages(
       }
     }
 
-    msg1.push(`──────────────`);
     // R148 R2: classificar canais sem introduzir dependencias no gerador,
     // preservando os contratos legados de mensagens e de codigo individual iFood.
     const channelCounts = { ifood: 0, food99: 0, keeta: 0, site: 0, store: 0, unknown: 0 };
@@ -529,11 +527,10 @@ export async function generateRouteMessages(
         if (messageDetailMode === 'guided') msg1.push('', '🔴 *Confirme cada ID iFood individualmente no portal abaixo.*');
         if (ifoodOrders.some(item => !item.ifood_id)) msg1.push('⚠️ ID iFood ausente: peça à loja antes de confirmar.');
       }
-      msg1.push(`──────────────`);
+      msg1.push('');
     });
 
-    msg1.push(driverConfirmsIfood && ifoodCount > 0 ? `🗺️ *1. ROTEIRO DE ENTREGA:*` : `🗺️ *ROTEIRO DE ENTREGA:*`);
-    msg1.push(`*${routeOrganizationLabel(deliveries,route.id)}*`);
+    msg1.push(`🗺️ *Roteiro* · ${routeOrganizationLabel(deliveries,route.id)}`);
     if(deliveries.some(d=>d.is_urgent)) msg1.push('🚨 Respeite as paradas urgentes indicadas na sequência.');
     if(storeAddress.trim()) msg1.push(`📍 Saída do mapa: ${storeAddress}`);
 
@@ -553,7 +550,6 @@ export async function generateRouteMessages(
       msg1.push(`*(🚨 Nota: ${fuzzyDeliveries.length === 1 ? 'A parada' : 'As paradas'} ${fuzzyDeliveries.map(f => f.index).join(', ')} possuem endereço simplificado).*`);
       msg1.push('');
     }
-    msg1.push(`──────────────`);
 
     // MENSAGEM 2: CONFERÊNCIA DA ROTA — BAG, CÓDIGOS, TROCO E CAIXA
     const now = new Date();
@@ -562,7 +558,7 @@ export async function generateRouteMessages(
     const timeString = `${String(shownTime.getHours()).padStart(2, '0')}h${String(shownTime.getMinutes()).padStart(2, '0')}m`;
 
     msg2.push(`──────────────`);
-    msg2.push(`🏍️ *${routeLabel} · ${route.motoboy_name}*`);
+    msg2.push(`🏍️ *${[routeLabel, route.motoboy_name?.trim()].filter(Boolean).join(' · ')}*`);
     msg2.push(totalStops===totalDeliveries?`📦 ${totalDeliveries} ${totalDeliveries===1?'entrega':'entregas'} · saída *${timeString}*`:`📦 ${totalDeliveries} ${totalDeliveries===1?'pedido':'pedidos'} · ${totalStops} ${totalStops===1?'parada':'paradas'} · saída *${timeString}*`);
 
     if (previousRoute) {
@@ -732,7 +728,7 @@ export async function generateRouteMessages(
     const msg3: string[] = [];
     msg3.push(`──────────────`);
     msg3.push(`💰 *DINHEIRO DA ROTA · ${routeLabel}*`);
-    msg3.push(`🏍️ ${route.motoboy_name}`);
+    if(route.motoboy_name?.trim())msg3.push(`🏍️ ${route.motoboy_name.trim()}`);
     msg3.push(`Recebimentos previstos · troco em espécie limitado ao fundo inicial.`);
     msg3.push(`──────────────`);
 
@@ -768,7 +764,7 @@ export async function generateRouteMessages(
 
     // R288: apenas pendencias no segundo envio. Identidade iFood permanece individual.
     const compactChecklist: string[] = [];
-    compactChecklist.push(`🏍️ *${routeLabel} · ${route.motoboy_name}*`);
+    compactChecklist.push(`🏍️ *${[routeLabel, route.motoboy_name?.trim()].filter(Boolean).join(' · ')}*`);
     compactChecklist.push(`📦 ${totalDeliveries} ${totalDeliveries===1?'pedido':'pedidos'} · ${totalStops} ${totalStops===1?'parada':'paradas'}`);
     compactChecklist.push(routeOrganizationLabel(deliveries,route.id));
     if(deliveries.some(d=>d.is_urgent)) compactChecklist.push('🚨 Conferir as paradas urgentes.');
