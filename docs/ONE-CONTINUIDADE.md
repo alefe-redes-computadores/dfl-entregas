@@ -342,7 +342,7 @@ Contrato em `AGENTS.md`, seção Ligeiro. Nesta rodada: compras (diagnóstico, c
 | L08 equilíbrio de rotas | Implementado em Rotas (25/12), com teste próprio |
 | L03 nova tentativa | Parcial: cobrança da nova visita separada; replay não ensaiado |
 | L09 visita compartilhada | Parcial: aviso de mesmo endereço; agrupamento N:1 não comprovado |
-| L10, L11, L12 conferência, acerto explicado, troco | Parcial: sem denominação de cédulas |
+| L10, L11, L12 conferência, acerto explicado, troco | L11: diferença declarada no acerto com causas ligadas por ID (ou "sem causa identificada"); L12: cédulas por parada. Aguardando homologação |
 | L14 caixa por certeza, L16 ruptura, L19 compra por fornecedor, L21 sincronização, L22 memória de endereço, L25 vazio explicado | Parcial: há base em uso; gate não demonstrado |
 | L17 frete e remuneração | Implementado em parte (25/12, depois de a4c70a87): taxa opcional no lançamento e na edição (não informada, grátis, cobrada), lida do Site e do texto da plataforma; cartão por rota, total nos Relatórios e aviso do Ligeiro quando a taxa não cobre a remuneração por parada. Não implementado: decomposição por motivo (urgência, cancelamento) e navegação até o pedido |
 | L05 custo marginal | Implementado (25/12, depois de a4c70a87): linha na escolha de rota, no lançamento e na edição; distância em linha reta; silêncio sem coordenada, com uma só rota ou diferença abaixo de 300 m. Testado em código e conferido no navegador com dados fictícios |
@@ -409,3 +409,15 @@ Gerar a APK não encerra as pendências. Merge e publicação em HOLD.
 ## Web HML alinhada à B759 (26/12/2026)
 
 A HML de acompanhamento estava em `a4c70a87` (código da B758). Este commit, só de documentação, publica nela o código de `ad3e97ad`, o mesmo da APK B759. Diferenças por ambiente: a HML usa o projeto de homologação com dados fictícios e tem a Central de Homologação; a APK usa o servidor de produção e a área de transferência nativa.
+
+
+## Lotes Ligeiro após a APK B759 (26/12/2026)
+
+Estes itens estão na branch e **não** estão na APK B759 nem na Web HML (`957c295d`).
+
+| Item | Estado |
+|---|---|
+| L03 nova tentativa | Efeito em cobrança e diária visível antes de registrar; replay não duplica |
+| L09 mesma visita | Só o aviso de mesmo prédio. Agrupar numa visita única mudaria a remuneração por parada: decisão do proprietário |
+| L11, L12, L14, L16, L22, L25, L27 | Implementados, com teste; aguardando homologação |
+| L21 sincronização | O diário de gravação guarda só metadados, sem IDs de pedido, de propósito; mantido |
