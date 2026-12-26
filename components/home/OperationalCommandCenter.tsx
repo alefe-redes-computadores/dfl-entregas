@@ -334,7 +334,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
     const highlights=visibleActionRows.filter(item=>item.key!=='notice-consent');
     const hasOperation=openRoutes.length>0||pending.length>0||settlementTasks.length>0||siteInbox.total>0||highlights.length>0;
     if(!hasOperation&&!quietState)return null;
-    return <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">{hasOperation&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} summaryOnly highlights={highlights} onOpen={navigate}/><RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries}/></>}{!hasOperation&&quietState}</section>;
+    return <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">{hasOperation&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} summaryOnly highlights={highlights} onOpen={navigate}/><RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries}/><CashCertainty routes={routes} deliveries={deliveries}/></>}{!hasOperation&&quietState}</section>;
   }
   if (visibleRows.length === 0) {
     if(alertsOnly)return <p className="rounded-xl border border-emerald-500/20 p-4 text-sm text-emerald-300">Nenhuma pendência operacional identificada neste recorte.</p>;
