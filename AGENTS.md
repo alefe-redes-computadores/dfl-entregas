@@ -214,3 +214,16 @@ Toda leitura e cópia passa por `lib/native/clipboard.ts` (plugin nativo no APK,
 - Bairro tem uma só autoridade: `lib/operation/neighborhood-intelligence.ts`. Agrupar, comparar, buscar e analisar usam `neighborhoodKey`/`neighborhoodForReport`, nunca o texto cru.
 - O texto recebido e o histórico nunca são reescritos. Só abreviações de prefixo e apelidos comprovados unificam; grafia parecida apenas sugere; "Jardim", "Vila" e afins sozinhos são incompletos; etapas numeradas e municípios diferentes não se misturam.
 - Nenhuma tela aprovada é intocável: preserva-se o patrimônio e evolui-se.
+
+## Invariantes permanentes após o parecer do Muse sobre a B762 (dono, 26/12/2026)
+
+Cada item tem teste obrigatório no `scripts/pre-apk.cjs`.
+
+- **Importação sem perda** (`test-muse-p0-import`): em lote misto, todo trecho vira pedido válido, pendente de revisão ou rejeição explicada; texto original preservado; número, telefone e endereço nunca viram valor; ambíguo vai para revisão.
+- **Uma verdade financeira** (`test-muse-p0-finance`): pago pela plataforma nunca gera cobrança em rota, cartão, mensagem, imagem, checklist, resumo, caixa ou acerto. Total R$ 110,00 com R$ 50,00 da plataforma = receber R$ 60,00. Sem forma informada não se presume dinheiro.
+- **Homologação isolada** (`test-muse-p0-isolation`): nada abre nem chama a produção; o destino passa por `lib/environment-isolation.ts`.
+- **Compra × estoque × Ligeiro** (`test-stock-relational-integrity`): só o lançamento altera o saldo; compra recebida e não lançada aparece onde o produto é alertado, com a ação de lançar; o alerta não é escondido; vínculo pela identidade do produto; diagnóstico histórico nunca ajusta saldo sozinho.
+- **Comunicação operacional compacta:** pagamento e cobrança em uma linha; sem títulos, divisórias ou campos vazios; troco, bebida, código e instrução só quando existem; links completos; link de portal comum uma vez por mensagem.
+
+### Impacto transversal (obrigatório em toda mudança)
+Mudança funcional, relacional, financeira ou visual lista as superfícies consumidoras e reconcilia na mesma entrega: autoridade dos dados, regra de negócio, persistência e sincronização, apresentação, mensagens e exportações, acessibilidade, desempenho e testes de comportamento. Teste que só procura trechos do código não certifica apresentação: conferir o resultado gerado (`scripts/helpers/driver-message.cjs`).
