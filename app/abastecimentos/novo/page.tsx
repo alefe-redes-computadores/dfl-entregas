@@ -16,6 +16,7 @@ import type { StockSupply } from '@/types';
 import {stockSupplyDraftKey} from '@/lib/stock-supply-draft';
 import {PurchaseAttemptRecovery} from '@/components/stock-supplies/PurchaseAttemptRecovery';
 import { purchaseDraftAccountKey,reservePurchaseAttempt,finishPurchaseAttempt,PurchaseAttemptConflict } from '@/lib/operation/purchase-draft-authority';
+import { awaitsStockPosting } from '@/lib/operation/stock-pending-entries';
 
 export default function NewStockSupplyPage(){return <Suspense fallback={null}><NewStockSupplyContext/></Suspense>;}
 function NewStockSupplyContext(){
@@ -61,11 +62,13 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
       if(useAppStore.getState().user?.uid!==uid)return;
       void feedbackSuccess();
 
+      // Recebida ainda não está no saldo: a conferência de entrada abre em seguida.
+      const posting=awaitsStockPosting(supply)&&supply.items.length?'&lancar=1':'';
       router.replace(
-        collection?withOperationalReturnTo(`/abastecimentos/detalhes?id=${supply.id}&collection=1`,returnTo):withOperationalReturnTo(`/abastecimentos/detalhes?id=${supply.id}`,returnTo),
+        collection?withOperationalReturnTo(`/abastecimentos/detalhes?id=${supply.id}&collection=1${posting}`,returnTo):withOperationalReturnTo(`/abastecimentos/detalhes?id=${supply.id}${posting}`,returnTo),
       );
 
-      toast.success(collection?'Coleta sincronizada.':'Compra sincronizada.', {
+      toast.success(posting?'Compra salva. Falta lançar no estoque.':collection?'Coleta sincronizada.':'Compra sincronizada.', {
         id: 'purchase-save',
       });
     } catch (error) {

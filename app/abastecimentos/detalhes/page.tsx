@@ -18,6 +18,7 @@ import {collectionCompensationContext} from '@/lib/operation/recorded-settlement
 import {reviewPurchaseIntegration} from '@/lib/operation/purchase-integration-review';
 import { ShoppingSession } from '@/components/stock-supplies/ShoppingSession';
 import { downloadShoppingListPdf } from '@/lib/shopping-list-pdf';
+import { awaitsStockPosting } from '@/lib/operation/stock-pending-entries';
 
 function Content() {
   const router = useRouter(); const params=useSearchParams();const id = params.get('id');const receiveRequested=params.get('receive')==='1';
@@ -45,6 +46,11 @@ function Content() {
     if(supply.status==='recebido'&&supply.items.length){setIntegrationAck('');setIntegrationReview(true);}
     else if(!freightReceived(supply)){setCollectionAck('');setCollectionReview(true);}
   },[receiveRequested,supply]);
+  const postingRequested=params.get('lancar')==='1',consumedPosting=useRef<string|null>(null);
+  useEffect(()=>{
+    if(!postingRequested||!supply||consumedPosting.current===supply.id||!awaitsStockPosting(supply)||!supply.items.length)return;
+    consumedPosting.current=supply.id;setIntegrationAck('');setIntegrationReview(true);
+  },[postingRequested,supply]);
   if (!supply) return <PageHeader title="Compra não encontrada" to="/abastecimentos"/>;
   const collection=pickupRouteProjection(supply);
   const compensation=collection?collectionCompensationContext(supply,driver,expenses):null;
@@ -70,7 +76,7 @@ function Content() {
   const advance = async () => {
     const next = supply.status === 'solicitado' ? 'em_compra' : supply.status === 'em_compra' ? 'recebido' : null;
     if (!next||stockActionLock.current) return; stockActionLock.current=true;setBusy(true);
-    try { const now = new Date().toISOString(); await update(supply.id, { status: next, shopping_started_at:next==='em_compra'?now:supply.shopping_started_at, received_at: next === 'recebido' ? now : supply.received_at },supply.updated_at??null); toast.success(`Status: ${SUPPLY_STATUS_LABELS[next]}.`); } catch(error){toast.error(error instanceof Error?error.message:'Não foi possível atualizar a compra.');} finally {stockActionLock.current=false;setBusy(false); }
+    try { const now = new Date().toISOString(); await update(supply.id, { status: next, shopping_started_at:next==='em_compra'?now:supply.shopping_started_at, received_at: next === 'recebido' ? now : supply.received_at },supply.updated_at??null); toast.success(next==='recebido'&&supply.items.length?'Recebida. Falta lançar no estoque.':`Status: ${SUPPLY_STATUS_LABELS[next]}.`);if(next==='recebido'&&supply.items.length){setIntegrationAck('');setIntegrationReview(true);} } catch(error){toast.error(error instanceof Error?error.message:'Não foi possível atualizar a compra.');} finally {stockActionLock.current=false;setBusy(false); }
   };
   const deleteRecord = async () => { setBusy(true); try { await remove(supply.id); setConfirmAction(null); toast.success('Registro excluído.'); router.replace(collection?'/abastecimentos/coletas':'/abastecimentos'); } catch { toast.error('Não foi possível excluir.'); setBusy(false); } };
   const checkIn = async () => {

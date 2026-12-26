@@ -22,6 +22,7 @@ import {headerInboxSignal} from '@/lib/operation/inboxPresentation';
 import {ligeiroCashChecks,stockPriorityAdvice} from '@/lib/operation/ligeiro-attention';
 import {committedStockQuantityMap} from '@/lib/stock-shopping';
 import {LigeiroNote} from '@/components/assistant/LigeiroNote';
+import { lowProductsAwaitingPosting, pendingEntryHref, pendingEntryText } from '@/lib/operation/stock-pending-entries';
 
 function useCashChecks(){
  const routes=useAppStore(s=>s.routes),deliveries=useAppStore(s=>s.deliveries),motoboys=useAppStore(s=>s.motoboys);
@@ -122,6 +123,7 @@ export function OperationalNotifications({onClose,scope,projection,reminders}:{o
 export function OperationalAlertActions({scope,projection,reminders,onNavigate,searchable=false}:{scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection;reminders:DeferredReminders;onNavigate?:()=>void;searchable?:boolean}){
  const router=useRouter();
  const products=useAppStore(s=>s.stockProducts),movements=useAppStore(s=>s.stockMovements),supplies=useAppStore(s=>s.stockSupplies);
+ const awaiting=useMemo(()=>lowProductsAwaitingPosting(products,supplies),[products,supplies]);
  const stockAdvice=useMemo(()=>stockPriorityAdvice({products,movements,committed:committedStockQuantityMap(supplies)}),[products,movements,supplies]);
  const [query,setQuery]=useState('');
  const plain=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -137,6 +139,7 @@ export function OperationalAlertActions({scope,projection,reminders,onNavigate,s
  <div className="flex items-center gap-2"><ClipboardCheck size={20} className="shrink-0 text-amber-300"/><div><p className="text-xs font-black text-zinc-100">{lowStock} {lowStock===1?'produto abaixo':'produtos abaixo'} do mínimo</p><p className="mt-1 text-[11px] text-zinc-400">Confira as quantidades ou organize a reposição. O alerta some quando o estoque atingir o mínimo.</p></div></div>
  {reminders.stockReturned&&<p className="text-[11px] font-semibold text-amber-300">{reminders.stockReturned}</p>}
  {stockAdvice&&<LigeiroNote domain="estoque" text={stockAdvice}/>}
+ {awaiting.slice(0,3).map(({product,entry})=><button key={product.id} type="button" data-pending-entry="received" onClick={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo(pendingEntryHref(entry),true));}} className="mt-2 flex min-h-11 w-full items-center gap-2 text-left text-[11px] font-bold text-amber-300"><span className="min-w-0 flex-1">{product.name}: {pendingEntryText(entry,product.unit)}</span><span className="shrink-0 font-black">Lançar</span></button>)}
  <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo('/estoque?filter=baixo&review=1',true));}} className="min-h-11 rounded-xl bg-amber-400 px-2 text-xs font-black text-zinc-950">Conferir estoque</button><button type="button" onClick={()=>reminders.defer('stock-low')} className="min-h-11 rounded-xl px-2 text-xs font-bold text-zinc-300 active:bg-zinc-900"><Clock3 size={14} className="mr-1 inline"/> Adiar 1h</button></div>
  </section>}{rows.length>0&&<OperationalCommandCenterView routes={scope.routes} deliveries={scope.deliveries} projection={{...projection,visibleActionRows:rows}} alertsOnly onNavigate={onNavigate} onDeferOptional={()=>reminders.defer('notice-consent')}/>}
  {deferredCount>0&&<details open={!visibleStock&&!projection.visibleActionRows.length} ><summary className="cursor-pointer text-xs font-bold text-zinc-300"><Clock3 size={15} className="mr-2 inline text-zinc-400"/>Adiados neste aparelho · {deferredCount}</summary><p className="mt-2 text-[11px] text-zinc-500">Voltam em até 1 hora ou se os dados mudarem. Nenhuma pendência foi concluída.</p>{deferredStock&&<button type="button" onClick={()=>reminders.restore('stock-low')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-amber-200">Reativar alerta de estoque</button>}{deferredConsent&&<button type="button" onClick={()=>reminders.restore('notice-consent')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-sky-200">Reativar lembrete de avisos</button>}</details>}

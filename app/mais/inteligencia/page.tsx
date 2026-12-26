@@ -37,7 +37,8 @@ export default function IntelligenceHub(){
   const motoboys=useAppStore(s=>s.motoboys);
   const movements=useAppStore(s=>s.stockMovements);
   // Mesmo motor da busca: cada item some sozinho quando o fato deixa de existir.
-  const attention=useMemo(()=>ligeiroAttention({deliveries,routes,products:stock,motoboys,movements,dateKey:dateKey(new Date())}),[deliveries,routes,stock,motoboys,movements]);
+  const supplies=useAppStore(s=>s.stockSupplies);
+  const attention=useMemo(()=>ligeiroAttention({deliveries,routes,products:stock,motoboys,movements,supplies,dateKey:dateKey(new Date())}),[deliveries,routes,stock,motoboys,movements,supplies]);
   const [active,setActive]=useState<Area>('resumo');
   const [search,setSearch]=useState('');
   const [view,setView]=useState<'atencao'|'oportunidades'|'historico'>('atencao');

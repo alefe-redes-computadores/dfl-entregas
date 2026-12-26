@@ -66,7 +66,7 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
   const suppliers = useAppStore(s => s.stockSuppliers);
   // Perguntas do dia são respondidas aqui; "atenção" usa a mesma lista da busca do cabeçalho.
   const answer = useMemo(() => privacy || insightsOnly || !deferred ? null : ligeiroAnswer(deferred, { deliveries, routes, supplies, suppliers, dateKey,
-    attention: ligeiroAttention({ deliveries, routes, products, motoboys, dateKey }) }), [deferred, privacy, insightsOnly, deliveries, routes, supplies, suppliers, products, motoboys, dateKey]);
+    attention: ligeiroAttention({ deliveries, routes, products, motoboys, supplies, dateKey }) }), [deferred, privacy, insightsOnly, deliveries, routes, supplies, suppliers, products, motoboys, dateKey]);
   const suggestions = useMemo(() => parseAssistantTimeIntent(deferred) ? [] : assistantDestinations(deferred, dateKey), [deferred, dateKey]);
   const found = useMemo(() => privacy || insightsOnly ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 40), [deferred, deliveries, customers, routes, products, motoboys, privacy,insightsOnly]);
   // Na busca por nome, ficha do cliente é uma opção visível. Os 10 pedidos

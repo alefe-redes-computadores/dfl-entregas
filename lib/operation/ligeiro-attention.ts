@@ -1,5 +1,5 @@
 /** O que pede atenção agora, pelos mesmos sinais e autoridades das telas. Usado pela busca. */
-import type { Delivery, Motoboy, Route, StockMovement, StockProduct } from '@/types';
+import type { Delivery, Motoboy, Route, StockMovement, StockProduct, StockSupply } from '@/types';
 import { buildStockRecommendations } from '@/lib/stock-intelligence';
 import { tonightRuptures, tonightText } from '@/lib/operation/stock-tonight';
 import { buildReplenishmentRadar } from '@/lib/stock-replenishment-radar';
@@ -11,6 +11,7 @@ import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { unroutedMinutes, waitingLabel } from '@/lib/operation/ligeiro-signals';
+import { lowProductsAwaitingPosting, pendingEntryHref, pendingEntryText } from '@/lib/operation/stock-pending-entries';
 
 /** Caixa a conferir no dia, pela mesma projeção do acerto: nenhuma conta paralela. Usado na busca e nos alertas. */
 export function ligeiroCashChecks(input:{deliveries:readonly Delivery[];routes:readonly Route[];motoboys?:readonly Motoboy[];dateKey:string}):{signal:ContextualSignal;href:string}[]{
@@ -21,7 +22,7 @@ export function ligeiroCashChecks(input:{deliveries:readonly Delivery[];routes:r
   });
 }
 
-export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:readonly Route[];products:readonly StockProduct[];motoboys?:readonly Motoboy[];movements?:readonly StockMovement[];dateKey:string;nowMs?:number}):{signal:ContextualSignal;href:string}[]{
+export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:readonly Route[];products:readonly StockProduct[];motoboys?:readonly Motoboy[];movements?:readonly StockMovement[];supplies?:readonly StockSupply[];dateKey:string;nowMs?:number}):{signal:ContextualSignal;href:string}[]{
   // L01: quem espera rota vem primeiro; é o fato que envelhece enquanto ninguém age.
   const nowMs=input.nowMs??Date.now();
   const rows=input.deliveries.map(d=>({id:d.id,minutes:unroutedMinutes(d,nowMs)})).filter((row):row is {id:string;minutes:number}=>row.minutes!==null);
@@ -38,6 +39,9 @@ export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:re
   const antecipar=first?[{signal:{id:'repor',title:soon.length===1?`Repor ${first.name} em breve`:`${soon.length} produtos pedem reposição em breve`,message:'Pelo consumo registrado, o mínimo chega antes do prazo de reposição.',action:'Ver compra',target:'compras',tone:'amber' as const},href:'/estoque/compras'}]:[];
   const rupture=tonightRuptures(active,input.movements??[],nowMs)[0];
   const hoje=rupture?[{signal:{id:'ruptura-turno',title:`${rupture.name} pode faltar hoje`,message:tonightText(rupture),action:'Ver produto',target:'compras' as const,tone:'amber' as const},href:`/estoque/detalhes?id=${encodeURIComponent(rupture.productId)}&from=estoque`}]:[];
+  // Mercadoria recebida e não lançada: o saldo não subiu e o alerta continua. Levar à ação, sem esconder.
+  const fora=lowProductsAwaitingPosting(active,input.supplies??[])[0];
+  const lancar=fora?[{signal:{id:'compra-fora-do-saldo',title:`${fora.product.name}: compra fora do estoque`,message:`Saldo ${fora.product.current_quantity.toLocaleString('pt-BR')} ${fora.product.unit}; ${pendingEntryText(fora.entry,fora.product.unit)}.`,action:'Lançar',target:'compras' as const,tone:'amber' as const},href:pendingEntryHref(fora.entry)}]:[];
   const groups:[readonly ContextualSignal[],(target:string)=>string][]=[
     [routeContextSignals({dateKey:input.dateKey,montando:0,rua:0,prontas:0,troco}),()=>troco.length===1?`/rotas/details?id=${encodeURIComponent(troco[0].id)}`:'/rotas'],
     [routeContextSignals({dateKey:input.dateKey,montando:0,rua:0,prontas:0,retornos}),()=>'/rotas'],
@@ -51,7 +55,7 @@ export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:re
   const devendo=input.deliveries.filter(d=>d.redelivery_closure?.settlement==='refund_pending');
   const reembolsos=devendo.length?[{signal:{id:'reembolso',title:devendo.length===1?'1 reembolso pendente':`${devendo.length} reembolsos pendentes`,message:'Pedido encerrado com valor a devolver ao cliente.',action:'Registrar',target:'rotas' as const,tone:'amber' as const},href:'/entregas/retornos'}]:[];
   const caixa=ligeiroCashChecks(input);
-  return [...semRota,...reembolsos,...caixa,...hoje,...groups.flatMap(([signals,href])=>{
+  return [...semRota,...reembolsos,...caixa,...lancar,...hoje,...groups.flatMap(([signals,href])=>{
     const signal=chooseContextualSignal(signals,new Set());
     return signal?[{signal,href:href(signal.target)}]:[];
   }),...antecipar,...esquecidos];

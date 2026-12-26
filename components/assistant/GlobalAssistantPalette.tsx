@@ -42,8 +42,8 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
   const selectedDate = useAppStore(state => state.selectedDate);
   const { shortcuts, toggleFavorite, remember } = useAssistantShortcuts();
   const day = saoPauloDateKey(selectedDate);
-  const attention = useMemo(() => privacy ? [] : ligeiroAttention({ deliveries, routes, products, motoboys, movements, dateKey: day }), [privacy, deliveries, routes, products, motoboys, movements, day]);
   const supplies = useAppStore(state => state.stockSupplies);
+  const attention = useMemo(() => privacy ? [] : ligeiroAttention({ deliveries, routes, products, motoboys, movements, supplies, dateKey: day }), [privacy, deliveries, routes, products, motoboys, movements, supplies, day]);
   const suppliers = useAppStore(state => state.stockSuppliers);
   // Privacidade ativa não expõe nomes nem valores de pessoas nas respostas.
   const answerFor = (text: string) => privacy ? null : ligeiroAnswer(text, { deliveries, routes, supplies, suppliers, attention, dateKey: day });

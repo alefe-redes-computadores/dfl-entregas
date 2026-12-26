@@ -13,6 +13,7 @@ import {
 } from '@/components/stock-supplies/StockSupplyForm';
 import { feedbackError, feedbackSuccess } from '@/lib/ui-feedback';
 import { useAppStore } from '@/store/useAppStore';
+import { awaitsStockPosting, stockPostingHref } from '@/lib/operation/stock-pending-entries';
 
 function Content() {
   const router = useRouter();
@@ -104,9 +105,11 @@ function Content() {
       if(useAppStore.getState().user?.uid!==uid)return;
       void feedbackSuccess();
 
-      router.replace(operationalBackTarget(window.location.pathname,window.location.search)||`/abastecimentos/detalhes?id=${encodeURIComponent(supply.id)}`);
+      // Marcada como recebida na edição: falta entrar no saldo, então a conferência abre em seguida.
+      const posting=value.items.length>0&&awaitsStockPosting({...supply,...value});
+      router.replace(posting?stockPostingHref(supply.id):operationalBackTarget(window.location.pathname,window.location.search)||`/abastecimentos/detalhes?id=${encodeURIComponent(supply.id)}`);
 
-      toast.success('Compra sincronizada.', {
+      toast.success(posting?'Compra salva. Falta lançar no estoque.':'Compra sincronizada.', {
         id: 'purchase-save',
       });
     } catch (error) {
