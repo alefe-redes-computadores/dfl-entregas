@@ -446,14 +446,15 @@ try{
     await dialog.waitFor({state:'hidden'});
   }
   await toolbar.click();
-  await route.getByRole('region',{name:'Planejamento e sequência'}).waitFor();
-  assert.equal(await route.getByRole('button',{name:/Organizar paradas/}).count(),0,'single stop has no sequence to reorder');
+  const intelligenceRow=route.getByRole('button',{name:/Inteligência da rota/});
+  await intelligenceRow.waitFor();
+  assert.equal(await route.getByRole('button',{name:/Organizar entregas/}).count(),0,'single stop has no sequence to reorder');
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:/Enviar rota/}).waitFor();
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:'Ver detalhes da rota',exact:true}).waitFor();
-  assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),1,'planning and sharing coexist in same accordion');
+  assert.equal(await intelligenceRow.count(),1,'intelligence and sharing coexist in same accordion');
   await page.screenshot({path:path.join(artifacts,'op10-sequence-'+width+'.png'),fullPage:true});
   await toolbar.click();
-  assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),0,'planning hidden when collapsed');
+  assert.equal(await intelligenceRow.count(),0,'route tools hidden when collapsed');
   assert.equal(await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).count(),0,'sharing hidden when collapsed');
   assert.equal(await shortcuts.getByRole('button',{name:'Motoboy e acerto'}).count(),0,'no intermediate driver panel');
   await route.getByRole('button',{name:'Motoboy Entregador Laboratório',exact:true}).click();
@@ -1618,7 +1619,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     const send=cashRoute.getByRole('button',{name:/Enviar rota/});
     if(!await send.isVisible())await tools.click();
     if(width===412 || width===320){
-      await cashRoute.getByRole('button',{name:/Organizar paradas/}).waitFor();
+      await cashRoute.getByRole('button',{name:/Organizar entregas/}).waitFor();
       await cashRoute.screenshot({path:path.join(artifacts,'master-multi-'+width+'.png')});
     }
     await send.click();

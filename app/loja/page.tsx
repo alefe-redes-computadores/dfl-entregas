@@ -2,7 +2,7 @@
 
 import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { stockLevel, stockBelowConfiguredMinimum } from '@/lib/stock';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { Power, Users, UsersRound, UserRound, Store, BellRing, Bike, TrendingUp, Package, Wallet, PackagePlus, Boxes, AlertTriangle, Check, ChevronRight, X, Calendar, Clock, Trash2, Plus, Info, ChevronDown, ChevronLeft, Crosshair, ReceiptText, ShieldCheck, Inbox, SlidersHorizontal, Truck, ShoppingCart, PackageCheck, Tags, ChartNoAxesCombined, type LucideIcon, CalendarClock, Banknote, Sparkles, Sunrise, Moon, Zap } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
@@ -51,8 +51,9 @@ const formatMoney = (val: number) => val.toLocaleString('pt-BR', { minimumFracti
 
 /** GOLD 189: entrada de gestão — ícone em bloco, nome e o que se resolve ali. */
 function StoreRow({ icon: Icon, tone, label, hint, ariaLabel, onClick }: { icon: LucideIcon; tone: string; label: string; hint: string; ariaLabel?: string; onClick: () => void }) {
-  return <button type="button" aria-label={ariaLabel} onClick={onClick} className="flex min-h-16 w-full items-center gap-3.5 text-left active:bg-white/[.04]">
-    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-zinc-900 ${tone}`}><Icon size={20} strokeWidth={1.9} aria-hidden="true"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">{label}</span><span className="block text-[11px] text-zinc-500">{hint}</span></span><ChevronRight size={16} className="shrink-0 text-zinc-600" aria-hidden="true"/>
+  const hintId = useId();
+  return <button type="button" aria-label={ariaLabel || label} aria-describedby={hintId} onClick={onClick} className="flex min-h-16 w-full items-center gap-3.5 text-left active:bg-white/[.04]">
+    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-zinc-900 ${tone}`}><Icon size={20} strokeWidth={1.9} aria-hidden="true"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">{label}</span><span id={hintId} className="block text-[11px] text-zinc-500">{hint}</span></span><ChevronRight size={16} className="shrink-0 text-zinc-600" aria-hidden="true"/>
   </button>;
 }
 
