@@ -901,6 +901,10 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 </button>
               ))}
             </div>
+            <dl data-dfl-attempt-preview aria-label="Efeito de registrar a tentativa" className="mt-3 space-y-1 text-[11px] text-zinc-300">
+              <div className="flex justify-between gap-3"><dt className="text-zinc-500">Cliente</dt><dd className="text-right">Sem nova cobrança e sem venda</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-zinc-500">Motoboy</dt><dd className="text-right">A visita conta na diária do dia</dd></div>
+            </dl>
             <label className="mt-3 flex min-h-12 items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/[.06] px-3 py-2 text-[11px] font-bold text-amber-100"><input type="checkbox" checked={attemptReturnToStore} onChange={e=>setAttemptReturnToStore(e.target.checked)} className="h-5 w-5 accent-amber-400"/>Motoboy retornou à loja · retirar das pendências desta rota e guardar para nova tentativa</label>
              {canReorder && !orderLocked && !attemptReturnToStore && <label className="mt-3 flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 text-[11px] text-zinc-300">
               <input type="checkbox" checked={attemptMoveLast} onChange={event => setAttemptMoveLast(event.target.checked)} className="h-4 w-4 accent-amber-400" /> Deixar esta parada por último

@@ -124,6 +124,7 @@ const tests=[
   'scripts/test-one-route-strategies.cjs',
   'scripts/test-one-message-recovery.cjs',
   'scripts/test-one-clipboard.cjs',
+  'scripts/test-one-attempt-replay.cjs',
   'scripts/test-one-same-building.cjs',
   'scripts/test-one-address-confidence.cjs',
   'scripts/test-one-cash-certainty.cjs',
