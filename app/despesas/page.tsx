@@ -488,6 +488,13 @@ export default function ExpensesPage() {
                             {item.observation}
                           </p>
                         )}
+                        {/* O custo é a diária inteira; vale e desconto só mudam o que sobrou para pagar, nunca são lançados de novo. */}
+                        {item.source_kind === 'motoboy_settlement' && typeof item.settlement_net_payable === 'number' &&
+                          Math.round(item.settlement_net_payable * 100) !== Math.round(item.amount * 100) && (
+                          <p data-dfl-settlement-net="true" className="mt-2 text-[11px] leading-relaxed text-zinc-300">
+                            Custo da diária <b className="tabular-nums text-rose-300">{money(item.amount)}</b> · líquido do acerto <b className="tabular-nums text-emerald-300">{money(item.settlement_net_payable)}</b>. {item.settlement_net_payable<item.amount?'A diferença são abatimentos do acerto, sem nova despesa.':'O líquido inclui acréscimos; o custo lançado continua sendo o da diária.'}
+                          </p>
+                        )}
                         {item.source_kind === 'motoboy_settlement' &&
                           typeof item.settlement_gross_amount !== 'number' && (
                             <p className="mt-2 rounded-xl border border-amber-500/15 bg-amber-500/[.05] px-2.5 py-2 text-[11px] leading-relaxed text-amber-200/70">
