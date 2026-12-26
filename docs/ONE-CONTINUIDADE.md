@@ -15,6 +15,9 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 | Suíte local antes do APK | `node scripts/pre-apk.cjs` (não roda `tsc`; rodar à parte) |
 | Laboratório de navegador | `scripts/test-r85-browser-lab.cjs` (variáveis no próprio arquivo; CI `chromium`) |
 
+## Estado em 26/12/2026 — R13 (candidata 957c295d não homologada)
+- Matriz cumulativa: `docs/ONE-ENTREGAS-R13-MATRIZ-20261226.md`. Correções na PR #33, ainda sem HML nem APK.
+
 ## Estado em 25/12/2026 — mandato "Terminal Engineering & Experience GOLD"
 - Sobre a candidata homologada `4069aed7`; a candidata completa deste mandato foi enviada à HML em 25/12 (conferir a identidade em `/api/system/release`).
 - Fechado na branch, com contratos em `scripts/test-terminal-import-gold.cjs`: importação sem perda e sem forma inventada (G01, G02, G04, G07, G08); troca de origem/modalidade sem perda e parcelas visíveis (G03, G05, G09); Relatórios no mesmo dia operacional de Pedidos (G06); Ligeiro responde perguntas do dia (§07); retorno com prévia e acesso em Mais (§08).
