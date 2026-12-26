@@ -4,8 +4,8 @@ const base='992950bc0c5a8ae50178e67ec2ff8746f34372dc';
 function load(src,dependencies={}){const m={exports:{}};const out=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('module','exports','require',out)(m,m.exports,id=>{assert(Object.hasOwn(dependencies,id),id);return dependencies[id];});return m.exports;}
 const path='lib/operation/assistant-search-premium.ts',normPath='lib/operation/searchR99.ts';
 const compare=process.argv.includes('--compare');
-const baseline=compare?load(cp.execFileSync('git',['show',base+':'+path],{encoding:'utf8'}),{'@/lib/operation/searchR99':load(cp.execFileSync('git',['show',base+':'+normPath],{encoding:'utf8'}))}):null;
-const candidate=load(fs.readFileSync(path,'utf8'),{'@/lib/operation/searchR99':load(fs.readFileSync(normPath,'utf8'))});
+const baseline=compare?load(cp.execFileSync('git',['show',base+':'+path],{encoding:'utf8'}),{'@/lib/operation/searchR99':load(cp.execFileSync('git',['show',base+':'+normPath],{encoding:'utf8'})),'@/lib/operation/neighborhood-intelligence':load(fs.readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'))}):null;
+const candidate=load(fs.readFileSync(path,'utf8'),{'@/lib/operation/neighborhood-intelligence':load(fs.readFileSync('lib/operation/neighborhood-intelligence.ts','utf8')),'@/lib/operation/searchR99':load(fs.readFileSync(normPath,'utf8'))});
 const deliveries=Array.from({length:8000},(_,i)=>({id:'delivery-'+i,order_id:String(100000+i),customer_id:'c-'+(i%200),route_id:'r-'+(i%50),customer_name:'Cliente Sintético '+(i%200),address_string:'Rua Sintética '+(i%80),created_at:new Date(Date.UTC(2026,10,3+i%20,18,i%60)).toISOString(),completed:i%2===0}));
 const customers=Array.from({length:200},(_,i)=>({id:'c-'+i,name:'Cliente Sintético '+i,phone:'34900000'+String(i).padStart(3,'0'),address:'Rua Sintética '+(i%80)}));
 const routes=Array.from({length:50},(_,i)=>({id:'r-'+i,name:'Rota '+i,motoboy_id:'m-'+i%10,motoboy_name:'Entregador '+i%10}));

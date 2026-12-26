@@ -206,3 +206,11 @@ Toda leitura e cópia passa por `lib/native/clipboard.ts` (plugin nativo no APK,
 
 - Minha Loja é central de gestão: expediente com os números do período (pedidos, em operação, vendas), Ligeiro "Gestão inteligente" com pontos de atenção verdadeiros, Pedidos do Site, pedidos e rotas, gestão e abastecimento, pessoas. Nenhum indicador repetido e nenhuma capacidade removida.
 - Mais é central de recursos por categorias recolhíveis (Operação, Experiência, Inteligência e integrações, Segurança e confiabilidade, Aplicativo e suporte); a escolha de abrir/fechar é lembrada.
+
+## Relatórios, gráficos e território (RI01–RI16 e Territorial Intelligence Gold, dono, 26/12/2026)
+
+- Gráficos usam `components/charts`: barras finas e proporcionais, mapa de dias e horários, desempenho da equipe. Sem gráfico monolítico nem ranking de pessoas.
+- O relatório executivo (`lib/reports/executive.ts`) só declara fatos do período; desconhecido aparece como "não informado" e os limites da leitura são escritos.
+- Bairro tem uma só autoridade: `lib/operation/neighborhood-intelligence.ts`. Agrupar, comparar, buscar e analisar usam `neighborhoodKey`/`neighborhoodForReport`, nunca o texto cru.
+- O texto recebido e o histórico nunca são reescritos. Só abreviações de prefixo e apelidos comprovados unificam; grafia parecida apenas sugere; "Jardim", "Vila" e afins sozinhos são incompletos; etapas numeradas e municípios diferentes não se misturam.
+- Nenhuma tela aprovada é intocável: preserva-se o patrimônio e evolui-se.

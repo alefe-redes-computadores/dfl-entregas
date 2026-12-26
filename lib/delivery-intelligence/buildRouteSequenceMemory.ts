@@ -1,5 +1,6 @@
 // lib/delivery-intelligence/buildRouteSequenceMemory.ts
 
+import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
 import type {
   Customer,
   Delivery,
@@ -142,16 +143,10 @@ function buildObservations(input: {
         const to = ordered[index];
 
         const fromNeighborhood =
-          customerMap
-            .get(from.customer_id)
-            ?.neighborhood
-            ?.trim();
+          neighborhoodForReport(customerMap.get(from.customer_id)?.neighborhood);
 
         const toNeighborhood =
-          customerMap
-            .get(to.customer_id)
-            ?.neighborhood
-            ?.trim();
+          neighborhoodForReport(customerMap.get(to.customer_id)?.neighborhood);
 
         /*
          * Não inventamos bairro a partir do texto do endereço.

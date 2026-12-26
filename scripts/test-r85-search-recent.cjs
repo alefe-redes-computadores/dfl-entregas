@@ -13,7 +13,7 @@ const load=(name,overrides={})=>{
   return mod.exports;
 };
 const searchR99=load('lib/operation/searchR99.ts');
-const intel=load('lib/operation/assistant-search-premium.ts',{'@/lib/operation/searchR99':searchR99});
+const intel=load('lib/operation/assistant-search-premium.ts',{'@/lib/operation/searchR99':searchR99,'@/lib/operation/neighborhood-intelligence':(()=>{const m={exports:{}};new Function('module','exports',ts.transpileModule(require('node:fs').readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports);return m.exports;})()});
 const order=(id,day)=>({id,customer_id:'c1',customer_name:'Michele',created_at:`2026-11-${String(day).padStart(2,'0')}T21:00:00.000Z`,completed:true,order_id:'p-'+id});
 const snapshot={customers:[{id:'c1',name:'Michele'}],deliveries:[order('old',1),order('mid',16),order('new',28)],routes:[],motoboys:[],products:[]};
 const before=JSON.stringify(snapshot);

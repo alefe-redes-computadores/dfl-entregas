@@ -19,7 +19,7 @@ function load(name,overrides={}) {
   mod._compile(out.outputText,mod.filename);return mod.exports;
 }
 const normalize=load('lib/operation/searchR99.ts');
-const m=load('lib/operation/assistant-search-premium.ts',{'@/lib/operation/searchR99':normalize});
+const m=load('lib/operation/assistant-search-premium.ts',{'@/lib/operation/searchR99':normalize,'@/lib/operation/neighborhood-intelligence':(()=>{const m={exports:{}};new Function('module','exports',ts.transpileModule(require('node:fs').readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports);return m.exports;})()});
 for(const [q,h,min,around] of [
  ['Pedidos às 15:00',15,0,false],['pedidos as 15h',15,0,false],
  ['Pedidos por volta das 19:30',19,30,true],['pedidos perto das 00:05',0,5,true],

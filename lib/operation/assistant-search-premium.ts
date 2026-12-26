@@ -2,6 +2,7 @@
  * DFL Entregas R245 (R238 plano) — Busca 360 local, contextual e sem I/O.
  * Não altera entidade, não consulta Firebase e não produz status/ETA.
  */
+import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
 import type { Customer, Delivery, Motoboy, Route, StockProduct } from '@/types';
 import { normalizeOperationSearch } from '@/lib/operation/searchR99';
 
@@ -202,7 +203,7 @@ export function searchAssistantSnapshotPremium(
   }
   if (!time && allowed('customer')) for (const customer of snapshot.customers) {
     const identityScore = best(customerFields,[customer.name, customer.phone], [customer.id]);
-    const addressScore = Math.max(matcher.address(customer.address,customerFields), matcher.address(customer.neighborhood,customerFields));
+    const addressScore = Math.max(matcher.address(customer.address,customerFields), matcher.address(customer.neighborhood,customerFields), matcher.address(neighborhoodForReport(customer.neighborhood)??undefined,customerFields));
     const score = Math.max(identityScore, addressScore);
     if (score < 0) continue;
     add({id:`customer:${customer.id}`,kind:'customer',title:customer.name,detail:addressScore > identityScore ? `Endereço: ${customer.address || customer.neighborhood || ''}`.slice(0,170) : 'Ficha do cliente · cadastro local',href:`/clientes/details?id=${safeId(customer.id)}`,score});

@@ -1,4 +1,5 @@
 // lib/delivery-intelligence/buildOperationalMemory.ts
+import { neighborhoodForReport, neighborhoodKey as territoryKey } from '@/lib/operation/neighborhood-intelligence';
 import type { Customer, Delivery, Motoboy, Route } from '@/types';
 import { isOperationalCustomer } from '@/lib/customer-analytics';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
@@ -77,11 +78,11 @@ function buildNeighborhoodHourPatterns(
     .forEach((delivery) => {
       const date = deliveryOperationalTimestamp(delivery);
       const neighborhood =
-        customerMap.get(delivery.customer_id)?.neighborhood?.trim();
+        neighborhoodForReport(customerMap.get(delivery.customer_id)?.neighborhood);
 
       if (!date || !neighborhood) return;
 
-      const neighborhoodKey = normalizeText(neighborhood);
+      const neighborhoodKey = territoryKey(neighborhood);
       if (!neighborhoodKey) return;
 
       neighborhoodTotals.set(
@@ -219,7 +220,7 @@ function buildRecurringCustomerPatterns(
             )
           : 0,
         hasStructuredNeighborhood: Boolean(
-          customer?.neighborhood?.trim(),
+          neighborhoodForReport(customer?.neighborhood),
         ),
         hasMapsLink: Boolean(
           customer?.maps_link?.trim(),

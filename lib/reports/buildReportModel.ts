@@ -1,6 +1,6 @@
 import { deliveryFeeSummary } from '@/lib/operation/delivery-fee';
 import type { Customer, Delivery, Route, StockSupply, Motoboy } from '@/types';
-import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
+import { neighborhoodForReport, preferredNeighborhoodLabels } from '@/lib/operation/neighborhood-intelligence';
 import { SUPPLY_STATUS_LABELS, supplyTotal } from '@/lib/stock-supply';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isInternalOperationalCustomer, isInternalOperationalRoute } from '@/lib/operational-exclusions';
@@ -630,6 +630,9 @@ export function buildReportModel(input: {
         ) // Vendas reais em rotas internas continuam elegiveis
     );
 
+  // Grafias equivalentes do mesmo bairro formam uma só barra.
+  const territory = preferredNeighborhoodLabels(normalized.map(delivery => delivery.neighborhood));
+  for (const delivery of normalized) delivery.neighborhood = territory(delivery.neighborhood);
   const period = buildPeriod(input.periodKey, normalized, input.customRange);
   const undatedCount = normalized.filter((delivery) => !delivery.reportDate).length;
 

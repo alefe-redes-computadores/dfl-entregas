@@ -1,4 +1,5 @@
 // lib/delivery-intelligence/buildOperationalIntelligence.ts
+import { neighborhoodForReport, neighborhoodKey as territoryKey } from '@/lib/operation/neighborhood-intelligence';
 import type { Customer, Delivery, Route, StockSupply } from '@/types';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isInternalOperationalCustomer, isInternalOperationalRoute } from '@/lib/operational-exclusions';
@@ -77,7 +78,7 @@ function qualityInsights(input: {
   const missingRoute = logistics.filter((item) => !item.route_id).length;
   const missingNeighborhood = logistics.filter((item) => {
     const customer = customerMap.get(item.customer_id);
-    return !customer?.neighborhood?.trim();
+    return !neighborhoodForReport(customer?.neighborhood);
   }).length;
 
   const problems = missingRoute + missingNeighborhood;
@@ -187,7 +188,7 @@ function geographyInsights(input: {
     .filter(isDeliveryFulfillment)
     .map((delivery) => ({
       delivery,
-      neighborhood: customerMap.get(delivery.customer_id)?.neighborhood?.trim(),
+      neighborhood: neighborhoodForReport(customerMap.get(delivery.customer_id)?.neighborhood) ?? '',
     }))
     .filter(
       (item): item is { delivery: Delivery; neighborhood: string } =>
@@ -198,7 +199,7 @@ function geographyInsights(input: {
 
   const buckets = new Map<string, { label: string; count: number }>();
   withNeighborhood.forEach(({ neighborhood }) => {
-    const key = neighborhood.toLocaleLowerCase('pt-BR');
+    const key = territoryKey(neighborhood);
     const current = buckets.get(key) ?? { label: neighborhood, count: 0 };
     current.count += 1;
     buckets.set(key, current);
@@ -458,7 +459,7 @@ export function buildOperationalIntelligence(
     Boolean(deliveryOperationalTimestamp(item)),
   ).length;
   const structuredNeighborhoods = logistics.filter((item) =>
-    Boolean(customerMap.get(item.customer_id)?.neighborhood?.trim()),
+    Boolean(neighborhoodForReport(customerMap.get(item.customer_id)?.neighborhood)),
   ).length;
   const routedDeliveries = logistics.filter((item) =>
     Boolean(item.route_id),

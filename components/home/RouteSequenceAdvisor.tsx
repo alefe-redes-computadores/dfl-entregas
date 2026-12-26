@@ -1,5 +1,6 @@
 'use client';
 
+import { neighborhoodKey } from '@/lib/operation/neighborhood-intelligence';
 import { useMemo, useState } from 'react';
 import {
   BrainCircuit,
@@ -154,10 +155,8 @@ export function RouteSequenceAdvisor({
           if (candidateIndex <= index + 1) return false;
           if (candidate.is_urgent || candidate.order_locked) return false;
 
-          return (
-            normalize(neighborhoodOf(candidate, customersById)) ===
-            normalize(strongest.toNeighborhood)
-          );
+          const wanted = neighborhoodKey(strongest.toNeighborhood);
+          return Boolean(wanted) && neighborhoodKey(neighborhoodOf(candidate, customersById)) === wanted;
         },
       );
 

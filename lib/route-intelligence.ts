@@ -1,3 +1,4 @@
+import { neighborhoodForReport, neighborhoodKey as territoryKey } from '@/lib/operation/neighborhood-intelligence';
 import type { Customer, Delivery } from '@/types';
 import { distanceMeters, navigationDestinationPoint, type LatLngPoint } from '@/lib/maps';
 import { deliveryStopKey } from '@/lib/route-stops';
@@ -11,12 +12,13 @@ const createdTime = (delivery: Delivery) => {
 
 const normalizeKey = (value?: string) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const neighborhoodOf = (stop: RouteStop) => {
-  if (stop.customer?.neighborhood?.trim()) return stop.customer.neighborhood.trim();
+  const registered = neighborhoodForReport(stop.customer?.neighborhood);
+  if (registered) return registered;
   const address = stop.delivery.address_string || stop.customer?.address || '';
   const parts = address.split(/\s+-\s+/).map(part => part.trim()).filter(Boolean);
-  return parts.length > 1 ? parts[parts.length - 1] : '';
+  return parts.length > 1 ? neighborhoodForReport(parts[parts.length - 1]) || '' : '';
 };
-const groupKey = (stop: RouteStop) => normalizeKey(neighborhoodOf(stop)) || `__${stop.delivery.id}`;
+const groupKey = (stop: RouteStop) => territoryKey(neighborhoodOf(stop)) || `__${stop.delivery.id}`;
 
 const validPoint=(point:LatLngPoint|null|undefined):point is LatLngPoint=>Boolean(point&&Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&Math.abs(point.lat)<=90&&Math.abs(point.lng)<=180);
 export const deliveryPoint = (delivery: Delivery, customer?: Customer) => {

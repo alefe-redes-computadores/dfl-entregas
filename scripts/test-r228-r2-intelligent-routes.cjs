@@ -66,6 +66,7 @@ const routeExports={};
 vm.runInNewContext(routeJs,{exports:routeExports,require:name=>{
  if(name==='@/lib/maps')return{distanceMeters:(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng)*1000,extractLatLngFromMapsUrl:()=>null,navigationDestinationPoint:()=>null};
  if(name==='@/lib/route-stops')return{deliveryStopKey:d=>d.id};
+ if(name==='@/lib/operation/neighborhood-intelligence')return (()=>{const m={exports:{}};new Function('module','exports',ts.transpileModule(require('node:fs').readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports);return m.exports;})();
  throw Error('Unexpected dependency: '+name);
 }});
 const {buildReturnAwareRoutePreview:preview,geometricCircuitMeters:meters,buildSmartRouteOrder:smart,neighborMetadata}=routeExports;

@@ -1,5 +1,6 @@
 /** Ligeiro — sinais de relação e interpretação. Mesmo contrato de `contextual-signals`:
  * determinístico, em memória, sem leitura remota, escrita ou mensagem. Sem evidência suficiente, silêncio. */
+import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
 import { locationEvidence } from '@/lib/location-evidence';
 import type { Delivery, Route } from '@/types';
 import type { ContextualSignal } from '@/lib/operation/contextual-signals';
@@ -112,7 +113,7 @@ export function departureWaitFacts(input:{routeId:string;orders:readonly Deliver
   const open=input.orders.filter(d=>!d.completed&&!isCancelledSiteDelivery(d));
   if(!open.length)return null;
   const preparing=open.filter(inPreparation);
-  const area=(d:Delivery)=>canonicalizeOperationalAddress(d.address_string).neighborhood?.trim();
+  const area=(d:Delivery)=>neighborhoodForReport(canonicalizeOperationalAddress(d.address_string).neighborhood)||undefined;
   const areas=new Map(open.flatMap(d=>{const name=area(d);return name?[[name.toLocaleLowerCase('pt-BR'),name] as const]:[];}));
   // Pendente de verdade: sem rota, não arquivado e já liberado, qualquer que seja a idade.
   const nearby=input.deliveries.filter(d=>!d.route_id&&!d.completed&&!d.operational_dismissed_at&&!d.developer_test&&!d.return_to_store&&!isCancelledSiteDelivery(d)&&isDeliveryFulfillment(d)

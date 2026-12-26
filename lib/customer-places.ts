@@ -1,3 +1,4 @@
+import { neighborhoodKey } from '@/lib/operation/neighborhood-intelligence';
 import type {Customer,CustomerAddress,Delivery} from '@/types';
 import {trustedMapsLink} from '@/lib/maps';
 import {getFulfillmentMode} from '@/lib/delivery-mode';
@@ -27,7 +28,7 @@ export function normalizePlace(input:PlaceFields):PlaceFields{
  if(fields.access_reference.length>600)throw Error('Referência de acesso muito longa.');
  return fields;
 }
-export const placePhysicalKey=(p:PlaceFields)=>JSON.stringify([placeSearchKey(p.uf),placeSearchKey(p.city),streetKey(p.street),p.number.toLowerCase(),placeSearchKey(p.neighborhood)]);
+export const placePhysicalKey=(p:PlaceFields)=>JSON.stringify([placeSearchKey(p.uf),placeSearchKey(p.city),streetKey(p.street),p.number.toLowerCase(),(neighborhoodKey(p.neighborhood,p.city)||placeSearchKey(p.neighborhood))]);
 async function digest(parts:unknown):Promise<string>{const bytes=new TextEncoder().encode(JSON.stringify(parts));const hash=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');}
 export async function placeDocumentId(fields:PlaceFields){return 'place-'+await digest(placePhysicalKey(normalizePlace(fields)));}
 export async function destinationDocumentId(customerId:string,addressId:string){if(!validRelationId(customerId)||!validRelationId(addressId))throw Error('Destino sem identidade válida.');return 'destination-'+await digest([customerId,addressId]);}

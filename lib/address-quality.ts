@@ -1,4 +1,5 @@
 // lib/address-quality.ts
+import { resolveNeighborhood } from '@/lib/operation/neighborhood-intelligence';
 import {
   canonicalizeOperationalAddress,
   hasHouseNumber,
@@ -102,6 +103,9 @@ export function auditOperationalAddress(
 
     if (!neighborhood) {
       issues.push('missing-neighborhood');
+    } else if (resolveNeighborhood(neighborhood).incomplete) {
+      // "Jardim" sozinho não é um bairro: pede confirmação, sem inventar o nome.
+      issues.push('neighborhood-review');
     }
   }
 
