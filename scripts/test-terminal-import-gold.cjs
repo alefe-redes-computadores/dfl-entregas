@@ -60,6 +60,15 @@ const {redeliveryMessage}=require(path.join(root,'lib/operation/redelivery-messa
 const back={id:'x',customer_name:'Maria Souza',order_id:'1234',origin:'loja',route_id:'r',return_to_store:{attempt_id:'t1',route_id:'r',at:'2026-12-25T12:00:00.000Z'}};
 assert.ok(redeliveryMessage(back).includes('Podemos combinar uma nova tentativa?')&&!redeliveryMessage(back).includes('taxa'));
 assert.ok(redeliveryMessage({...back,redelivery_request:{attempt_id:'t1',version:1,status:'confirmed',fee_state:'proposed',fee_cents:500,requested_at:'2026-12-25T12:00:00.000Z'}}).includes('Você confirma?'));
+const siteOrder=(extra,receipts)=>({...back,source_system:'dfl_site',order_number:'ABC12345',redelivery_fee_receipts:receipts,redelivery_request:{attempt_id:'t1',version:1,status:'confirmed',fee_state:'none',fee_cents:null,requested_at:'2026-12-25T12:00:00.000Z',...extra}});
+assert.match(redeliveryMessage(siteOrder({status:'requested'})),/^Olá! Recebemos sua solicitação de nova entrega do pedido #\S+\. Vamos conferir/);
+assert.match(redeliveryMessage(siteOrder({})),/aprovada sem custo adicional/);
+assert.match(redeliveryMessage(siteOrder({fee_state:'proposed',fee_cents:500})),/taxa de R\$ 5,00\. Acesse Meus pedidos/);
+assert.match(redeliveryMessage(siteOrder({fee_state:'accepted',fee_cents:500})),/^Recebemos seu aceite/);
+assert.match(redeliveryMessage(siteOrder({fee_state:'accepted',fee_cents:500},[{attempt_id:'t1',amount_cents:500,received_at:'2026-12-25T13:00:00.000Z'}])),/^Pagamento da taxa de R\$ 5,00 confirmado/);
+const declinedSite=redeliveryMessage(siteOrder({status:'declined'}));
+assert.ok(/não conseguimos aprovar/.test(declinedSite)&&!/combinar uma nova|Confirma/i.test(declinedSite));
+assert.ok(!redeliveryMessage(siteOrder({version:0,fee_state:'proposed',fee_cents:500})).includes('Meus pedidos'));
 const refused=redeliveryMessage({...back,redelivery_request:{attempt_id:'t1',version:1,status:'declined',fee_state:'none',fee_cents:null,requested_at:'2026-12-25T12:00:00.000Z'}});
 assert.ok(refused.includes('não vamos conseguir fazer uma nova tentativa')&&!/Podemos combinar uma nova tentativa|taxa/.test(refused),'recusa não volta a oferecer nova tentativa');
 const returnsPage=fs.readFileSync(path.join(root,'app/entregas/retornos/page.tsx'),'utf8');
