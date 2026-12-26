@@ -40,4 +40,23 @@ assert.ok(sheet.includes('<RouteSequenceLine'),'sequência numerada compartilhad
 const timed={ids:['perto','longe'],distances:[[0,1000,1200],[1000,0,500],[1200,500,0]],times:[[0,900,60],[900,0,60],[60,60,0]]};
 assert.equal(plan(timed,[{id:'perto',fixed:false,orders:1},{id:'longe',fixed:false,orders:1}]).earliest[0],'longe','menor espera em minutos vence a distância');
 assert.ok(fs.readFileSync('app/rotas/details/page.tsx','utf8').includes('<RouteOrganizeEntry'),'Detalhes usa a mesma organização');
+// RT06: cenários geográficos sintéticos em torno de Patos de Minas (pontos inventados, nenhum endereço real).
+const scenarios={
+ 'bairros em lados opostos':[[1800,0],[-1800,0],[1900,200],[-1900,-200]],
+ 'mesmo prédio e um distante':[[400,400],[400,400],[5200,-900]],
+ 'leque em quatro direções':[[2500,0],[0,2500],[-2500,0],[0,-2500]],
+ 'corredor em linha':[[3000,0],[1000,0],[4000,0],[2000,0]],
+ 'distrito afastado':[[600,100],[14000,7000],[700,-200],[900,300]],
+};
+let seed=2026;const next=()=>{seed=(seed*48271)%2147483647;return seed/2147483647;};
+for(let n=0;n<40;n++)scenarios['sorteado '+n]=Array.from({length:3+n%5},()=>[Math.round(next()*8000-4000),Math.round(next()*8000-4000)]);
+for(const [name,points] of Object.entries(scenarios)){
+ const list=points.map(([north,east],i)=>({delivery:{id:'p'+i},point:at(north,east)}));
+ const order=list.map(s=>({id:s.delivery.id,fixed:false,orders:1})),m=geometricMatrix(origin,list),r=plan(m,order);
+ for(const key of ['shortest','earliest'])assert.deepEqual([...r[key]].sort(),order.map(o=>o.id).sort(),name+': nenhuma parada some ou duplica');
+ assert.ok(sequenceMetrics(m,r.shortest).total<=sequenceMetrics(m,order.map(o=>o.id)).total+1,name+': menor percurso não piora a ordem atual');
+ assert.ok(sequenceMetrics(m,r.earliest).meanArrival<=sequenceMetrics(m,r.shortest).meanArrival+1,name+': próximas primeiro não aumenta a espera média');
+ const locked=plan(m,order.map((o,i)=>i===order.length-1?{...o,fixed:true}:o));
+ for(const key of ['shortest','earliest'])assert.equal(locked[key][order.length-1],order[order.length-1].id,name+': parada fixada não se move');
+}
 console.log('ONE route strategies PASS');
