@@ -20,10 +20,10 @@ Separação obrigatória: **correção interna** e **certificação automatizada
 | D03 mensagens automáticas | não implementado: só após homologação | — | — |
 
 ## Certificação automatizada (26/12/2026)
-- Código em `78b0d805`: emulador do Firestore, busca e regressões, laboratório de telas (320, 360, 390, 412 e 430 px), build estático e proteção do Centro de Acompanhamento aprovados no GitHub.
-- Rodada local do laboratório no mesmo código: **interrompida** por tempo esgotado ao esperar o botão “Abrir produto vinculado”, numa máquina em que o sistema encerrou processo por falta de memória. O mesmo passo passou no GitHub.
-- A publicação HML e o APK saem do commit que registra este texto; a diferença para `78b0d805` é só documentação.
-- Perfil do APK: o mesmo da B759 (Epoch1 e FIN01 ligados, origem `https://dfl-entregas.vercel.app`), mesma assinatura e mesmo identificador, para atualizar por cima.
+- Código certificado: `08e546057a8749bf16737df29f4b1775c5201fd8`. No GitHub: emulador do Firestore, busca e regressões, laboratório de telas (320, 360, 390, 412 e 430 px), build estático e proteção do Centro de Acompanhamento aprovados. Laboratório de telas local no mesmo código: aprovado nas 5 larguras.
+- **APK 761** (execução 51999457432, desse mesmo commit): perfil igual ao da B759 (Epoch1 e FIN01 ligados, origem `https://dfl-entregas.vercel.app`), certificado de assinatura estável `23:EC:9C:…:0C:FB` conferido na compilação, identificador `com.dfl.entregas`, versão acima da 759. Artefato `DFL-Entregas-761-08e54605…` (zip `sha256:2ac76d028f84457824c62936cb336c9f59d1c862650e87ffeefce2e0480059c0`), disponível até 09/01/2027.
+- **HML:** publicada pelo commit que registra este texto; a diferença para `08e54605` é só este documento.
+- O APK não foi baixado nem instalado por esta sessão: instalação por cima, dados e sessão preservados são itens da homologação física.
 - A candidata fica preservada durante a homologação.
 
 ## Correções antes do APK (26/12/2026)
