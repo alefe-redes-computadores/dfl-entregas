@@ -77,7 +77,7 @@ export async function buildRouteShareCard(
     return [{payment_method:item.payment_method,amount:Math.max(0,Number(item.customer_charge ?? item.value)||0)}];
   })];
   const charges = chargesOf(deliveries);
-  const methodOf = (method?: string | null) => method === 'pix' ? 'pix' : !method || method === 'dinheiro' ? 'cash' : /cart[aã]o|cartao|cr[eé]dito|d[eé]bito/i.test(method) ? 'card' : 'other';
+  const methodOf = (method?: string | null) => method === 'pix' ? 'pix' : method === 'dinheiro' ? 'cash' : !method ? 'other' : /cart[aã]o|cartao|cr[eé]dito|d[eé]bito/i.test(method) ? 'card' : 'other';
   const byMethod = (kind: string) => charges.filter(part => methodOf(part.payment_method) === kind);
   const sum = (parts: readonly {amount:number}[]) => parts.reduce((total, part) => total + Math.round(part.amount * 100), 0) / 100;
   // Previsão do que ainda falta cobrar nesta rota; não é confirmação de recebimento.
@@ -129,7 +129,7 @@ export async function buildRouteShareCard(
   });
   y += 136;
 
-  const methodRows = ([['Dinheiro', 'cash'], ['Maquininha', 'card'], ['Pix', 'pix'], ['Outras formas', 'other']] as const)
+  const methodRows = ([['Dinheiro', 'cash'], ['Maquininha', 'card'], ['Pix', 'pix'], ['Forma a confirmar', 'other']] as const)
     .map(([label, kind]) => [label, byMethod(kind)] as const).filter(([, parts]) => parts.length);
   const notes = [paid ? `${paid} ${paid === 1 ? 'pedido já pago' : 'pedidos já pagos'}` : '', platformCount ? `${platformCount} pela plataforma` : ''].filter(Boolean).join(' · ');
   const valuesHeight = (charges.length ? 148 + methodRows.length * 46 : 90) + (notes ? 48 : 0);

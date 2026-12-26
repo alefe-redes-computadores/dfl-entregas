@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import {
+import { CircleHelp,
   ShoppingBag, Banknote, CreditCard, QrCode, CupSoda, CheckCircle2, Pencil,
   Smartphone, Store, Globe2, Bike, UtensilsCrossed, Layers3, ArrowUp, ArrowDown, MapPin, ChevronDown, ShieldCheck, X, Maximize2, Minimize2, Navigation, MessageCircle, AlertTriangle, Copy, Crown, Map as MapIcon, CheckSquare, Trash2, LoaderCircle, Pin, PinOff, ReceiptText, MoreHorizontal
 } from 'lucide-react';
@@ -68,6 +68,8 @@ const PAYMENT_CONFIG = {
   cartao_credito: { label: 'Cartão', icon: CreditCard, className: 'text-sky-400 bg-sky-400/10 border-sky-400/20' },
   cartao_debito: { label: 'Cartão', icon: CreditCard, className: 'text-sky-400 bg-sky-400/10 border-sky-400/20' },
 } as const;
+// Sem forma informada não se presume dinheiro.
+const UNKNOWN_PAYMENT = { label: 'Forma a confirmar', icon: CircleHelp, className: 'text-zinc-300 bg-zinc-500/10 border-zinc-500/20' } as const;
 
 export function DeliveryCard({ delivery, customer, route, isNeighbor = false, position, pendingCount = 0, neighborPosition, neighborTotal, stopDeliveries, attemptOnly }: DeliveryCardProps) {
   const router = useRouter();
@@ -164,7 +166,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     void Haptics.impact({ style }).catch(() => undefined);
   };
 
-  const payment = PAYMENT_CONFIG[delivery.payment_method as keyof typeof PAYMENT_CONFIG] || PAYMENT_CONFIG.dinheiro;
+  const payment = PAYMENT_CONFIG[delivery.payment_method as keyof typeof PAYMENT_CONFIG] || UNKNOWN_PAYMENT;
   const PaymentIcon = payment.icon;
   const paymentState = deriveDeliveryPaymentState(delivery);
   const paymentStateLabel = deliveryPaymentStateLabel(delivery);
@@ -1058,7 +1060,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         const charge = deliveryCustomerCharge(item);
                         const itemCode = orderConfirmationCode(item.confirmation_code);
                         const itemPayment = deriveDeliveryPaymentState(item);
-                        const paymentLabel = itemPayment === 'platform_managed' ? platformPaymentLabel(item) : itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(item.change_for)}`}` : 'Cobrar dinheiro') : item.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão';
+                        const paymentLabel = itemPayment === 'platform_managed' ? platformPaymentLabel(item) : itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(item.change_for)}`}` : 'Cobrar dinheiro') : item.payment_method === 'pix' ? 'Cobrar Pix' : item.payment_method?.includes('cartao') ? 'Cobrar cartão' : 'Cobrar · forma a confirmar';
                         return (
                           <div key={item.id} data-card-order-row="true" onClick={event=>{if(!isCardBackground(event))return;event.stopPropagation();openOrderDetails(item.id);}} className="flex flex-wrap items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/55 p-3">
                             <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[9px] font-black", item.completed ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-300")}>{item.completed ? '✓' : index + 1}</span>

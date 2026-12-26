@@ -23,7 +23,8 @@ export function driverCollectionInstruction(
   const value = `R$ ${money(amount)}`;
   if (method === 'pix') return `📱 Cobrar ${value} no Pix (QR/chave da loja) · confirmar recebimento`;
   if (method && /cart[aã]o|cartao|cr[eé]dito|d[eé]bito/i.test(method)) return `💳 Cobrar ${value} na maquininha`;
-  if (!method || method === 'dinheiro') {
+  if (!method) return `⚠️ Cobrar ${value} · forma a confirmar`;
+  if (method === 'dinheiro') {
     const tendered = Number(changeFor) || 0;
     const change = Math.max(0, tendered - Math.max(0, Number(amount) || 0));
     return change > 0
@@ -42,7 +43,7 @@ export function driverStopCollectionLabel(
   const value = `R$ ${money(amount)}`;
   if (pending.every(item => item.payment_method === 'pix')) return `COBRAR NO PIX ${value}`;
   if (pending.every(item => !!item.payment_method && /cart[aã]o|cartao|cr[eé]dito|d[eé]bito/i.test(item.payment_method))) return `COBRAR NA MAQUININHA ${value}`;
-  if (pending.every(item => !item.payment_method || item.payment_method === 'dinheiro')) return `COBRAR EM DINHEIRO ${value}`;
+  if (pending.every(item => item.payment_method === 'dinheiro')) return `COBRAR EM DINHEIRO ${value}`;
   return `COBRAR ${value} · CONFERIR FORMAS`;
 }
 
