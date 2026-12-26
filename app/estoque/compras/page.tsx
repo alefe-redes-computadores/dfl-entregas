@@ -2,7 +2,7 @@
 
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { physicalPurchaseContent } from '@/lib/stock-presentation-content';
-import {
+import { Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -31,6 +31,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { StockProductTile } from '@/components/stock/SemanticIcon';
+import { StockCategoryHeader } from '@/components/stock/StockCategoryHeader';
+import { canonicalStockCategory, stockCategoryOrder } from '@/lib/stock-categories';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -374,7 +376,7 @@ function AccountShoppingList({uid}:{uid:string}) {
     const matching = rankStockProducts(showAll ? products : suggested, query)
       .filter(product => !showOnlySelected || selected[product.id]);
     return showAll && !query.trim()
-      ? [...matching].sort((a,b) => a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base'}))
+      ? [...matching].sort((a,b) => stockCategoryOrder(a.category)-stockCategoryOrder(b.category) || canonicalStockCategory(a.category).localeCompare(canonicalStockCategory(b.category),'pt-BR') || a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base'}))
       : matching;
   }, [showAll, products, suggested, query, showOnlySelected, selected]);
 
@@ -717,7 +719,9 @@ function AccountShoppingList({uid}:{uid:string}) {
       </section>
 
       <div className="space-y-2">
-        {renderedProducts.map((product) => {
+        {renderedProducts.map((product, index) => {
+          const categoryName = canonicalStockCategory(product.category);
+          const startsCategory = showAll && !query.trim() && (index === 0 || canonicalStockCategory(renderedProducts[index - 1].category) !== categoryName);
           const recommendation =
             recommendationMap.get(product.id);
 
@@ -736,8 +740,9 @@ function AccountShoppingList({uid}:{uid:string}) {
           );
 
           return (
+            <Fragment key={product.id}>
+            {startsCategory && <StockCategoryHeader top="top-0" category={categoryName} count={displayed.filter(item => canonicalStockCategory(item.category) === categoryName).length} />}
             <article
-              key={product.id}
               className={`rounded-xl border px-2.5 py-2 ${
                 selected[product.id]
                   ? 'border-amber-500/30 bg-amber-500/[.05]'
@@ -954,6 +959,7 @@ function AccountShoppingList({uid}:{uid:string}) {
                 </details>
               )}
             </article>
+            </Fragment>
           );
         })}
 

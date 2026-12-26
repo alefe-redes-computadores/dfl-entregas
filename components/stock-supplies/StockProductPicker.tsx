@@ -18,6 +18,7 @@ import { stockLevel } from '@/lib/stock';
 import { rankStockProducts } from '@/lib/stock-search';
 import { formatStockQuantity } from '@/lib/stock-quantity';
 import { SUPPLY_UNIT_LABELS } from '@/lib/stock-supply';
+import { StockCategoryHeader } from '@/components/stock/StockCategoryHeader';
 import { StockCategoryPicker } from '@/components/stock/StockCategoryPicker';
 import { canonicalStockCategory, stockCategoryOrder, suggestStockCategory } from '@/lib/stock-categories';
 import { canonicalStockProductName } from '@/lib/stock-product-identity';
@@ -350,12 +351,12 @@ export function StockProductPicker({
                 <h3 className="font-heading text-lg font-black text-zinc-100">
                   {creating
                     ? 'Cadastrar produto'
-                    : 'Produto'}
+                    : 'Selecionar produto'}
                 </h3>
                 <p className="text-xs text-zinc-600">
                   {creating
                     ? 'Será salvo no estoque e selecionado agora.'
-                    : 'Saldo e custo aparecem antes de adicionar.'}
+                    : 'Consulte o estoque e o custo antes de adicionar.'}
                 </p>
               </div>
 
@@ -390,7 +391,7 @@ export function StockProductPicker({
                     onChange={(event) => { setQuery(event.target.value); setVisibleLimit(30); }}
                     aria-label="Buscar produto ativo para compra"
                     placeholder="Buscar produto"
-                    className="h-14 w-full rounded-full border border-zinc-700 bg-zinc-950 pl-11 pr-4 text-base text-zinc-100 outline-none focus:border-zinc-500"
+                    className="h-12 w-full rounded-full border border-zinc-700 bg-zinc-950 pl-11 pr-4 text-base text-zinc-100 outline-none focus:border-emerald-400 focus-visible:outline-none"
                   />
                 </div>
 
@@ -501,7 +502,8 @@ export function StockProductPicker({
                               {section.groups.map(
                                 ([categoryName, items]) => (
                                   <div key={categoryName}>
-                                    <div className="divide-y divide-zinc-800">
+                                    {!query.trim() && <StockCategoryHeader category={categoryName} count={filtered.filter(item => canonicalStockCategory(item.category) === categoryName && (section.key === 'all' || preferredRank.has(item.id) === (section.key === 'preferred'))).length} />}
+                                    <div className="divide-y divide-zinc-800/70">
                                       {items.map(
                                         (product) => {
                                           const level =
@@ -526,7 +528,7 @@ export function StockProductPicker({
                                                   '',
                                                 );
                                               }}
-                                              className="flex min-h-16 w-full items-center gap-3 py-3 text-left active:bg-zinc-900"
+                                              className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:bg-zinc-900"
                                             >
                                               <StockProductTile name={product.name} category={product.category} size="sm" />
 
@@ -538,7 +540,7 @@ export function StockProductPicker({
                                                 </b>
 
                                                 <small className={`block text-xs ${level === 'zero' ? 'text-red-300' : level === 'baixo' ? 'text-amber-300' : 'text-zinc-400'}`}>
-                                                  {canonicalStockCategory(product.category)} · {formatStockQuantity(
+                                                  {query.trim() ? `${canonicalStockCategory(product.category)} · ` : ''}{formatStockQuantity(
                                                     projectedQuantity(
                                                       product,
                                                     ),
