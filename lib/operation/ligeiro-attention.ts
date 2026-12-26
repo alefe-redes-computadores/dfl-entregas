@@ -1,6 +1,7 @@
 /** O que pede atenção agora, pelos mesmos sinais e autoridades das telas. Usado pela busca. */
 import type { Delivery, Motoboy, Route, StockMovement, StockProduct } from '@/types';
 import { buildStockRecommendations } from '@/lib/stock-intelligence';
+import { tonightRuptures, tonightText } from '@/lib/operation/stock-tonight';
 import { buildReplenishmentRadar } from '@/lib/stock-replenishment-radar';
 import { changeFundExcess, getMotoboyDayData } from '@/lib/motoboy-analytics';
 import { routeContextSignals, stockContextSignals, type ContextualSignal } from '@/lib/operation/contextual-signals';
@@ -35,6 +36,8 @@ export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:re
   const soon=buildStockRecommendations([...active],[...(input.movements??[])],new Date(nowMs)).filter(r=>r.usesHistory&&r.reorderDue&&!r.minimumReached);
   const first=active.find(p=>p.id===[...soon].sort((a,b)=>(a.daysUntilMinimum??0)-(b.daysUntilMinimum??0))[0]?.productId);
   const antecipar=first?[{signal:{id:'repor',title:soon.length===1?`Repor ${first.name} em breve`:`${soon.length} produtos pedem reposição em breve`,message:'Pelo consumo registrado, o mínimo chega antes do prazo de reposição.',action:'Ver compra',target:'compras',tone:'amber' as const},href:'/estoque/compras'}]:[];
+  const rupture=tonightRuptures(active,input.movements??[],nowMs)[0];
+  const hoje=rupture?[{signal:{id:'ruptura-turno',title:`${rupture.name} pode faltar hoje`,message:tonightText(rupture),action:'Ver produto',target:'compras' as const,tone:'amber' as const},href:`/estoque/detalhes?id=${encodeURIComponent(rupture.productId)}&from=estoque`}]:[];
   const groups:[readonly ContextualSignal[],(target:string)=>string][]=[
     [routeContextSignals({dateKey:input.dateKey,montando:0,rua:0,prontas:0,troco}),()=>troco.length===1?`/rotas/details?id=${encodeURIComponent(troco[0].id)}`:'/rotas'],
     [routeContextSignals({dateKey:input.dateKey,montando:0,rua:0,prontas:0,retornos}),()=>'/rotas'],
@@ -48,7 +51,7 @@ export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:re
   const devendo=input.deliveries.filter(d=>d.redelivery_closure?.settlement==='refund_pending');
   const reembolsos=devendo.length?[{signal:{id:'reembolso',title:devendo.length===1?'1 reembolso pendente':`${devendo.length} reembolsos pendentes`,message:'Pedido encerrado com valor a devolver ao cliente.',action:'Registrar',target:'rotas' as const,tone:'amber' as const},href:'/entregas/retornos'}]:[];
   const caixa=ligeiroCashChecks(input);
-  return [...semRota,...reembolsos,...caixa,...groups.flatMap(([signals,href])=>{
+  return [...semRota,...reembolsos,...caixa,...hoje,...groups.flatMap(([signals,href])=>{
     const signal=chooseContextualSignal(signals,new Set());
     return signal?[{signal,href:href(signal.target)}]:[];
   }),...antecipar,...esquecidos];

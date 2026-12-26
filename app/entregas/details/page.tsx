@@ -93,6 +93,7 @@ import { isPlatformManagedPayment, deriveDeliveryPaymentState } from '@/lib/deli
 import { receiptPaymentLabel } from '@/lib/settlement-receipt-presentation';
 import { OrderFinanceSummary } from '@/components/operation/OrderFinanceSummary';
 import { ObservationQuickEdit } from '@/components/deliveries/ObservationQuickEdit';
+import { addressConfidence, addressConfidenceText } from '@/lib/operation/address-confidence';
 import { LearnedDestinationCard } from '@/components/customers/LearnedDestinationCard';
 import { redeliveryFeeDueCents } from '@/lib/delivery-finance';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
@@ -801,6 +802,8 @@ function DeliveryDetailsContent() {
             value={[operationalAddressLabel(delivery.address_string, customer?.neighborhood)||'Não informado',delivery.selected_place?.addressSnapshot===delivery.address_string?delivery.selected_place.unitLabel:null].filter(Boolean).join(' · ')}
           />
         )}
+
+        {logistics && (()=>{const confidence=addressConfidence(delivery,useAppStore.getState().deliveries);return confidence?<p data-dfl-address-confidence className="px-1 text-xs text-emerald-300">{addressConfidenceText(confidence)}</p>:null;})()}
 
         {!logistics && (
           <InfoRow

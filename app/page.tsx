@@ -724,6 +724,7 @@ export default function HomePage() {
               ? 'Troque o filtro da equipe para revisar o restante da operação.'
               : 'Você pode consultar os pedidos do dia ou criar uma nova rota pela tela de Rotas.'}
           </p>
+          {globalMotoboy && <button type="button" onClick={()=>setGlobalMotoboy(null)} className="min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-black text-zinc-200">Ver toda a equipe</button>}
         </div>
       )}
     </div>

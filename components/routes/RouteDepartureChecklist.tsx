@@ -14,7 +14,8 @@ import { AlertTriangle, CheckCircle2, ChevronRight, Circle, LoaderCircle, Lock, 
 import type { Customer, Delivery, Route } from '@/types';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { routeCashFlow } from '@/lib/route-cash-flow';
-import { groupDeliveriesByStop } from '@/lib/route-stops';
+import { groupDeliveriesByStop, deliveryStopKey, stopNumberMap } from '@/lib/route-stops';
+import { ChangeNotesPlan } from '@/components/routes/ChangeNotesPlan';
 import { CashChangeCalculator } from '@/components/routes/CashChangeCalculator';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { departureStopSummary } from '@/lib/operation/departure-stop-summary';
@@ -125,6 +126,7 @@ export function RouteDepartureChecklist({
   const routeCashShortage = cashFlow.plannedPixChange;
   // L12 — em qual parada o fundo separado deixa de cobrir, na mesma ordem de paradas da Home.
   const shortFrom=useMemo(()=>{if(!(cashFlow.plannedPixChange>0))return null;const ordered=groupDeliveriesByStop(deliveries).flatMap(stop=>stop.deliveries);const line=routeCashFlow(ordered,route.change_money,'initial_fund_only').changeAllocations.find(item=>item.pixChange>0);return ordered.find(item=>item.id===line?.id)?.customer_name?.trim()||null;},[cashFlow.plannedPixChange,deliveries,route.change_money]);
+  const changeStops=useMemo(()=>{const ordered=groupDeliveriesByStop(deliveries).flatMap(stop=>stop.deliveries);const numbers=stopNumberMap(ordered);return routeCashFlow(ordered,route.change_money,'initial_fund_only').changeAllocations.flatMap(item=>{const order=ordered.find(d=>d.id===item.id);const changeCents=Math.round((item.cashChange+item.pixChange)*100);return order&&changeCents>0?[{stop:numbers.get(deliveryStopKey(order))||1,label:order.customer_name||getCustomerById(order.customer_id)?.name||'Cliente',changeCents}]:[];});},[deliveries,route.change_money,getCustomerById]);
   const storeDeliveries=useAppStore(state=>state.deliveries);
   const stopRisks=useMemo(()=>departureStopRisks({orders:deliveries,history:storeDeliveries,phoneOf:d=>d.phone||(d.customer_id?getCustomerById(d.customer_id)?.phone:undefined)}),[deliveries,storeDeliveries,getCustomerById]);
   const waitFacts=useMemo(()=>departureWaitFacts({routeId:route.id,orders:deliveries,deliveries:storeDeliveries,nowMs:Date.now()}),[route.id,deliveries,storeDeliveries]);
@@ -351,6 +353,7 @@ export function RouteDepartureChecklist({
             {shortFrom&&<div className="mt-2"><LigeiroNote domain="financeiro" text={`Na ordem atual, o fundo deixa de cobrir o troco a partir do pedido de ${shortFrom}.`}/></div>}
             {routeCashShortage > 0 && <div className="mt-3 flex gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3"><AlertTriangle size={15} className="shrink-0 text-emerald-400"/><p className="text-[10px] text-emerald-300">Faltam {isPrivacyMode ? 'parte do troco em espécie' : `R$ ${amountBR(routeCashShortage)} em espécie`}. Planejamento: devolver essa parte via Pix. Ajuste o troco inicial se quiser levar mais dinheiro.</p></div>}
             {cashFlow.expectedPhysicalReturn > 0 && <p className="mt-3 text-[10px] text-zinc-500">Retorno físico previsto para o caixa: <strong className="text-zinc-300">{isPrivacyMode?'R$ •••••':`R$ ${amountBR(cashFlow.expectedPhysicalReturn)}`}</strong>. É previsão de saída; o fechamento continua sendo o realizado.</p>}
+            {!isPrivacyMode&&<ChangeNotesPlan routeId={route.id} stops={changeStops}/>}
             <details data-dfl-change-calculator="true" className="mt-3 rounded-xl border border-amber-500/15 bg-zinc-950/40 px-3 py-2">
               <summary className="flex min-h-10 cursor-pointer items-center justify-between text-xs font-bold text-amber-200">Calculadora de troco<span className="text-[10px] font-normal text-zinc-500">opcional</span></summary>
             <CashChangeCalculator initialCash={routeCash} />

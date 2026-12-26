@@ -25,6 +25,7 @@ import { ifoodSelfConfirmRouteIds } from '@/lib/operation/ifood-self-confirm-rou
 import { siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { classifyHomeExceptions } from '@/lib/operation/home-exceptions';
 import { homeActionQueue } from '@/lib/operation/home-action-queue';
+import { CashCertainty } from '@/components/home/CashCertainty';
 import { RouteCashPulse } from '@/components/home/RouteCashPulse';
 import { OperationReadiness } from '@/components/home/OperationReadiness';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
@@ -344,7 +345,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
     return (
       <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">
         <OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} />
-        <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} />
+        <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} /><CashCertainty routes={routes} deliveries={deliveries} />
       </section>
     );
   }
@@ -367,7 +368,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
       </div>}
 
       {!alertsOnly&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} />
-      <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} /></>}
+      <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} /><CashCertainty routes={routes} deliveries={deliveries} /></>}
 
       <div className={alertsOnly?'divide-y divide-zinc-800/70':'space-y-1.5'}>
         {visibleRows.map((item) => {

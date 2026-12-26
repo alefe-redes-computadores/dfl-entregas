@@ -13,6 +13,9 @@ import { saoPauloDateKey } from '@/lib/reports/time';
 
 const money=(value:number)=>`R$ ${value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const addressKey=(value?:string)=>normalizeCustomerAddress(canonicalizeOperationalAddress(value).address);
+// L09: mesmo prédio ou condomínio, unidades diferentes. Só quando há rua e número antes da unidade.
+const UNIT_PART=/\b(?:ap|apt|apto|apartamento|bloco|bl|torre|casa|sala|andar|fundos|sobrado)\b(?: [a-z]?\d+[a-z]?| [a-z]\b)?/g;
+const buildingKey=(value?:string)=>{const full=addressKey(value),base=full.replace(UNIT_PART,' ').replace(/\s+/g,' ').trim();return base!==full&&/[a-z]{3,}.* \d/.test(base)?base:'';};
 
 const brl=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 /** Rota em montagem: há pedido pendente no mesmo endereço fora dela (dentro da rota a parada já é única). */
@@ -26,7 +29,14 @@ export function sameAddressSignals(input:{route:Route;routes:readonly Route[];de
   const open=new Set(input.routes.filter(r=>r.status==='aberta'&&!routeStartedAt(r)).map(r=>r.id));
   const others=input.deliveries.filter(d=>d.route_id!==route.id&&pending(d)&&(!d.route_id||open.has(d.route_id))&&
     mine.has(addressKey(d.address_string))&&mine.get(addressKey(d.address_string))===input.dayKey(d));
-  if(!others.length)return none;
+  if(!others.length){
+    const buildings=new Set(input.deliveries.filter(d=>d.route_id===route.id&&pending(d)).map(d=>`${buildingKey(d.address_string)}|${input.dayKey(d)}`).filter(k=>!k.startsWith('|')));
+    const near=input.deliveries.find(d=>d.route_id!==route.id&&pending(d)&&(!d.route_id||open.has(d.route_id))&&buildings.has(`${buildingKey(d.address_string)}|${input.dayKey(d)}`));
+    if(!near)return none;
+    return {deliveryId:near.id,signals:[{id:`ligeiro:route:building:${route.id}:${near.id}`,context:route.name||'Rota',title:'Mesmo prédio, outra unidade, fora desta rota',
+      message:`${near.customer_name||'Outro pedido'} vai para o mesmo número, em outra unidade. Dá para levar na mesma visita; pedidos e pagamentos continuam separados.`,
+      action:'Ver pedido',target:'mesmo-endereco',tone:'sky'}]};
+  }
   const first=others[0];
   return {deliveryId:first.id,signals:[{id:`ligeiro:route:address:${route.id}:${first.id}`,context:route.name||'Rota',
     title:others.length===1?'Mesmo endereço fora desta rota':`${others.length} pedidos no mesmo endereço fora da rota`,

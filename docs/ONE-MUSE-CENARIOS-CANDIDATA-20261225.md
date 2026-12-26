@@ -26,3 +26,18 @@ Só na HML. Dados inventados; nenhum telefone real; nenhuma mensagem real. Cadas
 
 ## Fora do alcance da HML hospedada
 WhatsApp real, APK de homologação (faltam as configurações `DFL_HML_*`) e aparelho físico.
+
+## Adendo 26/12/2026 — candidata atual (mesmo código da APK B759)
+
+- Web HML: `https://dfl-entregas-tracking-hml.vercel.app`, revisão `957c295d` (código de `ad3e97ad`). Conferir em `/api/system/release`.
+- Dados fictícios e contas de homologação inalterados. Não executar seed nem reset sem o `status` aprovado.
+
+Frentes novas em relação à candidata anterior, a homologar:
+
+1. Campos (DS08): moldura, foco, erro e leitura em Nova entrega, Editar, Compras, Despesas e Caixa de Entrada.
+2. Rotas: ferramentas compactas e folha de sequência, com comparação e "Entregas mais cedo" (distância em linha reta quando não há matriz viária).
+3. iFood pago antecipado: preenche Pix pago; pendente, contraditório, "cliente paga" e troco não viram pago.
+4. Comunicação na ficha do pedido: etapas (recebido, saiu, entregue) e recuperação de avisos. Na HML não há envio real e a consulta automática não roda para o operador HML.
+5. Caixa de Entrada: mesmo "Importar com Ligeiro" dos cadastros; colar acrescenta sem apagar, repetido não duplica.
+
+Fora do alcance da Web: o "Colar" nativo do Android (só na APK) e teclado/escala de fonte do aparelho.
