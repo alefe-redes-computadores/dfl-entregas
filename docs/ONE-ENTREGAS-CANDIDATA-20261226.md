@@ -19,6 +19,13 @@ Separação obrigatória: **correção interna** e **certificação automatizada
 | D01, D02, D04, D05 retentativas | implementado; chaves de pedido do cliente e link reutilizável desligadas | `lib/operation/redelivery-*.ts` | `test-redelivery-*.cjs` |
 | D03 mensagens automáticas | não implementado: só após homologação | — | — |
 
+## Certificação automatizada (26/12/2026)
+- Código em `78b0d805`: emulador do Firestore, busca e regressões, laboratório de telas (320, 360, 390, 412 e 430 px), build estático e proteção do Centro de Acompanhamento aprovados no GitHub.
+- Rodada local do laboratório no mesmo código: **interrompida** por tempo esgotado ao esperar o botão “Abrir produto vinculado”, numa máquina em que o sistema encerrou processo por falta de memória. O mesmo passo passou no GitHub.
+- A publicação HML e o APK saem do commit que registra este texto; a diferença para `78b0d805` é só documentação.
+- Perfil do APK: o mesmo da B759 (Epoch1 e FIN01 ligados, origem `https://dfl-entregas.vercel.app`), mesma assinatura e mesmo identificador, para atualizar por cima.
+- A candidata fica preservada durante a homologação.
+
 ## Limites declarados
 - Entrega e leitura de mensagens a clientes não são medidas (dependem do BOT).
 - Retorno ao Site da taxa de nova tentativa recebida aguarda o contrato do Site.
