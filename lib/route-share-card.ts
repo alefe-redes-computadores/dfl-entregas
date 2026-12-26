@@ -156,6 +156,8 @@ export async function buildRouteShareCard(
   y += 62;
   if (deliveries.some(d=>d.is_urgent)) { text('URGÊNCIAS: conferir a sequência indicada', 54, y, '600 22px Figtree, Arial', '#fbbf24'); y += 34; }
 
+  text('Saída da loja', 136, y + 30, '650 24px Figtree, Arial', '#94a3b8', 890);
+  y += 44;
   let skipped = 0;
   groups.forEach((group, index) => {
     if (y > 7000) { skipped += 1; return; }
@@ -195,6 +197,9 @@ export async function buildRouteShareCard(
     y += 26;
   });
   if (skipped) {text(`+ ${skipped} ${skipped===1?'parada':'paradas'} — detalhes no texto enviado`, 54, y + 18, '600 25px Figtree, Arial', '#94a3b8');y += 48;}
+
+  text('Retorno à loja', 136, y + 20, '650 24px Figtree, Arial', '#94a3b8', 890);
+  y += 44;
 
   // Só pendências reais: nada de "sem pendências" ao lado de um ID que ainda falta.
   const requiredChecks = [pendingCodes > 0 ? `Pedir ${countLabel(pendingCodes,'código iFood','códigos iFood')} ao cliente` : '', pendingPix.length > 0 ? `${pendingPix.length} Pix a confirmar` : ''].filter(Boolean);

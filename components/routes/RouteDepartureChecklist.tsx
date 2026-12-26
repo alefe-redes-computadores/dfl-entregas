@@ -14,6 +14,7 @@ import { AlertTriangle, CheckCircle2, ChevronRight, Circle, LoaderCircle, Lock, 
 import type { Customer, Delivery, Route } from '@/types';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { routeCashFlow } from '@/lib/route-cash-flow';
+import { RouteSequenceLine } from '@/components/routes/RouteSequenceLine';
 import { groupDeliveriesByStop, deliveryStopKey, stopNumberMap } from '@/lib/route-stops';
 import { ChangeNotesPlan } from '@/components/routes/ChangeNotesPlan';
 import { CashChangeCalculator } from '@/components/routes/CashChangeCalculator';
@@ -290,18 +291,11 @@ export function RouteDepartureChecklist({
               <p className="text-[10px] font-black text-zinc-300">Paradas desta rota</p>
               <span className="text-[10px] font-bold text-sky-300">{groupedStops.length} com múltiplos pedidos</span>
             </div>
-            <div className="mt-2 space-y-2">
-              {stopSummary.map((stop, index) => (
-                <article key={stop.key} className="rounded-xl border border-zinc-800 bg-zinc-950/40 px-3 py-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="min-w-0 text-xs font-black text-zinc-200">Parada {index + 1} · {stop.orderIds.length} pedido{stop.orderIds.length === 1 ? '' : 's'}</p>
-                    {stop.warnings.length > 0 && <span className="shrink-0 text-[10px] font-bold text-amber-300">Revisar</span>}
-                  </div>
-                  <p className="mt-1 break-words text-[11px] text-zinc-400">{stop.orderIds.join(' · ')}</p>
-                  {stop.warnings.length > 0 && <p className="mt-1 text-[10px] text-amber-300">{stop.warnings.join(' · ')}</p>}
-                </article>
-              ))}
-            </div>
+            <RouteSequenceLine label="Sequência da conferência" originLabel="Saída da loja" stops={stopSummary.map((stop, index) => ({
+              key: stop.key,
+              title: `Parada ${index + 1} · ${stop.orderIds.length} pedido${stop.orderIds.length === 1 ? '' : 's'}`,
+              body: <><p className="mt-1 break-words text-[11px] text-zinc-400">{stop.orderIds.join(' · ')}</p>{stop.warnings.length > 0 && <p className="mt-1 text-[11px] text-amber-300">Revisar: {stop.warnings.join(' · ')}</p>}</>,
+            }))}/>
             <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">Cada código iFood e pagamento continua individual, mesmo quando vários pedidos usam a mesma parada.</p>
           </section>
         )}
