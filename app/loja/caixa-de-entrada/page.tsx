@@ -385,12 +385,18 @@ export default function DeliveryInboxPage() {
             {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,name])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl text-[11px] font-black ${importSource===key?importTone[key]:'text-zinc-400'}`}>{name}</button>)}
           </div>} />
         {/* R133_TRIAGEM_CAIXA: UI nao altera rascunhos nem importacao. */}
-        {(active.length>1||blockedRepeats>0)&&<section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
+        {(active.length>0||blockedRepeats>0)&&<section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-amber-300">{attentionCounts.review}</p><p className="text-[9px] text-zinc-400">Revisar</p></div>
-            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-emerald-300">{attentionCounts.ready}</p><p className="text-[9px] text-zinc-400">Prontos</p></div>
-            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-red-300">{attentionCounts.duplicates+blockedRepeats}</p><p className="text-[9px] text-zinc-400">Repetidos{blockedRepeats>0?` · ${blockedRepeats} barrado${blockedRepeats===1?'':'s'}`:''}</p></div>
+            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-zinc-100">{active.length}</p><p className="text-[11px] text-zinc-400">Identificados</p></div>
+            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-emerald-300">{attentionCounts.ready}</p><p className="text-[11px] text-zinc-400">Prontos</p></div>
+            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-amber-300">{attentionCounts.review}</p><p className="text-[11px] text-zinc-400">Revisar</p></div>
           </div>
+          {attentionCounts.duplicates+blockedRepeats>0&&<p className="mt-2 text-[11px] font-bold text-red-300">{attentionCounts.duplicates+blockedRepeats} {attentionCounts.duplicates+blockedRepeats===1?'repetido':'repetidos'}{blockedRepeats>0?` · ${blockedRepeats} barrado${blockedRepeats===1?'':'s'} na análise`:''}</p>}
+          <p className="mt-2 text-[11px] text-zinc-400">Nenhum pedido é descartado: o que faltar fica aqui para revisão.</p>
+          {(ready.length>0||review.length>0)&&<div className="mt-3 space-y-2">
+            {ready.length>0&&<button type="button" data-launch-ready onClick={()=>launch(ready[0])} className="min-h-12 w-full rounded-xl bg-emerald-500 text-sm font-black text-zinc-950">{ready.length===1?'Cadastrar o pedido conferido':`Cadastrar conferidos (${ready.length}), um por vez`}</button>}
+            {review.length>0&&<button type="button" onClick={()=>setView('revisar')} className="min-h-11 w-full rounded-xl text-xs font-bold text-amber-300">{ready.length?`Revisar ${review.length===1?'o outro pedido':`os outros ${review.length}`}`:`Revisar ${review.length===1?'o pedido':`os ${review.length} pedidos`}`}</button>}
+          </div>}
           <div className="mt-3 flex gap-2">
             <input type="search" aria-label="Buscar rascunhos por cliente pedido ou endereco" value={inboxSearch}
               onChange={event=>setInboxSearch(event.target.value)}
@@ -536,7 +542,7 @@ function DraftCard({
             </span>
 
             {needsReview && !duplicate && (
-              <span className="rounded-full bg-zinc-950 px-2 py-0.5 text-[10px] font-bold text-amber-300">{draft.source==='texto'?'Origem a confirmar':'Revisão necessária'}</span>
+              <span className="rounded-full bg-zinc-950 px-2 py-0.5 text-[10px] font-bold text-amber-300">{draft.source==='texto'?'Origem a confirmar':'Revisar pedido'}</span>
             )}
 
             {draft.status === 'launching' ? (
@@ -547,7 +553,7 @@ function DraftCard({
               </span>
             ) : needsReview ? null : (
               <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[8px] font-black text-emerald-400">
-                Pronto
+                Conferido
               </span>
             )}
           </div>
@@ -575,11 +581,12 @@ function DraftCard({
             </p>
           )}
 
-          {(draft.parsed.customerCharge ||
-            draft.parsed.value) && (
+          {draft.parsed.customerCharge || draft.parsed.value ? (
             <p className="mt-1 text-[11px] font-semibold text-zinc-300">
-              Valor identificado: R$ {draft.parsed.customerCharge || draft.parsed.value}
+              {draft.parsed.financialReview ? 'Valor a confirmar' : 'Valor identificado'}: R$ {draft.parsed.customerCharge || draft.parsed.value}
             </p>
+          ) : (
+            <p className="mt-1 text-[11px] font-semibold text-amber-300">{draft.parsed.financialReview ? 'Valor a confirmar' : 'Valor não identificado'}</p>
           )}
           {draft.parsed.changeFor && (
             <p className="mt-0.5 text-[11px] text-amber-200">
