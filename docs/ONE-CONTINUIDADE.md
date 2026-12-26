@@ -157,6 +157,8 @@ Decisões do dono: confirmação visual de COMMAND e VAULT antes de publicar; ma
 
 ## Vídeos do Muse (23/12/2026) — estado por achado
 
+Tabela histórica. O estado vigente destes achados está em "Ordem única v2", logo abaixo, que os tratou; o que segue aberto é a certificação em tela.
+
 | Achado | Estado |
 | --- | --- |
 | Cinco respostas para "rotas abertas" | Corrigido: fonte única `lib/operation/open-routes.ts`; hoje e dias anteriores declarados. Falta conferir no aparelho |
