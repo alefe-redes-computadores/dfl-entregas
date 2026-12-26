@@ -51,6 +51,9 @@ export function OrderCommunicationPanel({delivery}:{delivery:Delivery}){
  },[auto,delivery.id]);
  const rows=result?.kind==='manual'?projectMessageHistory(result.audit):[];
  const summary=userMessageSummary(rows);
+ // GOLD MSG 01: cada etapa do pedido aparece, mesmo sem registro; ausência nunca vira "não enviado".
+ const startedAt=useAppStore(s=>s.routes.find(r=>r.id===delivery.route_id)?.started_at),pickup=delivery.fulfillment_mode==='pickup';
+ const stages=([['order.created','Pedido recebido',true],pickup?['order.ready','Pronto para retirada',Boolean(delivery.pickup_ready_at)]:['delivery.started','Saiu para entrega',Boolean(startedAt)],[pickup?'order.pickup_completed':'delivery.completed',pickup?'Retirada concluída':'Pedido entregue',Boolean(delivery.completed)]] as Array<[string,string,boolean]>).filter(([type])=>!rows.some(row=>row.eventType===type));
  const historyHref=withCurrentOperationalReturnTo('/mais/comunicacao/pedido?id='+encodeURIComponent(delivery.id),true);
  const channelDown=channel?.state==='unavailable'||channel?.state==='recovering';
  return <section aria-label="Comunicação do pedido" className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3">
@@ -75,11 +78,13 @@ export function OrderCommunicationPanel({delivery}:{delivery:Delivery}){
     {result?.kind==='manual'&&(result.audit.status!=='ok'
      ?<p role="status" className="rounded-xl border border-zinc-700 bg-zinc-900/60 p-3 text-xs text-zinc-300">{result.audit.status==='not_applicable'?'Esta origem não está coberta pela auditoria manual.':result.audit.status==='not_configured'?'Ponte de auditoria não configurada. Não comprova falha de envio.':'Auditoria indisponível. Não reenviar com base nesta ausência.'}</p>
      :<>
-      <div role="group" aria-label="Resumo das mensagens ao cliente" className="flex flex-wrap gap-1.5">
+      {rows.length>0&&<div role="group" aria-label="Resumo das mensagens ao cliente" className="flex flex-wrap gap-1.5">
        {COUNTERS.filter(label=>summary[label]>0||label==='Aguardando'||label==='Enviada'||label==='Entregue').map(label=><div key={label} className="min-w-0 flex-1 basis-[28%] rounded-xl bg-zinc-950/50 px-2 py-2 text-center"><b className={'block text-base tabular-nums '+labelTone[label]}>{summary[label]}</b><span className="block truncate text-[10px] text-zinc-500">{label}</span></div>)}
-      </div>
-      {rows.length?<ul aria-label="Mensagens do pedido" className="space-y-1.5">{rows.slice(0,6).map(row=><MessageRow key={row.key} row={row}/>)}</ul>
-       :<p className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-400">Nenhum registro retornado nesta consulta. Isso não comprova ausência de mensagens.</p>}
+      </div>}
+      <ul aria-label="Mensagens do pedido" className="space-y-1.5">{rows.slice(0,6).map(row=><MessageRow key={row.key} row={row}/>)}
+       {stages.map(([type,title,reached])=><li key={type} className="flex min-h-12 items-center gap-2.5 rounded-xl border border-zinc-800/70 px-3 py-2"><Clock3 size={17} className="shrink-0 text-zinc-500" aria-hidden="true"/><span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-200">{title}</strong><span className="block text-[10px] text-zinc-500">{reached?'Nenhum envio retornado nesta consulta':'Aguardando etapa do pedido'}</span></span></li>)}
+      </ul>
+      {!rows.length&&<p className="px-1 text-xs text-zinc-400">Nenhum registro retornado nesta consulta. Isso não comprova ausência de mensagens.</p>}
       <p className="text-[10px] leading-relaxed text-zinc-500">Consulta de {when(result.audit.checkedAt)}. {result.audit.sampleLimited?'Amostra limitada; histórico não integral. ':''}Entrega e leitura só aparecem quando comprovadas pela fonte.</p>
      </>)}
     {result?.kind==='site_relay'&&<div className="space-y-1.5"><p className="text-[11px] font-bold text-sky-200">Eventos Entregas → Site</p>{result.rows.length?<ul className="space-y-1.5">{result.rows.slice(0,6).map(r=><li key={r.key} className="flex min-h-12 items-center gap-2.5 rounded-xl bg-zinc-950/50 px-3 py-2"><span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-100">{r.event}</strong><span className="block text-[10px] text-zinc-500">{when(r.at)}{r.conflict?' · evidências conflitantes':''}</span></span><span className="shrink-0 text-[11px] font-bold text-sky-300">{r.state}</span></li>)}</ul>:<p className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-400">Nenhum evento retornado nesta consulta.</p>}</div>}

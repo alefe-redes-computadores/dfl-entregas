@@ -372,3 +372,13 @@ A medição anterior (diferença de até 0,6 s) rodava uma versão inteira depoi
 - **Retentativas:** o envio do Site (`order.redelivery_requested` e `order.redelivery_fee_accepted`) e a recepção do Entregas foram comparados no código: omissão mantém, texto vazio ou localização nula remove, `clear` também, versão repetida não altera. Falta a certificação conjunta em ambiente.
 - **Mensageria 360 e campanhas:** o Entregas não envia `campaign_message` em pedido manual; o contrato do Site prevê que esses avisos saiam sem o texto sazonal. Para incluí-lo seria preciso uma consulta ao Site que ainda não existe. Pendências fora deste repositório: o BOT publicado não grava o campo e não há textos aprovados para as etapas de nova tentativa.
 - **Bão × Ligeiro:** ver docs/DFL-ONE-CONTRATO-COMBINADO-BAO-LIGEIRO.md (Site ainda não envia).
+
+## Campos, rotas e comunicação (25–26/12/2026)
+
+| Frente | Implementado | Testes automatizados | Revisão visual (390 px, emulador) | Homologação independente |
+| --- | --- | --- | --- | --- |
+| DS08 campos | Sim | Sim | Parcial: falta teclado Android e escala de fonte | Pendente |
+| GOLD ROTA 01/02 e caso das três entregas | Sim, em linha reta quando não há matriz viária | Sim, com pontos sintéticos | Sim | Pendente; conferir no aparelho com endereços reais |
+| MSG01–MSG09 recuperação na ficha | Sim no Entregas; causa do erro relatado não determinada | Sim, com respostas simuladas | Sim | Pendente; depende de Site e BOT (ver DFL-ONE-DEPENDENCIAS-BOT.md) |
+
+A APK 758 (a4c70a87) continua congelada e não contém este lote.
