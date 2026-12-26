@@ -99,7 +99,7 @@ export function RouteDepartureChecklist({
       name: customer?.name || delivery.customer_name || 'Cliente',
       drinks: delivery.drinks?.trim() || '',
       change:
-        !delivery.is_paid &&
+        deriveDeliveryPaymentState(delivery) === 'collect_on_delivery' &&
         delivery.payment_method === 'dinheiro' &&
         delivery.change_for &&
         delivery.change_for > deliveryCustomerCharge(delivery)

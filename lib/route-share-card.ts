@@ -1,5 +1,5 @@
 import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
-import { redeliveryFeeDueCents, deriveDeliveryPaymentState, hasDirectPaymentPending } from '@/lib/delivery-finance';
+import { redeliveryFeeDueCents, deriveDeliveryPaymentState, hasDirectPaymentPending, isPlatformManagedPayment, platformPaid } from '@/lib/delivery-finance';
 import type { Delivery, Route } from '@/types';
 import { routeOrganizationLabel } from '@/lib/whatsapp';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
@@ -166,7 +166,7 @@ export async function buildRouteShareCard(
     const names = [...new Set(group.deliveries.map(item => item.customer_name || '').filter(Boolean))];
     const neighborhood = neighborhoodForReport(canonicalizeOperationalAddress(stop.address_string || '').neighborhood) || stop.address_string || 'Destino';
     const drink = group.deliveries.map(item => item.drinks?.trim()).filter(Boolean).join(' + ');
-    const label = pendingCharges.length ? driverStopCollectionLabel(pendingCharges) : group.deliveries.every(item=>deriveDeliveryPaymentState(item)==='paid') ? 'PAGO' : 'SEM COBRANÇA DIRETA';
+    const label = pendingCharges.length ? driverStopCollectionLabel(pendingCharges) : group.deliveries.every(item=>deriveDeliveryPaymentState(item)==='paid') ? 'PAGO' : group.deliveries.every(isPlatformManagedPayment) ? (group.deliveries.every(platformPaid) ? 'PAGO PELA PLATAFORMA' : 'RECEBIMENTO PELA PLATAFORMA') : 'SEM COBRANÇA DIRETA';
     const status = (label.charAt(0) + label.slice(1).toLowerCase()).replace('r$', 'R$').replace('pix', 'Pix');
     const ids = new Set(group.deliveries.map(item => item.id));
     const cash = changeFlow.cashOrders.filter(item => ids.has(item.delivery.id) && item.requestedChange > 0);

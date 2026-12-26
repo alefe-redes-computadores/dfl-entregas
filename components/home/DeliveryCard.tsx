@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
-  Banknote, CreditCard, QrCode, CupSoda, CheckCircle2, Pencil,
+  ShoppingBag, Banknote, CreditCard, QrCode, CupSoda, CheckCircle2, Pencil,
   Smartphone, Store, Globe2, Bike, UtensilsCrossed, Layers3, ArrowUp, ArrowDown, MapPin, ChevronDown, ShieldCheck, X, Maximize2, Minimize2, Navigation, MessageCircle, AlertTriangle, Copy, Crown, Map as MapIcon, CheckSquare, Trash2, LoaderCircle, Pin, PinOff, ReceiptText, MoreHorizontal
 } from 'lucide-react';
 import { toast, confirmRouteStopFeedback, confirmClipboardFeedback, feedbackWithDetails, operationalErrorExplanation, batchCompletionFeedback } from '@/lib/operational-toast';
@@ -41,7 +41,7 @@ import { customerRecurrence } from '@/lib/customer-recurrence';
 import { isDeliveryExpanded } from '@/lib/delivery-expansion-index';
 import { recordActionLatency } from '@/lib/operation/action-latency';
 import { pendingOperationalStopDeliveries } from '@/lib/delivery-stop-pending';
-import { deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryCustomerCharge, deliveryEconomicValue, hasDirectPaymentPending } from '@/lib/delivery-finance';
+import { deliveryPaymentStateLabel, deriveDeliveryPaymentState, platformPaymentLabel, isPlatformManagedPayment, deliveryCustomerCharge, deliveryEconomicValue, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import { summarizeStopFinance } from '@/lib/delivery-stop-finance';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { ownerContextLabel } from '@/lib/owner-order-context';
@@ -1058,7 +1058,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         const charge = deliveryCustomerCharge(item);
                         const itemCode = orderConfirmationCode(item.confirmation_code);
                         const itemPayment = deriveDeliveryPaymentState(item);
-                        const paymentLabel = itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(item.change_for)}`}` : 'Cobrar dinheiro') : item.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão';
+                        const paymentLabel = itemPayment === 'platform_managed' ? platformPaymentLabel(item) : itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(item.change_for)}`}` : 'Cobrar dinheiro') : item.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão';
                         return (
                           <div key={item.id} data-card-order-row="true" onClick={event=>{if(!isCardBackground(event))return;event.stopPropagation();openOrderDetails(item.id);}} className="flex flex-wrap items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/55 p-3">
                             <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[9px] font-black", item.completed ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-300")}>{item.completed ? '✓' : index + 1}</span>
@@ -1151,7 +1151,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                           ? <span className="truncate text-[11px] font-bold text-amber-300">{groupedFinance.collectCount} cobrar · {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(groupedCollectValue)}`}</span>
                           : groupedFinance.pendingCount > 0
                             ? <span className="truncate text-[11px] font-bold text-violet-300">{groupedFinance.pendingCount} Pix pendente</span>
-                            : <span className="text-[11px] font-bold text-emerald-300">Pago</span>
+                            : <span className="text-[11px] font-bold text-emerald-300">{groupedDeliveries.some(isPlatformManagedPayment) ? 'Sem cobrança na entrega' : 'Pago'}</span>
+                      ) : paymentState === 'platform_managed' ? (
+                        <span className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold text-sky-300"><ShoppingBag size={11} className="shrink-0"/>{platformPaymentLabel(delivery)}</span>
                       ) : paymentState === 'paid' ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300"><CheckCircle2 size={11}/> Pago</span>
                       ) : (
@@ -1272,7 +1274,12 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 </div>
 
                 <div className="flex flex-col gap-1.5" role="group" aria-label="Pagamento e finalização">
-                  {paymentState === 'paid' ? (
+                  {paymentState === 'platform_managed' ? (
+                    <div data-platform-payment className="flex items-center gap-2 rounded-xl bg-sky-500/[.07] px-3 py-2.5 text-sky-200">
+                      <ShoppingBag size={16} className="shrink-0" />
+                      <span className="min-w-0 leading-tight"><span className="block text-[13px] font-black">{platformPaymentLabel(delivery)}</span><span className="block text-[11px] font-semibold text-sky-300/80">Não cobrar do cliente</span></span>
+                    </div>
+                  ) : paymentState === 'paid' ? (
                     <div className="flex items-center gap-2 rounded-xl bg-emerald-500/[.07] px-3 py-2.5 text-emerald-300">
                       <CheckCircle2 size={16} className="shrink-0" />
                       <span className="text-[13px] font-black">Pago</span>

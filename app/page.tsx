@@ -581,7 +581,7 @@ export default function HomePage() {
               // entregar apenas o metodo de pagamento, sem a confirmacao do terminal.
               // Status operacional primeiro; pago e concluído não são sinônimos.
               // Nunca apresentar confirmação financeira só porque ocorreu a entrega.
-              const financialCaption = isPlatform?'Recebimento pela plataforma':order.completed
+              const financialCaption = isPlatformManagedPayment(order)?platformPaymentLabel(order):order.completed
                 ? paidConfirmed ? 'Concluído' : cardPayment ? 'Concluído · cartão a conferir' : 'Concluído · recebimento a conferir'
                 : paidConfirmed ? isPickup ? 'Pago · aguardando retirada' : 'Pago'
                 : cardPayment ? 'Cartão a conferir' : 'Pagamento pendente';

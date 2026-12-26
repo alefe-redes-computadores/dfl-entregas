@@ -36,7 +36,7 @@ const ITEM = /^\d{1,3}\s*[x×]\s*\p{L}/iu;
 const DRINK = /^(?:\d{1,2}\s*[x×]\s*)?(?:coca(?:-cola)?|guaran[aá]|fanta|sprite|suco|refrigerante|refri|[aá]gua|schweppes|del valle|kuat|pepsi|soda|t[oô]nica)(?![\p{L}])[\p{L}\d .,-]{0,60}$/iu;
 /** Valor inteiro da linha: "R$ 60", "60,00", "R$ 1.234,56". Inteiro puro só vale depois de rótulo. */
 const AMOUNT = /^(R\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{1,2}))?(?![\d.,])/i;
-const STATUS_TAIL = /^[\s,()\-–—:/]*(?:(?:j[aá]\s+)?pag[oa](?:\s+(?:online|no\s+app|pelo\s+app|na\s+plataforma))?|(?:a\s+)?pagar|pendente|pix|dinheiro|(?:no\s+)?cart[aã]o(?:\s+de)?|cr[eé]dito|d[eé]bito|na\s+entrega|\(?a\s+receber\)?)*[\s).]*$/iu;
+const STATUS_TAIL = /^[\s,()\-–—:/]*(?:(?:j[aá]\s+)?pag[oa](?:\s+(?:online|no\s+app|pelo\s+app|(?:na|pela)\s+plataforma))?|(?:a\s+)?pagar|pendente|pix|dinheiro|(?:no\s+)?cart[aã]o(?:\s+de)?|cr[eé]dito|d[eé]bito|na\s+entrega|\(?a\s+receber\)?)*[\s).]*$/iu;
 const PAID = /(?<![\p{L}])(?:pag[oa](?![\p{L}])|pagamento\s+(?:aprovado|confirmado|realizado)|pr[eé]-?pago)/iu;
 const NOT_PAID = /n[aã]o\s+(?:(?:est[aá]|foi)\s+)?pag[oa]|pagamento\s+(?:pendente|recusado|n[aã]o\s+aprovado)|a\s+pagar|(?<![\p{L}])pendente|cobrar\s+na\s+entrega|pagar\s+na\s+entrega/iu;
 const PERSON = /^\p{L}[\p{L}'’.-]*(?: \p{L}[\p{L}'’.-]*){1,6}$/u;
@@ -157,7 +157,7 @@ export function readOrderFields(source: FieldReaderSource, raw: string): ParsedI
     if (DRINK.test(line)) { order.drinks.push(line.slice(0, 150)); continue; }
     if (ITEM.test(line)) continue;
     if (/^https?:\/\/\S+$/i.test(line)) { if (/maps|goo\.gl/i.test(line)) order.mapsLink = line; continue; }
-    if (/^(?:(?:j[aá]\s+)?pag[oa](?:\s+(?:online|no\s+app|pelo\s+app|na\s+plataforma))?|pagamento\s+\p{L}+|pr[eé]-?pago|a\s+pagar|cobrar\s+na\s+entrega|pix|dinheiro|cart[aã]o(?:\s+de\s+(?:cr[eé]dito|d[eé]bito))?|cr[eé]dito|d[eé]bito)$/iu.test(line)) { paymentText.push(line); continue; }
+    if (/^(?:(?:j[aá]\s+)?pag[oa](?:\s+(?:online|no\s+app|pelo\s+app|(?:na|pela)\s+plataforma))?|pagamento\s+\p{L}+|pr[eé]-?pago|a\s+pagar|cobrar\s+na\s+entrega|pix|dinheiro|cart[aã]o(?:\s+de\s+(?:cr[eé]dito|d[eé]bito))?|cr[eé]dito|d[eé]bito)$/iu.test(line)) { paymentText.push(line); continue; }
     if (PERSON.test(line) && !NOT_A_NAME.test(line)) { names.add(line); continue; }
     if (/^\p{Lu}[\p{Ll}'’-]{2,29}$/u.test(line) && !NOT_A_NAME.test(line)) lone.push(line);
   }

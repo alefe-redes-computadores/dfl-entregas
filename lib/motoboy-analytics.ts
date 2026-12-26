@@ -1,4 +1,5 @@
 // lib/motoboy-analytics.ts
+import { isPlatformManagedPayment } from '@/lib/delivery-finance';
 import { amountBR } from '@/lib/format-money';
 import type { Delivery, Motoboy, MotoboyPaymentRule, MotoboySettlementAdjustment, Route } from '@/types';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
@@ -41,7 +42,7 @@ export function fixedQuotaCollectionIds(driver:Pick<Motoboy,'type'|'payment_rule
   return [...new Set(adjustments.filter(item=>item.stock_supply_id&&item.id==='purchase-freight-'+item.stock_supply_id&&item.kind==='extra_service'&&item.direction==='addition'&&Number.isFinite(item.amount)&&item.amount>=0).map(item=>item.id))].sort();
 }
 export function deliveryCashCollected(delivery:Delivery){
-  if(delivery.is_paid)return 0;
+  if(delivery.is_paid||isPlatformManagedPayment(delivery))return 0;
   // Para pagamento dividido, o valor economico nao equivale ao dinheiro fisico.
   if(delivery.payment_splits?.length) return routeCashFlow([delivery]).customerCharges;
   if(delivery.payment_method!=='dinheiro')return 0;
