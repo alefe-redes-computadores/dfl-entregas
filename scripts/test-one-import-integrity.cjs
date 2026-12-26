@@ -26,6 +26,13 @@ const single=read('#1234 12345678\nMaria Souza\n\nRua das Flores, 100 - Centro\n
 assert.equal(single.length,1);assert.equal(single[0].parsed.address,'Rua das Flores, 100 - Centro');
 
 // Trecho que não dá para entender vira rascunho explícito, com o texto guardado.
+// Canal e número na mesma linha, cliente de um nome só: três pedidos continuam três, cada um com seus dados.
+const numbered=read('Keeta 1316\nCliente: João\nValor: 30,00\nPagamento: pago\n\n99Food 9901\nCliente: Bia\nValor: 18\n\niFood #1234\nCliente: Maria\nTotal: 42');
+assert.deepEqual(numbered.map(d=>[d.source,d.parsed.orderId,d.parsed.customerName]),[['keeta','1316','João'],['food99','9901','Bia'],['ifood','1234','Maria']]);
+assert.equal(numbered[0].parsed.isPaid,true);
+assert.equal(numbered[0].parsed.paymentMethod,null,'pago não diz a forma');
+assert.equal(read('Keeta\n1316\nJoão\nRua C, 30\n30 reais pago')[0].parsed.customerName,'João');
+assert.equal(read('Keeta\n1316\nCentro\n30 reais pago')[0].parsed.customerName,'','bairro solto não vira cliente');
 const unread=read('iFood\n#1234 12345678\nMaria Souza\nR$ 42,00\n\nKeeta\n???');
 assert.equal(unread.length,2);assert.ok(unread[1].missingFields.includes('texto não interpretado'));assert.match(unread[1].rawText,/\?\?\?/);
 assert.match(inbox.describeInboxImport(unread,0),/2 pedidos lidos.*1 não interpretado \(texto guardado\)/);

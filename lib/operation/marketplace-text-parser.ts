@@ -36,6 +36,7 @@ function compactMarketplace(source:'keeta'|'food99',raw:string):ParsedIfoodOrder
   if(lines.length>24||!lines.some(line=>/^#?\d{3,6}$|^(?:R\$\s*)?\d+(?:\.\d{3})*[.,]\d{2}$/i.test(line)))return null;
   const ids=new Set<string>(),names=new Set<string>(),amounts=new Set<string>(),phones=new Set<string>();
   let unknown=false,invalidAmount=false;
+  const lone:string[]=[];
   const addresses=new Set<string>(),supplement:string[]=[];
   const order=emptyOrder();
   for(const line of lines){
@@ -67,8 +68,11 @@ function compactMarketplace(source:'keeta'|'food99',raw:string):ParsedIfoodOrder
       !/\b(?:pix|pago|paga|pagamento|dinheiro|cartão|crédito|débito|total|valor|entrega|retirada|pedido|troco|lanche|combo|hamburguer|pizza|coca|bebida|taxa|desconto|sem|com|cliente|loja|apto|bloco|torre)\b/iu.test(name)){
       names.add(name);continue;
     }
+    // Cliente de um nome só: aceito apenas quando for a única palavra solta do bloco.
+    if(/^\p{Lu}[\p{Ll}'’-]{2,29}$/u.test(name)&&!/^(?:centro|casa|bairro|fundos|portão|entrega|retirada|pago|paga|pix|dinheiro|cartão|total|valor|troco|observação|obs|sim|não|keeta|ifood|whatsapp|loja|rua|avenida)$/iu.test(name)){lone.push(name);continue;}
     unknown=true;
   }
+  if(lone.length){if(lone.length===1&&!names.size&&ids.size===1)names.add(lone[0]);else unknown=true;}
   if(ids.size>1)return [];
   if(unknown||(!ids.size&&!amounts.size&&!names.size))return null;
   if(supplement.length){
@@ -235,6 +239,8 @@ function emptyOrder():ParsedIfoodOrder{return {orderId:'',ifoodId:'',confirmatio
 export function parseUniversalOrders(raw:string,selected:'auto'|TextOrderSource='auto',context:IfoodParserContext={}):UniversalOrderDraft[]{
  if(!raw.trim()||raw.length>16000)return [];
  raw=normalizeSpokenMoney(raw);
+ // Canal e número na mesma linha (“Keeta 1316”) viram cabeçalho + número, para nenhum pedido se fundir.
+ raw=raw.replace(/^[ \t]*(ifood|99[ \t]*food|food[ \t]*99|keeta|whatsapp)[ \t]*(?:pedido[ \t]*)?[:#-]?[ \t]*#?(\d{3,6}(?:[ \t·|-]+\d{8})?)[ \t]*$/gim,'$1\n#$2');
  const inline=inlineBatch(raw.trim());
  if(inline)return inline.map(({source:detected,parsed})=>{
   if(selected!=='auto'&&detected&&detected!==selected)return {source:'texto' as const,raw:parsed.sourceText!,parsed:{...emptyOrder(),sourceText:parsed.sourceText}};
