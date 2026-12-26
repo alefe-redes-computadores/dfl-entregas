@@ -2,9 +2,6 @@
 
 import type { ReactNode } from 'react';
 import {
-  Bar,
-  Cell,
-  BarChart,
   CartesianGrid,
   Line,
   LineChart,
@@ -15,6 +12,7 @@ import {
 } from 'recharts';
 import { ChevronRight, Maximize2 } from 'lucide-react';
 import type { ReportBucket } from '@/lib/reports/types';
+import { ShareBars } from '@/components/charts/ShareBars';
 
 interface ReportChartCardProps {
   title: string;
@@ -53,8 +51,7 @@ export function ReportChartCard({
   }));
 
   const originColors: Record<string,string> = { 'iFood':'#ef4444', '99Food':'#ffbf24', Keeta:'#ffd100', Loja:'#10b981', Site:'#0ea5e9', WhatsApp:'#22c55e' };
-  const mobileCategoryBars = chartType === 'bar' && (chartData.length >= 6 || chartData.some(item => item.label.length > 15));
-  const visibleBars = mobileCategoryBars ? chartData.slice(0, 8) : chartData;
+  const visibleBars = chartData.slice(0, 8);
 
   // A lista repete o gráfico: linhas zeradas não acrescentam nada.
   const filledBars = visibleBars.filter(bucket => Number(bucket[dataKey] ?? 0) > 0);
@@ -83,7 +80,7 @@ export function ReportChartCard({
           <details className="mt-1 text-[11px] leading-relaxed text-zinc-500">
             <summary className="flex min-h-8 w-max cursor-pointer items-center font-bold text-zinc-400">Como ler</summary>
             <p>{description}</p>
-            {onSelectBucket && chartData.length > 0 && <p className="mt-1 text-emerald-400/80">Toque em uma barra ou ponto para abrir os registros daquele recorte.</p>}
+            {onSelectBucket && chartData.length > 0 && <p className="mt-1 text-emerald-400/80">Toque em uma linha ou ponto para abrir os registros daquele recorte.</p>}
           </details>
         </div>
 
@@ -101,10 +98,9 @@ export function ReportChartCard({
         <div className="px-4 py-8 text-center text-xs text-zinc-500 sm:px-5">
           Nenhum dado confiável para esta análise.
         </div>
-      ) : (
-        <div className="h-[210px] min-w-0 w-full overflow-hidden px-1 pb-1 sm:h-[250px] sm:px-2" style={mobileCategoryBars ? { height: Math.max(245, visibleBars.length * 44 + 46) } : undefined}>
+      ) : chartType === 'line' ? (
+        <div className="h-[210px] min-w-0 w-full overflow-hidden px-1 pb-1 sm:h-[250px] sm:px-2">
           <ResponsiveContainer width="100%" height="100%">
-            {chartType === 'line' ? (
               <LineChart
                 data={chartData}
                 margin={{ top: 16, right: 14, left: -20, bottom: 0 }}
@@ -146,65 +142,18 @@ export function ReportChartCard({
                   activeDot={{ r: 5 }}
                 />
               </LineChart>
-            ) : (
-              <BarChart
-                data={visibleBars}
-                layout={mobileCategoryBars ? 'vertical' : 'horizontal'}
-                margin={mobileCategoryBars ? { top: 10, right: 19, left: 10, bottom: 4 } : { top: 16, right: 14, left: -20, bottom: 0 }}
-                onClick={handleChartClick}
-                style={{ cursor: onSelectBucket ? 'pointer' : 'default' }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
-                <XAxis
-                  dataKey={mobileCategoryBars ? undefined : 'label'}
-                  type={mobileCategoryBars ? 'number' : 'category'}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#71717a', fontSize: 10 }}
-                  minTickGap={8}
-                />
-                <YAxis
-                  dataKey={mobileCategoryBars ? 'label' : undefined}
-                  type={mobileCategoryBars ? 'category' : 'number'}
-                  width={mobileCategoryBars ? 112 : undefined}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#a1a1aa', fontSize: 10 }}
-                  tickFormatter={mobileCategoryBars ? (value: string) => value.length > 18 ? `${value.slice(0, 16)}…` : value : undefined}
-                  allowDecimals={dataKey === 'average'}
-                />
-                <Tooltip
-                  cursor={{ fill: '#27272a', opacity: 0.35 }}
-                  contentStyle={{
-                    background: '#09090b',
-                    border: '1px solid #27272a',
-                    borderRadius: 14,
-                  }}
-                  labelStyle={{ color: '#e4e4e7', fontWeight: 700 }}
-                  formatter={(value) => [formatter(Number(value ?? 0)), valueLabel]}
-                />
-                <Bar dataKey="chartValue" fill="#38bdf8" radius={[5, 5, 0, 0]}>
-                  {channelColors && visibleBars.map(bucket => <Cell key={bucket.key} fill={originColors[bucket.label] || '#71717a'} />)}
-                </Bar>
-              </BarChart>
-            )}
           </ResponsiveContainer>
         </div>
-      )}
-
-      {chartType === 'bar' && chartData.length > 0 && (
-        <div className="grid min-w-0 gap-1.5 px-3 pb-3 sm:px-5" role="list" aria-label={`Valores legíveis: ${title}`}>
-          {listedBars.map((bucket) => (
-            <div key={bucket.key} role="listitem" className="min-w-0">
-              <button type="button" disabled={!onSelectBucket} onClick={() => onSelectBucket?.(bucket)}
-                className="flex min-h-10 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-950/40 px-3 text-left disabled:cursor-default">
-                <span className="min-w-0 flex-1 break-words text-[11px] font-medium leading-snug text-zinc-300">{bucket.label}</span>
-                <strong className="shrink-0 text-[11px] font-black tabular-nums text-zinc-100">{formatter(Number(bucket[dataKey] ?? 0))}</strong>
-              </button>
-            </div>
-          ))}
-          {listedBars.length < visibleBars.length && <p className="px-1 text-[10px] text-zinc-500">Os demais não têm registro no período.</p>}
-          {chartData.length > visibleBars.length && <p className="text-[10px] text-zinc-500">Mais categorias disponíveis ao abrir o histórico.</p>}
+      ) : (
+        <div className="min-w-0 px-3 pb-3 sm:px-5">
+          <ShareBars
+            label={`Valores legíveis: ${title}`}
+            rows={listedBars.map(bucket => ({ key: bucket.key, label: bucket.label, value: Number(bucket[dataKey] ?? 0), color: channelColors ? originColors[bucket.label] || '#71717a' : undefined }))}
+            format={formatter}
+            share={dataKey !== 'average'}
+            onSelect={onSelectBucket ? key => { const bucket = chartData.find(item => item.key === key); if (bucket) onSelectBucket(bucket); } : undefined}
+          />
+          {listedBars.length < chartData.length && <p className="mt-1 text-[10px] text-zinc-500">{chartData.length > 8 ? 'Mais categorias disponíveis ao abrir o histórico.' : 'Os demais não têm registro no período.'}</p>}
         </div>
       )}
 

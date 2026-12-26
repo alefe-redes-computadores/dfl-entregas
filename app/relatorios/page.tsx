@@ -50,6 +50,9 @@ import type {
   ReportPeriodKey,
 } from '@/lib/reports/types';
 import { PremiumEmptyState } from '@/components/ui/premium';
+import { DayHourHeatmap } from '@/components/charts/DayHourHeatmap';
+import { TeamPerformance } from '@/components/charts/TeamPerformance';
+import { teamPerformance, weekHourHeatmap } from '@/lib/reports/analytics';
 
 type TabType = 'geral' | 'financeiro' | 'operacao' | 'qualidade';
 
@@ -161,10 +164,7 @@ export default function RelatoriosPage() {
   const currentPeriodLabel =
     PERIODS.find((period) => period.value === periodKey)?.label ?? model.period.label;
 
-  // R99: ranking derivado apenas quando o modelo do relatório muda.
-  const topHour = useMemo(() => model.hours.reduce<(typeof model.hours)[number] | undefined>((best, hour) => !best || hour.count > best.count ? hour : best, undefined), [model.hours]);
   const topNeighborhood = model.neighborhoods[0];
-  const topMotoboy = model.motoboys[0];
 
   const exportSummary=async()=>{
     if(!model.origins.length){toast.info('Não há pedidos neste período para exportar.');return;}
@@ -305,62 +305,10 @@ export default function RelatoriosPage() {
               }
             />
 
-            <ReportChartCard
-              title="Horários de entrada dos pedidos"
-              description="Volume real por hora de criação. Nenhuma faixa do dia é descartada silenciosamente."
-              icon={<Clock3 size={18} />}
-              data={model.hours}
-              dataKey="count"
-              valueLabel="Pedidos"
-              onExplore={() =>
-                setDrilldown({
-                  kind: 'hour',
-                  title: 'Histórico por horário',
-                  subtitle:
-                    'Os horários usam o timestamp de criação da entrega em America/Sao_Paulo.',
-                })
-              }
-              onSelectBucket={(bucket) =>
-                setDrilldown({
-                  kind: 'hour',
-                  key: bucket.key,
-                  title: `Pedidos às ${bucket.label}`,
-                  subtitle:
-                    'Pedidos criados nesta faixa horária dentro do período selecionado.',
-                })
-              }
-              footer={
-                topHour
-                  ? `Maior volume no período: ${topHour.label} · ${topHour.count} ${topHour.count===1?'pedido':'pedidos'}`
-                  : undefined
-              }
-            />
-
-            <ReportChartCard
-              title="Dias da semana"
-              description="Média de entregas por ocorrência de cada dia da semana no período; não privilegia um dia só porque apareceu mais vezes."
-              icon={<CalendarDays size={18} />}
-              data={model.weekdays}
-              dataKey="average"
-              valueLabel="Média por ocorrência"
-              valueFormatter={(value) => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}
-              onExplore={() =>
-                setDrilldown({
-                  kind: 'weekday',
-                  title: 'Histórico por dia da semana',
-                  subtitle:
-                    'A análise mostra total, média e a amostra de ocorrências de cada dia.',
-                })
-              }
-              onSelectBucket={(bucket) =>
-                setDrilldown({
-                  kind: 'weekday',
-                  key: bucket.key,
-                  title: `Histórico · ${bucket.label}`,
-                  subtitle:
-                    'Todos os pedidos deste dia da semana dentro da janela selecionada.',
-                })
-              }
+            <DayHourHeatmap
+              data={weekHourHeatmap(model.deliveries)}
+              onDay={(key, label) => setDrilldown({ kind: 'weekday', key, title: `Histórico · ${label}`, subtitle: 'Todos os pedidos deste dia da semana dentro da janela selecionada.' })}
+              onHour={(hour) => setDrilldown({ kind: 'hour', key: String(hour), title: `Pedidos às ${String(hour).padStart(2, '0')}h`, subtitle: 'Pedidos criados nesta faixa horária dentro do período selecionado.' })}
             />
               </div>
             </details>
@@ -669,35 +617,10 @@ export default function RelatoriosPage() {
               }
             />
 
-            <ReportChartCard
-              title="Volume por motoboy"
-              description="É volume operacional, não ranking de desempenho. Faturamento não é usado para dizer quem é mais eficiente."
-              icon={<UserRound size={18} />}
-              data={model.motoboys}
-              dataKey="count"
-              valueLabel="Entregas"
-              onExplore={() =>
-                setDrilldown({
-                  kind: 'motoboy',
-                  title: 'Histórico por motoboy',
-                  subtitle:
-                    'Quantidade de entregas vinculadas às rotas de cada motoboy no período.',
-                })
-              }
-              onSelectBucket={(bucket) =>
-                setDrilldown({
-                  kind: 'motoboy',
-                  key: bucket.key,
-                  title: bucket.label,
-                  subtitle:
-                    'Entregas vinculadas às rotas deste entregador no período selecionado.',
-                })
-              }
-              footer={
-                topMotoboy
-                  ? `Maior volume: ${topMotoboy.label} · ${topMotoboy.count} ${topMotoboy.count===1?'entrega':'entregas'}`
-                  : undefined
-              }
+            <TeamPerformance
+              rows={teamPerformance(model.deliveries, model.routeTimings)}
+              periodLabel={currentPeriodLabel}
+              onSelect={(name) => setDrilldown({ kind: 'motoboy', key: name, title: name, subtitle: 'Entregas vinculadas às rotas deste entregador no período selecionado.' })}
             />
 
             <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">

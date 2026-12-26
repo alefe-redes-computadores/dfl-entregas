@@ -121,7 +121,7 @@ const tests=[
   'scripts/test-one-return-handover.cjs',
   'scripts/test-one-ifood-prepaid.cjs','scripts/test-one-platform-paid.cjs',
   'scripts/test-one-input-fidelity.cjs',
-  'scripts/test-one-route-strategies.cjs',
+  'scripts/test-one-route-strategies.cjs','scripts/test-one-report-analytics.cjs',
   'scripts/test-one-message-recovery.cjs',
   'scripts/test-one-clipboard.cjs',
   'scripts/test-one-attempt-replay.cjs',

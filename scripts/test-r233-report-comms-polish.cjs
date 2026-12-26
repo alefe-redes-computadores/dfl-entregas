@@ -94,8 +94,8 @@ ok(card.includes("aria-label={copyBusy ? 'Copiando mensagem'") && card.includes(
 ok(card.includes("if (dx < 0 && swipeCanCompleteOrUndo) void handleTriggerAction('complete')"), 'desfazer baixa por arrasto não foi removido');
 
 const chart = read('components/reports/ReportChartCard.tsx');
-ok(chart.includes("layout={mobileCategoryBars ? 'vertical' : 'horizontal'}") && chart.includes("dataKey={mobileCategoryBars ? 'label' : undefined}"), 'gráficos longos passam a barras horizontais');
-ok(chart.includes('visibleBars = mobileCategoryBars ? chartData.slice(0, 8) : chartData') && chart.includes('onExplore'), 'gráfico compacto não perde exploração completa');
+ok(chart.includes('<ShareBars') && read('components/charts/ChartParts.tsx').includes('block h-2 overflow-hidden rounded-full'), 'categorias usam barras horizontais finas, de espessura fixa');
+ok(chart.includes('const visibleBars = chartData.slice(0, 8);') && chart.includes('onExplore'), 'gráfico compacto não perde exploração completa');
 
 const sequence = read('lib/delivery-intelligence/buildRouteSequenceMemory.ts');
 ok(sequence.includes('value >= 0.5 &&') && sequence.includes('value <= 180'), '0,0 min não vira evidência de deslocamento');
