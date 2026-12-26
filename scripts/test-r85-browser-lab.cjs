@@ -2097,7 +2097,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await capture('ci02-review',screen.getByRole('heading',{name:'Possíveis duplicados'}),true);
       await visit('/loja/caixa-de-entrada?aba=site');
       await screen.getByRole('button',{name:'Importar',exact:true}).click();
-      for(const state of ['Pronto','Possível duplicado','Revisão necessária'])await screen.getByText(state,{exact:true}).first().waitFor();
+      for(const state of ['Conferido','Possível duplicado','Revisar pedido'])await screen.getByText(state,{exact:true}).first().waitFor();
       await capture('master-lote',screen.getByText('Pedido teste 0',{exact:true}),true);
       await visit('/estoque/contagem');
       await screen.getByLabel(/Saldo conferido de/).first().fill('7');
