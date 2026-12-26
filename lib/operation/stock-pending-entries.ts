@@ -7,9 +7,9 @@ import { roundStockQuantity } from '@/lib/stock-precision';
 
 export interface PendingStockEntry { productId: string; received: number; ordered: number; receivedSupplyId?: string; orderedSupplyId?: string }
 
-const isPosted = (s: StockSupply) => Boolean(s.stock_integrated_at || s.stock_reversed_at);
+const isPosted = (supply: StockSupply) => Boolean(supply.stock_integrated_at || supply.stock_reversed_at);
 /** 'conferido' sem integração é registro legado: a mercadoria chegou, mas o saldo nunca subiu. */
-export const awaitsStockPosting = (s: StockSupply) => !isPosted(s) && (s.status === 'recebido' || s.status === 'conferido');
+export const awaitsStockPosting = (supply: StockSupply) => !isPosted(supply) && (supply.status === 'recebido' || supply.status === 'conferido');
 
 export function pendingStockEntries(supplies: readonly StockSupply[]): Map<string, PendingStockEntry> {
   const out = new Map<string, PendingStockEntry>();

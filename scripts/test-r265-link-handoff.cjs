@@ -49,7 +49,8 @@ ok(store.includes('const result = await adminDb.runTransaction'),'grant issued t
 // D05 (dono, 23/12): reutilizável só com a capacidade ligada; o padrão segue de uso único (comportamento em test-d05-reusable-link).
 ok(store.includes("const policy = input.reusable ? 'reusable_v1' : 'single_use_v1'"),'single-use exchange policy by default');
 ok(store.includes("Object.prototype.hasOwnProperty.call(raw, 'consumed_at')"),'single-use consumed guard');
-ok(admin.includes('CUSTOMER_TRACKING_ORIGIN = \''+siteURL+'\''),'fixed allowed site host');
+// Produção fixa; a homologação usa o Site de homologação.
+ok(admin.includes('CUSTOMER_TRACKING_ORIGIN = isIsolatedEnvironment ? HML_SITE_ORIGIN : \''+siteURL+'\''),'fixed allowed site host');
 ok(admin.includes("origin:currentInspection.delivery.origin"),'server-checked origin, not arbitrary input');
 ok(admin.includes("requested_ttl_minutes:90"),'manual grant lifetime 90min');
 ok(admin.includes('StaffConfirmDialog')&&admin.includes("setPendingAction('issue')")&&!admin.includes('window.confirm('),'explicit protected premium owner confirmation');
