@@ -162,6 +162,9 @@ function NovaEntregaForm() {
   const [importedMethodUnknown,setImportedMethodUnknown] = useState(false);
   /** Pagamento escolhido pela pessoa vale mais que qualquer releitura; o que só a leitura pôs, a releitura pode desfazer. */
   const paymentByOperator = useRef(false);
+  const importedExtras = useRef('[]');
+  // O que a última leitura escreveu: só isso pode ser trocado ou retirado por uma releitura.
+  const importedFields = useRef({name:'',phone:'',address:'',maps:'',value:''});
   const importedPayment = useRef({paid:false,changeFor:'',assumed:false});
   const isFood99 = origin === 'food99';
   const isKeeta = origin === 'keeta';
@@ -555,29 +558,32 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       toast.warning('Este texto pertence a outro pedido.',{description:'Abra um novo cadastro ou limpe os números do pedido atual antes de substituir os dados.'});return;
     }
     if(parsed.identityReview){toast.warning('Mais de uma identidade no texto. Os dados existentes foram preservados.');return;}
-    if([[customerName,parsed.customerName],[phone,parsed.phone],[streetAddress,parsed.address],[mapsLink,parsed.mapsLink]].some(([a,b])=>a?.trim()&&b?.trim()&&a.trim().toLocaleLowerCase('pt-BR')!==b.trim().toLocaleLowerCase('pt-BR'))){toast.warning('O texto diverge de dados preenchidos.',{description:'Revise os campos existentes antes de aplicar a leitura. Nenhum dado foi substituído.'});return;}
+    const read=importedFields.current;
+    const fromImport=(current:string,key:keyof typeof read)=>current!==''&&current===read[key];
+    const written={name:'',phone:'',address:'',maps:'',value:''};
+    if(([[customerName,parsed.customerName,'name'],[phone,parsed.phone,'phone'],[streetAddress,parsed.address,'address'],[mapsLink,parsed.mapsLink,'maps']] as const).filter(([a,,key])=>!fromImport(a,key)).some(([a,b])=>a?.trim()&&b?.trim()&&a.trim().toLocaleLowerCase('pt-BR')!==b.trim().toLocaleLowerCase('pt-BR'))){toast.warning('O texto diverge de dados preenchidos.',{description:'Revise os campos existentes antes de aplicar a leitura. Nenhum dado foi substituído.'});return;}
     if(parsed.orderId){setOrderId(parsed.orderId);identified.push(`Nº #${parsed.orderId}`)}
     if(!isFood99 && !isKeeta && parsed.ifoodId){setIfoodId(parsed.ifoodId);identified.push(`ID ${parsed.ifoodId}`)}
     if(!isFood99 && !isKeeta && parsed.confirmationCode){setConfirmationCode(parsed.confirmationCode);identified.push(`Cód. ${parsed.confirmationCode}`)}
     if(parsed.customerName){
-      setCustomerName(parsed.customerName);
+      setCustomerName(parsed.customerName);written.name=parsed.customerName;
       const normalizedParsedName=parsed.customerName.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim();
       const matchedCustomers=customers.filter(customer=>customer.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim()===normalizedParsedName);
       const matchedCustomer=matchedCustomers.length===1?matchedCustomers[0]:undefined;
       const provenCustomer = matchedCustomer && customerIdentityEvidence(matchedCustomer, parsed.customerName, { address: parsed.address, phone: parsed.phone }).reusable ? matchedCustomer : undefined;
       setSelectedCustomerId(provenCustomer?.id || '');setSelectedCustomerLabel(provenCustomer?.name||'');
       if(provenCustomer){
-        if(!parsed.phone&&provenCustomer.phone)setPhone(formatPhoneInput(provenCustomer.phone));
-        if(!parsed.mapsLink&&provenCustomer.maps_link)setMapsLink(provenCustomer.maps_link);
-        if(!parsed.address&&provenCustomer.address)setStreetAddress(provenCustomer.address);
+        if(!parsed.phone&&provenCustomer.phone){written.phone=formatPhoneInput(provenCustomer.phone);setPhone(written.phone);}
+        if(!parsed.mapsLink&&provenCustomer.maps_link){written.maps=provenCustomer.maps_link;setMapsLink(written.maps);}
+        if(!parsed.address&&provenCustomer.address){written.address=provenCustomer.address;setStreetAddress(written.address);}
         identified.push('Cliente vinculado');
       }else{
         identified.push('Cliente');
       }
     }
-    if(parsed.phone){setPhone(formatPhoneInput(parsed.phone));identified.push('Zap')}
-    if(parsed.address){setStreetAddress(parsed.address);identified.push('Endereço')}
-    if(parsed.mapsLink){setMapsLink(parsed.mapsLink);identified.push('Link Maps')}
+    if(parsed.phone){written.phone=formatPhoneInput(parsed.phone);setPhone(written.phone);identified.push('Zap')}
+    if(parsed.address){written.address=parsed.address;setStreetAddress(parsed.address);identified.push('Endereço')}
+    if(parsed.mapsLink){written.maps=parsed.mapsLink;setMapsLink(parsed.mapsLink);identified.push('Link Maps')}
     if(parsed.paymentReview){if(isKeeta)setKeetaMethodKnown(false);toast.warning('Pagamento contraditório. Confira o estado antes de salvar.');}
     if(paymentByOperator.current){if(parsed.paymentMethod||parsed.isPaid)toast.info('O pagamento que você escolheu foi mantido.');}
     else {
@@ -592,7 +598,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true);
     }
     const charge=parsed.customerCharge||parsed.value;
-    if(charge&&!parsed.financialReview){setValue(formatCurrencyInput(charge.replace(/\D/g,'')));identified.push(`Cobrança R$ ${charge}`)}
+    if(charge&&!parsed.financialReview){
+      if(value!==''&&!fromImport(value,'value'))toast.info('O valor que você informou foi mantido.');
+      else{written.value=formatCurrencyInput(charge.replace(/\D/g,''));setValue(written.value);identified.push(`Cobrança R$ ${charge}`)}
+    }
     if(parsed.financialReview){toast.warning('Confira a composição financeira.',{description:'Valores ambíguos; a cobrança já preenchida foi preservada.'});}
     setDeliveryFee(parsedFeeInput(parsed.deliveryFee));
     if(parsed.deliveryFee)identified.push(parsed.deliveryFee==='0,00'?'Entrega grátis':`Taxa de entrega R$ ${parsed.deliveryFee}`);
@@ -601,8 +610,18 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     else if(parsed.changeFor&&!paymentByOperator.current){setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')));identified.push(`Troco p/ ${parsed.changeFor}`)}
     if(parsed.drinks.length){setDrinks(normalizeBeverageList(parsed.drinks).join(', '));setBeverageLinks([]);identified.push('Bebidas')}
     if(parsed.observations.length){setObservation(current=>{const incoming=parsed.observations.join(' - ');return current&&!current.includes(incoming)?`${current} - ${incoming}`:current||incoming});identified.push('Obs')}
+    if(!written.name&&fromImport(customerName,'name')){setCustomerName('');setSelectedCustomerId('');setSelectedCustomerLabel('');}
+    if(!written.phone&&fromImport(phone,'phone'))setPhone('');
+    if(!written.address&&fromImport(streetAddress,'address'))setStreetAddress('');
+    if(!written.maps&&fromImport(mapsLink,'maps'))setMapsLink('');
+    if(!written.value&&!parsed.financialReview&&fromImport(value,'value'))setValue('');
+    importedFields.current=written;
     const routeResolution=resolveParsedRoute(parsed.routeNumber,parsed.motoboyHint);if(routeResolution.routeId&&!routeSelectionTouched.current){setRouteId(routeResolution.routeId);identified.push(`Rota ${routeResolution.candidates[0].name}`)}
-    if(parsedOrders.length>1){setExtraIfoodOrders(parsedOrders.slice(1).map((item,index)=>({id:`extra-${Date.now()}-${index}-${Math.random().toString(36).slice(2,6)}`,orderId:item.orderId,ifoodId:item.ifoodId,confirmationCode:item.confirmationCode,customerName:item.customerName,customerCharge:item.financialReview?'':item.customerCharge||item.value||'',subsidy:item.subsidy,deliveryFee:parsedFeeInput(item.deliveryFee),paymentMethod:item.paymentMethod||'dinheiro',methodUnknown:!item.paymentMethod||Boolean(item.paymentReview),methodSuggested:Boolean(item.paymentMethodAssumed&&!item.paymentReview),isPaid:item.isPaid,changeFor:item.changeFor?formatCurrencyInput(item.changeFor.replace(/\D/g,'')):'',address:item.address,phone:item.phone||'',mapsLink:item.mapsLink||'',drinks:normalizeBeverageList(item.drinks).join(', '),observation:item.observations.join(' - '),notifyWhatsapp:false})));identified.push(`${parsedOrders.length} ${parsedOrders.length===1?'pedido reconhecido':'pedidos reconhecidos'}`)}else setExtraIfoodOrders([]);
+    {const nextExtras:ExtraIfoodOrderDraft[]=parsedOrders.slice(1).map((item,index)=>({id:`extra-${Date.now()}-${index}-${Math.random().toString(36).slice(2,6)}`,orderId:item.orderId,ifoodId:item.ifoodId,confirmationCode:item.confirmationCode,customerName:item.customerName,customerCharge:item.financialReview?'':item.customerCharge||item.value||'',subsidy:item.subsidy,deliveryFee:parsedFeeInput(item.deliveryFee),paymentMethod:item.paymentMethod||'dinheiro',methodUnknown:!item.paymentMethod||Boolean(item.paymentReview),methodSuggested:Boolean(item.paymentMethodAssumed&&!item.paymentReview),isPaid:item.isPaid,changeFor:item.changeFor?formatCurrencyInput(item.changeFor.replace(/\D/g,'')):'',address:item.address,phone:item.phone||'',mapsLink:item.mapsLink||'',drinks:normalizeBeverageList(item.drinks).join(', '),observation:item.observations.join(' - '),notifyWhatsapp:false}));
+    // Adicionais intocados acompanham a releitura; se o operador mexeu, nada dele se perde.
+    if(JSON.stringify(extraIfoodOrders)===importedExtras.current){importedExtras.current=JSON.stringify(nextExtras);setExtraIfoodOrders(nextExtras);}
+    else{const key=(o:ExtraIfoodOrderDraft)=>o.orderId||o.ifoodId||`${o.customerName}|${o.customerCharge}`;const kept=new Set(extraIfoodOrders.map(key));setExtraIfoodOrders([...extraIfoodOrders,...nextExtras.filter(o=>!kept.has(key(o)))]);toast.info('Os pedidos adicionais que você ajustou foram mantidos.');}}
+    if(parsedOrders.length>1)identified.push(`${parsedOrders.length} pedidos reconhecidos`);
     if(!identified.length){toast.error('Nenhum dado reconhecido no texto.');return}
     if(Capacitor.isNativePlatform())void Haptics.impact({style:ImpactStyle.Heavy}).catch(()=>undefined);
     const parseQuality=assessContextualParseQuality(parsedOrders,origin,fulfillmentMode);
