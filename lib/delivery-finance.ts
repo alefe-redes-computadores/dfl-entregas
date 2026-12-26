@@ -14,10 +14,32 @@ import type { RedeliveryRequest } from '@/lib/operation/redelivery-request';
  */
 /** Quem entrega não decide quem recebe. Entregador da plataforma presume recebimento
  * pela plataforma (todo o histórico), salvo quando o pedido registra expressamente
- * que a loja recebeu. */
+ * que a loja recebeu. 'platform' registra pedido já pago na plataforma, mesmo com entrega DFL. */
 export const isPlatformManagedPayment = (input: Pick<Delivery,'fulfillment_mode'|'receipt_authority'>): boolean =>
-  input.fulfillment_mode === 'external_delivery' && input.receipt_authority !== 'store';
+  input.receipt_authority === 'platform' || (input.fulfillment_mode === 'external_delivery' && input.receipt_authority !== 'store');
+/** "Pago" só quando há evidência registrada; entrega da plataforma sem ela informa apenas quem recebe. */
+export const platformPaid = (input: Pick<Delivery,'receipt_authority'|'is_paid'|'payment_state'>): boolean =>
+  input.receipt_authority === 'platform' && !(input.is_paid !== true && input.payment_state === 'pending');
+export const platformPaymentLabel = (input: Pick<Delivery,'receipt_authority'|'is_paid'|'payment_state'>): string =>
+  platformPaid(input) ? 'Pago pela plataforma' : 'Recebimento pela plataforma';
+/** Registro de um recebimento que é da plataforma, para a modalidade escolhida. Trocar quem entrega só muda a
+ * forma de gravar: quem recebe e a situação permanecem. Fora da entrega da plataforma o registro é comum
+ * (sem contrato financeiro novo), porque o pagamento do cliente não é repasse recebido pela loja. */
+export const platformEncoding = (mode: Delivery['fulfillment_mode'], paid: boolean) => mode === 'external_delivery'
+  ? { payment_method: null, payment_state: 'platform_managed' as const, is_paid: false, receipt_authority: (paid ? 'platform' : null) as 'platform' | null }
+  : { payment_method: null, payment_state: (paid ? 'paid' : 'pending') as 'paid' | 'pending', is_paid: paid, receipt_authority: 'platform' as const };
+export const isPrepaidPlatformOrigin = (origin: unknown): boolean => origin === 'ifood' || origin === 'food99' || origin === 'keeta';
+/** Regra do proprietário: "pago" vindo de plataforma não vira Pix nem Dinheiro. Contradição não classifica. */
+export const platformPrepaidEvidence = (origin: unknown, read: {isPaid?: boolean; paymentReview?: boolean; changeFor?: string}): boolean =>
+  isPrepaidPlatformOrigin(origin) && read.isPaid === true && !read.paymentReview && !read.changeFor;
 export const platformPaymentRecord = () => ({payment_method:null,payment_state:'platform_managed' as const,is_paid:false});
+/** O registro proposto é o formato canônico da plataforma para a modalidade, sem rebaixar "pago". */
+export function isCanonicalPlatformEncoding(previous: Delivery, next: Delivery): boolean {
+  if (next.payment_splits?.length || Number(next.change_for) > 0) return false;
+  const expected = platformEncoding(next.fulfillment_mode, platformPaid(next));
+  return next.payment_method === null && next.payment_state === expected.payment_state && next.is_paid === expected.is_paid &&
+    (next.receipt_authority ?? null) === expected.receipt_authority && (!platformPaid(previous) || platformPaid(next));
+}
 /** Passar um recebimento da loja para a plataforma só sem dinheiro registrado, ou com a
  * correção expressa que guarda exatamente o que estava gravado. Confirmação bancária,
  * pedido do Site e parcelas nunca são apagados por aqui. */
@@ -76,7 +98,7 @@ export const paymentStateForInput = (
 
 export const deliveryPaymentStateLabel = (delivery: Delivery) => {
   const state = deriveDeliveryPaymentState(delivery);
-  if (state === 'platform_managed') return 'Recebimento pela plataforma';
+  if (state === 'platform_managed') return platformPaymentLabel(delivery);
   if (state === 'paid') return 'Pago';
   if (delivery.completed) return 'Entregue · recebimento não confirmado';
   if (state === 'pending') return delivery.payment_method === 'pix' ? 'Pix pendente' : 'Pagamento pendente';

@@ -33,7 +33,7 @@ import { food99CommercialSuggestion } from '@/lib/operation/food99-commercial-su
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
 import { dateKey, routeOperationalDateKey, routeStartedAt } from '@/lib/operational-time';
 import {currentOpenShift} from '@/lib/operation/shift-context';
-import { paymentStateForInput, platformPaymentRecord } from '@/lib/delivery-finance';
+import { paymentStateForInput, platformPaymentRecord, isPrepaidPlatformOrigin, platformPrepaidEvidence, platformEncoding } from '@/lib/delivery-finance';
 import {assertNewFinancialEncodingAuthorized} from '@/lib/operation/financial-epoch-client';
 import { reviewDeliveryPaymentSplit, toPaymentCents, type DeliveryPaymentPart } from '@/lib/delivery-payment-split';
 import { firstMultiOrderIssue } from '@/lib/operation/multiOrderDraft';
@@ -79,7 +79,7 @@ import { DeliveryDestination } from '@/components/deliveries/form/DeliveryDestin
 import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
 import { useOriginMemory, carryOver } from '@/components/deliveries/form/useOriginMemory';
 import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
-import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields } from '@/components/deliveries/form/DeliveryPayment';
+import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields, PlatformPaidNotice, PlatformPaidSwitch } from '@/components/deliveries/form/DeliveryPayment';
 import { ImportPreview, PlatformImport } from '@/components/deliveries/form/PlatformImport';
 import { DeliveryValueFields } from '@/components/deliveries/form/DeliveryValueFields';
 import { OrderIdentification } from '@/components/deliveries/form/OrderIdentification';
@@ -91,7 +91,7 @@ import { EarlierOpenRoutesNotice } from '@/components/routes/EarlierOpenRoutesNo
 import { DeliverySectionHeader } from '@/components/deliveries/DeliverySectionHeader';
 import { DeliverySectionMenu } from '@/components/deliveries/DeliverySectionMenu';
 
-type ExtraIfoodOrderDraft = { methodSuggested?:boolean; selectionReceipt?:SelectionReceipt; neighborhood?:string; id:string; selectedCustomerId?:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; methodUnknown?:boolean; changeFor:string; deliveryFee?:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
+type ExtraIfoodOrderDraft = { platformPaid?:boolean|null; informedMethod?:Delivery['payment_method']; selectionReceipt?:SelectionReceipt; neighborhood?:string; id:string; selectedCustomerId?:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; methodUnknown?:boolean; changeFor:string; deliveryFee?:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
 
 const parsedFeeInput=(fee?:string)=>fee?feeInputFrom(Number(fee.replace(/\./g,'').replace(',','.'))):'';
 
@@ -158,14 +158,13 @@ function NovaEntregaForm() {
   const directChannelDefault=shiftSettings.directCommercialChannelDefault;
   const [keetaMethodKnown,setKeetaMethodKnown] = useState(false);
   /** Texto importado que não informou a forma: nada é gravado sem o operador escolher. */
-  const [methodSuggested,setMethodSuggested] = useState(false);
   const [importedMethodUnknown,setImportedMethodUnknown] = useState(false);
   /** Pagamento escolhido pela pessoa vale mais que qualquer releitura; o que só a leitura pôs, a releitura pode desfazer. */
   const paymentByOperator = useRef(false);
   const importedExtras = useRef('[]');
   // O que a última leitura escreveu: só isso pode ser trocado ou retirado por uma releitura.
   const importedFields = useRef({name:'',phone:'',address:'',maps:'',value:''});
-  const importedPayment = useRef({paid:false,changeFor:'',assumed:false});
+  const importedPayment = useRef({paid:false,changeFor:'',prepaid:false});
   const isFood99 = origin === 'food99';
   const isKeeta = origin === 'keeta';
   const [magicText, setMagicText] = useState('');
@@ -191,7 +190,6 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const [receiptPick,setReceiptPick]=useState<{origin:OrderOrigin;value:ReceiptChoice}>({origin:'loja',value:''});
   // 99Food e Keeta mantêm o habitual; no iFood (entrega própria por padrão) a exceção é declarada.
   const receiptChoice:ReceiptChoice=(receiptPick.origin===origin?receiptPick.value:'')||(origin==='ifood'?'':'platform');
-  const platformManaged=externalCourier&&receiptChoice!=='store';
   const storeReceipt=externalCourier&&receiptChoice==='store';
   const liveParseQuality=useMemo(()=>assessContextualParseQuality(liveParsedOrders,origin,fulfillmentMode),[liveParsedOrders,origin,fulfillmentMode]);
   const liveGuide=useMemo(()=>origin==='ifood'?buildIfoodParseGuide(deferredMagicText,liveParsedOrders[0]).filter(item=>item.key!=='address'||fulfillmentMode==='delivery'):[],[origin,fulfillmentMode,deferredMagicText,liveParsedOrders]);
@@ -241,7 +239,6 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const [splitEnabled, setSplitEnabled] = useState(false);
   // Entregador de fora não divide cobrança na porta.
   /** A entrega da plataforma não usa parcelas; a divisão digitada fica guardada para a volta. */
-  const splitActive = splitEnabled && !externalCourier;
   const [splitCash, setSplitCash] = useState('');
   const [splitOther, setSplitOther] = useState('');
   const [splitOtherMethod, setSplitOtherMethod] = useState<'pix' | 'cartao'>('cartao');
@@ -270,6 +267,14 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const noticeEligible = manualOrderNoticeEligible({phone, origin, fulfillmentMode, extraOrders: extraIfoodOrders.length,allowExternalKitchen:true});
   const noticeSelected = noticeEligible && whatsappNoticeRequested;
   const [activeDraftId, setActiveDraftId] = useState('primary');
+  // Quem recebe quando a entrega não é da plataforma: null = loja; true = pago na plataforma; false = plataforma recebe, sem comprovação.
+  const [platformPrepaid,setPlatformPrepaid]=useState<boolean|null>(null);
+  const [informedMethod,setInformedMethod]=useState<Delivery['payment_method']>(null);
+  const activeExtraDraft=extraIfoodOrders.find(draft=>draft.id===activeDraftId);
+  const activePrepaid=(activeExtraDraft?activeExtraDraft.platformPaid:platformPrepaid)??null;
+  const activeInformedMethod=(activeExtraDraft?activeExtraDraft.informedMethod:informedMethod)??null;
+  const platformManaged=externalCourier?receiptChoice!=='store':isPrepaidPlatformOrigin(origin)&&activePrepaid!==null;
+  const splitActive = splitEnabled && !externalCourier && !platformManaged;
   const activeExtra = origin === 'ifood' ? extraIfoodOrders.find((draft) => draft.id === activeDraftId) : undefined;
   const isMarketplace = origin === 'ifood' || origin === 'food99' || origin === 'keeta';
   const updateActiveExtra = (patch: Partial<ExtraIfoodOrderDraft>) =>
@@ -315,11 +320,12 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const setActiveMapsLink = (next: string) => { if (!next) locationPin.forget(); return activeExtra ? updateActiveExtra({mapsLink:next}) : setMapsLink(next); };
   const setActiveValue = (next: string) => activeExtra ? updateActiveExtra({customerCharge:next}) : setValue(next);
   const setActiveSubsidy = (next: string) => activeExtra ? updateActiveExtra({subsidy:next}) : setIfoodSubsidy(next);
-  const setActivePaymentMethod = (next: Delivery['payment_method']) => {if(origin==='keeta')setKeetaMethodKnown(true);if(activeExtra)return updateActiveExtra({paymentMethod:next,methodUnknown:false,methodSuggested:false});setImportedMethodUnknown(false);setMethodSuggested(false);return setPaymentMethod(next);};
+  const setActivePaymentMethod = (next: Delivery['payment_method']) => {if(origin==='keeta')setKeetaMethodKnown(true);if(activeExtra)return updateActiveExtra({paymentMethod:next,methodUnknown:false});setImportedMethodUnknown(false);return setPaymentMethod(next);};
   const activeMethodUnknown = activeExtra ? Boolean(activeExtra.methodUnknown) : importedMethodUnknown;
-  const activeMethodSuggested = (activeExtra ? Boolean(activeExtra.methodSuggested) : methodSuggested) && activeIsPaid;
-  const setActiveMethodSuggested = (next: boolean) => activeExtra ? updateActiveExtra({methodSuggested:next}) : setMethodSuggested(next);
   const setActiveIsPaid = (next: boolean) => activeExtra ? updateActiveExtra({isPaid:next}) : setIsPaid(next);
+  const setActivePrepaid = (next: boolean|null) => activeExtra ? updateActiveExtra({platformPaid:next}) : setPlatformPrepaid(next);
+  const togglePlatform = () => { paymentByOperator.current=true; setActivePrepaid(true); setActiveChangeFor(''); setSplitEnabled(false); };
+  const undoPlatform = () => { paymentByOperator.current=true; setActivePrepaid(null); if(externalCourier)setReceiptPick({origin,value:'store'}); setActiveIsPaid(false); };
   const setActiveChangeFor = (next: string) => activeExtra ? updateActiveExtra({changeFor:next}) : setChangeFor(next);
   const setActiveDrinks = (next: string) => activeExtra ? updateActiveExtra({drinks:next}) : setDrinks(next);
   const setActiveObservation = (next: string) => activeExtra ? updateActiveExtra({observation:next}) : setObservation(next);
@@ -399,6 +405,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (parsed.paymentMethod) setPaymentMethod(parsed.paymentMethod);
     setIsPaid(Boolean(parsed.isPaid));
     if(parsed.paymentReview)setIsPaid(false);
+    if(platformPrepaidEvidence(draftOrigin,parsed)){setPlatformPrepaid(true);setInformedMethod(parsed.paymentMethod??null);}
     setChangeFor(!parsed.financialReview&&!parsed.cashChangeReview&&parsed.changeFor ? formatCurrencyInput(parsed.changeFor.replace(/\D/g, '')) : '');
     setDrinks(normalizeBeverageList(parsed.drinks || []).join(', '));setBeverageLinks([]);
     setObservation((parsed.observations || []).join(' - '));
@@ -445,7 +452,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (routeId !== recommended.routeId) setRouteId(recommended.routeId);
   }, [fulfillmentMode, openRoutes, routeId, hasHydrated]);
 
-  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,importedMethodUnknown,methodSuggested,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId}),[selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,importedMethodUnknown,methodSuggested,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId,locationPin.pins,importedMethodUnknown]);
+  const formSnapshot=useMemo(()=>({platformPrepaid,informedMethod,selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,importedMethodUnknown,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId}),[platformPrepaid,informedMethod,selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,importedMethodUnknown,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId,locationPin.pins,importedMethodUnknown]);
   const localDraft=useDeliveryFormDraft({owner:creationOwner,scope:JSON.stringify(['new',inboxDay,inboxDraftId,sameStopDeliveryId,...(requestedRouteId?['route',requestedRouteId]:[])]),enabled:Boolean(creationOwner),value:formSnapshot,revision:()=>null,dirty:draftGuard.dirty,suspended:isSaving||recovery.completed,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('new',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
@@ -480,7 +487,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       setBeverageLinks(saved.beverageLinks);
       setManualOrderItems(saved.manualOrderItems);
       setObservation(saved.observation);
-      setKeetaMethodKnown(saved.keetaMethodKnown);setImportedMethodUnknown(Boolean(saved.importedMethodUnknown));setMethodSuggested(Boolean(saved.methodSuggested));
+      setKeetaMethodKnown(saved.keetaMethodKnown);setImportedMethodUnknown(Boolean(saved.importedMethodUnknown));setPlatformPrepaid(saved.platformPrepaid??null);setInformedMethod(saved.informedMethod??null);
       setIsParserOpen(saved.isParserOpen);
       setSelectionReceipt(saved.selectionReceipt||null);
       setSelectedCustomerId(saved.selectedCustomerId);
@@ -589,12 +596,13 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     else {
     // Releitura: situação e troco vindos da leitura anterior não sobrevivem a um texto que não os confirma.
     if(importedPayment.current.paid&&(!parsed.isPaid||parsed.paymentReview))setIsPaid(false);
+    if(platformPrepaidEvidence(origin,parsed)){setPlatformPrepaid(true);setInformedMethod(parsed.paymentMethod??null);identified.push('Pago pela plataforma');}
+    else{if(importedPayment.current.prepaid)setPlatformPrepaid(null);setInformedMethod(null);}
     if(importedPayment.current.changeFor&&!parsed.changeFor){const stale=importedPayment.current.changeFor;setChangeFor(current=>current===stale?'':current);}
-    importedPayment.current={assumed:Boolean(parsed.paymentMethodAssumed),paid:parsed.isPaid&&!parsed.paymentReview,changeFor:parsed.changeFor?formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')):''};
-    if(parsed.paymentMethod&&!parsed.paymentReview){setPaymentMethod(parsed.paymentMethod);setIsPaid(parsed.isPaid&&!parsed.paymentReview);if(parsed.paymentMethod!=='dinheiro'||parsed.isPaid)setChangeFor('');identified.push(parsed.isPaid&&!parsed.paymentReview?'Pago no app':'Pagamento')}
-    else if (!parsed.paymentReview&&parsed.isPaid) {setIsPaid(true);setChangeFor('');identified.push('Pago · forma não informada');}
+    importedPayment.current={paid:parsed.isPaid&&!parsed.paymentReview,prepaid:platformPrepaidEvidence(origin,parsed),changeFor:parsed.changeFor?formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')):''};
+    if(parsed.paymentMethod&&!parsed.paymentReview){setPaymentMethod(parsed.paymentMethod);setIsPaid(parsed.isPaid&&!parsed.paymentReview);if(parsed.paymentMethod!=='dinheiro'||parsed.isPaid)setChangeFor('');if(!platformPrepaidEvidence(origin,parsed))identified.push(parsed.isPaid&&!parsed.paymentReview?'Pago':'Pagamento')}
+    else if (!parsed.paymentReview&&parsed.isPaid) {setIsPaid(true);setChangeFor('');if(!platformPrepaidEvidence(origin,parsed))identified.push('Pago · forma não informada');}
     setImportedMethodUnknown(!parsed.paymentMethod||Boolean(parsed.paymentReview));
-    setMethodSuggested(Boolean(parsed.paymentMethodAssumed&&!parsed.paymentReview));
     if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true);
     }
     const charge=parsed.customerCharge||parsed.value;
@@ -617,7 +625,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if(!written.value&&!parsed.financialReview&&fromImport(value,'value'))setValue('');
     importedFields.current=written;
     const routeResolution=resolveParsedRoute(parsed.routeNumber,parsed.motoboyHint);if(routeResolution.routeId&&!routeSelectionTouched.current){setRouteId(routeResolution.routeId);identified.push(`Rota ${routeResolution.candidates[0].name}`)}
-    {const nextExtras:ExtraIfoodOrderDraft[]=parsedOrders.slice(1).map((item,index)=>({id:`extra-${Date.now()}-${index}-${Math.random().toString(36).slice(2,6)}`,orderId:item.orderId,ifoodId:item.ifoodId,confirmationCode:item.confirmationCode,customerName:item.customerName,customerCharge:item.financialReview?'':item.customerCharge||item.value||'',subsidy:item.subsidy,deliveryFee:parsedFeeInput(item.deliveryFee),paymentMethod:item.paymentMethod||'dinheiro',methodUnknown:!item.paymentMethod||Boolean(item.paymentReview),methodSuggested:Boolean(item.paymentMethodAssumed&&!item.paymentReview),isPaid:item.isPaid,changeFor:item.changeFor?formatCurrencyInput(item.changeFor.replace(/\D/g,'')):'',address:item.address,phone:item.phone||'',mapsLink:item.mapsLink||'',drinks:normalizeBeverageList(item.drinks).join(', '),observation:item.observations.join(' - '),notifyWhatsapp:false}));
+    {const nextExtras:ExtraIfoodOrderDraft[]=parsedOrders.slice(1).map((item,index)=>({id:`extra-${Date.now()}-${index}-${Math.random().toString(36).slice(2,6)}`,orderId:item.orderId,ifoodId:item.ifoodId,confirmationCode:item.confirmationCode,customerName:item.customerName,platformPaid:platformPrepaidEvidence('ifood',item)?true:null,informedMethod:platformPrepaidEvidence('ifood',item)?item.paymentMethod:null,customerCharge:item.financialReview?'':item.customerCharge||item.value||'',subsidy:item.subsidy,deliveryFee:parsedFeeInput(item.deliveryFee),paymentMethod:item.paymentMethod||'dinheiro',methodUnknown:!item.paymentMethod||Boolean(item.paymentReview),isPaid:item.isPaid,changeFor:item.changeFor?formatCurrencyInput(item.changeFor.replace(/\D/g,'')):'',address:item.address,phone:item.phone||'',mapsLink:item.mapsLink||'',drinks:normalizeBeverageList(item.drinks).join(', '),observation:item.observations.join(' - '),notifyWhatsapp:false}));
     // Adicionais intocados acompanham a releitura; se o operador mexeu, nada dele se perde.
     if(JSON.stringify(extraIfoodOrders)===importedExtras.current){importedExtras.current=JSON.stringify(nextExtras);setExtraIfoodOrders(nextExtras);}
     else{const key=(o:ExtraIfoodOrderDraft)=>o.orderId||o.ifoodId||`${o.customerName}|${o.customerCharge}`;const kept=new Set(extraIfoodOrders.map(key));setExtraIfoodOrders([...extraIfoodOrders,...nextExtras.filter(o=>!kept.has(key(o)))]);toast.info('Os pedidos adicionais que você ajustou foram mantidos.');}}
@@ -767,19 +775,19 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   ];
   const splitReview = () => reviewDeliveryPaymentSplit(parseMoney(value), splitParts());
   const splitAllowed = !activeExtra && extraIfoodOrders.length === 0;
-  const swapOrigin = useOriginMemory<{orderId:string;ifoodId:string;confirmationCode:string;magicText:string;extraIfoodOrders:ExtraIfoodOrderDraft[];activeDraftId:string;hasIfoodSubsidy:boolean;ifoodSubsidy:string;deliveryFee?:string;keetaMethodKnown:boolean;importedMethodUnknown:boolean;methodSuggested:boolean;fulfillmentMode:FulfillmentMode;routeId:string}>();
-  const leaveOrigin = (next: OrderOrigin) => swapOrigin(origin, next, {orderId,ifoodId,confirmationCode,magicText,extraIfoodOrders,activeDraftId,hasIfoodSubsidy,ifoodSubsidy,deliveryFee,keetaMethodKnown,importedMethodUnknown,methodSuggested,fulfillmentMode,routeId});
+  const swapOrigin = useOriginMemory<{orderId:string;ifoodId:string;confirmationCode:string;magicText:string;extraIfoodOrders:ExtraIfoodOrderDraft[];activeDraftId:string;hasIfoodSubsidy:boolean;ifoodSubsidy:string;deliveryFee?:string;keetaMethodKnown:boolean;importedMethodUnknown:boolean;platformPrepaid:boolean|null;informedMethod:Delivery['payment_method'];fulfillmentMode:FulfillmentMode;routeId:string}>();
+  const leaveOrigin = (next: OrderOrigin) => swapOrigin(origin, next, {orderId,ifoodId,confirmationCode,magicText,extraIfoodOrders,activeDraftId,hasIfoodSubsidy,ifoodSubsidy,deliveryFee,keetaMethodKnown,importedMethodUnknown,platformPrepaid,informedMethod,fulfillmentMode,routeId});
   const returnToOrigin = (kept: ReturnType<typeof leaveOrigin>) => {
     // Primeira visita: número e texto colado não pertencem à plataforma e permanecem.
     if (!kept) {
       setOrderId(orderId); setMagicText(magicText);
-      // Pix presumido é regra só do iFood: em outra origem a forma volta a ser perguntada.
-      if (origin === 'ifood' && importedPayment.current.assumed && !paymentByOperator.current) { setImportedMethodUnknown(true); setMethodSuggested(false); }
+      // "Pago pela plataforma" lido do texto pertence à origem anterior: em outra, a situação é reavaliada.
+      if (importedPayment.current.prepaid && !paymentByOperator.current) { setPlatformPrepaid(null); setInformedMethod(null); setIsPaid(false); }
       return;
     }
     setOrderId(carryOver(orderId,kept.orderId));setMagicText(carryOver(magicText,kept.magicText));setIfoodId(kept.ifoodId);setConfirmationCode(kept.confirmationCode);
     setExtraIfoodOrders(kept.extraIfoodOrders);setActiveDraftId(kept.activeDraftId);setHasIfoodSubsidy(kept.hasIfoodSubsidy);setIfoodSubsidy(kept.ifoodSubsidy);setDeliveryFee(kept.deliveryFee||'');
-    setKeetaMethodKnown(kept.keetaMethodKnown);setImportedMethodUnknown(kept.importedMethodUnknown);setMethodSuggested(kept.methodSuggested);setFulfillmentMode(kept.fulfillmentMode);setRouteId(kept.routeId);
+    setKeetaMethodKnown(kept.keetaMethodKnown);setImportedMethodUnknown(kept.importedMethodUnknown);setPlatformPrepaid(kept.platformPrepaid);setInformedMethod(kept.informedMethod);setFulfillmentMode(kept.fulfillmentMode);setRouteId(kept.routeId);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -809,14 +817,14 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if(origin==='food99'&&!/^(?:\d{4}|\d{6})$/.test(orderId)){showFormIssue('order', 'Informe o número de 4 ou 6 dígitos do pedido 99Food.');return}
     if(origin==='keeta'&&!isKeetaCommercialId(orderId)){showFormIssue('order','Informe o número comercial do pedido Keeta (3 a 40 caracteres).');return}
     // Keeta pode usar rota DFL quando escolhida; os mesmos guards de rota/endereço valem para todos os canais.
-    if(origin==='keeta'&&!keetaMethodKnown&&!splitActive&&!platformManaged){toast.warning('Escolha a forma de pagamento identificada no pedido.');return}
-    if(!platformManaged&&!splitActive){
-      const pending=importedMethodUnknown?'primary':extraIfoodOrders.find(draft=>draft.methodUnknown)?.id;
+    if(origin==='keeta'&&!keetaMethodKnown&&!splitActive&&!platformManaged&&platformPrepaid===null){toast.warning('Escolha a forma de pagamento identificada no pedido.');return}
+    if(!(externalCourier&&platformManaged)&&!splitActive){
+      const pending=importedMethodUnknown&&platformPrepaid===null?'primary':extraIfoodOrders.find(draft=>draft.methodUnknown&&draft.platformPaid==null)?.id;
       if(pending){setActiveDraftId(pending);toast.warning('Escolha a forma de pagamento: o texto não informou.');return}
     }
     if(fulfillmentMode==='delivery'&&!openRoutes.some(route=>route.id===routeId)){showFormIssue('route','Escolha uma das rotas disponíveis para esta entrega.');return}
     if(fulfillmentMode==='delivery'&&!useAppStore.getState().routes.some(route=>route.id===routeId&&route.status==='aberta'&&routeOperationalDateKey(route)===todayDateKey&&(!routeStartedAt(route)||routeSelectionTouched.current))){showFormIssue('route','A situação da rota mudou. Confira a rota e selecione novamente.');return}
-    const drafts=origin==='ifood'?[{id:'primary',neighborhood:selectedAddressNeighborhood,selectedCustomerId,orderId,ifoodId,confirmationCode,customerName,customerCharge:value,subsidy:hasIfoodSubsidy?ifoodSubsidy:'',deliveryFee,paymentMethod,methodSuggested,isPaid,changeFor,address:streetAddress,phone,mapsLink,drinks,beverageLinks,observation,notifyWhatsapp},...extraIfoodOrders]:[];
+    const drafts=origin==='ifood'?[{id:'primary',neighborhood:selectedAddressNeighborhood,selectedCustomerId,orderId,ifoodId,confirmationCode,customerName,customerCharge:value,subsidy:hasIfoodSubsidy?ifoodSubsidy:'',deliveryFee,paymentMethod,isPaid,platformPaid:platformPrepaid,informedMethod,changeFor,address:streetAddress,phone,mapsLink,drinks,beverageLinks,observation,notifyWhatsapp},...extraIfoodOrders]:[];
     if (origin === 'ifood') {
       if(drafts.length>1&&fulfillmentMode==='delivery'){
         const incomplete=drafts.find(d=>!d.address.trim());
@@ -873,7 +881,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       // A known financial admission failure must not reserve a creation or
       // write a customer first. Keep the original form; the store still
       // enforces the authoritative check at the actual write boundary.
-      if(platformManaged){
+      if(externalCourier&&platformManaged){
         try{await assertNewFinancialEncodingAuthorized();}
         catch(error){
           const reason=error instanceof Error?error.message:'';
@@ -937,7 +945,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           let draftStopGroupId=stopSource&&(drafts.length===1||stopKey===addressKey)&&sameCustomerAddress(stopSource.address_string,draftAddress)?stopGroupId:undefined;
           if(fulfillmentMode==='delivery'&&addressKey&&drafts.length>1){const sameAddressCount=batchAddresses.filter(item=>item.key===addressKey).length;if(sameAddressCount>1){draftStopGroupId=stopGroups.get(addressKey)||draftStopGroupId||`stop-${Date.now()}-${stopGroups.size}-${Math.random().toString(36).slice(2,7)}`;stopGroups.set(addressKey,draftStopGroupId)}}let customerId='';if(draftName){const r228r3CustomerAt = Date.now(); try {customerId=await findOrCreateCustomer(draftName,{address:fulfillmentMode==='delivery'?draftAddress:undefined,phone:draftPhone||undefined,mapsLink:fulfillmentMode==='delivery'?draftMaps:undefined,confirmationCode:draft.confirmationCode||undefined,observation:(index===0?cleanObservation:draft.observation.trim())||undefined,origin,preferredCustomerId:index===0?selectedCustomerId||undefined:draft.selectedCustomerId||undefined,temporaryCustomerId:index===0&&temporaryCustomerId&&temporaryCustomerId===selectedCustomerId?temporaryCustomerId:undefined}); recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'confirmed'); } catch(customerError) {recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'failed');throw customerError;}}
           // Use the same R201 identity that the store confirms; messaging must address that document.
-          deliveriesToCreate.push({id:deliveryImportDocumentId({origin,order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,created_at:now}) ?? createManualDeliveryId(),route_id:fulfillmentMode==='delivery'?routeId:'',fulfillment_mode:fulfillmentMode,logistics_provider:fulfillmentMode==='external_delivery'?'ifood':'dfl',...(fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}),stop_group_id:draftStopGroupId,origin,order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,confirmation_code:draft.confirmationCode||undefined,customer_id:customerId,...(index===0&&placeSelection?{selected_place:placeSelection}:{}),customer_name:draftName||undefined,exclude_from_reports:excludeFromReports,exclude_customer_metrics:excludeCustomerMetrics||fulfillmentMode==='counter'||(fulfillmentMode==='pickup'&&!draftName),value:charge+subsidy,customer_charge:charge,ifood_subsidy:subsidy>0?subsidy:undefined,...feeField(fulfillmentMode,draft.deliveryFee),is_urgent:fulfillmentMode==='delivery'&&isUrgent,...(storeReceipt?{receipt_authority:'store' as const}:{}),...(platformManaged?platformPaymentRecord():{...(draft.methodSuggested&&draft.isPaid&&!splitEnabled?{payment_method_assumed:true}:{}),is_paid:draft.isPaid,payment_method:splitEnabled?'dinheiro' as const:draft.paymentMethod,payment_splits:splitEnabled?splitParts():undefined,payment_state:splitEnabled?'collect_on_delivery' as const:paymentStateForInput(draft.paymentMethod,draft.isPaid,externalCourier),change_for:splitEnabled?undefined:!externalCourier&&draft.paymentMethod==='dinheiro'&&!draft.isPaid&&draft.changeFor?parseMoney(draft.changeFor):undefined}),address_string:fulfillmentMode==='delivery'?draftAddress:'',maps_link:fulfillmentMode==='delivery'?draftMaps:'',phone:draftPhone||undefined,notify_whatsapp:drafts.length===1&&draft.notifyWhatsapp,manual_contact_revision:'bot-v1-'+crypto.randomUUID(),manual_messaging_opt_in_v1:drafts.length===1&&draft.notifyWhatsapp&&(fulfillmentMode==='delivery'||fulfillmentMode==='pickup'||fulfillmentMode==='external_delivery'),observation:(index===0?cleanObservation:draft.observation.trim())||undefined,drinks:draft.drinks,drinks_catalog_links:reconcileBeverageCatalogLinks(draft.drinks,draft.beverageLinks),createdAt:now,created_at:now,updated_at:now});
+          deliveriesToCreate.push({id:deliveryImportDocumentId({origin,order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,created_at:now}) ?? createManualDeliveryId(),route_id:fulfillmentMode==='delivery'?routeId:'',fulfillment_mode:fulfillmentMode,logistics_provider:fulfillmentMode==='external_delivery'?'ifood':'dfl',...(fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}),stop_group_id:draftStopGroupId,origin,order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,confirmation_code:draft.confirmationCode||undefined,customer_id:customerId,...(index===0&&placeSelection?{selected_place:placeSelection}:{}),customer_name:draftName||undefined,exclude_from_reports:excludeFromReports,exclude_customer_metrics:excludeCustomerMetrics||fulfillmentMode==='counter'||(fulfillmentMode==='pickup'&&!draftName),value:charge+subsidy,customer_charge:charge,ifood_subsidy:subsidy>0?subsidy:undefined,...feeField(fulfillmentMode,draft.deliveryFee),is_urgent:fulfillmentMode==='delivery'&&isUrgent,...(storeReceipt?{receipt_authority:'store' as const}:{}),...(!externalCourier&&isPrepaidPlatformOrigin(origin)&&draft.platformPaid!=null?{...platformEncoding(fulfillmentMode,draft.platformPaid),...(draft.informedMethod?{platform_informed_method:draft.informedMethod}:{})}:externalCourier&&platformManaged?{...platformPaymentRecord(),...(draft.platformPaid?{receipt_authority:'platform' as const,...(draft.informedMethod?{platform_informed_method:draft.informedMethod}:{})}:{})}:{is_paid:draft.isPaid,payment_method:splitEnabled?'dinheiro' as const:draft.paymentMethod,payment_splits:splitEnabled?splitParts():undefined,payment_state:splitEnabled?'collect_on_delivery' as const:paymentStateForInput(draft.paymentMethod,draft.isPaid,externalCourier),change_for:splitEnabled?undefined:!externalCourier&&draft.paymentMethod==='dinheiro'&&!draft.isPaid&&draft.changeFor?parseMoney(draft.changeFor):undefined}),address_string:fulfillmentMode==='delivery'?draftAddress:'',maps_link:fulfillmentMode==='delivery'?draftMaps:'',phone:draftPhone||undefined,notify_whatsapp:drafts.length===1&&draft.notifyWhatsapp,manual_contact_revision:'bot-v1-'+crypto.randomUUID(),manual_messaging_opt_in_v1:drafts.length===1&&draft.notifyWhatsapp&&(fulfillmentMode==='delivery'||fulfillmentMode==='pickup'||fulfillmentMode==='external_delivery'),observation:(index===0?cleanObservation:draft.observation.trim())||undefined,drinks:draft.drinks,drinks_catalog_links:reconcileBeverageCatalogLinks(draft.drinks,draft.beverageLinks),createdAt:now,created_at:now,updated_at:now});
           if(ownerOrderContext && hasOwnerIdentity({name:draftName,phone:draftPhone})) Object.assign(deliveriesToCreate[deliveriesToCreate.length-1],ownerContextFlags(ownerOrderContext));
         }
         const r228r3ConfirmAt = Date.now();
@@ -965,7 +973,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       }else{
         const customerAddress=fulfillmentMode==='pickup'?'':fulfillmentMode==='delivery'?cleanStreet:streetAddress.trim();
         let customerId=placeSelection?.customerId||'';if(!placeSelection&&customerName.trim()){registrationStage='cliente';const r228r3CustomerAt=Date.now();try {customerId=await findOrCreateCustomer(customerName,{address:customerAddress||undefined,phone:rawPhone||undefined,mapsLink:fulfillmentMode==='pickup'?undefined:mapsLink.trim()||undefined,observation:cleanObservation||undefined,origin,preferredCustomerId:selectedCustomerId||undefined,temporaryCustomerId:temporaryCustomerId===selectedCustomerId?temporaryCustomerId||undefined:undefined});recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'confirmed');}catch(customerError){recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'failed');throw customerError;}}
-        const cleanValue=parseMoney(value);const subsidy=(origin==='food99'||origin==='keeta')&&hasIfoodSubsidy?Math.max(0,parseMoney(ifoodSubsidy)):0;const r228r3ConfirmAt = Date.now();const manualDeliveryId = deliveryImportDocumentId({origin,order_id:(origin==='food99'||origin==='keeta')?orderId:undefined,created_at:now}) ?? createManualDeliveryId();registrationStage='pedido';try {const deliveryToCreate:Delivery={id:manualDeliveryId,route_id:fulfillmentMode==='delivery'?routeId:'',fulfillment_mode:fulfillmentMode,logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer',...(fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}),stop_group_id:stopGroupId,origin,...(origin==='loja'&&manualCommercialChannel==='whatsapp'?{manual_commercial_channel:'whatsapp' as const}:{}),order_id:(origin==='food99'||origin==='keeta')?orderId:undefined,customer_id:customerId,...(placeSelection?{selected_place:placeSelection}:{}),customer_name:customerName.trim()||undefined,exclude_from_reports:excludeFromReports,exclude_customer_metrics:excludeCustomerMetrics||fulfillmentMode==='counter'||(fulfillmentMode==='pickup'&&!customerName.trim()),...(ownerOrderContext?ownerContextFlags(ownerOrderContext):{}),value:cleanValue+subsidy,customer_charge:cleanValue,ifood_subsidy:subsidy||undefined,...feeField(fulfillmentMode,deliveryFee),is_urgent:fulfillmentMode==='delivery'?isUrgent:false,...(storeReceipt?{receipt_authority:'store' as const}:{}),...(platformManaged?platformPaymentRecord():{is_paid:isPaid,payment_method:splitEnabled?'dinheiro' as const:paymentMethod,payment_splits:splitEnabled?splitParts():undefined,payment_state:splitEnabled?'collect_on_delivery' as const:paymentStateForInput(paymentMethod,isPaid,externalCourier),change_for:splitEnabled?undefined:!externalCourier&&paymentMethod==='dinheiro'&&!isPaid&&changeFor?parseMoney(changeFor):undefined}),address_string:customerAddress,maps_link:fulfillmentMode==='pickup'?'':mapsLink.trim()||resolvedMapsLink,phone:rawPhone||undefined,notify_whatsapp:notifyWhatsapp,manual_order_items:origin==='loja'?(manualOrderItems.trim().slice(0,180)||undefined):undefined,manual_contact_revision:'bot-v1-'+crypto.randomUUID(),manual_messaging_opt_in_v1: notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'delivery' || (notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'pickup') || (notifyWhatsapp && origin !== 'loja' && (fulfillmentMode === 'delivery' || fulfillmentMode === 'pickup'||fulfillmentMode==='external_delivery')),observation:cleanObservation||undefined,drinks,drinks_catalog_links:reconcileBeverageCatalogLinks(drinks,beverageLinks),createdAt:now,created_at:now,updated_at:now};pendingAttempt=recovery.reserve([deliveryToCreate],submittedDraftLink,originalInboxLink.current);await addDelivery(deliveryToCreate);if(!recovery.accountCurrent())return;recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'confirmed');}catch(confirmError){recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'failed');throw confirmError;}registrationStage='finalizacao';toast.success(origin==='keeta'?`Pedido Keeta cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:origin==='food99'?`Pedido 99Food cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:stopGroupId?'Entrega adicionada à parada existente.':'Entrega cadastrada com sucesso!');
+        const cleanValue=parseMoney(value);const subsidy=(origin==='food99'||origin==='keeta')&&hasIfoodSubsidy?Math.max(0,parseMoney(ifoodSubsidy)):0;const r228r3ConfirmAt = Date.now();const manualDeliveryId = deliveryImportDocumentId({origin,order_id:(origin==='food99'||origin==='keeta')?orderId:undefined,created_at:now}) ?? createManualDeliveryId();registrationStage='pedido';try {const deliveryToCreate:Delivery={id:manualDeliveryId,route_id:fulfillmentMode==='delivery'?routeId:'',fulfillment_mode:fulfillmentMode,logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer',...(fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}),stop_group_id:stopGroupId,origin,...(origin==='loja'&&manualCommercialChannel==='whatsapp'?{manual_commercial_channel:'whatsapp' as const}:{}),order_id:(origin==='food99'||origin==='keeta')?orderId:undefined,customer_id:customerId,...(placeSelection?{selected_place:placeSelection}:{}),customer_name:customerName.trim()||undefined,exclude_from_reports:excludeFromReports,exclude_customer_metrics:excludeCustomerMetrics||fulfillmentMode==='counter'||(fulfillmentMode==='pickup'&&!customerName.trim()),...(ownerOrderContext?ownerContextFlags(ownerOrderContext):{}),value:cleanValue+subsidy,customer_charge:cleanValue,ifood_subsidy:subsidy||undefined,...feeField(fulfillmentMode,deliveryFee),is_urgent:fulfillmentMode==='delivery'?isUrgent:false,...(storeReceipt?{receipt_authority:'store' as const}:{}),...(!externalCourier&&platformManaged?{...platformEncoding(fulfillmentMode,platformPrepaid===true),...(informedMethod?{platform_informed_method:informedMethod}:{})}:platformManaged?{...platformPaymentRecord(),...(platformPrepaid?{receipt_authority:'platform' as const,...(informedMethod?{platform_informed_method:informedMethod}:{})}:{})}:{is_paid:isPaid,payment_method:splitEnabled?'dinheiro' as const:paymentMethod,payment_splits:splitEnabled?splitParts():undefined,payment_state:splitEnabled?'collect_on_delivery' as const:paymentStateForInput(paymentMethod,isPaid,externalCourier),change_for:splitEnabled?undefined:!externalCourier&&paymentMethod==='dinheiro'&&!isPaid&&changeFor?parseMoney(changeFor):undefined}),address_string:customerAddress,maps_link:fulfillmentMode==='pickup'?'':mapsLink.trim()||resolvedMapsLink,phone:rawPhone||undefined,notify_whatsapp:notifyWhatsapp,manual_order_items:origin==='loja'?(manualOrderItems.trim().slice(0,180)||undefined):undefined,manual_contact_revision:'bot-v1-'+crypto.randomUUID(),manual_messaging_opt_in_v1: notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'delivery' || (notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'pickup') || (notifyWhatsapp && origin !== 'loja' && (fulfillmentMode === 'delivery' || fulfillmentMode === 'pickup'||fulfillmentMode==='external_delivery')),observation:cleanObservation||undefined,drinks,drinks_catalog_links:reconcileBeverageCatalogLinks(drinks,beverageLinks),createdAt:now,created_at:now,updated_at:now};pendingAttempt=recovery.reserve([deliveryToCreate],submittedDraftLink,originalInboxLink.current);await addDelivery(deliveryToCreate);if(!recovery.accountCurrent())return;recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'confirmed');}catch(confirmError){recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'failed');throw confirmError;}registrationStage='finalizacao';toast.success(origin==='keeta'?`Pedido Keeta cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:origin==='food99'?`Pedido 99Food cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:stopGroupId?'Entrega adicionada à parada existente.':'Entrega cadastrada com sucesso!');
         // MSG-M1: o pedido foi confirmado antes de chamar a ponte. Nunca desfazer a venda por falha de WhatsApp.
         if (notifyWhatsapp && fulfillmentMode === 'pickup') {
           // R301: pedido já salvo. Aviso v2 da retirada possui gate canário independente.
@@ -1142,7 +1150,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       {isMarketplace && isParserOpen && (
         <PlatformImport origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onPasteIntoEmpty={()=>{readAfterPaste.current=true;}} onRead={handleExecuteMagicParse} inputRef={parserInputRef} note="Revise os dados encontrados antes de cadastrar.">
           {(isFood99||isKeeta) && magicText.trim() && <ImportPreview origin={origin} updating={parserUpdating} parsed={liveParsedOrders[0]}
-            paymentLabel={liveParsedOrders[0]&&!liveParsedOrders[0].paymentReview?(platformManaged?'Pela plataforma':liveParsedOrders[0].paymentMethod||''):''}
+            paymentLabel={liveParsedOrders[0]&&!liveParsedOrders[0].paymentReview?(platformPrepaidEvidence(origin,liveParsedOrders[0])?'Pago pela plataforma':platformManaged?'Pela plataforma':liveParsedOrders[0].paymentMethod||''):''}
             drinks={liveParsedOrders[0]?.drinks.join(', ')||''}
             warning={liveParseQuality.issues.some(item=>item.fields.includes('endereço'))?'Informe o endereço da entrega.':undefined} />}
           {!isFood99 && !isKeeta && magicText.trim().length > 0 && (
@@ -1321,18 +1329,15 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         </section>
 
         <section className="flex flex-col gap-3 border-t border-zinc-800 pt-5">
-          {externalCourier&&<ReceiptAuthorityChoice platformName={origin==='food99'?'99Food':origin==='keeta'?'Keeta':'iFood'} value={receiptChoice} onChange={value=>setReceiptPick({origin,value})}/>}
-          {externalCourier&&!receiptChoice?null:platformManaged?<PlatformReceiptNotice/>:<>
-          <PaymentChoice method={activePaymentMethod} methodKnown={(!isKeeta||keetaMethodKnown)&&!activeMethodUnknown} isPaid={activeIsPaid} keepFormsWhenPaid={isKeeta||activeMethodUnknown||activeMethodSuggested} suggested={activeMethodSuggested} externalCourier={externalCourier}
+          {externalCourier&&<ReceiptAuthorityChoice platformName={origin==='food99'?'99Food':origin==='keeta'?'Keeta':'iFood'} value={receiptChoice} onChange={value=>(setActivePrepaid(value==='platform'?activePrepaid??false:null),setReceiptPick({origin,value}))}/>}
+          {externalCourier&&!receiptChoice?null:platformManaged?(activePrepaid===true?<PlatformPaidNotice method={activeInformedMethod} onUndo={undoPlatform}/>:<><PlatformReceiptNotice/>{!externalCourier&&<PlatformPaidSwitch checked={false} onToggle={togglePlatform}/>}</>):<>
+          {!externalCourier&&isPrepaidPlatformOrigin(origin)&&<PlatformPaidSwitch checked={false} onToggle={togglePlatform}/>}
+          <PaymentChoice method={activePaymentMethod} methodKnown={(!isKeeta||keetaMethodKnown)&&!activeMethodUnknown} isPaid={activeIsPaid} keepFormsWhenPaid={isKeeta||activeMethodUnknown} externalCourier={externalCourier}
             splitEnabled={splitActive} canSplit={!externalCourier && !activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid} onToggleSplit={() => setSplitEnabled(current => !current)}
-            onMethod={method => { paymentByOperator.current=true; setActivePaymentMethod(method); if (method !== 'pix' && !isKeeta && !activeMethodUnknown && !activeMethodSuggested) setActiveIsPaid(false); }} />
+            onMethod={method => { paymentByOperator.current=true; setActivePaymentMethod(method); if (method !== 'pix' && !isKeeta) setActiveIsPaid(false); }} />
           {!activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid && splitActive && <SplitPaymentFields cash={splitCash} onCash={raw => setSplitCash(formatCurrencyInput(raw))}
             other={splitOther} onOther={raw => setSplitOther(formatCurrencyInput(raw))} otherMethod={splitOtherMethod} onOtherMethod={setSplitOtherMethod} review={splitReview()} total={parseMoney(value)} />}
-          {(activePaymentMethod === 'pix' || origin === 'ifood') && !splitActive && <PrepaidSwitch checked={activeIsPaid} hint={origin === 'ifood' ? 'Marque quando o cliente já pagou pelo iFood' : undefined} onToggle={() => {
-            // Pago antecipado no iFood sem forma escolhida (ou ainda no padrão Dinheiro) é Pix pago, sem troco.
-            paymentByOperator.current=true;
-            if (!activeIsPaid && (activeMethodUnknown || activePaymentMethod === 'dinheiro')) { setActivePaymentMethod('pix'); setActiveChangeFor(''); if (origin === 'ifood') setActiveMethodSuggested(true); }
-            setActiveIsPaid(!activeIsPaid); }} />}
+          {activePaymentMethod === 'pix' && !splitActive && <PrepaidSwitch checked={activeIsPaid} onToggle={() => { paymentByOperator.current=true; setActiveIsPaid(!activeIsPaid); }} />}
           {!externalCourier && activePaymentMethod === 'dinheiro' && !activeIsPaid && !splitActive && <ChangeForField value={activeChangeFor} onValue={raw => setActiveChangeFor(formatCurrencyInput(raw))} />}
           </>}
         </section>

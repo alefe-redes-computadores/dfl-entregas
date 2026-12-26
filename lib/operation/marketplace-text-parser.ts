@@ -1,5 +1,5 @@
 import type { OrderOrigin } from '@/types';
-import { applyIfoodPaidDefault, normalizeSpokenMoney, parseIfoodOrdersText, type IfoodParserContext, type ParsedIfoodOrder } from '@/lib/ifood-order-parser';
+import { normalizeSpokenMoney, parseIfoodOrdersText, type IfoodParserContext, type ParsedIfoodOrder } from '@/lib/ifood-order-parser';
 import { parseKeetaOrdersText } from '@/lib/keeta-order';
 import { normalizeFood99Order } from '@/lib/food99-order';
 
@@ -174,8 +174,7 @@ export function parseMarketplaceOrders(origin:OrderOrigin,text:string,context:If
  const evidence=orderTextOrigin(input);
  if(collectOrderOriginEvidence(input).size>1||(evidence!=='texto'&&evidence!==origin))return [];
  const inline=inlineBatch(input);
- const paidDefault=(list:ParsedIfoodOrder[])=>origin==='ifood'?list.map(order=>applyIfoodPaidDefault(order,input)):list;
- if(inline)return inline.every(o=>(!o.source||o.source===origin)&&(origin==='ifood'||!o.parsed.ifoodId))?paidDefault(inline.map(o=>o.parsed)):[];
+ if(inline)return inline.every(o=>(!o.source||o.source===origin)&&(origin==='ifood'||!o.parsed.ifoodId))?inline.map(o=>o.parsed):[];
  if(origin==='keeta'||origin==='food99'){
    const compact=compactMarketplace(origin,input);
    if(compact)return compact;
@@ -188,7 +187,7 @@ export function parseMarketplaceOrders(origin:OrderOrigin,text:string,context:If
    if(general.length!==1)return orders;
    return [{...orders[0],address:orders[0].address||general[0].address,changeFor:orders[0].changeFor||general[0].changeFor}];
  }
- if(origin==='ifood')return parseIfoodOrdersText(input,context).map(order=>applyIfoodPaidDefault(order,input));
+ if(origin==='ifood')return parseIfoodOrdersText(input,context);
  if(origin==='food99'){
    // Unlike iFood, this flow does not support a batch of commercial IDs.
    const ids=new Set(input.split(/\r?\n/).flatMap(line=>{
@@ -245,7 +244,7 @@ export function parseUniversalOrders(raw:string,selected:'auto'|TextOrderSource=
  if(inline)return inline.map(({source:detected,parsed})=>{
   if(selected!=='auto'&&detected&&detected!==selected)return {source:'texto' as const,raw:parsed.sourceText!,parsed:{...emptyOrder(),sourceText:parsed.sourceText}};
   const source=selected==='auto'?detected||(parsed.ifoodId?'ifood':'texto'):selected;
-  return {source,raw:parsed.sourceText!,parsed:source==='ifood'?applyIfoodPaidDefault(parsed,parsed.sourceText!):parsed};
+  return {source,raw:parsed.sourceText!,parsed};
  });
  const segments:string[]=[];let lines:string[]=[];
  for(const line of raw.split(/\r?\n/)){

@@ -12,7 +12,6 @@ type ChoiceProps = {
   isPaid: boolean;
   /** Keeta permite registrar a forma real de um pedido já pago. */
   keepFormsWhenPaid?: boolean;
-  suggested?: boolean;
   externalCourier: boolean;
   splitEnabled: boolean;
   canSplit: boolean;
@@ -21,14 +20,13 @@ type ChoiceProps = {
   onToggleSplit: () => void;
 };
 
-export function PaymentChoice({ method, methodKnown = true, isPaid, keepFormsWhenPaid = false, suggested = false, externalCourier, splitEnabled, canSplit, splitLocked, onMethod, onToggleSplit }: ChoiceProps) {
+export function PaymentChoice({ method, methodKnown = true, isPaid, keepFormsWhenPaid = false, externalCourier, splitEnabled, canSplit, splitLocked, onMethod, onToggleSplit }: ChoiceProps) {
   const selected = (value: Method) => methodKnown && method === value && !splitEnabled;
   const paidBlocks = isPaid && !keepFormsWhenPaid;
   return (
     <div data-delivery-section="payment" className="flex scroll-mt-24 flex-col gap-2">
       <h2 className="text-base font-bold text-zinc-50">Pagamento</h2>
       {!methodKnown && <p role="status" className="text-xs text-amber-200">{isPaid ? 'Pagamento informado como pago; forma não identificada.' : 'Forma não identificada.'} Escolha a forma real.</p>}
-      {suggested && methodKnown && !splitEnabled && <p role="status" data-dfl-payment-suggested className="text-xs text-amber-200">Pix é só a sugestão para pedido pago no iFood. Toque em Pix para confirmar ou escolha a forma real.</p>}
       <div role="group" aria-label="Forma de pagamento" className="flex flex-wrap gap-1">
         {(['pix', 'cartao', 'dinheiro'] as const).map(value => <button key={value} type="button" aria-pressed={selected(value)} disabled={splitEnabled || (value !== 'pix' && paidBlocks)} onClick={() => onMethod(value)} className={`${chip} ${selected(value) ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>{value === 'pix' ? 'Pix' : value === 'cartao' ? 'Cartão' : 'Dinheiro'}</button>)}
         {canSplit && <button type="button" aria-pressed={splitEnabled} aria-label={splitEnabled ? 'Desativar pagamento dividido' : 'Ativar pagamento dividido'} disabled={splitLocked} onClick={onToggleSplit} className={`${chip} ${splitEnabled ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Dividido</button>}
@@ -102,6 +100,26 @@ export function ChangeForField({ value, onValue }: { value: string; onValue: (ra
 
 export function PlatformReceiptNotice() {
   return <div className="rounded-2xl bg-sky-500/[.05] p-3"><p className="text-xs font-black text-sky-200">Recebimento pela plataforma</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">O pagamento é administrado pela plataforma. Não há cobrança ou troco sob responsabilidade do motoboy DFL.</p></div>;
+}
+
+/** Composição do pedido já pago na plataforma: nada de forma, troco ou cobrança. */
+export function PlatformPaidNotice({ method, onUndo }: { method?: string | null; onUndo: () => void }) {
+  return (
+    <div data-dfl-platform-paid className="rounded-2xl bg-sky-500/[.06] p-3.5">
+      <p className="text-sm font-black text-sky-200">Pago pela plataforma</p>
+      <p className="mt-1 text-xs leading-relaxed text-zinc-400">Nada a cobrar na entrega.{method ? ` Forma informada: ${method === 'pix' ? 'Pix' : method === 'dinheiro' ? 'dinheiro' : 'cartão'}.` : ''} O repasse à loja não é confirmado por este registro.</p>
+      <button type="button" onClick={onUndo} className="mt-1 min-h-11 text-xs font-bold text-sky-300">Não foi pago pela plataforma</button>
+    </div>
+  );
+}
+
+export function PlatformPaidSwitch({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col"><span className="text-xs font-bold text-zinc-200">Pago pela plataforma?</span><span className="text-[10px] text-zinc-500">Marque quando o cliente já pagou lá</span></div>
+      <button type="button" role="switch" aria-checked={checked} aria-label="Pago pela plataforma" onClick={onToggle} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={checked} /></button>
+    </div>
+  );
 }
 
 export function ManualItemsField({ value, onValue }: { value: string; onValue: (value: string) => void }) {

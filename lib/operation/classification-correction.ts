@@ -1,37 +1,47 @@
 import type { Delivery } from '@/types';
+import { isPlatformManagedPayment, isPrepaidPlatformOrigin, platformEncoding, platformPaid } from '@/lib/delivery-finance';
 
-/** Correção de modalidade em pedido já concluído e pago: só entre retirada/balcão e
- * entregador da plataforma com recebimento pela loja. Não há rota, acerto de motoboy
- * nem cobrança envolvidos, e nenhum dado financeiro ou de baixa pode mudar. */
-type Next = Pick<Delivery, 'fulfillment_mode' | 'receipt_authority' | 'origin' | 'route_id'>;
+/** Correção de quem entrega em pedido de plataforma já concluído. Muda só a logística: quem recebeu, a
+ * situação do pagamento, os valores e a baixa permanecem. Entrega DFL exige rota; as demais saem da rota. */
+type Next = Pick<Delivery, 'fulfillment_mode' | 'receipt_authority' | 'origin' | 'route_id' | 'is_paid' | 'payment_state' | 'payment_method' | 'payment_splits' | 'change_for'>;
 
-const local = (mode: Delivery['fulfillment_mode']) => mode === 'pickup' || mode === 'counter';
-const platformStore = (value: Pick<Delivery, 'fulfillment_mode' | 'receipt_authority'>) => value.fulfillment_mode === 'external_delivery' && value.receipt_authority === 'store';
+const MODES = ['delivery', 'pickup', 'external_delivery'];
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-export function canCorrectClassification(previous: Delivery, next: Next): boolean {
-  if (previous.completed !== true || previous.is_paid !== true) return false;
-  if (previous.source_system === 'dfl_site' || previous.payment_splits?.length) return false;
-  if (!['ifood', 'food99', 'keeta'].includes(String(previous.origin)) || next.origin !== previous.origin) return false;
-  if (previous.route_id || next.route_id) return false;
-  return (local(previous.fulfillment_mode) && platformStore(next)) || (platformStore(previous) && local(next.fulfillment_mode));
+export function canCorrectClassification(previous: Delivery, next: Pick<Delivery, 'fulfillment_mode' | 'origin' | 'route_id'>): boolean {
+  if (previous.completed !== true || previous.source_system === 'dfl_site' || previous.payment_splits?.length) return false;
+  if (!isPrepaidPlatformOrigin(previous.origin) || next.origin !== previous.origin) return false;
+  const from = previous.fulfillment_mode || 'delivery', to = next.fulfillment_mode || 'delivery';
+  if (from === to || !MODES.includes(from) || !MODES.includes(to)) return false;
+  return to === 'delivery' ? Boolean(next.route_id) : !next.route_id;
 }
 
-const MONEY = ['is_paid', 'payment_method', 'payment_method_assumed', 'payment_state', 'payment_splits', 'change_for', 'pix_confirmation_notify_requested'] as const;
+/** Quem recebeu e em que situação, independentemente de como a modalidade obriga a gravar. */
+const situation = (value: Next) => isPlatformManagedPayment(value)
+  ? ['plataforma', platformPaid(value)]
+  : ['loja', value.is_paid === true, value.payment_method ?? null, value.payment_state ?? null, value.payment_splits ?? null, value.change_for ?? null];
 
-/** Retira da gravação tudo o que é dinheiro (fica exatamente o que já estava) e anexa o registro da correção. */
-export function classificationPatch(previous: Delivery, patch: Partial<Delivery>, actorUid: string, at: string): Partial<Delivery> {
+const MONEY = ['is_paid', 'payment_method', 'payment_state', 'payment_splits', 'change_for', 'receipt_authority', 'platform_informed_method', 'pix_confirmation_notify_requested'] as const;
+
+export function classificationPatch(previous: Delivery, patch: Partial<Delivery>, actorUid: string, at: string, settlementRecorded = false): Partial<Delivery> {
   const next: Partial<Delivery> = { ...patch };
   for (const field of MONEY) delete next[field];
-  next.classification_correction = { at, actor_uid: actorUid, previous_fulfillment_mode: previous.fulfillment_mode ?? null, previous_logistics_provider: previous.logistics_provider ?? null };
+  const mode = next.fulfillment_mode || previous.fulfillment_mode || 'delivery';
+  if (isPlatformManagedPayment(previous)) {
+    const informed = previous.platform_informed_method ?? previous.payment_method ?? null;
+    Object.assign(next, platformEncoding(mode, platformPaid(previous)), informed ? { platform_informed_method: informed } : {});
+  } else if (mode === 'external_delivery') next.receipt_authority = 'store';
+  else if (previous.receipt_authority) next.receipt_authority = null;
+  next.classification_correction = { at, actor_uid: actorUid, previous_fulfillment_mode: previous.fulfillment_mode ?? null,
+    previous_logistics_provider: previous.logistics_provider ?? null, previous_route_id: previous.route_id || null, settlement_recorded: settlementRecorded };
   return next;
 }
 
 /** Última barreira, também usada pelo armazenamento: recusa correção que mude dinheiro, valor ou baixa. */
 export function assertClassificationPatch(previous: Delivery, patch: Partial<Delivery>): void {
   const merged = { ...previous, ...patch };
-  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   if (!patch.classification_correction?.actor_uid || !canCorrectClassification(previous, merged)) throw Error('Esta correção de modalidade não é permitida para o pedido.');
-  if (MONEY.some(field => !same(previous[field], merged[field])) || !same(previous.completed, merged.completed) ||
+  if (!same(situation(previous), situation(merged)) || !same(previous.completed, merged.completed) ||
       Number(previous.value) !== Number(merged.value) || Number(previous.customer_charge ?? previous.value) !== Number(merged.customer_charge ?? merged.value) ||
       Number(previous.ifood_subsidy || 0) !== Number(merged.ifood_subsidy || 0))
     throw Error('A correção de modalidade não altera valor, pagamento nem baixa. Salve essas mudanças separadamente.');

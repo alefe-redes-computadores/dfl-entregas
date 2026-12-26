@@ -50,7 +50,12 @@ for(const [patch,accepted] of [
   [{fulfillment_mode:'external_delivery',logistics_provider:'ifood',receipt_authority:'store',payment_method:'pix',payment_state:'paid',is_paid:true},true],
   [{fulfillment_mode:'external_delivery',receipt_authority:'store',payment_method:null,payment_state:'platform_managed',is_paid:false},false],
   [{fulfillment_mode:'counter',receipt_authority:'store'},false],
-  [{fulfillment_mode:'external_delivery',receipt_authority:'platform'},false]]){
+  [{fulfillment_mode:'external_delivery',receipt_authority:'platform'},false],
+  // Pago pela plataforma com entrega DFL: registro comum, sem forma inventada.
+  [{origin:'ifood',fulfillment_mode:'delivery',route_id:'route-fixture',receipt_authority:'platform',payment_method:null,payment_state:'paid',is_paid:true},true],
+  [{origin:'ifood',fulfillment_mode:'delivery',route_id:'route-fixture',receipt_authority:'platform',payment_method:null,payment_state:'paid',is_paid:true,platform_informed_method:'cartao'},true],
+  [{origin:'loja',fulfillment_mode:'delivery',route_id:'route-fixture',receipt_authority:'platform',payment_method:null,payment_state:'paid',is_paid:true},false],
+  [{origin:'ifood',fulfillment_mode:'delivery',route_id:'route-fixture',payment_method:null,payment_state:'paid',is_paid:true},false]]){
   const memory=new Map(),storage={get length(){return memory.size},key:i=>[...memory.keys()][i]??null,getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,String(v)),removeItem:k=>memory.delete(k)};
   const reserve=()=>api.reserveDeliveryAttempt(storage,'owner-receipt',attempt([{...order(90),...patch}]));
   if(accepted)assert.doesNotThrow(reserve,'recebimento pela loja aceito no cadastro');else assert.throws(reserve,/inválida/,JSON.stringify(patch));
@@ -135,7 +140,7 @@ console.log('External marketplace creation receipt: explicit responsibility with
 const financialPreflight=page.indexOf('try{await assertNewFinancialEncodingAuthorized();}');
 assert(financialPreflight>page.indexOf('submittedDraftLink=localDraft.persist(true)'));
 for(const marker of ['await findOrCreateCustomer(','pendingAttempt=recovery.reserve(deliveriesToCreate','pendingAttempt=recovery.reserve([deliveryToCreate]'])assert(financialPreflight<page.indexOf(marker)&&page.indexOf(marker)>0,marker);
-assert(page.includes('if(platformManaged){\n        try{await assertNewFinancialEncodingAuthorized();}')&&page.includes('Cadastro pela plataforma temporariamente indisponível.'));
+assert(page.includes('if(externalCourier&&platformManaged){\n        try{await assertNewFinancialEncodingAuthorized();}')&&page.includes('Cadastro pela plataforma temporariamente indisponível.'));
 assert(single.includes('if(newFinancialEncoding(delivery))await assertNewFinancialEncodingAuthorized();'));
 assert(batch.includes('if(items.some(newFinancialEncoding))await assertNewFinancialEncodingAuthorized();'));
 console.log('Financial admission precedes customer/receipt creation; authoritative store guards retained PASS');

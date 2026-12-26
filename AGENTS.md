@@ -184,3 +184,12 @@ A ficha do pedido é a central de comunicação: consulta somente leitura ao abr
 ## Área de transferência e importação
 
 Toda leitura e cópia passa por `lib/native/clipboard.ts` (plugin nativo no APK, API do navegador na Web/PWA). Colar nunca apaga o que foi escrito sem aviso: a Caixa de Entrada acrescenta; os campos de um só pedido oferecem Desfazer. Sem leitura automática, orientar a colagem manual. "Importar com Ligeiro" é um componente só (`PlatformImport`). Emulação no navegador não certifica o comportamento nativo do Android.
+
+## Pagamento e logística por pedido (PG01–PG10, dono, 26/12/2026)
+
+- "Pago" informado por plataforma (iFood, 99Food, Keeta) é **"Pago pela plataforma"**: nunca inferir Pix, Dinheiro ou cartão; forma explícita fica como informação (`platform_informed_method`). Substitui a regra anterior de iFood pago = Pix. Registros históricos não são convertidos.
+- Situação, recebedor, forma, cobrança na entrega e repasse são autoridades distintas; pagamento do cliente não é repasse à loja.
+- A configuração habitual da plataforma é só o padrão inicial: cada pedido pode ser entregue pela plataforma, pela equipe DFL ou retirado, sem alterar a configuração. Trocar quem entrega não troca origem, situação nem recebedor.
+- Fora da entrega da plataforma, o pago na plataforma é gravado como registro comum (`receipt_authority:'platform'`, pago, sem forma), porque as regras do banco só aceitam `platform_managed` com entrega da plataforma.
+- Pedido concluído admite correção auditada de quem entregou (`classification_correction`), sem mudar valor, pagamento ou baixa; com acerto registrado exige ciência expressa e não ajusta remuneração sozinho.
+- Testes permanentes: `scripts/test-one-platform-paid.cjs`, `test-one-ifood-prepaid.cjs`, `test-classification-correction.cjs`.

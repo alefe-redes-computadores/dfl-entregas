@@ -10,7 +10,7 @@ const facts=d=>[d.source,d.parsed.orderId,d.parsed.customerName,d.parsed.custome
 
 // F01 — quatro origens, quatro rascunhos; o cabeçalho nunca é nome de cliente.
 const four=read('iFood\n#1234 12345678\nMaria Souza\nRua das Flores, 100 - Centro\nR$ 42,00\nPago\n\n99Food\nPedido 9901\nBia Teste\nRua D, 40\nR$ 18,00\nDinheiro\n\nKeeta\n1316\nJoão Teste\nRua C, 30\n30 reais pago\n\nWhatsApp\nAna Teste\nRua B, 20\nTotal R$ 25,00\nPix');
-assert.deepEqual(four.map(facts),[['ifood','1234','Maria Souza','42,00',true,'pix'],['food99','9901','Bia Teste','18,00',false,'dinheiro'],
+assert.deepEqual(four.map(facts),[['ifood','1234','Maria Souza','42,00',true,null],['food99','9901','Bia Teste','18,00',false,'dinheiro'],
   ['keeta','1316','João Teste','30,00',true,null],['whatsapp','','Ana Teste','25,00',false,'pix']]);
 assert.equal(four[2].parsed.address,'Rua C, 30');
 
@@ -66,6 +66,6 @@ assert.match(inbox.describeInboxImport(repeat.unique,repeat.skipped),/1 já esta
 // Trocar de origem nos formulários leva número e texto; escolha manual de pagamento vence a releitura.
 const create=fs.readFileSync(path.join(root,'app/entregas/nova/page.tsx'),'utf8');
 assert.ok(/if \(!kept\) \{\s*setOrderId\(orderId\); setMagicText\(magicText\);/.test(create));
-assert.ok(create.includes("importedPayment.current.assumed && !paymentByOperator.current"),'Pix presumido não atravessa para outra origem');
+assert.ok(create.includes("importedPayment.current.prepaid && !paymentByOperator.current"),'"Pago pela plataforma" não atravessa para outra origem');
 assert.ok(create.includes('if(paymentByOperator.current){'));
 console.log('ONE import integrity PASS');

@@ -443,11 +443,13 @@ export interface Delivery {
   /** Responsável físico pela entrega. Ausente em registros legados = DFL. */
   logistics_provider?: LogisticsProvider;
   /** Entrega feita pela plataforma com pagamento recebido pela loja. Ausente = plataforma. */
-  receipt_authority?: 'store' | null;
+  receipt_authority?: 'store' | 'platform' | null;
+  /** Forma que a plataforma informou, só como registro: não é recebimento da loja nem cobrança. */
+  platform_informed_method?: PaymentMethod | null;
   /** Correção rastreável de um recebimento registrado por engano como sendo da loja. */
   receipt_correction?: { at: string; actor_uid: string; previous_payment_method: PaymentMethod | null; previous_payment_state: DeliveryPaymentState | null; previous_is_paid: boolean };
   /** Modalidade corrigida depois da baixa: guarda o que estava lançado. Dinheiro e baixa não mudam. */
-  classification_correction?: { at: string; actor_uid: string; previous_fulfillment_mode: FulfillmentMode | null; previous_logistics_provider: string | null };
+  classification_correction?: { at: string; actor_uid: string; previous_fulfillment_mode: FulfillmentMode | null; previous_logistics_provider: string | null; previous_route_id?: string | null; settlement_recorded?: boolean };
   /** Prontidão real da retirada; não equivale à conclusão. */
   pickup_ready_at?: string | null;
   /** Etapas de cozinha confirmadas manualmente, nunca deduzidas pela saída da rota. */
@@ -522,8 +524,6 @@ export interface Delivery {
   is_paid: boolean;
   /** Null means no DFL collection method applies; legacy records remain unchanged. */
   payment_method: PaymentMethod | null;
-  /** A forma é só a sugestão do app (ex.: "pago" no iFood → Pix); ninguém a comprovou. */
-  payment_method_assumed?: boolean;
   /** Partes de pagamento validadas em centavos. Ausente nos pedidos legados. */
   payment_splits?: import('@/lib/delivery-payment-split').DeliveryPaymentPart[];
   /**

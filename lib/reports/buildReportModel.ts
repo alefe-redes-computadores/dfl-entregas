@@ -1,5 +1,4 @@
 import { deliveryFeeSummary } from '@/lib/operation/delivery-fee';
-import { isPaymentMethodSuggested } from '@/lib/payment-evidence';
 import type { Customer, Delivery, Route, StockSupply, Motoboy } from '@/types';
 import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
 import { SUPPLY_STATUS_LABELS, supplyTotal } from '@/lib/stock-supply';
@@ -8,7 +7,7 @@ import { isInternalOperationalCustomer, isInternalOperationalRoute } from '@/lib
 import { orderOperationalDate } from '@/lib/operation/contextual-orders';
 import { excludedFromReports } from '@/lib/operation/report-eligibility';
 import { reportOrderStatus } from './report-order-status';
-import { isPlatformManagedPayment, deliveryCustomerCharge, deliveryEconomicValue, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
+import { isPlatformManagedPayment, deliveryCustomerCharge, deliveryEconomicValue, deliveryIfoodSubsidy, platformPaymentLabel } from '@/lib/delivery-finance';
 import {
   deliveryOperationalTimestamp,
   trustedRouteDurationMinutes,
@@ -72,7 +71,7 @@ function normalizeOrigin(delivery: Delivery): ReportDelivery['originLabel'] {
 }
 
 function normalizePayment(delivery: Delivery): string {
-  if(isPlatformManagedPayment(delivery))return 'Recebimento pela plataforma';
+  if(isPlatformManagedPayment(delivery))return platformPaymentLabel(delivery);
   const raw = (delivery as Delivery & { payment_method?: string }).payment_method;
   const map: Record<string, string> = {
     dinheiro: 'Dinheiro',
@@ -81,7 +80,6 @@ function normalizePayment(delivery: Delivery): string {
     cartao_credito: 'Cartão de crédito',
     cartao_debito: 'Cartão de débito',
   };
-  if (isPaymentMethodSuggested(delivery)) return 'Pago · forma não confirmada';
   return raw ? (map[raw] ?? raw) : 'Não informado';
 }
 

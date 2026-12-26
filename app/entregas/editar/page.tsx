@@ -38,13 +38,14 @@ import { CustomerAutocomplete,IdentifiedCustomer,type CustomerDestinationChoice 
 import { normalizeCustomerName, sameCustomerIdentityAddress } from '@/lib/customer-identity';
 import { CustomerDestinationSheet } from '@/components/customers/CustomerDestinationSheet';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
+import { settlementSourceId } from '@/lib/motoboy-settlement-authority';
 import { assertClassificationPatch, canCorrectClassification, classificationPatch } from '@/lib/operation/classification-correction';
 import { DeliveryDestination } from '@/components/deliveries/form/DeliveryDestination';
 import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
 import { platformName } from '@/components/deliveries/form/platform';
 import { useOriginMemory, carryOver } from '@/components/deliveries/form/useOriginMemory';
 import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
-import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields } from '@/components/deliveries/form/DeliveryPayment';
+import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields, PlatformPaidNotice, PlatformPaidSwitch } from '@/components/deliveries/form/DeliveryPayment';
 import { ImportPreview, PlatformImport } from '@/components/deliveries/form/PlatformImport';
 import { DeliveryValueFields } from '@/components/deliveries/form/DeliveryValueFields';
 import { OrderIdentification } from '@/components/deliveries/form/OrderIdentification';
@@ -67,7 +68,7 @@ import { geocodeAddress } from '@/lib/store-geocoding';
 import { getFulfillmentMode } from '@/lib/delivery-mode';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { dateKey, deliveryDate, routeDate, routeStartedAt } from '@/lib/operational-time';
-import { canMoveReceiptToPlatform, isPlatformManagedPayment, paymentStateForInput, platformPaymentRecord, sitePixCommerciallyCompatible, siteCashPixConversionEligible, requestEditedPixNotice } from '@/lib/delivery-finance';
+import { canMoveReceiptToPlatform, isPlatformManagedPayment, paymentStateForInput, platformPaymentRecord, sitePixCommerciallyCompatible, siteCashPixConversionEligible, requestEditedPixNotice, isPrepaidPlatformOrigin, platformPrepaidEvidence, platformEncoding, platformPaid } from '@/lib/delivery-finance';
 import { reviewDeliveryPaymentSplit, toPaymentCents, type DeliveryPaymentPart } from '@/lib/delivery-payment-split';
 import { deliveryStopKey } from '@/lib/route-stops';
 import { Capacitor } from '@capacitor/core';
@@ -114,10 +115,17 @@ function AccountDeliveryDetailsForm() {
     const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentMode>('delivery');
 const [routeId, setRouteId] = useState('');
   const externalCourier=fulfillmentMode==='external_delivery';
+  const [recordedReceiver,setRecordedReceiver]=useState<ReceiptChoice>('');
   const [receiptPick,setReceiptPick]=useState<ReceiptChoice>('');
   const [receiptMistake,setReceiptMistake]=useState(false);
-  const receiptChoice:ReceiptChoice=receiptPick||(origin==='ifood'?'':'platform');
-  const platformManaged=externalCourier&&receiptChoice!=='store';
+  const [settlementNotice,setSettlementNotice]=useState(false);
+  const [settlementAcknowledged,setSettlementAcknowledged]=useState(false);
+  // Quem recebe quando a entrega não é da plataforma: null = loja; true = pago na plataforma; false = plataforma recebe, sem comprovação.
+  const [platformPrepaid,setPlatformPrepaid]=useState<boolean|null>(null);
+  const [informedMethod,setInformedMethod]=useState<Delivery['payment_method']>(null);
+  // Trocar quem entrega não troca quem recebe: o que está registrado no pedido vale como ponto de partida.
+  const receiptChoice:ReceiptChoice=receiptPick||(platformPrepaid!==null?'platform':recordedReceiver||(origin==='ifood'?'':'platform'));
+  const platformManaged=externalCourier?receiptChoice!=='store':isPrepaidPlatformOrigin(origin)&&platformPrepaid!==null;
   const storeReceipt=externalCourier&&receiptChoice==='store';
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [orderId, setOrderId] = useState('');
@@ -152,14 +160,13 @@ const [routeId, setRouteId] = useState('');
   // Bloco 4: Financeiro e Carga
   const [value, setValue] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<Delivery['payment_method']>('dinheiro');
-  const [methodSuggested, setMethodSuggested] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
   const [pixExplicit,setPixExplicit]=useState(false);
   const [pixConversionNotify,setPixConversionNotify]=useState(false);
   const [changeFor, setChangeFor] = useState('');
   const [splitEnabled, setSplitEnabled] = useState(false);
   /** A entrega da plataforma não usa parcelas; a divisão digitada fica guardada para a volta. */
-  const splitActive = splitEnabled && !externalCourier;
+  const splitActive = splitEnabled && !externalCourier && !platformManaged;
   const [splitCash, setSplitCash] = useState('');
   const [splitOther, setSplitOther] = useState('');
   const [splitOtherMethod, setSplitOtherMethod] = useState<'pix'|'cartao'|'cartao_credito'|'cartao_debito'>('cartao');
@@ -168,12 +175,14 @@ const [routeId, setRouteId] = useState('');
     {method:'dinheiro',amountCents:toPaymentCents(splitMoney(splitCash)) ?? -1},
     {method:splitOtherMethod,amountCents:toPaymentCents(splitMoney(splitOther)) ?? -1},
   ];
+  const togglePlatform = () => { setPlatformPrepaid(true); setChangeFor(''); setSplitEnabled(false); };
+  const undoPlatform = () => { setPlatformPrepaid(null); setInformedMethod(null); if(externalCourier)setReceiptPick('store'); setIsPaid(false); };
   const splitReview = () => reviewDeliveryPaymentSplit(splitMoney(value),splitParts());
-  const swapOrigin = useOriginMemory<{orderId:string;ifoodId:string;confirmationCode:string;fulfillmentMode:FulfillmentMode;routeId:string}>();
-  const leaveOrigin = (next: OrderOrigin) => swapOrigin(origin, next, {orderId,ifoodId,confirmationCode,fulfillmentMode,routeId});
+  const swapOrigin = useOriginMemory<{orderId:string;ifoodId:string;confirmationCode:string;platformPrepaid:boolean|null;informedMethod:Delivery['payment_method'];fulfillmentMode:FulfillmentMode;routeId:string}>();
+  const leaveOrigin = (next: OrderOrigin) => swapOrigin(origin, next, {orderId,ifoodId,confirmationCode,platformPrepaid,informedMethod,fulfillmentMode,routeId});
   const returnToOrigin = (kept: ReturnType<typeof leaveOrigin>) => {
     if (!kept) { setOrderId(orderId); return; }
-    setOrderId(carryOver(orderId,kept.orderId));setIfoodId(kept.ifoodId);setConfirmationCode(kept.confirmationCode);setFulfillmentMode(kept.fulfillmentMode);setRouteId(kept.routeId);
+    setOrderId(carryOver(orderId,kept.orderId));setIfoodId(kept.ifoodId);setConfirmationCode(kept.confirmationCode);setPlatformPrepaid(kept.platformPrepaid);setInformedMethod(kept.informedMethod);setFulfillmentMode(kept.fulfillmentMode);setRouteId(kept.routeId);
   };
   const [ifoodSubsidy, setIfoodSubsidy] = useState('');
   const [deliveryFee, setDeliveryFee] = useState('');
@@ -239,10 +248,12 @@ const [routeId, setRouteId] = useState('');
     return value ? dateKey(value) : '';
   }, [currentDelivery]);
 
+  // Correção de quem entregou um pedido concluído: a rota do mesmo dia vale mesmo já fechada.
+  const correctionRoutes=Boolean(currentDelivery?.completed&&isPrepaidPlatformOrigin(currentDelivery.origin)&&getFulfillmentMode(currentDelivery)!=='delivery');
   const selectableRoutes = useMemo(
     () =>
       routes.filter((route) => {
-        if (route.status !== 'aberta') return false;
+        if (route.status !== 'aberta' && !correctionRoutes) return false;
         const value = routeDate(route);
         return Boolean(
           deliveryOperationalDateKey &&
@@ -250,7 +261,7 @@ const [routeId, setRouteId] = useState('');
             dateKey(value) === deliveryOperationalDateKey,
         );
       }),
-    [deliveryOperationalDateKey, routes],
+    [correctionRoutes, deliveryOperationalDateKey, routes],
   );
 
   const currentRoute = routes.find((route) => route.id === routeId);
@@ -511,9 +522,13 @@ const [routeId, setRouteId] = useState('');
     if (parsed.phone) { setPhone(formatPhoneInput(parsed.phone)); identified.push('Zap'); }
     if (parsed.address) { setStreetAddress(parsed.address); identified.push('Endereço'); }
     if (parsed.mapsLink) { setMapsLink(parsed.mapsLink); identified.push('Link Maps'); }
-    if (parsed.paymentMethod&&!parsed.paymentReview) {
+    if (platformPrepaidEvidence(origin,parsed)) {
+      // Pagamento da loja já registrado não é reclassificado por uma releitura.
+      if(platformManaged||!(isPaid||currentDelivery?.is_paid)){setPlatformPrepaid(true);setInformedMethod(parsed.paymentMethod??null);setChangeFor('');identified.push('Pago pela plataforma');}
+      else toast.info('O pagamento registrado na loja foi mantido. Para mudar quem recebeu, use a opção de pagamento.');
+    } else if (parsed.paymentMethod&&!parsed.paymentReview) {
       // Forma presumida não troca a que já estava registrada como paga.
-      if(!(parsed.paymentMethodAssumed&&isPaid)){setPaymentMethod(parsed.paymentMethod);setMethodSuggested(Boolean(parsed.paymentMethodAssumed));}
+      setPaymentMethod(parsed.paymentMethod);
       if(parsed.isPaid)setIsPaid(true);
       if (parsed.paymentMethod !== 'dinheiro') setChangeFor('');
       identified.push(parsed.isPaid&&parsed.paymentMethod==='pix' ? 'Pago no app' : 'Pagamento');
@@ -649,9 +664,10 @@ const [routeId, setRouteId] = useState('');
       if (method && method.includes('cartao')) method = 'cartao';
       setReceiptPick(getFulfillmentMode(delivery)==='external_delivery'?(delivery.receipt_authority==='store'?'store':'platform'):'');
       setReceiptMistake(false);
+      setRecordedReceiver(isPlatformManagedPayment(delivery)?'platform':getFulfillmentMode(delivery)!=='external_delivery'||delivery.receipt_authority==='store'?'store':'');
+      setPlatformPrepaid(isPlatformManagedPayment(delivery)&&getFulfillmentMode(delivery)!=='external_delivery'||delivery.receipt_authority==='platform'?platformPaid(delivery):null);setInformedMethod(delivery.platform_informed_method??null);
       const external=getFulfillmentMode(delivery)==='external_delivery'&&delivery.receipt_authority!=='store';
       setPaymentMethod(external?null:method as Delivery['payment_method']);
-      setMethodSuggested(delivery.payment_method_assumed===true);
 
       setIsPaid(external?false:delivery.is_paid);
       const savedParts = external?[]:delivery.payment_splits || [];
@@ -692,7 +708,7 @@ const [routeId, setRouteId] = useState('');
     }
   }, [deliveryId, deliveries, router, getCustomerById, routes, editOwner]);
 
-  const formSnapshot=useMemo(()=>({methodSuggested,selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[methodSuggested,selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,locationPin.pins]);
+  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,platformPrepaid,informedMethod}),[platformPrepaid,informedMethod,selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,locationPin.pins]);
   const localDraft=useDeliveryFormDraft({owner:editOwner,scope:JSON.stringify(['edit',deliveryId]),enabled:Boolean(editOwner&&currentDelivery),value:formSnapshot,revision:()=>editBaseline.current?.revision??null,dirty:draftGuard.dirty,suspended:isSaving||isDeleting,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('edit',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
@@ -713,8 +729,9 @@ const [routeId, setRouteId] = useState('');
       locationPin.restore((saved as {locationPins?:unknown}).locationPins);
       setSelectedAddressNeighborhood(saved.selectedAddressNeighborhood);
       setValue(saved.value);
-      setPaymentMethod(saved.paymentMethod);setMethodSuggested(Boolean((saved as {methodSuggested?:boolean}).methodSuggested));
+      setPaymentMethod(saved.paymentMethod);
       setIsPaid(saved.isPaid);
+      if(saved.platformPrepaid!==undefined){setPlatformPrepaid(saved.platformPrepaid);setInformedMethod(saved.informedMethod??null);}
       setChangeFor(saved.changeFor);
       setSplitEnabled(saved.splitEnabled);
       setSplitCash(saved.splitCash);
@@ -774,6 +791,13 @@ const [routeId, setRouteId] = useState('');
     if (requiredIssue) { showFormIssue(requiredIssue.field, requiredIssue.message); return; }
     setFormIssue(null);
     const originalPlatform=Boolean(currentDelivery&&isPlatformManagedPayment(currentDelivery));
+    const platformRecord=()=>{
+      // Sem mudança de modalidade nem de situação, o registro histórico fica intacto.
+      if(originalPlatform&&currentDelivery&&fulfillmentMode===getFulfillmentMode(currentDelivery)&&(platformPrepaid===true)===platformPaid(currentDelivery))return {};
+      const informed=informedMethod??currentDelivery?.platform_informed_method??currentDelivery?.payment_method??null;
+      const encoded=externalCourier?{...platformPaymentRecord(),receipt_authority:platformPrepaid?'platform' as const:null}:platformEncoding(fulfillmentMode,platformPrepaid===true);
+      return {...encoded,...(informed&&platformPrepaid?{platform_informed_method:informed}:{}),...(originalPlatform?{payment_splits:undefined,change_for:undefined}:{})};
+    };
     if(externalCourier&&!receiptChoice){toast.warning('Informe quem recebe o pagamento deste pedido.');document.querySelector('[data-receipt-authority]')?.scrollIntoView({block:'center'});return;}
     const receiptCorrection=currentDelivery&&platformManaged&&!originalPlatform&&receiptMistake?{at:new Date().toISOString(),actor_uid:useAppStore.getState().user?.uid||'',previous_payment_method:currentDelivery.payment_method??null,previous_payment_state:currentDelivery.payment_state??null,previous_is_paid:currentDelivery.is_paid===true}:undefined;
     if(currentDelivery&&platformManaged&&!originalPlatform&&!canMoveReceiptToPlatform(currentDelivery,receiptCorrection)){toast.error('Há recebimento da loja registrado neste pedido.',{description:'Se foi engano, marque a correção abaixo de "Quem recebe". Confirmação bancária, pedido do Site e pagamento dividido precisam de conciliação.'});return;}
@@ -791,7 +815,12 @@ const [routeId, setRouteId] = useState('');
       if (!review.valid) { showFormIssue('value',review.errors[0] || 'Revise as parcelas.'); return; }
     }
 
-    const reclassify=Boolean(currentDelivery&&fulfillmentChanged&&canCorrectClassification(currentDelivery,{fulfillment_mode:fulfillmentMode,receipt_authority:storeReceipt?'store':undefined,origin,route_id:fulfillmentMode==='delivery'?routeId:''}));
+    const reclassify=Boolean(currentDelivery&&fulfillmentChanged&&canCorrectClassification(currentDelivery,{fulfillment_mode:fulfillmentMode,origin,route_id:fulfillmentMode==='delivery'?routeId:''}));
+    const settlementRecorded=Boolean(reclassify&&currentDelivery&&[currentDelivery.route_id,fulfillmentMode==='delivery'?routeId:''].some(id=>{
+      const driver=routes.find(route=>route.id===id)?.motoboy_id;
+      return Boolean(driver)&&useAppStore.getState().operationalExpenses.some(expense=>expense.source_kind==='motoboy_settlement'&&expense.source_id===settlementSourceId(driver!,deliveryOperationalDateKey));
+    }));
+    if(settlementRecorded&&!settlementAcknowledged){setSettlementNotice(true);toast.warning('O acerto deste dia já foi registrado.',{description:'Confira o aviso antes de salvar a correção.'});return;}
     if (currentDelivery?.completed && operationalAssignmentChanged && !reclassify) {
       toast.error('Desfaça a baixa antes de alterar a logística deste pedido.', {
         description:
@@ -954,12 +983,12 @@ const [routeId, setRouteId] = useState('');
         ...(excludeCustomerMetrics!==Boolean(currentDelivery?.exclude_customer_metrics)?{exclude_customer_metrics:excludeCustomerMetrics}:{}),
         // Editing a legacy external order must not rewrite its historical payment evidence.
         ...(receiptCorrection?{receipt_correction:receiptCorrection}:{}),
-        ...(storeReceipt?{receipt_authority:'store' as const}:currentDelivery?.receipt_authority?{receipt_authority:null}:{}),
-        ...(platformManaged?(originalPlatform?{}:platformPaymentRecord()):{
+        ...(storeReceipt?{receipt_authority:'store' as const}:!platformManaged&&currentDelivery?.receipt_authority?{receipt_authority:null}:{}),
+        ...(!platformManaged&&currentDelivery?.platform_informed_method?{platform_informed_method:null}:{}),
+        ...(platformManaged?platformRecord():{
           is_paid:isPaid,
           ...(!externalCourier&&currentDelivery&&currentDelivery.is_paid!==true&&paymentMethod==='pix'&&isPaid&&!splitActive&&(currentDelivery.payment_method==='pix'||cashToPix)?{pix_confirmation_notify_requested:requestEditedPixNotice({explicit:pixExplicit,siteOwned,manualConsent:manualNoticeSelected,cashConversion:cashToPix,conversionNotice:pixConversionNotify})}:{}),
           payment_method:splitActive?'dinheiro' as const:paymentMethod,
-          ...(methodSuggested&&isPaid&&!splitActive?{payment_method_assumed:true}:currentDelivery?.payment_method_assumed?{payment_method_assumed:false}:{}),
           payment_state:splitActive?'collect_on_delivery' as const:paymentStateForInput(paymentMethod,isPaid,externalCourier),
           ...(splitActive?{payment_splits:splitParts()}:{payment_splits:undefined}),
           change_for:externalCourier||splitActive?undefined:paymentMethod==='dinheiro'&&!isPaid?cleanChangeFor:undefined,
@@ -987,7 +1016,7 @@ const [routeId, setRouteId] = useState('');
 
       // Correção de modalidade em pedido concluído: o dinheiro já registrado não é reescrito.
       if(reclassify&&currentDelivery){
-        selectedData=classificationPatch(currentDelivery,selectedData,useAppStore.getState().user?.uid||'',new Date().toISOString());
+        selectedData=classificationPatch(currentDelivery,selectedData,useAppStore.getState().user?.uid||'',new Date().toISOString(),settlementRecorded);
         try{assertClassificationPatch(currentDelivery,selectedData);}catch(refused){toast.error((refused as Error).message);return;}
       }
       if(!siteOwned&&currentDelivery){
@@ -999,7 +1028,7 @@ const [routeId, setRouteId] = useState('');
         currentDelivery?.source_system!=='dfl_site' && currentDelivery?.completed!==true &&
         (fulfillmentMode==='delivery'||fulfillmentMode==='pickup') && !currentDelivery?.operational_dismissed_at;
       assertDraftCurrent();
-      if (routeChanged && moveWholeStop && sameStopDeliveries.length > 1) {
+      if (routeChanged && !reclassify && moveWholeStop && sameStopDeliveries.length > 1) {
         if(placeSelection||linkedContactPatch||selectedData.manual_contact_revision!==currentDelivery?.manual_contact_revision||isPaid!==currentDelivery?.is_paid||cashToPix)throw Error('Salve primeiro o contato ou pagamento; depois mova a parada inteira.');
         await moveRouteStop(deliveryId, routeId, sameStopDeliveries.map(item=>item.id), selectedData,baseline!.revision);
       } else {
@@ -1235,22 +1264,23 @@ const [routeId, setRouteId] = useState('');
 
           {origin === 'loja' && <ManualItemsField value={manualOrderItems} onValue={setManualOrderItems} />}
 
-          {externalCourier&&<ReceiptAuthorityChoice platformName={origin==='food99'?'99Food':origin==='keeta'?'Keeta':'iFood'} value={receiptChoice} onChange={value=>{setReceiptPick(value);if(value==='store'){setSplitEnabled(false);setReceiptMistake(false);}}}/>}
+          {externalCourier&&<ReceiptAuthorityChoice platformName={origin==='food99'?'99Food':origin==='keeta'?'Keeta':'iFood'} value={receiptChoice} onChange={value=>{setPlatformPrepaid(value==='platform'?platformPrepaid??false:null);setReceiptPick(value);if(value==='store'){setSplitEnabled(false);setReceiptMistake(false);}}}/>}
           {platformManaged&&currentDelivery&&!isPlatformManagedPayment(currentDelivery)&&(currentDelivery.is_paid||currentDelivery.payment_state==='paid')&&<label className="flex items-start gap-3 rounded-2xl bg-amber-500/[.08] p-3 text-xs leading-relaxed text-amber-100">
             <input type="checkbox" checked={receiptMistake} onChange={e=>setReceiptMistake(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0"/>
             <span>O recebimento pela loja foi registrado por engano: quem recebeu foi a plataforma. O registro anterior fica guardado no pedido.</span>
           </label>}
-          {externalCourier&&!receiptChoice?null:platformManaged?<PlatformReceiptNotice/>:<>
-          <PaymentChoice method={paymentMethod} isPaid={isPaid} suggested={methodSuggested&&isPaid} keepFormsWhenPaid={methodSuggested&&isPaid} externalCourier={externalCourier} splitEnabled={splitActive}
+          {externalCourier&&!receiptChoice?null:platformManaged?(platformPrepaid===true?<PlatformPaidNotice method={informedMethod} onUndo={undoPlatform}/>:<><PlatformReceiptNotice/>{!externalCourier&&<PlatformPaidSwitch checked={false} onToggle={togglePlatform}/>}</>):<>
+          {!externalCourier&&isPrepaidPlatformOrigin(origin)&&<PlatformPaidSwitch checked={false} onToggle={togglePlatform}/>}
+          <PaymentChoice method={paymentMethod} isPaid={isPaid} externalCourier={externalCourier} splitEnabled={splitActive}
             canSplit={!externalCourier && (!currentDelivery?.payment_splits?.length || splitEnabled) && !isPaid && !currentDelivery?.completed}
             splitLocked={Boolean(currentDelivery?.payment_splits?.length)} onToggleSplit={() => setSplitEnabled(current => !current)}
-            onMethod={method => { setPaymentMethod(method); setMethodSuggested(false); if (method === 'pix') setChangeFor(''); else if (!(methodSuggested && isPaid)) { setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); } }} />
+            onMethod={method => { setPaymentMethod(method); if (method === 'pix') setChangeFor(''); else { setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); } }} />
           {splitActive && !isPaid && !currentDelivery?.completed && <SplitPaymentFields cash={splitCash} onCash={raw => setSplitCash(formatCurrencyInput(raw))}
             other={splitOther} onOther={raw => setSplitOther(formatCurrencyInput(raw))} otherMethod={splitOtherMethod} onOtherMethod={setSplitOtherMethod} review={splitReview()} total={splitMoney(value)}
             note={currentDelivery?.payment_splits?.length ? <p className="text-[10px] text-amber-300">Divisão já registrada: não pode ser removida nesta edição para evitar perda financeira.</p> : null} />}
           {Boolean(currentDelivery?.payment_splits?.length) && !splitActive && !externalCourier && <p className="rounded-xl border border-amber-500/30 p-3 text-xs text-amber-300">Este pagamento tem parcelas registradas em formato não suportado pelo editor. Nenhuma alteração financeira será permitida.</p>}
 
-          {(paymentMethod === 'pix' || origin === 'ifood') && !splitActive && <PrepaidSwitch checked={isPaid} hint={origin === 'ifood' ? 'Marque quando o cliente já pagou pelo iFood' : undefined} onToggle={() => {if (!isPaid && paymentMethod === 'dinheiro') { setPaymentMethod('pix'); if (origin === 'ifood') setMethodSuggested(true); setChangeFor(''); }setPixExplicit(!isPaid);setIsPaid(!isPaid);setPixConversionNotify(false);}} />}
+          {paymentMethod === 'pix' && !splitActive && <PrepaidSwitch checked={isPaid} onToggle={() => {setPixExplicit(!isPaid);setIsPaid(!isPaid);setPixConversionNotify(false);}} />}
 
           {paymentMethod==='pix'&&!splitActive&&currentDelivery?.site_pix_key_copied_at&&<div className="rounded-xl border border-sky-500/20 bg-sky-500/[.06] p-3 text-xs text-sky-200"><span className="font-black">Chave Pix copiada pelo cliente</span><p className="mt-1 text-[11px] text-zinc-400">{new Date(currentDelivery.site_pix_key_copied_at).toLocaleString('pt-BR')} · Não comprova pagamento.</p></div>}
           {paymentMethod==='pix'&&!splitActive&&currentDelivery?.payment_method==='pix'&&!currentDelivery.is_paid&&isPaid&&pixExplicit&&<p className="rounded-xl border border-emerald-500/20 bg-emerald-500/[.04] p-3 text-xs text-zinc-300">Confirme o crédito na conta antes de salvar. {currentDelivery.source_system==='dfl_site'?'O Site verificará a autorização de WhatsApp já registrada.':manualNoticeSelected?'O aviso seguirá a autorização deste pedido.':'O pagamento será registrado sem aviso ao cliente.'}</p>}
@@ -1267,7 +1297,7 @@ const [routeId, setRouteId] = useState('');
         <section id="dfl-delivery-route" data-delivery-section="route" className={`scroll-mt-24 border-t border-zinc-800 pt-4 transition-colors ${formIssue?.field === 'route' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
           <h2 className="sr-only">Rota de entrega</h2>
         {/* SELEÇÃO DE ROTA */}
-        {currentDelivery &&
+        {currentDelivery && !(currentDelivery.completed && isPrepaidPlatformOrigin(currentDelivery.origin) && !currentDelivery.route_id) &&
           (!currentDelivery.route_id ||
             !routes.some((route) => route.id === currentDelivery.route_id)) && (
             <div className="rounded-[24px] border border-amber-500/20 bg-amber-500/[.07] px-4 py-3">
@@ -1289,8 +1319,14 @@ const [routeId, setRouteId] = useState('');
             onCreate={deliveryOperationalDateKey === dateKey(new Date()) ? () => draftGuard.requestLeave(`/rotas/nova?date=${encodeURIComponent(deliveryOperationalDateKey)}`) : undefined} />
           {formIssue?.field === 'route' && <p id="dfl-delivery-route-error" className="text-xs font-semibold text-red-300">{formIssue.message}</p>}
           {currentRoute?.status === 'fechada' && !routeChanged && <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Esta rota está fechada e será preservada como vínculo histórico. Você ainda pode corrigir os demais dados do pedido.</p>}
-          {currentDelivery?.completed && <p className="mt-1 text-[11px] leading-relaxed text-amber-300">Para trocar rota ou modalidade, primeiro reabra a rota quando necessário e desfaça a baixa da entrega.{['ifood','food99','keeta'].includes(String(currentDelivery.origin))&&!currentDelivery.route_id&&currentDelivery.is_paid===true?' Exceção: retirada paga que saiu com o entregador da plataforma pode ser corrigida aqui, com recebimento pela loja, sem desfazer a baixa.':''}</p>}
+          {currentDelivery?.completed && <p className="mt-1 text-[11px] leading-relaxed text-amber-300">{isPrepaidPlatformOrigin(currentDelivery.origin)
+            ?'Pedido concluído: você pode corrigir quem entregou. Valor, pagamento e baixa não mudam, e a correção fica registrada.'
+            :'Para trocar rota ou modalidade, primeiro reabra a rota quando necessário e desfaça a baixa da entrega.'}</p>}
           {routeChanged && currentRoute && currentRoute.status === 'aberta' && Boolean(routeStartedAt(currentRoute)) && <p role="status" className="mt-1 text-[11px] font-semibold text-amber-300">Rota na rua: confira se o motoboy pode receber mais uma entrega.</p>}
+        {settlementNotice&&<label role="alert" className="mt-3 flex items-start gap-3 rounded-2xl bg-amber-500/[.08] p-3 text-xs leading-relaxed text-amber-100">
+          <input type="checkbox" checked={settlementAcknowledged} onChange={event=>setSettlementAcknowledged(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0"/>
+          <span>O acerto deste dia já foi registrado e continua como está. A correção muda o histórico do pedido; se houver diferença a pagar, lance um ajuste no motoboy.</span>
+        </label>}
         {routeChanged && sameStopDeliveries.length > 1 && !currentDelivery?.completed && (
           <div className="mt-3 rounded-2xl border border-violet-500/20 bg-violet-500/[.06] p-3">
             <p className="text-[10px] font-black text-violet-300">

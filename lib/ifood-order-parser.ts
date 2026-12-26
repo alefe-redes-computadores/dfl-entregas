@@ -30,8 +30,6 @@ export interface ParsedIfoodOrder {
   changeFor: string;
   cashChangeReview?: boolean;
   paymentReview?: boolean;
-  /** Forma não dita no texto: Pix pago é o padrão operacional do iFood, nunca sobre uma escolha manual. */
-  paymentMethodAssumed?: boolean;
   financialReview?: boolean;
   identityReview?: boolean;
   /** Local import only: exact per-order clipboard segment, never persisted in a Delivery. */
@@ -441,13 +439,6 @@ const NOT_PAID = /\b(?:nao (?:(?:esta|foi) )?pag[oa]|(?:ainda nao|aguardando|agu
 const WILL_PAY = /\b(?:cliente (?:vai )?pag(?:a|ar)|ifood paga)\b/g;
 const CHARGE_DUE = /\bcobrar\b[^\n]*?r\$\s*(?!0(?:[.,]00)?(?![\d.,]))\d/;
 const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').trim();
-
-/** Só iFood: pago sem forma dita vira Pix pago; vale, carteiras e afins continuam pedindo a forma. */
-export function applyIfoodPaidDefault(order: ParsedIfoodOrder, raw: string): ParsedIfoodOrder {
-  if (!order.isPaid || order.paymentMethod || order.paymentReview ||
-      /\b(?:vale|google pay|apple pay|nupay|paypal|mercado pago|picpay|carteira)\b/.test(plain(order.sourceText || raw))) return order;
-  return { ...order, paymentMethod: 'pix', paymentMethodAssumed: true };
-}
 
 function parsePayment(
   line: string,

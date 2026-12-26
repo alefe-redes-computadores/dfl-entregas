@@ -106,11 +106,12 @@ export function validateDeliveryFormFields(variant:'new'|'edit',v:unknown):boole
    !inValues(v.splitOtherMethod,variant==='new'?['pix','cartao']:['pix','cartao','cartao_credito','cartao_debito'])||
    !(v.temporaryCustomerId===null||str(v.temporaryCustomerId))||!beverageLinks(v.beverageLinks))return false;
  if(!validReceipt(v.selectionReceipt,v.selectedCustomerId)||!(v.deliveryFee===undefined||str(v.deliveryFee)))return false;
+ if(!(v.platformPrepaid===undefined||v.platformPrepaid===null||bool(v.platformPrepaid))||!(v.informedMethod===undefined||v.informedMethod===null||inValues(v.informedMethod,payments)))return false;
  if(v.selectedPlace!==undefined&&v.selectedPlace!==null&&!validDeliveryPlaceSelection(v.selectedPlace))return false;
  if(variant==='edit')return (v.excludeCustomerMetrics===undefined||bool(v.excludeCustomerMetrics))&&bool(v.notifyWhatsapp)&&bool(v.moveWholeStop)&&(v.selectedCustomerId===undefined||str(v.selectedCustomerId));
  if(!['selectedCustomerId','selectedCustomerLabel','activeDraftId'].every(k=>str(v[k]))||
     !['keetaMethodKnown','isParserOpen','whatsappNoticeRequested','excludeCustomerMetrics'].every(k=>bool(v[k]))||
-    !(v.importedMethodUnknown===undefined||bool(v.importedMethodUnknown))||!(v.methodSuggested===undefined||bool(v.methodSuggested))||
+    !(v.importedMethodUnknown===undefined||bool(v.importedMethodUnknown))||
     !inValues(v.sameStopIdentityMode,['new','same'])||!inValues(v.ownerOrderContext,['','customer','owner_test','owner_provisional','store_pickup'])||
     !Array.isArray(v.extraIfoodOrders)||v.extraIfoodOrders.length>249||!v.extraIfoodOrders.every(extraOrder))return false;
  const ids=v.extraIfoodOrders.map(x=>x.id);

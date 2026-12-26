@@ -1,5 +1,4 @@
 'use client';
-import { isPaymentMethodSuggested } from '@/lib/payment-evidence';
 import { isOpenOrder } from '@/lib/operation/active-orders';
 import { LigeiroInsight } from '@/components/assistant/LigeiroNote';
 import { OrderSummaryRow } from '@/components/deliveries/OrderSummaryRow';
@@ -45,7 +44,7 @@ import { OperationalCommandCenter } from '@/components/home/OperationalCommandCe
 import { HomeDayState, type HomeDayKind } from '@/components/home/HomeDayState';
 import { NativeApkUpdateBanner } from '@/components/updates/NativeApkUpdateBanner';
 import { OperationalDatePicker } from '@/components/home/OperationalDatePicker';
-import { isPlatformManagedPayment, deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import { isPlatformManagedPayment, deliveryEconomicValue, deriveDeliveryPaymentState, platformPaymentLabel } from '@/lib/delivery-finance';
 import { isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
 import { Segmented } from '@/components/ui/premium/Segmented';
 import { EarlierOpenRoutesNotice } from '@/components/routes/EarlierOpenRoutesNotice';
@@ -679,12 +678,12 @@ export default function HomePage() {
                 const mode = getFulfillmentMode(order);
                 const paymentConfirmed = deriveDeliveryPaymentState(order) === 'paid';
                 const isCard=order.payment_method==='cartao'||order.payment_method==='cartao_credito'||order.payment_method==='cartao_debito';
-                const paymentLabel=isPaymentMethodSuggested(order)?'Pix sugerido':order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':isCard?'Cartão':'Forma não informada';
+                const paymentLabel=order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':isCard?'Cartão':'Forma não informada';
                 const PaymentIcon=isPlatformManagedPayment(order)?ShoppingBag:order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:isCard?CreditCard:Wallet;
                 return <OrderSummaryRow key={order.id} order={order}
                   value={isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                   modality={mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : mode === 'external_delivery' ? 'Entrega externa' : 'Entrega'} time={formatOrderTime(order)}
-                  status={isPlatformManagedPayment(order)?'Recebimento pela plataforma':paymentLabel+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}
+                  status={isPlatformManagedPayment(order)?platformPaymentLabel(order):paymentLabel+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}
                   statusTone={isPlatformManagedPayment(order)?'text-sky-300':paymentConfirmed?'text-emerald-300':'text-amber-300'}
                   statusIcon={<PaymentIcon size={12} aria-hidden="true"/>}
                   extra={order.drinks?.trim()?<span className="mt-1 block break-words text-[11px] text-zinc-400">{order.drinks}</span>:null}

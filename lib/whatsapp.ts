@@ -1,6 +1,6 @@
 
 import { writeClipboardText } from '@/lib/native/clipboard';
-import { redeliveryFeeDueCents, deriveDeliveryPaymentState, hasDirectPaymentPending, isPlatformManagedPayment } from '@/lib/delivery-finance';
+import { redeliveryFeeDueCents, deriveDeliveryPaymentState, hasDirectPaymentPending, isPlatformManagedPayment, platformPaymentLabel } from '@/lib/delivery-finance';
 import { ROUTE_ORDER } from '@/lib/document-language';
 import type { Delivery, Route, Customer } from '@/types';
 import { resolveStopLocation, buildGoogleMapsRouteUrl, buildGoogleMapsRouteLegs, cleanAddressForMaps } from '@/lib/maps';
@@ -80,7 +80,7 @@ export function driverCollectionInstruction(item: Delivery): string {
 
 /** R288: acao financeira, nunca usar metodo de pagamento como prova de quitacao. */
 function orderCollectionInstruction(item: Delivery): string {
-  if(isPlatformManagedPayment(item))return 'Recebimento pela plataforma';
+  if(isPlatformManagedPayment(item))return platformPaymentLabel(item);
   if (deliveryPaid(item)) return 'Pago ✅';
   const value = `R$ ${formatMoney(deliveryCharge(item))}`;
   const split = deliverySplitStatus(item);
@@ -209,7 +209,7 @@ export function deliveryMessageText(
       parts.push(`📲 *Contato:* *${clientPhone}*`);
     }
 
-    if (isPlatformManagedPayment(delivery)) {parts.push('Recebimento pela plataforma · sem cobrança DFL');}
+    if (isPlatformManagedPayment(delivery)) {parts.push(platformPaymentLabel(delivery)+' · sem cobrança DFL');}
     else if (deliveryPaid(delivery)) {
       parts.push(`✅ *Pagamento:* Pago`);
     } else if (paymentSplit?.valid) {

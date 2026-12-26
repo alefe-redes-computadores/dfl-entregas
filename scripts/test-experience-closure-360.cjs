@@ -4,7 +4,7 @@ const load=(file,mocks={})=>{const mod={exports:{}};new Function('require','modu
 const parser=load('lib/ifood-order-parser.ts',{'@/lib/operational-address':{canonicalizeOperationalAddress:v=>({address:String(v||''),observations:[]})}});
 const keeta=load('lib/keeta-order.ts'),food99=load('lib/food99-order.ts');
 const market=load('lib/operation/marketplace-text-parser.ts',{'@/lib/ifood-order-parser':parser,'@/lib/food99-order':food99,'@/lib/keeta-order':keeta});
-const quality=load('lib/ifood-parser-quality.ts',{'@/lib/ifood-order-parser':parser});
+const quality=load('lib/ifood-parser-quality.ts',{'@/lib/ifood-order-parser':parser,'@/lib/delivery-finance':load('lib/delivery-finance.ts')});
 const single='Pedido: #2255\nID iFood: 75400962\nCliente: Ana P.\nRua Teste, 12\nPago no app\nR$ 47,00';
 const p=parser.parseIfoodOrderText(single);
 assert.equal(p.ifoodId,'75400962');assert.equal(p.orderId,'2255');assert.equal(p.customerName,'Ana P.');assert.equal(p.customerCharge,'47,00');assert.equal(p.isPaid,true);
