@@ -1,4 +1,5 @@
 'use client';
+import { operationalBackTarget } from '@/lib/native/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { ExpenseDetailSheet, expenseSource } from '@/components/expenses/ExpenseDetailSheet';
@@ -280,7 +281,7 @@ export default function ExpensesPage() {
 
   return (
     <div className="dfl-page">
-      <PageHeader title="Despesas" eyebrow="Custos da operação" tone="rose" to="/loja" backLabel="Voltar para Minha Loja" onBack={()=>router.replace('/loja')} action={<button type="button" onClick={exportPdf} className="dfl-icon-button" aria-label="Exportar despesas em PDF"><FileDown size={18}/></button>}/>
+      <PageHeader title="Despesas" eyebrow="Custos da operação" tone="rose" to="/loja" backLabel="Voltar para Minha Loja" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/loja')} action={<button type="button" onClick={exportPdf} className="dfl-icon-button" aria-label="Exportar despesas em PDF"><FileDown size={18}/></button>}/>
 
       <button type="button" onClick={()=>router.push('/despesas/novo')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 text-sm font-black text-zinc-950 active:scale-[.98]"><Plus size={18}/>Nova despesa</button>
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800/80 bg-zinc-900/45 p-2">

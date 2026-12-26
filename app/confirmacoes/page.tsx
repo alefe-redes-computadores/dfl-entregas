@@ -1,5 +1,6 @@
 // app/confirmacoes/page.tsx
 'use client';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { CLIPBOARD_MANUAL_HINT, appendPasted, readClipboard, writeClipboardText } from '@/lib/native/clipboard';
 import {CreateAction} from '@/components/layout/CreateAction';
 
@@ -1239,7 +1240,7 @@ export default function ConfirmacoesPage() {
               <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
                 {confirmation.state === 'missing_id' || confirmation.state === 'missing_code' ? (
                   <button
-                    onClick={() => router.push(`/entregas/editar?id=${delivery.id}${deliveryDateSuffix}`)}
+                    onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${delivery.id}${deliveryDateSuffix}`,true))}
                     className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-emerald-500 font-bold text-zinc-950 shadow-lg shadow-emerald-500/20 transition-all active:scale-[0.98] hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                   >
                     <Pencil size={15} />
@@ -1262,7 +1263,7 @@ export default function ConfirmacoesPage() {
                 )}
 
                 <button
-                  onClick={() => router.push(`/entregas/details?id=${delivery.id}${deliveryDateSuffix}`)}
+                  onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${delivery.id}${deliveryDateSuffix}`,true))}
                   className="flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
                   aria-label="Abrir pedido"
                 >

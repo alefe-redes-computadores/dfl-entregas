@@ -1,5 +1,6 @@
 // app/abastecimentos/page.tsx
 'use client';
+import { operationalBackTarget } from '@/lib/native/navigation';
 import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
@@ -185,7 +186,7 @@ export default function StockSuppliesPage() {
 
   return (
     <div className="dfl-page">
-      <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace('/loja')} globalSearch={false} action={<div className="flex items-center gap-2"><button type="button" aria-label="Estoque" title="Estoque" onClick={()=>router.push('/estoque')} className="grid h-11 w-11 place-items-center rounded-xl border border-emerald-500/25 text-emerald-300"><Boxes size={17}/></button><CreateAction compact label="Nova compra" href="/abastecimentos/novo" tone="amber" kind="purchase"/></div>}/>
+      <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/loja')} globalSearch={false} action={<div className="flex items-center gap-2"><button type="button" aria-label="Estoque" title="Estoque" onClick={()=>router.push('/estoque')} className="grid h-11 w-11 place-items-center rounded-xl border border-emerald-500/25 text-emerald-300"><Boxes size={17}/></button><CreateAction compact label="Nova compra" href="/abastecimentos/novo" tone="amber" kind="purchase"/></div>}/>
 
       <ContextualAssistantCard scope="compras" signals={receivingContextSignals({awaiting:supplies.filter(s=>s.status==='recebido'&&!s.stock_integrated_at&&!s.stock_reversed_at).length})} onAction={()=>selectMetric(true)}/>
 

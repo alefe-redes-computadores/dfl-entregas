@@ -14,5 +14,5 @@ ok(many.tone==='amber'&&many.target==='retornos','alerta somente com pendência'
 const chosen=prio.chooseContextualSignal(sig.exports.routeContextSignals({...base,retornos:2}),new Set());
 ok(chosen.target==='retornos','retorno pendente tem prioridade sobre montagem/rotas prontas');
 const page=fs.readFileSync('app/rotas/page.tsx','utf8');
-ok(/isAwaitingRedelivery/.test(page)&&/router\.push\('\/entregas\/retornos'\)/.test(page),'rotas navega para a fila existente, sem nova arquitetura');
+ok(/isAwaitingRedelivery/.test(page)&&/router\.push\(withCurrentOperationalReturnTo\('\/entregas\/retornos',true\)\)/.test(page),'rotas navega para a fila existente, sem nova arquitetura');
 console.log('test-ligeiro-returns-signal: '+n+' verificações ok.');

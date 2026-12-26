@@ -4,7 +4,8 @@ import { PremiumDateField } from '@/components/ui/PremiumTemporalFields';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { reportContextSignals, revenueExplanation } from '@/lib/operation/ligeiro-signals';
 import { feeCoverageFact } from '@/lib/operation/route-cost';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { readVisualChoice, writeVisualChoice } from '@/lib/operation/visual-session';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
@@ -56,7 +57,8 @@ import { DayHourHeatmap } from '@/components/charts/DayHourHeatmap';
 import { TeamPerformance } from '@/components/charts/TeamPerformance';
 import { teamPerformance, weekHourHeatmap } from '@/lib/reports/analytics';
 
-type TabType = 'geral' | 'financeiro' | 'operacao' | 'qualidade';
+const TABS = ['geral', 'financeiro', 'operacao', 'qualidade'] as const;
+type TabType = (typeof TABS)[number];
 
 const PERIODS: Array<{ value: ReportPeriodKey; label: string }> = [
   { value: 'today', label: 'Hoje' },
@@ -97,6 +99,20 @@ export default function RelatoriosPage() {
   useEffect(()=>{const requested=new URLSearchParams(window.location.search).get('periodo');if(requested==='today'||requested==='7d'||requested==='30d')setPeriodKey(requested);},[]);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('geral');
+  // RI15: voltar de um detalhe mantém o período e a aba em que a leitura estava.
+  const restored = useRef(false);
+  useEffect(() => {
+    setActiveTab(readVisualChoice('reports:tab', TABS, 'geral'));
+    const saved = readVisualChoice('reports:period', PERIODS.map(period => period.value), '7d');
+    // Intervalo personalizado não é guardado: volta ao padrão em vez de mostrar datas vazias.
+    if (saved !== 'custom') setPeriodKey(saved);
+    restored.current = true;
+  }, []);
+  useEffect(() => {
+    if (!restored.current) return;
+    writeVisualChoice('reports:tab', TABS, activeTab);
+    writeVisualChoice('reports:period', PERIODS.map(period => period.value), periodKey);
+  }, [activeTab, periodKey]);
   const [drilldown, setDrilldown] = useState<DrilldownSelection | null>(null);
 
   // A janela "Hoje/7 dias…" vira à meia-noite de São Paulo mesmo com a tela aberta.
@@ -470,7 +486,7 @@ export default function RelatoriosPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => router.push('/abastecimentos')}
+                  onClick={() => router.push(withCurrentOperationalReturnTo('/abastecimentos',true))}
                   className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[10px] font-black text-amber-400"
                 >
                   Abrir histórico
@@ -521,7 +537,7 @@ export default function RelatoriosPage() {
               dataKey="revenue"
               valueLabel="Reposição"
               valueFormatter={money}
-              onExplore={() => router.push('/abastecimentos')}
+              onExplore={() => router.push(withCurrentOperationalReturnTo('/abastecimentos',true))}
               footer="Abrir histórico de compras"
             />
 
@@ -533,7 +549,7 @@ export default function RelatoriosPage() {
               dataKey="revenue"
               valueLabel="Gasto"
               valueFormatter={money}
-              onExplore={() => router.push('/abastecimentos')}
+              onExplore={() => router.push(withCurrentOperationalReturnTo('/abastecimentos',true))}
               footer="Conferir os registros que formam estes valores"
             />
 
@@ -545,7 +561,7 @@ export default function RelatoriosPage() {
               dataKey="revenue"
               valueLabel="Gasto"
               valueFormatter={money}
-              onExplore={() => router.push('/abastecimentos')}
+              onExplore={() => router.push(withCurrentOperationalReturnTo('/abastecimentos',true))}
               footer="Abrir compras e conferir responsáveis cadastrados"
             />
 
