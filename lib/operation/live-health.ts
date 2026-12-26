@@ -47,6 +47,11 @@ export function projectHealth(evidence:readonly HealthEvidence[],now:number,offl
   return {id,label,state:newest.state,detail:newest.detail,observedAt:newest.observedAt,validUntil:newest.validUntil,source:newest.source};
  });
 }
+/** RI14/GOLD 164: cobertura real da verificação; cada dimensão cai em exatamente um grupo. */
+export function healthCoverage(rows:readonly HealthRow[]){
+ const count=(states:readonly HealthRow['state'][])=>rows.filter(r=>states.includes(r.state)).length;
+ return {total:rows.length,verified:count(['operational','disabled']),partial:count(['observed','checking','recovering']),attention:count(['attention','unavailable']),unverified:count(['unknown','stale'])};
+}
 export function healthSummary(rows:readonly HealthRow[],offline=false,error=false){
  if(offline)return {title:'Aparelho sem conexão',detail:'Não é possível confirmar a saúde remota.',tone:'neutral'};
  if(error)return {title:'Verificação indisponível',detail:'A consulta falhou. Não comprova indisponibilidade dos serviços.',tone:'neutral'};

@@ -33,3 +33,13 @@ const before = JSON.stringify(customers), audit = auditNeighborhoods(customers);
 assert.ok(audit.some(group => group.label === 'Bairro incompleto' && group.suggestedCanonical === null));
 assert.equal(JSON.stringify(customers), before, 'registro original preservado');
 console.log('ONE territory PASS');
+
+// RI14: cobertura da saúde fecha com o total; nada some em silêncio.
+{
+  const health = { exports: {} };
+  new Function('module', 'exports', ts.transpileModule(fs.readFileSync('lib/operation/live-health.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(health, health.exports);
+  const states = ['operational', 'disabled', 'observed', 'checking', 'recovering', 'attention', 'unavailable', 'unknown', 'stale'];
+  const c = health.exports.healthCoverage(states.map(state => ({ state })));
+  assert.deepEqual(c, { total: 9, verified: 2, partial: 3, attention: 2, unverified: 2 });
+  console.log('ONE health coverage PASS');
+}
