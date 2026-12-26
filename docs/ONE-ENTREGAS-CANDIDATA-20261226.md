@@ -26,6 +26,14 @@ Separação obrigatória: **correção interna** e **certificação automatizada
 - O APK não foi baixado nem instalado por esta sessão: instalação por cima, dados e sessão preservados são itens da homologação física.
 - A candidata fica preservada durante a homologação.
 
+## APK 762 — candidata vigente (26/12/2026)
+- Origem: `520124e9fabff905b4addd60caf72e63c700d21a` (execução 52006890785). Antes de gerar: laboratório local completo, suíte pré-APK, tipos e verificação automática no GitHub aprovados nesse código.
+- Artefato `DFL-Entregas-762-520124e9…` (ID 17935206430), zip `sha256:7d8a8bfd15db6d24d874faa7bb666827086b4ba614cb6e5814f72f100f3976ac`, disponível até 09/01/2027. A soma do arquivo `.apk` isolado não foi calculada (o download é bloqueado nesta sessão).
+- Na compilação: versão 762, certificado `23:EC:9C:…:0C:FB` (o mesmo), Epoch1 e FIN01 ligados, origem `https://dfl-entregas.vercel.app`, perfil conferido no artefato final. Identificador `com.dfl.entregas`.
+- Diferença para o 761: texto sugerido ao operador na nova tentativa de pedido do Site; o restante é documentação. O 761 fica preservado como referência.
+- **HML × Android: equivalência ainda não demonstrada.** A HML segue em código anterior pelo limite da Vercel.
+- Não instalado por esta sessão: instalação por cima, dados e sessão são itens da homologação física.
+
 ## Correções antes do APK (26/12/2026)
 - **Confirmação antes do servidor:** decisão, aceite, encerramento, devolução e reinserção de retorno só aparecem como feitos depois da resposta do servidor; enquanto isso a tela diz que está aguardando. Sem conexão, nada é registrado.
 - **Mensagem após recusa da loja:** não volta a oferecer nova tentativa; rascunho antigo não sobrevive à decisão nova.
