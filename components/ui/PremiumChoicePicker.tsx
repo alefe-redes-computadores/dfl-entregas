@@ -51,7 +51,7 @@ export function PremiumChoicePicker({ label, value, onChange, options, disabled 
         onClick={() => { temporalTouch(); setOpen(true); setSearch(''); setPending(value); }}
         onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); setPending(value); setOpen(true); } }}
         className={`flex min-h-12 items-center gap-2 rounded-2xl text-sm font-bold text-zinc-100 transition-colors active:bg-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 disabled:opacity-50 ${compact ? 'ml-auto max-w-full justify-end px-2 text-right' : 'w-full justify-between border border-zinc-700/80 bg-transparent px-4 text-left'}`}>
-        <span className="min-w-0 flex-1 truncate">{active?.label ?? 'Escolher opção'}</span>
+        <span className="min-w-0 flex-1 line-clamp-2 leading-tight">{active?.label ?? 'Escolher opção'}</span>
         <ChevronDown size={17} className="shrink-0 text-sky-300" />
       </button>
       {open && !disabled && typeof document !== 'undefined' && createPortal(

@@ -174,7 +174,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
             const quote = chosenValid ? line.quotes.find(entry => entry.supplierKey === chosenValid) : line.best;
             return <div key={line.row.id} className="flex min-h-14 items-center gap-3 rounded-xl border border-zinc-800/80 bg-zinc-900/55 px-3 py-2.5">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[11px] font-bold text-zinc-100">{line.row.name}</p>
+                <p className="line-clamp-2 break-words text-[11px] font-bold text-zinc-100">{line.row.name}</p>
                 <p className="mt-0.5 text-[9px] text-zinc-500">{line.row.purchaseText}</p>
                 <p className="mt-1 truncate text-[9px] text-zinc-400">{quote ? `${quote.supplierName} · ${quote.ageDays} ${quote.ageDays===1?'dia':'dias'} atrás${quote.stale ? ' · antigo' : ''}` : 'Sem preço no histórico'}</p>
                 {line.quotes.filter(q => !q.unlinked && !q.stale).length >= 2 && <p className="mt-1 text-[9px] font-semibold text-emerald-300">{line.quotes.filter(q => !q.unlinked && !q.stale).length} opcoes recentes · menor {money(Math.min(...line.quotes.filter(q => !q.unlinked && !q.stale).map(q => q.estimatedTotal)))}</p>}

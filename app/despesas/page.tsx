@@ -469,7 +469,7 @@ export default function ExpensesPage() {
                       <div className="min-w-0 flex-1">
                         <div role="button" tabIndex={0} aria-label={`Ver detalhes: ${item.description}`} onClick={() => setDetail(item)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setDetail(item); } }} className="flex min-h-11 items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-black text-zinc-200">
+                            <p className="line-clamp-2 break-words text-sm font-black text-zinc-200">
                               {item.description}
                             </p>
                             <p className="mt-0.5 text-[11px] font-black text-zinc-600">
@@ -613,8 +613,8 @@ export default function ExpensesPage() {
 
 function Mini({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 px-3 py-3">
-      <p className="break-words text-[10px] font-black uppercase leading-tight text-zinc-500">
+    <div className="min-w-0 px-2 py-3 min-[360px]:px-3">
+      <p className="break-words text-[9px] font-black uppercase leading-tight min-[360px]:text-[10px] text-zinc-500">
         {label}
       </p>
       <p className="mt-1 truncate text-[11px] font-black text-zinc-300">

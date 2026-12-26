@@ -39,7 +39,7 @@ export default function ArchivedStock() {
           <article key={product.id} className="flex items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-zinc-800 text-zinc-500"><PackageX size={18} /></span>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-black text-zinc-200">{product.name}</p>
+              <p className="line-clamp-2 break-words font-black text-zinc-200">{product.name}</p>
               <p className="text-[10px] text-zinc-600">
                 {product.current_quantity.toLocaleString('pt-BR')} {SUPPLY_UNIT_LABELS[product.unit]} preservados
               </p>
