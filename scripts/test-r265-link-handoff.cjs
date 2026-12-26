@@ -54,7 +54,7 @@ ok(admin.includes("origin:currentInspection.delivery.origin"),'server-checked or
 ok(admin.includes("requested_ttl_minutes:90"),'manual grant lifetime 90min');
 ok(admin.includes('StaffConfirmDialog')&&admin.includes("setPendingAction('issue')")&&!admin.includes('window.confirm('),'explicit protected premium owner confirmation');
 ok(admin.includes("crypto.randomUUID().replace(/-/g,'')"),'idempotency nonce present');
-ok(admin.includes("navigator.clipboard.writeText(url)"),'explicit clipboard gesture');
+ok(admin.includes("writeClipboardText(url)"),'explicit clipboard gesture');
 ok(admin.includes("setIssuedLink(null)"),'ephemeral token erased after copy');
 ok(admin.includes("document.addEventListener('visibilitychange',onHidden)"),'secret hidden on background');
 ok(admin.includes("api('/revoke'"),'owner revoke control');

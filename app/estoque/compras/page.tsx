@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { physicalPurchaseContent } from '@/lib/stock-presentation-content';
 import {
   useCallback,
@@ -448,19 +449,7 @@ function AccountShoppingList({uid}:{uid:string}) {
     if (!canExportMarket) { toast.error('Corrija as quantidades selecionadas antes de exportar.'); return; }
     try {
       const text = marketText();
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const helper = document.createElement('textarea');
-        helper.value = text;
-        helper.setAttribute('readonly', '');
-        helper.style.position = 'fixed';
-        helper.style.opacity = '0';
-        document.body.appendChild(helper);
-        helper.select();
-        try { if (!document.execCommand('copy')) throw new Error('clipboard unavailable'); }
-        finally { helper.remove(); }
-      }
+      await writeClipboardText(text);
       marketHaptic();
       toast.success('Lista copiada. Cole no Samsung Notes ou WhatsApp.');
     } catch { toast.error('Não foi possível copiar. Use Compartilhar ou PDF.'); }

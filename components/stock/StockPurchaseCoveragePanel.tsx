@@ -1,4 +1,5 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import {useMemo,useState} from 'react';
 import {ChevronDown,ChevronUp,ShoppingBasket,ShieldCheck,ClipboardCopy,Search} from 'lucide-react';
 import {toast} from '@/lib/operational-toast';
@@ -15,7 +16,7 @@ export function StockPurchaseCoveragePanel({products,committed}:{products:StockP
  const need=rows.filter(r=>r.state==='need');
  const covered=rows.filter(r=>r.state==='covered');
  const shown=useMemo(()=>filterStockPurchaseCoverage(rows,search,mode),[rows,search,mode]);
- const copyNeeded=async()=>{try{if(!navigator.clipboard?.writeText)throw new Error('Clipboard indisponivel');await navigator.clipboard.writeText(formatStockPurchaseNeedList(rows));toast.success('Lista de faltas copiada.');}catch{toast.error('Não foi possível copiar a lista.');}};
+ const copyNeeded=async()=>{try{await writeClipboardText(formatStockPurchaseNeedList(rows));toast.success('Lista de faltas copiada.');}catch{toast.error('Não foi possível copiar a lista.');}};
  if(!need.length&&!covered.length)return null;
  return <section aria-label="Cobertura de compras abertas" className="mb-4 rounded-2xl border border-zinc-800 px-3">
   <button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="flex min-h-14 w-full items-center gap-3 text-left">

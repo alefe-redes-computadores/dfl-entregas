@@ -1,4 +1,5 @@
 'use client';
+import { readClipboard } from '@/lib/native/clipboard';
 import { useState } from 'react';
 import { ClipboardPaste, Mic, NotebookPen } from 'lucide-react';
 import { FilterSheet } from '@/components/ui/FilterSheet';
@@ -13,7 +14,7 @@ export function ObservationQuickEdit({ value, onSave }: { value: string; onSave:
   const [open, setOpen] = useState(false), [draft, setDraft] = useState(''), [busy, setBusy] = useState(false), [listening, setListening] = useState(false);
   const Speech = recognitionClass();
   const append = (text: string) => setDraft(old => [old.trim(), text.trim()].filter(Boolean).join(' ').slice(0, 500));
-  const paste = async () => { try { append(await navigator.clipboard.readText()); } catch { toast.error('Não foi possível colar. Toque no campo e use o colar do teclado.'); } };
+  const paste = async () => { const read = await readClipboard(); if (read.state === 'text') append(read.text); else if (read.state === 'empty') toast.info('A área de transferência está vazia.'); else toast.error('Não foi possível colar. Toque no campo e use o colar do teclado.'); };
   const dictate = () => {
     if (!Speech) return;
     const recognition = new Speech(); recognition.lang = 'pt-BR';

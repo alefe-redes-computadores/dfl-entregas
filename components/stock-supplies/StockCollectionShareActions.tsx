@@ -1,4 +1,5 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import {useRef,useState} from 'react';
 import {ClipboardCopy,Edit3,Send,Truck,MapPin} from 'lucide-react';
 import {collectionUsesFixedQuota} from '@/lib/motoboy-analytics';
@@ -52,8 +53,7 @@ export function StockCollectionShareActions({row,onEdit}:{row:Pickup;onEdit:()=>
    if(!options.copyOnly&&Capacitor.isNativePlatform())await Share.share({title:'Ordem de coleta · '+row.supplier,text:message,dialogTitle:'Compartilhar ordem de coleta'});
    else if(!options.copyOnly&&navigator.share)await navigator.share({title:'Ordem de coleta · '+row.supplier,text:message});
    else{
-    if(!navigator.clipboard?.writeText)throw Error('Área de transferência indisponível.');
-    await navigator.clipboard.writeText(message);
+    await writeClipboardText(message);
     toast.success(row.received?'Registro de coleta copiado.':'Ordem de coleta copiada.');
    }
    setOptions(null);

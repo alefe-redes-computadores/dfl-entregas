@@ -1,5 +1,6 @@
 // app/entregas/editar/page.tsx
 'use client';
+import { CLIPBOARD_MANUAL_HINT, readClipboard } from '@/lib/native/clipboard';
 import { MoneyKeypadSheet } from '@/components/ui/MoneyKeypadSheet';
 import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { joinObservation, splitAddressReference } from '@/lib/operation/address-reference';
@@ -480,15 +481,13 @@ const [routeId, setRouteId] = useState('');
   };
 
   const handlePasteFromClipboard = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      if (text) {
-        setMagicText(text);
-        toast.info('Texto colado! Clique em "Auto-Preencher" para atualizar.');
-      }
-    } catch {
-      toast.error('Cole o texto manualmente na caixa.');
-    }
+    const read = await readClipboard();
+    if (read.state === 'empty') { toast.info('A área de transferência está vazia.'); return; }
+    if (read.state === 'unavailable') { toast.error('Não consegui ler a área de transferência.', { description: CLIPBOARD_MANUAL_HINT }); return; }
+    const previous = magicText;
+    setMagicText(read.text);
+    if (previous.trim() && previous.trim() !== read.text.trim()) toast.info('Texto anterior substituído.', { action: { label: 'Desfazer', onClick: () => setMagicText(previous) } });
+    else toast.info('Texto colado! Clique em "Auto-Preencher" para atualizar.');
   };
 
   const handleExecuteSmartParse = async () => {

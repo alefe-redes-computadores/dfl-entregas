@@ -1,5 +1,6 @@
 'use client';
 /** R251: offline-first synthetic customer tracking lab. No tokens or real user data. */
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, ClipboardCopy, Clock3, FlaskConical, LockKeyhole, Route, ShieldCheck } from 'lucide-react';
@@ -15,7 +16,7 @@ export default function TrackingLaboratoryPage(){
   const selected=useMemo(()=>TRACKING_LAB_CASES.find(c=>c.id===chosen)||TRACKING_LAB_CASES[0],[chosen]);
   const valid=laboratoryReport();
   const p=selected.projection;
-  const copy=async()=>{try{await navigator.clipboard.writeText(JSON.stringify({simulation:{scenario:selected.id,description:selected.description},public_projection:p},null,2));toast.success('Exemplo fictício copiado.');}catch{toast.error('Cópia indisponível neste aparelho.');}};
+  const copy=async()=>{try{await writeClipboardText(JSON.stringify({simulation:{scenario:selected.id,description:selected.description},public_projection:p},null,2));toast.success('Exemplo fictício copiado.');}catch{toast.error('Cópia indisponível neste aparelho.');}};
   if(!isSuperadminUid(uid))return <div className="dfl-page p-5"><LockKeyhole size={24} className="text-zinc-500"/><h1 className="mt-2 text-lg font-black text-zinc-200">Acesso restrito</h1><p className="mt-2 text-xs text-zinc-500">Laboratório exclusivo do administrador.</p></div>;
   return <div className="dfl-page space-y-4 pb-28">
     <header className="flex items-start gap-3"><button type="button" onClick={()=>router.push('/mais/acompanhamento')} aria-label="Voltar à Central" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900"><ArrowLeft size={18}/></button><div><p className="text-[10px] font-black text-cyan-400">Certificação sem rede</p><h1 className="font-heading text-xl font-black text-zinc-100">Laboratório de Acompanhamento</h1><p className="mt-1 text-xs leading-relaxed text-zinc-500">{valid.scenario_count} cenários inteiramente fictícios · nenhum link ou mensagem enviado.</p></div></header>

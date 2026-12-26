@@ -1,5 +1,7 @@
 "use client";
 
+import { CLIPBOARD_MANUAL_HINT, appendPasted, readClipboard } from '@/lib/native/clipboard';
+import { PlatformImport } from '@/components/deliveries/form/PlatformImport';
 import { amountBR } from '@/lib/format-money';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -17,9 +19,7 @@ import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {
   ArrowLeft,
-  ClipboardPaste,
   Inbox,
-  Sparkles,
   AlertTriangle,
   ChevronRight,
   RotateCcw,
@@ -65,10 +65,10 @@ const sourceMeta = {
 
 /** Cor semântica da origem escolhida (C11): reconhecer a plataforma sem ler. */
 const importTone = {
-  auto: 'border-violet-400 bg-violet-500/15 text-violet-100',
-  ifood: 'border-red-400 bg-red-500/15 text-red-200',
-  food99: 'border-amber-400 bg-amber-400/15 text-amber-200',
-  keeta: 'border-yellow-300 bg-yellow-300/15 text-yellow-100',
+  auto: 'bg-violet-500/20 text-violet-100',
+  ifood: 'bg-red-500/20 text-red-200',
+  food99: 'bg-amber-400/20 text-amber-200',
+  keeta: 'bg-yellow-300/20 text-yellow-100',
 } as const;
 
 export default function DeliveryInboxPage() {
@@ -89,6 +89,7 @@ export default function DeliveryInboxPage() {
   const [drafts, setDrafts] = useState<DeliveryInboxDraft[]>([]);
   const [processing, setProcessing] = useState(false);
   const importLock = useRef(false);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const [view, setView] = useState<InboxView>('todos');
   const filterDraft=useFilterDraft({view});
   const [inboxSearch,setInboxSearch] = useState(() => params.get('q')?.slice(0,110) || '');
@@ -232,28 +233,19 @@ export default function DeliveryInboxPage() {
   };
 
   const paste = async () => {
-    try {
-      const value = await navigator.clipboard.readText();
-
-      if (!value) {
-        toast.info("A área de transferência está vazia.");
-        return;
-      }
-
-      setText(value);
-
-      if (Capacitor.isNativePlatform()) {
-        void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
-      }
-
-      toast.success(
-        "Texto colado. Agora toque em Analisar.",
-      );
-    } catch {
-      toast.error(
-        "Não consegui ler a área de transferência.",
-      );
+    const read = await readClipboard();
+    if (read.state === 'empty') { toast.info('A área de transferência está vazia.'); return; }
+    if (read.state === 'unavailable') {
+      toast.error('Não consegui ler a área de transferência.', { description: CLIPBOARD_MANUAL_HINT });
+      textRef.current?.focus();
+      return;
     }
+    // Vários pedidos podem ser colados um após o outro sem perder os anteriores.
+    const merged = appendPasted(text, read.text);
+    if (merged.repeated) { toast.info('Este texto já está na caixa.'); return; }
+    setText(merged.value);
+    if (Capacitor.isNativePlatform()) void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
+    toast.success(text.trim() ? 'Texto acrescentado abaixo. Agora toque em Analisar.' : 'Texto colado. Agora toque em Analisar.');
   };
 
   const launch = (draft: DeliveryInboxDraft) => {
@@ -383,57 +375,14 @@ export default function DeliveryInboxPage() {
         {channel==='site'?<>
           {/* O pedido que pede ação vem primeiro; prévia e reservas são consulta. */}
           <div className="space-y-3"><SiteInboxPanel focusedId={focusedSiteOrder} openHistoryOnLoad={params.get('historico')==='1'}/><SitePlanningPreview /><FutureRoutePlanPanel/><ReservationAuditPanel/></div></>:<div className="space-y-4">
-        <section className="overflow-hidden rounded-[24px] border border-amber-500/20 bg-gradient-to-br from-amber-500/[.10] via-zinc-900/70 to-zinc-950 p-4">
-          <div className="flex items-start gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-amber-500/10 text-amber-300">
-              <Sparkles size={20} aria-hidden="true" />
-            </div>
-
-            <div>
-              <h2 className="font-heading text-[15px] font-black">
-                Importar com Ligeiro
-              </h2>
-              <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-                Cole mensagens de iFood, 99Food, Keeta ou WhatsApp.
-              </p>
-            </div>
-          </div>
-
-          <div role="group" aria-label="Plataforma de origem do texto" className="mt-3 grid grid-cols-4 gap-1.5">
-            {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl border px-1 text-[10px] font-black ${importSource===key?importTone[key]:'border-zinc-800 bg-zinc-950/40 text-zinc-400'}`}>{label}</button>)}
-          </div>
-          <p className="mt-2 px-1 text-[10px] leading-relaxed text-zinc-500">{importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'Detecção automática por origem explícita; revise os campos antes de lançar.':'O texto é classificado pelo canal selecionado; revise os dados antes de lançar.'}</p>
-
-          <div className="relative">
-          <textarea
-            value={text}
-            onChange={(event) =>
-              setText(event.target.value)
-            }
-            rows={4}
-            placeholder={
-              "Cole um ou vários pedidos para analisar..."
-            }
-            className="mt-3 min-h-[120px] pb-12 max-h-[38vh] w-full resize-y overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-950/70 p-3 text-sm leading-relaxed text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-amber-400/70"
-          />
-            <button type="button" onClick={paste} className="absolute bottom-3 right-2 flex min-h-11 items-center gap-2 rounded-xl px-3 text-[11px] font-black text-amber-200 active:scale-[.98]">
-              <ClipboardPaste size={15} />
-              Colar
-            </button>
-          </div>
-
-          <button
-            disabled={processing || !text.trim()}
-            onClick={processText}
-            className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-[12px] font-black text-zinc-950 disabled:opacity-40 active:scale-[.98]"
-          >
-            <Sparkles size={15} />
-            {processing
-              ? "Analisando..."
-              : "Analisar pedidos"}
-          </button>
-          <p className="mt-2 text-center text-[10px] text-zinc-500">Você revisa antes de cadastrar; nada vira entrega sozinho.</p>
-        </section>
+        <PlatformImport origin={importSource==='auto'?'loja':importSource} text={text} onText={setText} onPaste={paste} onRead={processText} inputRef={textRef} rows={4}
+          label="Texto dos pedidos" pasteLabel="Colar" placeholder="Cole um ou vários pedidos para analisar..."
+          actionLabel={processing ? 'Analisando...' : 'Analisar pedidos'} actionDisabled={processing || !text.trim()}
+          hint={importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'iFood, 99Food, Keeta ou WhatsApp. A origem é reconhecida pelo texto.':'O texto é lido como o canal escolhido.'}
+          note="Você revisa antes de cadastrar; nada vira entrega sozinho."
+          selector={<div role="group" aria-label="Plataforma de origem do texto" className="grid grid-cols-4 gap-1 rounded-2xl bg-zinc-950/60 p-1">
+            {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,name])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl text-[11px] font-black ${importSource===key?importTone[key]:'text-zinc-400'}`}>{name}</button>)}
+          </div>} />
         {/* R133_TRIAGEM_CAIXA: UI nao altera rascunhos nem importacao. */}
         {active.length>1&&<section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
           <div className="grid grid-cols-3 gap-2 text-center">
@@ -477,7 +426,7 @@ export default function DeliveryInboxPage() {
           <PremiumEmptyState
             icon={<Inbox size={20} />}
             title={active.length === 0 ? 'Tudo em dia' : 'Nada nesta seleção'}
-            action={active.length === 0 ? <button type="button" onClick={() => { const field = document.querySelector<HTMLTextAreaElement>('textarea'); field?.scrollIntoView({ behavior: 'smooth', block: 'center' }); field?.focus(); }} className="min-h-11 rounded-xl bg-violet-500/15 px-4 text-xs font-bold text-violet-200">Colar pedidos</button> : undefined}
+            action={active.length === 0 ? <button type="button" onClick={() => { const field = textRef.current; field?.scrollIntoView({ behavior: 'smooth', block: 'center' }); field?.focus(); }} className="min-h-11 rounded-xl bg-violet-500/15 px-4 text-xs font-bold text-violet-200">Colar pedidos</button> : undefined}
             description={active.length === 0
               ? 'Cole os pedidos acima; os rascunhos aparecerão aqui após a análise.'
               : 'Use Pendentes para consultar os demais pedidos.'}

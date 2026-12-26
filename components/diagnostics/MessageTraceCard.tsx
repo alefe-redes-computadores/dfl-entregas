@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useMemo, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ClipboardCopy, Loader2, MessageCircleWarning, Search, ShieldCheck } from 'lucide-react';
@@ -93,7 +94,7 @@ export function MessageTraceCard() {
       'Próxima etapa: conferir intents no Site e worker na VPS, sem reenvio automático.',
     ];
     try {
-      await navigator.clipboard.writeText(lines.join('\n'));
+      await writeClipboardText(lines.join('\n'));
       toast.success('Rastreio copiado, sem dados do cliente.');
     } catch {
       toast.error('Não foi possível copiar o rastreio.');

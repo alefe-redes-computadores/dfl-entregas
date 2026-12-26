@@ -1,5 +1,6 @@
 'use client';
 /** R252 — explicit owner-only batch review; no timers, background reads or writes. */
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
@@ -82,7 +83,7 @@ export default function TrackingBatchAuditPage(){
   };
   const copy=()=>{
     if(!summary)return;
-    void navigator.clipboard.writeText(auditReportText(summary))
+    void writeClipboardText(auditReportText(summary))
       .then(()=>toast.success('Relatório anônimo copiado.'))
       .catch(()=>toast.error('Não foi possível copiar neste aparelho.'));
   };

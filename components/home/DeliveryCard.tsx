@@ -1,4 +1,5 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { agreementLine } from '@/lib/integration/site-order';
 import { amountBR } from '@/lib/format-money';
 import { DeliveryOriginBadge } from '@/components/deliveries/DeliveryOriginBadge';
@@ -239,7 +240,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     impact(ImpactStyle.Heavy);
 
     try {
-      await navigator.clipboard.writeText(textToCopy);
+      await writeClipboardText(textToCopy);
       toast.success('Copiado para a área de transferência!', { duration: 1400 });
     } catch {
       toast.error('Não foi possível copiar automaticamente.', {
@@ -261,7 +262,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
       const rawId = (delivery.ifood_id || '').replace(/\D/g, '');
       const orderId = rawId.length === 8 ? rawId : '';
       if (code.length !== 4 || orderId.length !== 8) return;
-      void navigator.clipboard.writeText(code).catch(() => undefined);
+      void writeClipboardText(code).catch(() => undefined);
       router.replace(`/confirmar?orderId=${encodeURIComponent(orderId)}&code=${encodeURIComponent(code)}&returnTo=${encodeURIComponent(confirmationReturn)}`);
     }, 5000);
   };

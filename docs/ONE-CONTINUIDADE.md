@@ -382,3 +382,14 @@ A medição anterior (diferença de até 0,6 s) rodava uma versão inteira depoi
 | MSG01–MSG09 recuperação na ficha | Sim no Entregas; causa do erro relatado não determinada | Sim, com respostas simuladas | Sim | Pendente; depende de Site e BOT (ver DFL-ONE-DEPENDENCIAS-BOT.md) |
 
 A APK 758 (a4c70a87) continua congelada e não contém este lote.
+
+## Área de transferência e importação (26/12/2026)
+
+Achado físico: "Colar" na Caixa de Entrada respondia "Não consegui ler a área de transferência". Causa: o app só usava a API do navegador, que o WebView do Android não libera para leitura; não havia plugin nativo. Correção: `@capacitor/clipboard` e autoridade única em `lib/native/clipboard.ts`.
+
+| Item | Estado |
+| --- | --- |
+| Implementado | Sim |
+| Testes automatizados (plugin e navegador simulados) | Sim |
+| Revisão visual (390 px, emulador; o app só tem tema escuro) | Caixa de Entrada |
+| Android real (colar, voltar de outro app, retomar do segundo plano) | Pendente: exige APK nova; a 758 não tem o plugin |

@@ -1,5 +1,6 @@
 'use client';
 /** R38 — observabilidade manual de consultas; nao e uma tela de liberacao. */
+import { writeClipboardText } from '@/lib/native/clipboard';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {Activity,AlertTriangle,BarChart3,Copy,Database,LockKeyhole,RefreshCw,ShieldAlert,ShieldCheck,Zap,ServerCog} from 'lucide-react';
@@ -29,7 +30,7 @@ export default function StaffReadsPage(){
  const valid=useMemo(()=>Boolean(budget&&budget.mode==='manual_sample'&&budget.billedReads==='not_measured'&&
   budget.queryAttempts<=budget.maxQueryAttempts&&budget.documentsObserved<=budget.maxDocumentsObserved&&
   budget.maxProbeConcurrency<=4),[budget]);
- const copy=async()=>{staffTouch();try{await navigator.clipboard.writeText(safeReadBudgetReport(valid&&budget?budget:null,report?.checkedAt||new Date().toISOString()));toast.success('Resumo sem dados pessoais copiado.');}catch{toast.error('Não foi possível copiar.');}};
+ const copy=async()=>{staffTouch();try{await writeClipboardText(safeReadBudgetReport(valid&&budget?budget:null,report?.checkedAt||new Date().toISOString()));toast.success('Resumo sem dados pessoais copiado.');}catch{toast.error('Não foi possível copiar.');}};
  if(!owner)return <div className="dfl-page p-5"><StaffEmpty icon={LockKeyhole} title="Somente o proprietário" subtitle="Métricas administrativas não são acessíveis à equipe."/></div>;
  return <div className="dfl-page space-y-3 pb-28 text-zinc-100">
   <StaffPageHeader eyebrow="Equipe · Desempenho" title="Orçamento de leituras" icon={BarChart3} onBack={()=>router.push('/mais/acessos/seguranca')}/>

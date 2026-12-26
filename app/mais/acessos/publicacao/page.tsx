@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, ClipboardCopy, LockKeyhole, ShieldAlert, ShieldCheck } from 'lucide-react';
@@ -19,7 +20,7 @@ export default function ReleaseReadinessPage() {
     items.includes(id) ? items.filter(item => item !== id) : [...items, id]);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(releaseChecklistText(checked, 'pendente'));
+      await writeClipboardText(releaseChecklistText(checked, 'pendente'));
       toast.success('Checklist copiado. Ele nao e comprovante de homologacao.');
     } catch { toast.error('Nao foi possivel copiar o checklist.'); }
   };

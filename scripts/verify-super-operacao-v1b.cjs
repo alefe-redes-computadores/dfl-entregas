@@ -8,7 +8,7 @@ const f={
 const c=[
  ['3 tipos no copiador',f.route.includes('msgType: 1 | 2 | 3')],
  ['card Dinheiro no sheet',f.route.includes('Dinheiro da rota')],
- ['clipboard msg3',f.route.includes('messages[msgType - 1]') && f.route.includes('navigator.clipboard.writeText(message)')],
+ ['clipboard msg3',f.route.includes('messages[msgType - 1]') && f.route.includes('writeClipboardText(message)')],
  ['msg2 sem troco da bag no rótulo',f.route.includes('Somente texto') && f.route.includes('handleCopyMessage(2)')],
   ['msg3 gerada',f.wa.includes('DINHEIRO DA ROTA · ${routeLabel}')&&f.wa.includes("formatOperationalDriverMessage(messageDetailMode === 'guided' ? msg3 : compactMoney)")&&f.wa.includes('TOTAL BRUTO A TRAZER PARA A LANCHONETE')&&f.wa.includes('changePlan.flow.tenderedCash')],
  ['motor financeiro único',f.change.includes("routeCashFlow")],

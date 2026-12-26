@@ -44,7 +44,7 @@ assert(!paidText.includes('Pagar ao fornecedor'));
 const collectionUI=fs.readFileSync('components/stock-supplies/StockPickupRoutes.tsx','utf8');
 assert(collectionUI.includes('rows.filter(row=>!row.received)')&&collectionUI.includes('rows.filter(row=>row.received)'));
 const shareUI=fs.readFileSync('components/stock-supplies/StockCollectionShareActions.tsx','utf8');
-assert(shareUI.includes('!row.received&&!row.posted')&&shareUI.includes('Share.share')&&shareUI.includes('navigator.clipboard.writeText'));
+assert(shareUI.includes('!row.received&&!row.posted')&&shareUI.includes('Share.share')&&shareUI.includes('writeClipboardText'));
 assert(collectionUI.includes('Ver detalhes da coleta')&&collectionUI.includes('Conferir recebimento')&&shareUI.includes('Copiar rota')&&shareUI.includes('Corrigir coleta'));
 assert(!collectionUI.includes('Consultar ou corrigir coleta')&&!shareUI.includes('updateStockSupply')&&!shareUI.includes('addDelivery'));
 const optionalText=freight.pickupDispatchMessage(collection,{address:'Rua Teste, 123',items:[{name:'Pão sintético',quantity:2,unit:'un'}],observation:'Retirar no balcão',reference:'Entrada lateral'});

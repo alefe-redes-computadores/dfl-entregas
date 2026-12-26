@@ -1,4 +1,5 @@
 'use client';
+import { CLIPBOARD_MANUAL_HINT, readClipboard } from '@/lib/native/clipboard';
 import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { MoneyKeypadSheet } from '@/components/ui/MoneyKeypadSheet';
 import { MultiOrderStopCards } from '@/components/deliveries/MultiOrderStopCards';
@@ -620,15 +621,14 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   }, [magicText]);
 
   const handlePasteFromClipboard = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      if (text) {
-        if (!magicText.trim()) readAfterPaste.current = true;
-        setMagicText(text);
-      }
-    } catch {
-      toast.error('Cole o texto manualmente na caixa.');
-    }
+    const read = await readClipboard();
+    if (read.state === 'empty') { toast.info('A área de transferência está vazia.'); return; }
+    if (read.state === 'unavailable') { toast.error('Não consegui ler a área de transferência.', { description: CLIPBOARD_MANUAL_HINT }); return; }
+    const previous = magicText;
+    if (previous.trim() === read.text.trim()) { toast.info('Este texto já está na caixa.'); return; }
+    if (!previous.trim()) readAfterPaste.current = true;
+    setMagicText(read.text);
+    if (previous.trim()) toast.info('Texto anterior substituído.', { action: { label: 'Desfazer', onClick: () => setMagicText(previous) } });
   };
 
   const addressAudit = useMemo(() => {

@@ -1,4 +1,5 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { LigeiroMark } from '@/components/assistant/LigeiroNote';
 import { syncDiagnosisFact } from '@/lib/operation/ligeiro-signals';
 import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
@@ -238,7 +239,7 @@ export default function OperationalDiagnosticsPage() {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(syncDiagnosticText(entries) + '\n\n' + actionLatencyDiagnosticText(latencies));
+      await writeClipboardText(syncDiagnosticText(entries) + '\n\n' + actionLatencyDiagnosticText(latencies));
       toast.success('Diagnóstico copiado.');
     } catch {
       toast.error('Não foi possível copiar o diagnóstico.');

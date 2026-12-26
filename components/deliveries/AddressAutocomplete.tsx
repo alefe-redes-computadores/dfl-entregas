@@ -1,6 +1,7 @@
 // components/deliveries/AddressAutocomplete.tsx
 'use client';
 
+import { CLIPBOARD_MANUAL_HINT, readClipboard } from '@/lib/native/clipboard';
 import {
   ClipboardPaste,
   Map as MapIcon,
@@ -125,14 +126,12 @@ export function AddressAutocomplete({
   };
 
   const handlePaste = async () => {
-    try {
-      const clipboard = await navigator.clipboard.readText();
-      const text = clipboard.trim();
-
-      if (!text) {
-        toast.info('A área de transferência está vazia.');
-        return;
-      }
+    const read = await readClipboard();
+    if (read.state === 'unavailable') { toast.error('Não foi possível acessar a área de transferência.', { description: CLIPBOARD_MANUAL_HINT }); return; }
+    if (read.state === 'empty') { toast.info('A área de transferência está vazia.'); return; }
+    const previous = value;
+    const undo = previous.trim() ? { action: { label: 'Desfazer', onClick: () => onChange(previous) } } : {};
+      const text = read.text.trim();
 
       const mapsMatch = text.match(GOOGLE_MAPS_URL);
 
@@ -151,10 +150,7 @@ export function AddressAutocomplete({
       }
 
       onChange(normalizeInput(text));
-      toast.success('Endereço colado.');
-    } catch {
-      toast.error('Não foi possível acessar a área de transferência.');
-    }
+      toast.success('Endereço colado.', undo);
   };
 
   const selectSuggestion = async (

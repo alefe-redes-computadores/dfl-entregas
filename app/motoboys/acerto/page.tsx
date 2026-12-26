@@ -1,4 +1,5 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { advanceAboveHabit } from '@/lib/operation/ligeiro-signals';
 import { routeCashFlow } from '@/lib/route-cash-flow';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
@@ -413,8 +414,7 @@ function Content(){
     if(copyInFlight.current)return;
     copyInFlight.current=true;setCopyBusy(true);
     try{
-      if(!navigator.clipboard?.writeText)throw new Error('Clipboard indisponível');
-      await navigator.clipboard.writeText(summary());
+      await writeClipboardText(summary());
       toast.success('Resumo copiado.');
     }catch{toast.error('Não foi possível copiar o resumo.',{description:'Confira a permissão da área de transferência e tente novamente.'});}
     finally{copyInFlight.current=false;setCopyBusy(false);}
@@ -427,7 +427,7 @@ function Content(){
     try{
     const caption=summary();
     let captionCopied=false;
-    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(caption);captionCopied=true;}}catch{/* O texto continua no payload. */}
+    try{await writeClipboardText(caption);captionCopied=true;}catch{/* O texto continua no payload. */}
     const preparedImages:Array<{dataUrl:string;filename:string}>=[];
     if(existing){
       // Acerto registrado: somente valores gravados; nada é recalculado com regras atuais.

@@ -1,4 +1,5 @@
 'use client';
+import { readClipboard } from '@/lib/native/clipboard';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ClipboardPaste, Delete, Grid3x3, Hash, RotateCcw, X } from 'lucide-react';
@@ -29,8 +30,9 @@ export function OrderIdentifierSheet({ platform, fields, onConfirm }: {
     if (next.length === field.length && next.length > current.length && fields[index + 1] && !(values[fields[index + 1].key] ?? '')) setActive(fields[index + 1].key);
   };
   const paste = async () => {
-    try {
-      const groups = (await navigator.clipboard.readText()).match(/\d+/g) ?? [];
+    const read = await readClipboard();
+    if (read.state !== 'text') { setNote(read.state === 'empty' ? 'A área de transferência está vazia.' : 'Não foi possível ler a área de transferência. Digite os números no teclado abaixo.'); return; }
+      const groups = read.text.match(/\d+/g) ?? [];
       const found: Record<string, string> = {};
       for (const item of fields) {
         const at = groups.findIndex(group => group.length === item.length);
@@ -38,7 +40,6 @@ export function OrderIdentifierSheet({ platform, fields, onConfirm }: {
       }
       if (!Object.keys(found).length) { setNote('Nenhum número no formato desta plataforma.'); return; }
       setValues(all => ({ ...all, ...found })); setNote('Colado. Confira antes de confirmar.');
-    } catch { setNote('Não foi possível ler a área de transferência.'); }
   };
   const filled = fields.some(item => values[item.key]);
 

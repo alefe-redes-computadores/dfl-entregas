@@ -1,4 +1,5 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
@@ -50,7 +51,7 @@ export default function TrackingSiteBridgePage(){
   },[]);
   const copy=async()=>{
     if(!report)return;
-    try{await navigator.clipboard.writeText(formatGate4HandoffForSite(report));toast.success('Relatório sem dados privados copiado.');}
+    try{await writeClipboardText(formatGate4HandoffForSite(report));toast.success('Relatório sem dados privados copiado.');}
     catch{toast.error('Não foi possível copiar neste aparelho.');}
   };
   if(!allowed)return <main className="dfl-page"><LockKeyhole size={22} className="text-zinc-400"/><h1 className="mt-3 text-xl font-black text-zinc-100">Acesso restrito</h1><p className="mt-2 text-xs text-zinc-400">Verificação administrativa disponível apenas ao proprietário.</p></main>;

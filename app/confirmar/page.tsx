@@ -1,6 +1,7 @@
 // app/confirmar/page.tsx
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -85,7 +86,7 @@ function ConfirmarContent() {
 
     const copyInitialId = async () => {
       try {
-        await navigator.clipboard.writeText(initialOrderId);
+        await writeClipboardText(initialOrderId);
         setCopiedFirstValue(true);
         toast.success('ID do pedido copiado', {
           description: 'Cole os 8 dígitos no portal do iFood.',
@@ -112,7 +113,7 @@ function ConfirmarContent() {
 
     try {
       await vibrate(ImpactStyle.Light);
-      await navigator.clipboard.writeText(value);
+      await writeClipboardText(value);
       toast.success(`${label} copiado.`);
     } catch { toast.error(`Não foi possível copiar ${label.toLowerCase()}.`); }
   };

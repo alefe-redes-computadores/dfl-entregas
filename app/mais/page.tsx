@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -66,7 +67,7 @@ function FinancialDeviceAuthorization(){
  };
  const copy=async()=>{
   if(!issued||issued.expiresAt<=Date.now()){hide();return;}
-  try{await navigator.clipboard.writeText(issued.code);toast.success('Código copiado. Use apenas no aparelho que deseja autorizar.');}
+  try{await writeClipboardText(issued.code);toast.success('Código copiado. Use apenas no aparelho que deseja autorizar.');}
   catch{setError('Selecione o código e copie manualmente.');}
  };
  return <details className="mx-3 my-2 rounded-xl border border-zinc-800 bg-zinc-950/40" onToggle={event=>{if(!event.currentTarget.open)hide();}}>

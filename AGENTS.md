@@ -180,3 +180,7 @@ Texto integral: `docs/ONE-ADENDO-EXECUCAO-CONSOLIDADA-20261224.md`.
 ## Comunicação do pedido — GOLD MSG 01/02
 
 A ficha do pedido é a central de comunicação: consulta somente leitura ao abrir a aba, estados distintos (consultando, indisponível, sem registro, resultado desconhecido) e recuperação oferecida pelo Ligeiro, sempre conferida no servidor e autorizada pelo operador. Nada é reenviado às cegas; o envio automático das etapas futuras não muda; a revisão de contato já existente é reaproveitada para o banco de mensagens recusar duplicatas.
+
+## Área de transferência e importação
+
+Toda leitura e cópia passa por `lib/native/clipboard.ts` (plugin nativo no APK, API do navegador na Web/PWA). Colar nunca apaga o que foi escrito sem aviso: a Caixa de Entrada acrescenta; os campos de um só pedido oferecem Desfazer. Sem leitura automática, orientar a colagem manual. "Importar com Ligeiro" é um componente só (`PlatformImport`). Emulação no navegador não certifica o comportamento nativo do Android.

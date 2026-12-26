@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { LigeiroMark } from '@/components/assistant/LigeiroNote';
 import { purchaseBudgetFact } from '@/lib/operation/ligeiro-signals';
 import { useMemo, useRef, useState } from 'react';
@@ -201,13 +202,5 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
 }
 
 async function copyToClipboard(text: string) {
-  if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return; }
-  const element = document.createElement('textarea');
-  element.value = text;
-  element.setAttribute('readonly', '');
-  element.style.position = 'fixed';
-  element.style.opacity = '0';
-  document.body.appendChild(element);
-  try { element.select(); if (!document.execCommand('copy')) throw new Error('clipboard unavailable'); }
-  finally { element.remove(); }
+  await writeClipboardText(text);
 }

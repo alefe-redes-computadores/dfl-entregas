@@ -14,7 +14,7 @@ assert(inbox.includes('launched.length > 0')&&inbox.includes('pedidos lançados'
 assert(inbox.includes('rows={4}'),'entrada compacta e legível');
 assert(!inbox.includes('· ainda não lançado')&&inbox.includes('Valor identificado:'),'status redundante do valor eliminado');
 assert(!inbox.includes('draft.confidence < 80')&&inbox.includes('Origem a confirmar')&&inbox.includes('Revisão necessária')&&inbox.includes('draft.missingFields.join('),'incerteza visível somente quando útil');
-assert(inbox.includes('onClick={onLaunch}')&&inbox.includes('onClick={onDiscard}')&&inbox.includes('onClick={processText}'),'ações de analisar, lançar e descartar preservadas');
+assert(inbox.includes('onClick={onLaunch}')&&inbox.includes('onClick={onDiscard}')&&inbox.includes('onRead={processText}'),'ações de analisar, lançar e descartar preservadas');
 assert(inbox.includes('SiteInboxPanel')&&inbox.includes('dedupeInboxImport')&&inbox.includes('persist([...unique, ...drafts])'),'Site, deduplicação e rascunhos intactos');
 assert(card.includes('<DeliveryOriginBadge channel={visualOrigin} square/>')&&!card.includes('Origem ${channelStyle.label}')&&!card.includes("visualOrigin === 'site' ? 'Pedido do Site'"),'origem vertical sem chip repetido');
 assert(card.includes('role="group" aria-label="Subir ou descer parada"')&&card.includes('Registrar tentativa (sem dar baixa)'),'rotas e tentativas R81 preservadas');

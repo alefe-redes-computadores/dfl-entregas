@@ -59,7 +59,7 @@ ok(result.includes('BLOQUEADO PARA ATIVACAO')&&result.includes('NAO publicar Rul
 ok(result.includes('Contas consultadas na amostra: 1'),'somente contagens agregadas');
 ok(Object.keys(RELEASE_LABELS).length===19,'categorias tipadas completas');
 const ui=read(page);
-for(const piece of ['inspectStaffReadiness','inspectStaffIntegrity','selectedId.current','requestId.current','setIntegrity(null)','setManual({})','assessStaffRelease','createSafeReleaseReport','navigator.clipboard.writeText','staffTouch','toast.success','toast.error','StaffMetric','StaffEvidenceItem','Sem timer','Ativação indisponível'])ok(ui.includes(piece),'UI premium '+piece);
+for(const piece of ['inspectStaffReadiness','inspectStaffIntegrity','selectedId.current','requestId.current','setIntegrity(null)','setManual({})','assessStaffRelease','createSafeReleaseReport','writeClipboardText','staffTouch','toast.success','toast.error','StaffMetric','StaffEvidenceItem','Sem timer','Ativação indisponível'])ok(ui.includes(piece),'UI premium '+piece);
 for(const piece of ['onSnapshot(', 'setInterval(', 'runTransaction(', 'writeBatch(', 'firebase deploy', 'activateStaff(', 'localStorage.', 'sessionStorage.'])ok(!ui.includes(piece),'Sem efeito permanente: '+piece);
 const item=read('components/access/StaffEvidenceItem.tsx');
 for(const piece of ['role="checkbox"','aria-checked','staffTouch()'])ok(item.includes(piece),'acessibilidade e tato: '+piece);

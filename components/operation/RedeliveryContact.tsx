@@ -1,4 +1,5 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useState } from 'react';
 import { MessageCircle, Phone } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
@@ -10,7 +11,7 @@ export function RedeliveryContact({ digits, message }: { digits: string; message
   const text = draft ?? message;
   const phone = digits.replace(/^55(?=\d{10,11}$)/, '');
   const copy = async () => {
-    try { await navigator.clipboard.writeText(text); toast.success('Mensagem copiada.'); }
+    try { await writeClipboardText(text); toast.success('Mensagem copiada.'); }
     catch { toast.error('Não foi possível copiar.'); }
   };
   return <div className="space-y-2">

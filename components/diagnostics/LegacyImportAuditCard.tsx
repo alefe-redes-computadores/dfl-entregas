@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, ChevronDown, ClipboardCopy, Database, ShieldCheck, Search } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
@@ -18,7 +19,7 @@ export function LegacyImportAuditCard() {
     (!needle.trim() || [group.key,...group.documentIds].join(' ').toLowerCase().includes(needle.trim().toLowerCase()))
   ).slice(0,30),[report.groups,onlyStrong,needle]);
   const copy = async () => {
-    try { await navigator.clipboard.writeText(legacyAuditText(report)); toast.success('Auditoria local copiada sem dados pessoais.'); }
+    try { await writeClipboardText(legacyAuditText(report)); toast.success('Auditoria local copiada sem dados pessoais.'); }
     catch { toast.error('Não foi possível copiar a auditoria.'); }
   };
   return (

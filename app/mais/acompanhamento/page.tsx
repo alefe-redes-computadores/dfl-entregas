@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
@@ -183,7 +184,7 @@ function ControlPanel(){
     }catch(e){if(certificateRequest===lastCertificateRequest.current)toast.error(e instanceof Error?e.message:'Não foi possível certificar o pedido.');}
     finally{if(certificateRequest===lastCertificateRequest.current)setCertifying(false);}
   };
-  const copy=(text:string)=>{void navigator.clipboard.writeText(text).then(()=>toast.success('Prévia copiada, sem dados privados.')).catch(()=>toast.error('Cópia não disponível neste aparelho.'));};
+  const copy=(text:string)=>{void writeClipboardText(text).then(()=>toast.success('Prévia copiada, sem dados privados.')).catch(()=>toast.error('Cópia não disponível neste aparelho.'));};
   const canIssueLink=Boolean(inspection && ['site','manual','ifood','food99','keeta'].includes(inspection.delivery.origin) &&
     inspection.delivery.state!=='delivered' && inspection.delivery.state!=='cancelled' &&
     inspection.gate.code_enabled && inspection.gate.customer_access_certified && !inspection.gate.kill_switch &&
@@ -240,7 +241,7 @@ function ControlPanel(){
     if(!issuedLink||issuedLink.deliveryId!==selectedId)return;
     const url=issuedLink.url;
     // Clipboard call occurs directly in a user gesture; no token appears in rendered text.
-    void navigator.clipboard.writeText(url).then(()=>{
+    void writeClipboardText(url).then(()=>{
       setIssuedLink(null);
       toast.success('Link copiado. Envie somente ao cliente autorizado.');
     }).catch(()=>setActionError('Cópia indisponível. Tente novamente ou revogue o acesso.'));

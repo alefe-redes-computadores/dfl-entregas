@@ -1,4 +1,5 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { toast } from '@/lib/operational-toast';
@@ -102,7 +103,7 @@ export function HmlTesterGate({ uid, fallback, logout, onGranted, children }: { 
           <p className="mt-2 text-xs text-zinc-500">Código desta conta</p>
           <p className="select-all break-all font-mono text-xs text-zinc-100">{uid}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={() => { void navigator.clipboard?.writeText(uid).then(() => toast.success('Código copiado.')); }} className="min-h-11 rounded-xl bg-amber-400 px-3 font-semibold text-zinc-950">Copiar código</button>
+            <button type="button" onClick={() => { void writeClipboardText(uid).then(() => toast.success('Código copiado.')); }} className="min-h-11 rounded-xl bg-amber-400 px-3 font-semibold text-zinc-950">Copiar código</button>
             <button type="button" onClick={() => { setState('checking'); void auth.currentUser?.getIdToken(true).finally(() => setAttempt((value) => value + 1)); }} className="min-h-11 rounded-xl border border-zinc-800 px-3">Tentar novamente</button>
           </div>
         </section>

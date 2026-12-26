@@ -1,5 +1,6 @@
 'use client';
 /** R34: Centro de evidencias; todas as consultas sao manuais e owner-only. */
+import { writeClipboardText } from '@/lib/native/clipboard';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {Activity,AlertTriangle,ClipboardCheck,CloudCog,Copy,Eye,FileCheck2,KeyRound,LockKeyhole,RefreshCw,ScanSearch,ShieldAlert,ShieldCheck,UsersRound} from 'lucide-react';
@@ -66,7 +67,7 @@ export default function StaffEvidencePage(){
   const confirmed=steps.filter(x=>manual[x.id]).length;
   const copy=async()=>{
     staffTouch();
-    try{await navigator.clipboard.writeText(createSafeReleaseReport(assessment,new Date().toISOString()));
+    try{await writeClipboardText(createSafeReleaseReport(assessment,new Date().toISOString()));
       toast.success('Resumo seguro copiado.',{description:'Sem nomes, UIDs ou dados de clientes.'});
     }catch{toast.error('Não foi possível copiar.',{description:'Confirme a permissão da área de transferência neste dispositivo.'});}
   };

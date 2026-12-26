@@ -1,4 +1,5 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { amountBR } from '@/lib/format-money';
@@ -706,7 +707,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     if(routeCopyLock.current||routeCardBusy)return;
     routeCopyLock.current=true;setRouteCopyBusy(true);
     try{
-      await navigator.clipboard.writeText(routeCashScopeMessage(route.name,sortedDeliveries,route.change_money||0,getCustomerById,scope));
+      await writeClipboardText(routeCashScopeMessage(route.name,sortedDeliveries,route.change_money||0,getCustomerById,scope));
       toast.success('Conferência de dinheiro copiada.',{description:scope==='all'?'Inclui baixadas, sem orientar nova cobrança.':'Somente pedidos pendentes.'});
       setIsCopyMenuOpen(false);
     }catch{toast.error('Não foi possível copiar a conferência.');}
@@ -725,7 +726,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     routeCopyLock.current = true;
     setRouteCopyBusy(true);
     try {
-      await navigator.clipboard.writeText(routeUpdatesMessage(route, pendingUpdates));
+      await writeClipboardText(routeUpdatesMessage(route, pendingUpdates));
       toast.success('Atualizações copiadas.', { description: 'Envie ao motoboy: copiar não confirma o envio.' });
       rememberSharedRoute();
     } catch { toast.error('Não foi possível copiar. Verifique a permissão da área de transferência.'); }
@@ -759,8 +760,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const copyGeneratedRouteMessage = async (msgType: 1 | 2 | 3, messages: string[]) => {
     const message = messages[msgType - 1];
     if (!message?.trim()) throw new Error('Mensagem sem conteúdo');
-    if (!navigator.clipboard?.writeText) throw new Error('Área de transferência indisponível');
-    await navigator.clipboard.writeText(message);
+    await writeClipboardText(message);
     if (msgType === 1) rememberSharedRoute();
     const feedback = {
       1: ['Rota e contatos copiados!', 'Paradas, endereços, contatos e mapa prontos para o WhatsApp.'],
@@ -802,7 +802,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const copyRouteCardMessage = async () => {
     if (!routeCardPreview) return;
     try {
-      await navigator.clipboard.writeText(routeCardPreview.message);
+      await writeClipboardText(routeCardPreview.message);
       toast.success('Mensagem copiada.');
     } catch {
       toast.error('Não foi possível copiar a mensagem.');
@@ -825,7 +825,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
         if (navigator.share && navigator.canShare?.({ files: [file] })) await navigator.share({ title: route.name, text: message, files: [file] });
         else {
           saveRouteCard();
-          await navigator.clipboard.writeText(message);
+          await writeClipboardText(message);
           toast.success('Imagem salva e mensagem copiada.');
         }
       }
@@ -855,7 +855,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       const message = mode === 'checklist' ? (generated.messages[1] || '') : [generated.messages[0], generated.messages[1]].filter(Boolean).join('\n\n');
       if (mode === 'full' && generated.hasFuzzyAddresses) {
         toast.error('Confira os endereços incompletos antes de compartilhar.', { description: 'Use o texto da rota para revisar os endereços e o link de navegação.' });
-        await navigator.clipboard.writeText(message);
+        await writeClipboardText(message);
         setIsCopyMenuOpen(false);
         return;
       }

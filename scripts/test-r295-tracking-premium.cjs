@@ -35,7 +35,7 @@ for(const file of files){
  check(!parsed.parseDiagnostics.length,'sintaxe TS/TSX '+file+': '+parsed.parseDiagnostics.map(x=>x.messageText));
 }
 const panel=fs.readFileSync(files[0],'utf8');
-for(const text of ['StaffConfirmDialog','pendingAction','trackingDeliveryDayKey','matchingTrackingDate','OperationalDatePicker','aria-label="Período dos pedidos"',"onConfirm={()=>{const action=pendingAction",'canIssueLink','issueBlockReasons','issue_tracking_link === true','crypto.randomUUID().replace(/-/g','navigator.clipboard.writeText(url)','document.addEventListener(\'visibilitychange\',onHidden)'])check(panel.includes(text),'Acompanhamento preserva '+text);
+for(const text of ['StaffConfirmDialog','pendingAction','trackingDeliveryDayKey','matchingTrackingDate','OperationalDatePicker','aria-label="Período dos pedidos"',"onConfirm={()=>{const action=pendingAction",'canIssueLink','issueBlockReasons','issue_tracking_link === true','crypto.randomUUID().replace(/-/g','writeClipboardText(url)','document.addEventListener(\'visibilitychange\',onHidden)'])check(panel.includes(text),'Acompanhamento preserva '+text);
 check(!panel.includes('window.confirm('),'nenhum dialogo branco nativo no acompanhamento');
 check(!panel.includes('localStorage.setItem')&&!panel.includes('sessionStorage.setItem'),'token efemero sem persistencia');
 check(!panel.includes('console.log(issuedLink)')&&!panel.includes('console.log(answer)'),'sem vazamento de token em log');

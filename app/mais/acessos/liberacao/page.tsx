@@ -1,5 +1,6 @@
 'use client';
 /** R37 — gate owner-only, ZERO consultas automáticas, ZERO mutações ou timers. */
+import { writeClipboardText } from '@/lib/native/clipboard';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {Activity,AlertTriangle,CheckCircle2,ClipboardCheck,CloudOff,Copy,FileClock,BarChart3,GitBranch,LockKeyhole,RefreshCw,ShieldAlert,ShieldCheck,ShieldX} from 'lucide-react';
@@ -25,7 +26,7 @@ export default function StaffTechnicalReleasePage(){
   finally{if(run===request.current)setBusy(false);}
  },[owner,busy]);
  const gate=useMemo(()=>assessTechnicalGate(report),[report]);
- const copy=async()=>{staffTouch();try{await navigator.clipboard.writeText(safeTechnicalGateReport(gate,new Date().toISOString()));toast.success('Relatório técnico copiado.',{description:'Sem dados pessoais.'});}catch{toast.error('Não foi possível copiar o relatório.');}};
+ const copy=async()=>{staffTouch();try{await writeClipboardText(safeTechnicalGateReport(gate,new Date().toISOString()));toast.success('Relatório técnico copiado.',{description:'Sem dados pessoais.'});}catch{toast.error('Não foi possível copiar o relatório.');}};
  if(!owner)return <div className="dfl-page p-5"><StaffEmpty title="Verificação exclusiva do proprietário" subtitle="Funcionários não acessam os dados técnicos de publicação." icon={LockKeyhole}/></div>;
  return <div className="dfl-page space-y-3 pb-28 text-zinc-100">
   <StaffPageHeader eyebrow="Equipe · Segurança" title="Condições de acesso" icon={GitBranch} onBack={()=>router.push('/mais/acessos/seguranca')}/>

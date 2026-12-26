@@ -123,6 +123,7 @@ const tests=[
   'scripts/test-one-input-fidelity.cjs',
   'scripts/test-one-route-strategies.cjs',
   'scripts/test-one-message-recovery.cjs',
+  'scripts/test-one-clipboard.cjs',
   'scripts/test-settlement-preview-never-settled.cjs',
   'scripts/test-route-neighborhood-authority.cjs',
   'scripts/test-r237-assistant-global.cjs',

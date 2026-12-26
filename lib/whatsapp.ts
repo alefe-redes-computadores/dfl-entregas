@@ -1,4 +1,5 @@
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { redeliveryFeeDueCents, deriveDeliveryPaymentState, hasDirectPaymentPending, isPlatformManagedPayment } from '@/lib/delivery-finance';
 import { ROUTE_ORDER } from '@/lib/document-language';
 import type { Delivery, Route, Customer } from '@/types';
@@ -108,7 +109,7 @@ export async function copyDeliveryToClipboard(
   try {
     const textToCopy = deliveryMessageText(delivery, customerName, savedCustomerCode, relatedDeliveries, stopPosition, ifoodConfirmationMode, messageDetailMode);
     if (!textToCopy) return false;
-    await navigator.clipboard.writeText(textToCopy);
+    await writeClipboardText(textToCopy);
     return true;
   } catch {
     return false;

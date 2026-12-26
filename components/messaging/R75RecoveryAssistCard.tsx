@@ -1,5 +1,6 @@
 'use client';
 /** R75 P2: protected operator assistance; copies generic text only after two confirmations. */
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, ClipboardCopy, LockKeyhole, ShieldCheck } from 'lucide-react';
 import type { R75AuditView } from '@/lib/integration/messagingAuditPolicyR75';
@@ -30,8 +31,7 @@ export function R75RecoveryAssistCard({audit,delivery,selectedDeliveryId,audited
       setError('A auditoria expirou ou mudou. Atualize o panorama.');return;
     }
     try {
-      if (!navigator.clipboard?.writeText) throw new Error('clipboard_unavailable');
-      await navigator.clipboard.writeText(choice.text);
+      await writeClipboardText(choice.text);
       setCopied(v=>({...v,[choice.fingerprint]:true}));
       setError('');
     } catch { setError('Não foi possível copiar. Nenhuma mensagem foi enviada.'); }

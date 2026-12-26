@@ -1,4 +1,5 @@
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, type User } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
@@ -77,7 +78,7 @@ export function HmlTrackingCenter() {
               {!st.canIssue && <p className="mt-2 text-xs text-zinc-400">A emissão só libera depois de preparar os cenários e do acompanhamento estar certificado neste ambiente.</p>}
             </div>)}
           {link && <div className={card}><p className="text-sm font-bold">Link (uso único, expira em 2 horas)</p><p className="mt-2 break-all text-xs text-zinc-300">{link}</p>
-            <button className={`${btn} mt-2`} onClick={() => void navigator.clipboard.writeText(link)}>Copiar</button></div>}
+            <button className={`${btn} mt-2`} onClick={() => void writeClipboardText(link)}>Copiar</button></div>}
           {msg && <p role="status" className="text-sm text-zinc-200">{msg}</p>}
         </>)}
     </main>

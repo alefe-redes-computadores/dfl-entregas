@@ -1,5 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { agreementLine } from '@/lib/integration/site-order';
 import { operationalAttentionTasks } from '@/lib/operational-attention';
 import { pixPriorityReason, siteDivergence } from '@/lib/operation/ligeiro-signals';
@@ -370,7 +371,7 @@ function DeliveryDetailsContent() {
 
     try {
       await vibrate(ImpactStyle.Light);
-      await navigator.clipboard.writeText(value);
+      await writeClipboardText(value);
       toast.success(`${label} copiado.`);
     } catch {
       toast.error(`Não foi possível copiar ${label.toLowerCase()}.`);
@@ -382,7 +383,7 @@ function DeliveryDetailsContent() {
 
     if (normalizedIfoodId.length === 8) {
       try {
-        await navigator.clipboard.writeText(normalizedIfoodId);
+        await writeClipboardText(normalizedIfoodId);
       } catch {
         // Os dados permanecem visíveis e copiáveis na tela do portal.
       }
@@ -704,7 +705,7 @@ function DeliveryDetailsContent() {
           setSharing(true);
           try {
             if (share) await navigator.share({text:message});
-            else { await navigator.clipboard.writeText(message); toast.success('Pedido copiado.'); }
+            else { await writeClipboardText(message); toast.success('Pedido copiado.'); }
           } catch(error) {
             if (!(error instanceof Error && error.name==='AbortError')) toast.error(share?'Não foi possível compartilhar.':'Não foi possível copiar.');
           } finally { setSharing(false); }
@@ -1042,8 +1043,8 @@ function DeliveryDetailsContent() {
               {orderTabs.includes('mensagens') && <button role="menuitem" type="button" onClick={() => { setOrderTab('mensagens'); setMoreOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex min-h-12 w-full items-center gap-2 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><MessageCircle size={16} />Mensagens do pedido</button>}
               {orderTabs.includes('cliente') && <button role="menuitem" type="button" onClick={() => { setOrderTab('cliente'); setMoreOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><UserRound size={16} />Cliente e relacionamento</button>}
               <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); setOrderTab(orderTabs.includes('mensagens') ? 'mensagens' : 'pedido'); setTimeout(() => document.getElementById('historico-do-pedido')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><History size={16} className="text-violet-300" />Histórico</button>
-              <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); const text = deliveryMessageText(delivery, customer?.name, undefined, [delivery], typeof delivery.order_index === 'number' ? delivery.order_index + 1 : undefined, driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact'); const share = typeof navigator.share === 'function'; void (share ? navigator.share({ text }) : navigator.clipboard.writeText(text).then(() => { toast.success('Pedido copiado.'); })).catch(error => { if (!(error instanceof Error && error.name === 'AbortError')) toast.error('Não foi possível compartilhar.'); }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Share2 size={16} className="text-sky-300" />Compartilhar pedido</button>
-              {delivery.address_string && <button role="menuitem" type="button" onClick={() => { void navigator.clipboard?.writeText(delivery.address_string).then(() => toast.success('Endereço copiado.')).catch(() => toast.error('Não foi possível copiar.')); setMoreOpen(false); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Copy size={16} />Copiar endereço</button>}
+              <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); const text = deliveryMessageText(delivery, customer?.name, undefined, [delivery], typeof delivery.order_index === 'number' ? delivery.order_index + 1 : undefined, driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact'); const share = typeof navigator.share === 'function'; void (share ? navigator.share({ text }) : writeClipboardText(text).then(() => { toast.success('Pedido copiado.'); })).catch(error => { if (!(error instanceof Error && error.name === 'AbortError')) toast.error('Não foi possível compartilhar.'); }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Share2 size={16} className="text-sky-300" />Compartilhar pedido</button>
+              {delivery.address_string && <button role="menuitem" type="button" onClick={() => { void writeClipboardText(delivery.address_string).then(() => toast.success('Endereço copiado.')).catch(() => toast.error('Não foi possível copiar.')); setMoreOpen(false); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Copy size={16} />Copiar endereço</button>}
             </div>}
           </div>
         </div>

@@ -43,7 +43,7 @@ const pageApi=pagePolicy.exports, longRows=Array.from({length:145},(_,i)=>({type
 assert.deepEqual(pageGroups.flat(),longRows);
 ok(pageGroups.length>2&&pageGroups.every(page=>page.length<=72&&Math.ceil((1340+pageApi.receiptDetailHeight(page)+84)*pageApi.RECEIPT_DETAIL_SCALE)*864<=3000000),'limite legado por página e memória, todos os registros conservados');
 ok(settlement.includes('const visibleImageRows=settlementImageRows;')&&settlement.includes('receiptDetailHeight(visibleImageRows)')&&!settlement.includes('linhas omitidas na imagem'),'renderizador não descarta linhas silenciosamente');
-ok(settlement.includes('const caption=summary()')&&settlement.includes('files:savedUris')&&settlement.includes('text:caption')&&settlement.includes('writeText(caption)')&&!settlement.includes('summaryCompact')&&settlement.includes('navigator.clipboard.writeText(summary())'),'legado: texto curto e cópia integral preservados');
+ok(settlement.includes('const caption=summary()')&&settlement.includes('files:savedUris')&&settlement.includes('text:caption')&&settlement.includes('writeClipboardText(caption)')&&!settlement.includes('summaryCompact')&&settlement.includes('writeClipboardText(summary())'),'legado: texto curto e cópia integral preservados');
 ok(settlement.includes("const settlementDetailHeight=exportPolicy.detailed?receiptDetailHeight(visibleImageRows):0")&&settlement.includes("const imageHeight=bodyBottom+112"),'canvas curto separado de detalhado');
 ok(settlement.includes('Compartilhar não confirma pagamento nem recebimento pelo destinatário.'),'envio por share não confunde entrega nem pagamento');
 ok(!/\b(setDoc|updateDoc|runTransaction|onSnapshot)\s*\(/.test(settlement),'exportação não grava dados');

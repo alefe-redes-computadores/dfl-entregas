@@ -18,7 +18,7 @@ assert.match(route, /Somente pendentes/);
 assert.match(route, /copyCashScope\('all'\)/);
 assert.match(route, /copyCashScope\('pending'\)/);
 assert.match(route, /\{hasCompletedForCashCopy && <button[^\n]*onClick=\{\(\)=>void copyCashScope\('all'\)\}/);
-assert.match(route, /navigator\.clipboard\.writeText\(routeCashScopeMessage\(/);
+assert.match(route, /writeClipboardText\(routeCashScopeMessage\(/);
 assert.ok(!route.includes('Outras mensagens da rota'), 'Menu redundante removido');
 assert.match(route, /routePaymentRule\?\.type === 'per_delivery'/);
 assert.match(route, /Conferindo fechamento/);

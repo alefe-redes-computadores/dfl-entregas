@@ -1,5 +1,6 @@
 // components/store/PerformanceModals.tsx
 'use client';
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Banknote, Bike, CalendarDays, CheckCircle2, Image as ImageIcon, ChevronLeft, ChevronRight, Clock3, CreditCard, Eye, EyeOff, Filter, MapPin, Package, QrCode, Receipt, ShoppingBag, Store, UserRound, Wallet, X } from 'lucide-react';
@@ -145,7 +146,7 @@ function Logistics(props:Props){
         </div>
         <div className="mt-2 grid grid-cols-3 gap-2">
           <button type="button" onClick={()=>router.push(`/rotas/details?id=${route.id}&date=${encodeURIComponent(data.selectedDateKey)}`)} className="min-h-11 rounded-xl border border-zinc-700 bg-zinc-950/55 px-2 text-[11px] font-bold text-zinc-200">Ver rota</button>
-          <button type="button" onClick={async()=>{if(props.isPrivacyMode){toast.warning('Desative o modo privacidade para copiar valores.');return;}try{await navigator.clipboard.writeText(summary);toast.success('Resumo da rota copiado.')}catch{toast.error('Não foi possível copiar o resumo.')}}} className="min-h-11 rounded-xl border border-emerald-500/20 bg-emerald-500/[.08] px-2 text-[11px] font-bold text-emerald-300">Copiar resumo</button>
+          <button type="button" onClick={async()=>{if(props.isPrivacyMode){toast.warning('Desative o modo privacidade para copiar valores.');return;}try{await writeClipboardText(summary);toast.success('Resumo da rota copiado.')}catch{toast.error('Não foi possível copiar o resumo.')}}} className="min-h-11 rounded-xl border border-emerald-500/20 bg-emerald-500/[.08] px-2 text-[11px] font-bold text-emerald-300">Copiar resumo</button>
           <button type="button" disabled={sharingRoute!==null} onClick={()=>void exportRouteImage(route.id)} aria-label={`Compartilhar imagem da ${route.name}`} className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-sky-500/25 bg-sky-500/[.08] px-1 text-[11px] font-bold text-sky-300 disabled:opacity-50"><ImageIcon size={14}/>{sharingRoute===route.id?'Preparando':'Imagem'}</button>
         </div>
       </article>;

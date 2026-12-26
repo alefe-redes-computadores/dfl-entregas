@@ -1,5 +1,6 @@
 // app/confirmacoes/page.tsx
 'use client';
+import { CLIPBOARD_MANUAL_HINT, appendPasted, readClipboard, writeClipboardText } from '@/lib/native/clipboard';
 import {CreateAction} from '@/components/layout/CreateAction';
 
 import { useMemo, useRef, useState } from 'react';
@@ -654,7 +655,7 @@ export default function ConfirmacoesPage() {
 
     try {
       await vibrate(ImpactStyle.Light);
-      await navigator.clipboard.writeText(value);
+      await writeClipboardText(value);
       toast.success(`${label} copiado.`);
     } catch {
       toast.error(`Não foi possível copiar ${label.toLowerCase()}.`);
@@ -666,7 +667,7 @@ export default function ConfirmacoesPage() {
 
     if (ifoodId) {
       try {
-        await navigator.clipboard.writeText(ifoodId);
+        await writeClipboardText(ifoodId);
       } catch {
         // O portal mantém botões manuais de cópia.
       }
@@ -1377,15 +1378,13 @@ export default function ConfirmacoesPage() {
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button
                 onClick={async () => {
-                  try {
-                    const text = await navigator.clipboard.readText();
-                    setBatchText(text);
-                    toast.success('Texto colado.');
-                  } catch {
-                    toast.error(
-                      'Não foi possível acessar a área de transferência.',
-                    );
-                  }
+                  const read = await readClipboard();
+                  if (read.state === 'empty') { toast.info('A área de transferência está vazia.'); return; }
+                  if (read.state === 'unavailable') { toast.error('Não foi possível acessar a área de transferência.', { description: CLIPBOARD_MANUAL_HINT }); return; }
+                  const merged = appendPasted(batchText, read.text);
+                  if (merged.repeated) { toast.info('Este texto já está na caixa.'); return; }
+                  setBatchText(merged.value);
+                  toast.success('Texto colado.');
                 }}
                 className="flex h-12 items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 text-xs font-black text-zinc-300 active:scale-95"
               >

@@ -1,5 +1,6 @@
 'use client';
 
+import { writeClipboardText } from '@/lib/native/clipboard';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, ClipboardCopy, ChevronDown, MapPin, PackageCheck } from 'lucide-react';
@@ -18,7 +19,7 @@ export function RouteStopBriefing({ deliveries, routeName }: { deliveries: Deliv
   if (deliveries.length === 0) return null;
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(briefingText(stops, routeName));
+      await writeClipboardText(briefingText(stops, routeName));
       toast.success('Resumo das paradas copiado.');
     } catch { toast.error('Não foi possível copiar o resumo.'); }
   };
