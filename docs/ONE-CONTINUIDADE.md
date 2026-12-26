@@ -393,3 +393,15 @@ Achado físico: "Colar" na Caixa de Entrada respondia "Não consegui ler a área
 | Testes automatizados (plugin e navegador simulados) | Sim |
 | Revisão visual (390 px, emulador; o app só tem tema escuro) | Caixa de Entrada |
 | Android real (colar, voltar de outro app, retomar do segundo plano) | Pendente: exige APK nova; a 758 não tem o plugin |
+
+## APK B759 para homologação física (26/12/2026)
+
+| Item | Valor |
+| --- | --- |
+| SHA de origem | `ad3e97adc72ac56668772a88b463f7d060054246` |
+| versionCode | 759 (run 51876897540); `com.dfl.entregas` |
+| SHA-256 do `.apk` | `d0c3409f5d0c205eca0095d0ed2a17a358eb3840135650f1133e8345703d539a` (28.494.978 bytes) |
+| Certificado SHA-256 | `23EC9C8D4D153AB0F5D99DA3E36519A51BD1D3F116357CFCEE2C7F0826130CFB` (o mesmo da B758) |
+| Perfil | Epoch1 e FIN01 ligados; servidor de produção |
+
+Gerar a APK não encerra as pendências. Merge e publicação em HOLD.
