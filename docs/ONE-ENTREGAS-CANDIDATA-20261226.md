@@ -22,7 +22,7 @@ Separação obrigatória: **correção interna** e **certificação automatizada
 ## Certificação automatizada (26/12/2026)
 - Código certificado: `08e546057a8749bf16737df29f4b1775c5201fd8`. No GitHub: emulador do Firestore, busca e regressões, laboratório de telas (320, 360, 390, 412 e 430 px), build estático e proteção do Centro de Acompanhamento aprovados. Laboratório de telas local no mesmo código: aprovado nas 5 larguras.
 - **APK 761** (execução 51999457432, desse mesmo commit): perfil igual ao da B759 (Epoch1 e FIN01 ligados, origem `https://dfl-entregas.vercel.app`), certificado de assinatura estável `23:EC:9C:…:0C:FB` conferido na compilação, identificador `com.dfl.entregas`, versão acima da 759. Artefato `DFL-Entregas-761-08e54605…` (zip `sha256:2ac76d028f84457824c62936cb336c9f59d1c862650e87ffeefce2e0480059c0`), disponível até 09/01/2027.
-- **HML ainda não atualizada:** a Vercel recusou pelo limite diário de publicações. A HML serve `f06c706e` (código do `78b0d805`), **sem as duas correções de retorno**. Publicar o commit `9b17aa41` (código igual ao do APK 761) quando o limite liberar. Até lá, homologar os retornos só no APK.
+- A HML ficou um período sem atualizar pelo limite da Vercel; situação atual na seção do APK 762 abaixo.
 - O APK não foi baixado nem instalado por esta sessão: instalação por cima, dados e sessão preservados são itens da homologação física.
 - A candidata fica preservada durante a homologação.
 
@@ -31,8 +31,8 @@ Separação obrigatória: **correção interna** e **certificação automatizada
 - Artefato `DFL-Entregas-762-520124e9…` (ID 17935206430), zip `sha256:7d8a8bfd15db6d24d874faa7bb666827086b4ba614cb6e5814f72f100f3976ac`, disponível até 09/01/2027. A soma do arquivo `.apk` isolado não foi calculada (o download é bloqueado nesta sessão).
 - Na compilação: versão 762, certificado `23:EC:9C:…:0C:FB` (o mesmo), Epoch1 e FIN01 ligados, origem `https://dfl-entregas.vercel.app`, perfil conferido no artefato final. Identificador `com.dfl.entregas`.
 - Diferença para o 761: texto sugerido ao operador na nova tentativa de pedido do Site; o restante é documentação. O 761 fica preservado como referência.
-- Publicação na HML: pedida com o commit deste registro (código igual ao de `520124e9`, só documentação depois). Conferir a versão servida antes de homologar.
-- **HML × Android: equivalência ainda não demonstrada.** A HML segue em código anterior pelo limite da Vercel.
+- **HML publicada** (26/12, `dpl_DWrYiQhyYrbeSaMRfL42dLmrsX2Z`, pronta em `https://dfl-entregas-tracking-hml.vercel.app`): commit `84911052`, mesmo código do APK 762 (só documentação depois de `520124e9`).
+- **HML × Android: mesmo código de origem; equivalência de comportamento ainda a conferir na homologação** (bancos diferentes: HML de teste, APK real).
 - Não instalado por esta sessão: instalação por cima, dados e sessão são itens da homologação física.
 
 ## Correções antes do APK (26/12/2026)
