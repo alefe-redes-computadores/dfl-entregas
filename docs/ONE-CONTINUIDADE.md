@@ -405,3 +405,7 @@ Achado físico: "Colar" na Caixa de Entrada respondia "Não consegui ler a área
 | Perfil | Epoch1 e FIN01 ligados; servidor de produção |
 
 Gerar a APK não encerra as pendências. Merge e publicação em HOLD.
+
+## Web HML alinhada à B759 (26/12/2026)
+
+A HML de acompanhamento estava em `a4c70a87` (código da B758). Este commit, só de documentação, publica nela o código de `ad3e97ad`, o mesmo da APK B759. Diferenças por ambiente: a HML usa o projeto de homologação com dados fictícios e tem a Central de Homologação; a APK usa o servidor de produção e a área de transferência nativa.
