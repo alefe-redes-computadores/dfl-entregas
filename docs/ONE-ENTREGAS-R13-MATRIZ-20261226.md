@@ -9,7 +9,7 @@ Estados: **corrigido** (código + teste local), **conferido no navegador** (emul
 | F01 lote misto sem perda | corrigido, conferido no navegador | `marketplace-text-parser.ts`, `test-one-import-integrity.cjs`; inclui canal e número na mesma linha (“Keeta 1316”) |
 | F02 Keeta | corrigido | linhas soltas, “30 reais pago”, bebida solta, cliente de um nome só, “Pagamento: pago” |
 | F03 troca de origem | corrigido | número e texto colado permanecem (`app/entregas/nova`) |
-| F04 “pago” sem forma | corrigido, com ressalva | Pix presumido não atravessa para outra origem. **Decisão do proprietário:** no iFood, “pago” continua virando Pix (regra dele de 25/12) |
+| F04 “pago” sem forma | corrigido | “pago” informado só pela plataforma vira **Pago pela plataforma**, sem Pix, dinheiro ou cartão presumidos (decisão do proprietário de 26/12, substitui a de 25/12); `test-one-platform-paid.cjs`, `test-one-ifood-prepaid.cjs` |
 | Texto exato do teste do Muse | aberto | não está disponível; a reprodução usa formatos equivalentes |
 | Rascunho × cadastrado, ativos × históricos | corrigido | `lib/operation/active-orders.ts`, `test-one-active-orders.cjs` |
 | Relatórios (“Entregas em rota 10”) | corrigido | total deixa de se chamar “em rota”; pedidos em aberto aparecem |
@@ -33,7 +33,7 @@ Estados: **corrigido** (código + teste local), **conferido no navegador** (emul
 | §01 Reinterpretar sem dado obsoleto, preservando o que o operador digitou | corrigido, conferido no navegador (360 px) | releitura troca só o que a anterior preencheu (nome, telefone, endereço, mapa, valor, adicionais); commit `2b5662c4` |
 | §02 Situação × forma × origem × confirmação | corrigido | `payment_method_assumed`, `lib/payment-evidence.ts`, `test-one-payment-evidence.cjs`; commit `2b6d4ef9` |
 | §02 Pix sugerido fora de caixa, relatórios e indicadores | corrigido | não entra em “Pix com baixa”, nem nos totais por forma; aparece como “forma não confirmada” |
-| §02 Regra do iFood (“pago” → Pix) | preservada como sugestão | decisão definitiva continua com o proprietário |
+| §02 Regra do iFood (“pago” → Pix) | substituída em 26/12 | ver F04 |
 | §04 Laboratório completo | aprovado em 320, 360, 390, 412 e 430 px | seção Certificação |
 | §04 Desempenho | medido; a candidata está um pouco mais lenta que `main` | seção Certificação |
 
