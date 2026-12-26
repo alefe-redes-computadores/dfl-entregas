@@ -17,7 +17,7 @@ Separação obrigatória: **correção interna** e **certificação automatizada
 | RT01–RT06 organização e sequência | implementado | `components/routes/`, `useRouteOrganizer` | `test-one-route-strategies.cjs` |
 | GOLD 189–190 Minha Loja e Mais | implementado | `app/loja`, `app/mais` | suíte e laboratório |
 | D01, D02, D04, D05 retentativas | implementado; chaves de pedido do cliente e link reutilizável desligadas | `lib/operation/redelivery-*.ts` | `test-redelivery-*.cjs` |
-| D03 mensagens automáticas | não implementado: só após homologação | — | — |
+| D03 mensagens automáticas | implementado e testado com envio simulado; **desligado e não publicado** | Site: ramo `claude/epic-fermat-is4y8s` (commit `5b4d5ba9`), `docs/integration/redelivery-bot/` | `lab-site-redelivery-bot.cjs` (12 cenários) |
 
 ## Certificação automatizada (26/12/2026)
 - Código certificado: `08e546057a8749bf16737df29f4b1775c5201fd8`. No GitHub: emulador do Firestore, busca e regressões, laboratório de telas (320, 360, 390, 412 e 430 px), build estático e proteção do Centro de Acompanhamento aprovados. Laboratório de telas local no mesmo código: aprovado nas 5 larguras.
@@ -29,14 +29,14 @@ Separação obrigatória: **correção interna** e **certificação automatizada
 ## Correções antes do APK (26/12/2026)
 - **Confirmação antes do servidor:** decisão, aceite, encerramento, devolução e reinserção de retorno só aparecem como feitos depois da resposta do servidor; enquanto isso a tela diz que está aguardando. Sem conexão, nada é registrado.
 - **Mensagem após recusa da loja:** não volta a oferecer nova tentativa; rascunho antigo não sobrevive à decisão nova.
-- Ensaio nos emuladores com dois aparelhos: recusa persistida e não sobrescrita pelo aparelho sem comunicação; aviso “atualizado em outro aparelho” na repetição.
-- **Robô de mensagens:** o contrato foi conferido com o código do Site (recusa, confirmação grátis, taxa; repetição igual; versão antiga barrada). O envio automático continua desligado: faltam no robô os modelos com textos aprovados pelo dono, o aceite dos eventos e o laboratório de envio simulado. Confirmação de entrega ou leitura não foi verificada.
+- Ensaio pelas telas do app, em duas janelas de navegador do tamanho de celular (360 px) com dados de emulador: recusa persistida e não sobrescrita pelo aparelho sem comunicação; aviso “atualizado em outro aparelho” na repetição.
+- **Robô de mensagens:** o contrato foi conferido com o código do Site (recusa, confirmação grátis, taxa; repetição igual; versão antiga barrada). Os textos aprovados, o aceite dos eventos e o laboratório de envio simulado foram preparados no repositório do Site; nada foi publicado no robô nem ligado. O robô registra aceite do provedor, não entrega nem leitura. O texto sugerido ao operador, em pedido do Site, usa os mesmos textos.
 - Desistência do cliente é registrada por “Encerrar sem entregar”, com o motivo.
 
 ## Limites declarados
 - Entrega e leitura de mensagens a clientes não são medidas (dependem do BOT).
-- Retorno ao Site da taxa de nova tentativa recebida aguarda o contrato do Site.
-- Recusa de nova tentativa e uso em dois aparelhos não foram exercitados na tela.
+- Retorno ao Site da taxa recebida: implementado dos dois lados e conferido cruzando o código dos dois repositórios (só com recibo, valor igual ao aceito, repetição sem efeito). Não foi exercitado com os dois servidores no ar.
+- Dois aparelhos: só o caso recusar × confirmar sem conexão foi ensaiado (acima). Não houve dois celulares físicos, Android nem as demais combinações (taxa, aceite, encerramento).
 - Entradas exatas do parecer do Muse não estão disponíveis; a reprodução usa formatos equivalentes.
 - Desempenho e comportamento Android precisam ser medidos no aparelho.
 
@@ -52,3 +52,11 @@ Só com cenários de teste; nenhuma mensagem real.
 7. **Minha Loja:** expediente, números do dia, rota aberta de ontem visível, Caixa de Entrada, confirmações.
 8. **Mais:** categorias, atalhos e retorno; Saúde dos serviços deve mostrar quantos foram verificados e nenhum verde sem evidência.
 9. **Epoch1/FIN01 e Android:** conferência própria, com a conta e o aparelho autorizados.
+
+## Homologação física com o APK: o que é real
+O APK (761 e o seguinte) tem o perfil de produção: banco de dados real da loja e servidor `https://dfl-entregas.vercel.app`. **Não é ambiente isolado.**
+- Tudo que for salvo, excluído, concluído ou acertado no aparelho vale de verdade e aparece nos outros aparelhos e relatórios. Epoch1 e FIN01 ligados: operações de dinheiro também.
+- Pedido lançado com telefone de cliente e aviso autorizado pode gerar mensagem real pelo robô já em produção. Nos testes, use somente o seu próprio número, ou não marque o aviso.
+- O servidor em produção ainda é o da `main`: o que depende de servidor novo (nova tentativa entre Site e Entregas, fatos da loja vindos do Site) **não pode ser homologado no APK**; homologar na HML.
+- Seguro no APK: abrir, navegar, conferir telas, importação até o rascunho sem salvar, desempenho, dados e sessão preservados após instalar por cima.
+- Cenários que gravam (retornos, caixa, acertos): fazer na HML.
