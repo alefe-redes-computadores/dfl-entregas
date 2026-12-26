@@ -5,7 +5,7 @@ import type { RoadMatrix, RouteStop } from '@/lib/route-intelligence';
  * Duas leituras da mesma matriz: (a) menor circuito, ida e volta; (b) entregas mais cedo, pela soma do
  * caminho até cada pedido. Urgentes e posições fixadas não saem do lugar. Sem rede e sem escrita. */
 export type StrategyStop = { id: string; fixed: boolean; orders: number };
-export type SequenceMetrics = { total: number; arrivals: number[]; meanArrival: number; totalSeconds: number | null; arrivalSeconds: number[] | null };
+export type SequenceMetrics = { total: number; arrivals: number[]; meanArrival: number; meanArrivalSeconds: number | null; totalSeconds: number | null; arrivalSeconds: number[] | null };
 export type RoutePlan = { shortest: string[]; earliest: string[]; recommended: 'shortest' | 'earliest'; differ: boolean };
 
 /** "Mais cedo" só é recomendada se alonga pouco o percurso e se o caminho que os pedidos deixam de esperar
@@ -13,6 +13,7 @@ export type RoutePlan = { shortest: string[]; earliest: string[]; recommended: '
 export const EARLIEST_MAX_EXTRA_METERS = 1000;
 export const EARLIEST_MAX_EXTRA_RATIO = 0.1;
 export const EARLIEST_MIN_SAVED_METERS = 300;
+export const EARLIEST_MIN_SAVED_SECONDS = 60;
 const EXHAUSTIVE_LIMIT = 8;
 
 export function geometricMatrix(origin: LatLngPoint | null, stops: readonly RouteStop[]): RoadMatrix | null {
@@ -23,7 +24,7 @@ export function geometricMatrix(origin: LatLngPoint | null, stops: readonly Rout
 
 export function sequenceMetrics(matrix: RoadMatrix, ids: readonly string[], weights: ReadonlyMap<string, number> = new Map()): SequenceMetrics | null {
   if (ids.length !== matrix.ids.length || new Set(ids).size !== ids.length) return null;
-  let previous = 0, total = 0, seconds = 0, weighted = 0, weight = 0;
+  let previous = 0, total = 0, seconds = 0, weighted = 0, weightedSeconds = 0, weight = 0;
   const arrivals: number[] = [], arrivalSeconds: number[] = [];
   for (const id of ids) {
     const index = matrix.ids.indexOf(id) + 1;
@@ -34,13 +35,14 @@ export function sequenceMetrics(matrix: RoadMatrix, ids: readonly string[], weig
     arrivalSeconds.push(seconds);
     const orders = weights.get(id) || 1;
     weighted += total * orders;
+    weightedSeconds += seconds * orders;
     weight += orders;
     previous = index;
   }
   total += matrix.distances[previous][0];
   if (matrix.times) seconds += matrix.times[previous][0];
   if (!Number.isFinite(total)) return null;
-  return { total, arrivals, meanArrival: weighted / weight, totalSeconds: matrix.times ? seconds : null, arrivalSeconds: matrix.times ? arrivalSeconds : null };
+  return { total, arrivals, meanArrival: weighted / weight, meanArrivalSeconds: matrix.times ? weightedSeconds / weight : null, totalSeconds: matrix.times ? seconds : null, arrivalSeconds: matrix.times ? arrivalSeconds : null };
 }
 
 export function planRouteStrategies(matrix: RoadMatrix | null, current: readonly StrategyStop[]): RoutePlan | null {
@@ -87,12 +89,15 @@ export function planRouteStrategies(matrix: RoadMatrix | null, current: readonly
   };
 
   const shortest = solve(metrics => [metrics.total, metrics.meanArrival]);
-  const earliest = solve(metrics => [metrics.meanArrival, metrics.total]);
+  // RT03: com tempo viário disponível, "mais cedo" compara minutos; sem ele, o caminho rodado.
+  const timed = base.meanArrivalSeconds !== null;
+  const earliest = solve(metrics => [timed ? metrics.meanArrivalSeconds! : metrics.meanArrival, metrics.total]);
   const a = sequenceMetrics(matrix, shortest, weights)!, b = sequenceMetrics(matrix, earliest, weights)!;
   const differ = shortest.join() !== earliest.join();
   const extra = b.total - a.total;
-  const saved = (a.meanArrival - b.meanArrival) * [...weights.values()].reduce((sum, value) => sum + value, 0);
-  const worthIt = differ && extra <= Math.max(EARLIEST_MAX_EXTRA_METERS, a.total * EARLIEST_MAX_EXTRA_RATIO)
-    && saved >= EARLIEST_MIN_SAVED_METERS && saved >= extra;
+  const orders = [...weights.values()].reduce((sum, value) => sum + value, 0);
+  const saved = timed ? (a.meanArrivalSeconds! - b.meanArrivalSeconds!) * orders : (a.meanArrival - b.meanArrival) * orders;
+  const paysOff = timed ? saved >= EARLIEST_MIN_SAVED_SECONDS && saved >= b.totalSeconds! - a.totalSeconds! : saved >= EARLIEST_MIN_SAVED_METERS && saved >= extra;
+  const worthIt = differ && extra <= Math.max(EARLIEST_MAX_EXTRA_METERS, a.total * EARLIEST_MAX_EXTRA_RATIO) && paysOff;
   return { shortest, earliest, recommended: worthIt ? 'earliest' : 'shortest', differ };
 }

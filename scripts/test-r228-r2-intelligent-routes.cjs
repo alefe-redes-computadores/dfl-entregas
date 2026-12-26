@@ -106,7 +106,7 @@ malformedMatrix.sources_to_targets[1][2].distance=10;malformedMatrix.sources_to_
 ok(parseRoadMatrix(roadIds,malformedMatrix)===null,'índice de resposta incorreto é rejeitado');
 ok(parseRoadMatrix(roadIds,{...payload,distance_units:'miles'})===null,'não mistura unidades');
 ok(parseRoadMatrix(['a','a','c'],payload)===null,'não aceita parada duplicada');
-const accordion=read('components/home/RouteAccordion.tsx');
+const accordion=[read('components/home/RouteAccordion.tsx'),read('hooks/useRouteOrganizer.tsx'),read('components/routes/RouteToolsPanel.tsx')].join('\n');
 ok(accordion.includes('fetchRoadMatrix(current.point,smartStops)')&&accordion.includes('optimizerRoadMatrix?roadCircuitMeters'),'UI compara a matriz realmente usada');
 ok(accordion.includes('previewSignature(latestGroups)!==optimizerSignature')&&accordion.includes('!acceptWorseCircuit'),'não aplica prévia desatualizada nem piora sem aceite');
 ok(accordion.includes('order_locked:g.locked,is_urgent:g.urgent'),'grupo físico respeita travas e urgência de todos os pedidos');

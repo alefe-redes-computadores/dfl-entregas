@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const read = path => fs.readFileSync(path, 'utf8');
 const card = read('components/home/DeliveryCard.tsx');
-const route = read('components/home/RouteAccordion.tsx');
+const route=[read('components/home/RouteAccordion.tsx'),read('hooks/useRouteOrganizer.tsx'),read('components/routes/RouteToolsPanel.tsx')].join('\n');
 const hook = read('hooks/useOptimizedDeliveries.ts');
 const logistics = read('components/store/PerformanceModals.tsx');
 const advisor = read('components/home/RouteSequenceAdvisor.tsx');

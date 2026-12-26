@@ -10,12 +10,11 @@ import { RouteStopBriefing } from '@/components/home/RouteStopBriefing';
 import { routeStopBriefing } from '@/lib/operation/route-stop-briefing';
 import { PreRouteIntelligence } from '@/components/home/PreRouteIntelligence';
 import { RouteSequenceAdvisor } from '@/components/home/RouteSequenceAdvisor';
-import { RouteSequenceSheet } from '@/components/home/RouteSequenceSheet';
-import { geometricMatrix, planRouteStrategies } from '@/lib/operation/route-strategies';
+import { useRouteOrganizer } from '@/hooks/useRouteOrganizer';
+import { RouteToolsPanel } from '@/components/routes/RouteToolsPanel';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { AlertTriangle, ArrowRight, Bike, CheckCircle2, ClipboardCheck, ChevronDown, Copy, Crosshair, MapPinned, MessageCircle, Navigation, RotateCcw, Send, Timer, Trash2, Undo2, User, Plus, Wallet, Wrench, X, ChevronRight, FileText, ListOrdered, Zap } from 'lucide-react';
@@ -58,11 +57,7 @@ import {
 import { dateKey, routeDate, routeStartedAt } from '@/lib/operational-time';
 import { isRouteDepartureReady, routeDepartureNeedsReview } from '@/lib/operation/route-departure-readiness';
 import { firstValidTimestamp } from '@/lib/reports/time';
-import { buildReturnAwareRoutePreview, geometricCircuitMeters, deliveryPoint, fetchRoadMatrix, buildRoadRoutePreview, roadCircuitMeters, type RoadMatrix } from '@/lib/route-intelligence';
-import { requestDeviceLocation, LocationFailure, type LocationFailureCode } from '@/lib/device-location';
-import { LocationPermissionGuide } from '@/components/location/LocationPermissionGuide';
-import { storedOriginPoint, hasSpecificStoreAddress } from '@/lib/store-origin';
-import { geocodeAddress, geocodeStoreAddress } from '@/lib/store-geocoding';
+import { buildReturnAwareRoutePreview, deliveryPoint, buildRoadRoutePreview } from '@/lib/route-intelligence';
 import { bestOperationalAddress } from '@/lib/operational-address';
 import { deliveryStopKey, groupDeliveriesByStop } from '@/lib/route-stops';
 import { routeDeliveryRevision as indexedRouteDeliveryRevision } from '@/lib/route-card-revision';
@@ -112,22 +107,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const [pendingActionType, setPendingActionType] = useState<'copy1' | 'copy2' | 'copy3' | 'maps' | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [departureChecklistOpen, setDepartureChecklistOpen] = useState(false);
-  const [optimizerOpen, setOptimizerOpen] = useState(false);
-  const [optimizerBusy, setOptimizerBusy] = useState(false);
-  const [optimizerOrigin, setOptimizerOrigin] = useState<LatLngPoint | null>(null);
-  const [optimizerOriginLabel, setOptimizerOriginLabel] = useState('Localização atual');
-  const [optimizerLocationError, setOptimizerLocationError] = useState('');
-  const [optimizerLocationFailure, setOptimizerLocationFailure] = useState<LocationFailureCode | null>(null);
-  const [optimizerOrder, setOptimizerOrder] = useState<string[]>([]);
-  const [optimizerEdited, setOptimizerEdited] = useState(false);
-  const [optimizerPreviousOrder, setOptimizerPreviousOrder] = useState<string[]>([]);
-  const [optimizerRoadMatrix,setOptimizerRoadMatrix]=useState<RoadMatrix|null>(null);
-  const [optimizerSignature,setOptimizerSignature]=useState('');
-  const [acceptWorseCircuit,setAcceptWorseCircuit]=useState(false);
-  const optimizerLock=useRef(false);
-  const [optimizerApproximateIds, setOptimizerApproximateIds] = useState<string[]>([]);
-  const [optimizerResolvedPoints, setOptimizerResolvedPoints] = useState<Record<string, LatLngPoint>>({});
-  const [lastAppliedOrder, setLastAppliedOrder] = useState<string[] | null>(null);
   const [routeCardBusy, setRouteCardBusy] = useState(false);
   const [routeCardPreview, setRouteCardPreview] = useState<{ dataUrl: string; message: string; mode: 'full' | 'checklist'; usedRealMap: boolean; filename: string } | null>(null);
   const [routeCopyBusy, setRouteCopyBusy] = useState(false);
@@ -190,8 +169,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const deleteRoute = useAppStore((state) => state.deleteRoute);
   const isPrivacyMode = useAppStore((state) => state.isPrivacyMode);
   const allRoutes = useAppStore((state) => state.routes);
-  const setDeliveryOrder = useAppStore((state) => state.setDeliveryOrder);
-  const updateStoreSettings = useAppStore((state) => state.updateStoreSettings);
 
   const storeSettings = useAppStore((state) => state.storeSettings);
   const motoboys = useAppStore((state) => state.motoboys);
@@ -231,6 +208,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     const metrics = routeCardMetrics(deliveries, totalStops, pendingStopsCount);
     return metrics;
   }, [deliveries, allStopGroups, pendingStopGroups]);
+  const organizer = useRouteOrganizer(route, pendingDeliveries, pendingStopGroups);
   const visibleStopGroups=useMemo(()=>allStopGroups.filter(group=>stopFilter==='all'||(stopFilter==='pending'?group.pending.length>0:group.pending.length===0)),[allStopGroups,stopFilter]);
   const attentionCount=useMemo(()=>routeStopBriefing(sortedDeliveries).filter(stop=>stop.pending>0&&(stop.needsAddress||stop.missingIfoodCode>0)).length,[sortedDeliveries]);
   const nextStop = pendingStopGroups[0]?.pending[0] || pendingStopGroups[0]?.representative;
@@ -318,71 +296,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     : null;
 
   const { Icon: MotoIcon } = resolveProfileAvatar(motoboyObj?.avatar,'bike','sky');
-
-  const previewSignature=(groups:typeof pendingStopGroups)=>JSON.stringify(groups.map(g=>[g.key,g.representative.id,g.locked,g.urgent,g.deliveries.map(d=>[d.id,d.address_string,d.maps_link,d.order_locked,d.is_urgent,d.completed])]));
-  const currentOptimizerSignature=previewSignature(pendingStopGroups);
-  const optimizerStale=optimizerSignature!==currentOptimizerSignature;
-  const optimizerRows = useMemo(() => {
-    const representatives = pendingStopGroups.map((group) => group.representative);
-
-    const orderIds = optimizerOrder.length > 0
-      ? optimizerOrder
-      : representatives.map((delivery) => delivery.id);
-    // Lookup O(1) por ID: mover a rota não deve varrer todas as paradas N vezes.
-    const byId = new Map(pendingStopGroups.map(g=>[g.representative.id,{...g.representative,order_locked:g.locked,is_urgent:g.urgent}] as const));
-
-    return orderIds
-      .map((id) => byId.get(id))
-      .filter(Boolean)
-      .map((delivery) => {
-        const customer = getCustomerById(delivery!.customer_id);
-        const point = optimizerResolvedPoints[delivery!.id] || null;
-
-        return {
-          delivery: delivery!,
-          customer,
-          point,
-          approximate: optimizerApproximateIds.includes(delivery!.id),
-        };
-      });
-  }, [
-    getCustomerById,
-    optimizerApproximateIds,
-    optimizerOrder,
-    optimizerResolvedPoints,
-    pendingDeliveries,
-    pendingStopGroups,
-  ]);
-
-  const circuitComparison = useMemo(() => {
-    if (!optimizerOrigin || optimizerStale || optimizerRows.length !== optimizerPreviousOrder.length) return null;
-    const byId = new Map(optimizerRows.map(row => [row.delivery.id,row] as const));
-    const previous = optimizerPreviousOrder.map(id=>byId.get(id));
-    if (previous.some(row=>!row) || optimizerRows.some(row=>row.approximate)) return null;
-    const before=optimizerRoadMatrix?roadCircuitMeters(optimizerRoadMatrix,optimizerPreviousOrder):geometricCircuitMeters(optimizerOrigin,previous as typeof optimizerRows);
-    const after=optimizerRoadMatrix?roadCircuitMeters(optimizerRoadMatrix,optimizerRows.map(row=>row.delivery.id)):geometricCircuitMeters(optimizerOrigin,optimizerRows);
-    return before===null||after===null?null:{before,after};
-  },[optimizerOrigin,optimizerRows,optimizerPreviousOrder,optimizerRoadMatrix,optimizerStale]);
-
-  const sequenceRows = useMemo(() => optimizerRows.map(row => {
-    const group = pendingStopGroups.find(item => item.representative.id === row.delivery.id);
-    return { id: row.delivery.id, title: row.customer?.name || row.delivery.customer_name || `Pedido ${row.delivery.order_id || ''}`,
-      neighborhood: row.customer?.neighborhood || '', address: row.delivery.address_string || row.customer?.address || 'Endereço não informado',
-      orders: group?.pending.length || 1, locked: Boolean(row.delivery.order_locked), urgent: Boolean(row.delivery.is_urgent), point: row.approximate ? null : row.point };
-  }), [optimizerRows, pendingStopGroups]);
-  // Matriz pelas ruas quando existe; senão linha reta entre pontos confirmados. Com ponto faltando, nenhuma.
-  const sequenceMatrix = useMemo(() => {
-    if (optimizerRoadMatrix) return optimizerRoadMatrix;
-    const byId = new Map(optimizerRows.map(row => [row.delivery.id, row] as const));
-    const stops = optimizerPreviousOrder.map(id => byId.get(id)).filter(Boolean) as typeof optimizerRows;
-    return stops.length === optimizerRows.length && stops.every(row => !row.approximate) ? geometricMatrix(optimizerOrigin, stops) : null;
-  }, [optimizerRoadMatrix, optimizerRows, optimizerPreviousOrder, optimizerOrigin]);
-  const routePlan = useMemo(() => {
-    const byId = new Map(sequenceRows.map(row => [row.id, row] as const));
-    const current = optimizerPreviousOrder.map(id => byId.get(id));
-    if (optimizerStale || current.some(row => !row)) return null;
-    return planRouteStrategies(sequenceMatrix, current.map(row => ({ id: row!.id, orders: row!.orders, fixed: row!.locked || row!.urgent })));
-  }, [sequenceMatrix, sequenceRows, optimizerPreviousOrder, optimizerStale]);
 
   // Clientes com telefone para disparo de aviso de saída
   const hasPhysicalCash = useMemo(
@@ -868,7 +781,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
         pendingStopGroups.map((group) => {
           const delivery = group.representative;
           const customer = getCustomerById(delivery.customer_id);
-          const point = (!optimizerApproximateIds.includes(delivery.id) ? optimizerResolvedPoints[delivery.id] : undefined) || extractLatLngFromMapsUrl(delivery.maps_link) || extractLatLngFromMapsUrl(customer?.maps_link);
+          const point = organizer.resolvedPoint(delivery.id) || extractLatLngFromMapsUrl(delivery.maps_link) || extractLatLngFromMapsUrl(customer?.maps_link);
           return [delivery.id, point ? `${point.lat},${point.lng}` : null];
         }),
       );
@@ -893,224 +806,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     }
   };
 
-  const getCurrentOrigin = async (): Promise<{ point: LatLngPoint | null; label: string }> => {
-    const storedPoint = storedOriginPoint(storeSettings);
-    if (storedPoint) {
-      setOptimizerLocationError('');
-      setOptimizerLocationFailure(null);
-      return { point: storedPoint, label: 'Loja · origem precisa salva' };
-    }
-    const storeAddress = storeSettings?.storeAddress?.trim();
-    // Geocodificar apenas "Patos de Minas, MG" falseia a origem no centro.
-    if (storeAddress && hasSpecificStoreAddress(storeAddress)) {
-      try {
-        const point = await geocodeStoreAddress(storeAddress);
-        await updateStoreSettings({ storeLatitude: point.lat, storeLongitude: point.lng });
-        setOptimizerLocationError('');
-        setOptimizerLocationFailure(null);
-        return { point, label: 'Loja · endereço completo cadastrado' };
-      } catch (error) { console.warn('Endereço da loja não localizado:', error); }
-    }
-    try {
-      const point = await requestDeviceLocation();
-      setOptimizerLocationFailure(null);
-      setOptimizerLocationError('Origem da loja não cadastrada: esta prévia usa sua posição atual, que pode ser diferente da loja. Salve a origem correta em Loja → Configurações.');
-      return { point, label: 'GPS atual · origem provisória' };
-    } catch (error) {
-      setOptimizerLocationFailure(error instanceof LocationFailure ? error.code : 'unknown');
-      setOptimizerLocationError(error instanceof Error ? error.message : 'Não foi possível determinar a origem.');
-      return { point: null, label: 'Origem indisponível' };
-    }
-  };
-
-  /** `organize` abre com a ordem atual; a sugestão continua visível para quem quiser. */
-  const buildOptimizerPreview = async (mode: 'suggest' | 'organize' = 'suggest') => {
-    if (optimizerLock.current || optimizerBusy || pendingStopGroups.length < 2) return;
-    optimizerLock.current=true;
-    setOptimizerBusy(true);
-    setOptimizerRoadMatrix(null);
-    setAcceptWorseCircuit(false);
-
-    try {
-      const signature=currentOptimizerSignature;
-      const representatives = pendingStopGroups.map(g=>({...g.representative,order_locked:g.locked,is_urgent:g.urgent}));
-      const previousIds = representatives.map((delivery) => delivery.id);
-
-      const resolvedStops = await Promise.all(
-        representatives.map(async (delivery) => {
-          const customer = getCustomerById(delivery.customer_id);
-          // An order snapshot is authoritative: never borrow another saved destination.
-          const savedPoint = extractLatLngFromMapsUrl(delivery.maps_link) || (!delivery.address_string?.trim()?extractLatLngFromMapsUrl(customer?.maps_link):null);
-          if (savedPoint) return { delivery, customer, point: savedPoint };
-
-          const address = bestOperationalAddress(
-            delivery.address_string,
-            customer?.address,
-          );
-
-          if (!address) {
-            return {
-              delivery,
-              customer,
-              point: null,
-            };
-          }
-
-          try {
-            const point = await geocodeAddress(address);
-            return { delivery, customer, point };
-          } catch {
-            // Provider errors can contain destination text; never log those payloads.
-            return { delivery, customer, point: null };
-          }
-        }),
-      );
-      const resolvedPoints = Object.fromEntries(
-        resolvedStops
-          .filter((item): item is typeof item & { point: LatLngPoint } => Boolean(item.point))
-          .map((item) => [item.delivery.id, item.point]),
-      );
-      const approximate = resolvedStops.filter((item) => !item.point);
-
-      const current = await getCurrentOrigin();
-
-      setOptimizerEdited(false);
-      setOptimizerSignature(signature);
-      setOptimizerPreviousOrder(previousIds);
-      setOptimizerResolvedPoints(resolvedPoints);
-      setOptimizerApproximateIds(approximate.map((item) => item.delivery.id));
-      setOptimizerOrigin(current.point);
-      setOptimizerOriginLabel(current.label);
-
-      if (!current.point) {
-        setOptimizerOrder(previousIds);
-        setOptimizerOpen(true);
-        toast.warning('Não foi possível obter a localização.', {
-          description: 'Autorize a localização para este site ou salve a posição da loja nas configurações.',
-        });
-        return;
-      }
-
-      const smartStops = resolvedStops.map(({ delivery, customer, point }) => ({ delivery, customer, point }));
-      const matrix=await fetchRoadMatrix(current.point,smartStops);
-      setOptimizerRoadMatrix(matrix);
-      const orders = new Map(pendingStopGroups.map(group => [group.representative.id, group.pending.length] as const));
-      const plan = planRouteStrategies(matrix || geometricMatrix(current.point, smartStops), representatives.map(delivery => ({ id: delivery.id, orders: orders.get(delivery.id) || 1, fixed: Boolean(delivery.order_locked || delivery.is_urgent) })));
-      const nextIds = mode === 'organize' || !plan ? previousIds : plan[plan.recommended];
-
-      setOptimizerOrder(nextIds);
-      setOptimizerOpen(true);
-
-      if (Capacitor.isNativePlatform()) {
-        void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => undefined);
-      }
-    } finally {
-      optimizerLock.current=false;
-      setOptimizerBusy(false);
-    }
-  };
-
-  const moveOptimizerItem = (index: number, direction: -1 | 1) => {
-    if(optimizerBusy||optimizerStale||optimizerRows[index]?.delivery.order_locked||optimizerRows[index+direction]?.delivery.order_locked||optimizerRows[index]?.delivery.is_urgent||optimizerRows[index+direction]?.delivery.is_urgent)return;
-    setAcceptWorseCircuit(false);
-    const applyMove = () => { setOptimizerOrder((current) => {
-      const next = [...current];
-      const target = index + direction;
-      if (target < 0 || target >= next.length) return current;
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
-    setOptimizerEdited(true); };
-    const documentWithTransition = typeof document === 'undefined' ? null : document as Document & { startViewTransition?: (callback: () => void) => unknown };
-    if (documentWithTransition?.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      documentWithTransition.startViewTransition(() => flushSync(applyMove));
-    } else applyMove();
-  };
-
-  const applyOptimizerOrder = async () => {
-    if (optimizerLock.current||optimizerBusy||optimizerOrder.length < 2 || !optimizerOrigin||optimizerStale) return;
-    if(circuitComparison&&circuitComparison.after>circuitComparison.before+1&&!acceptWorseCircuit)return;
-    const latest=useAppStore.getState().deliveries.filter(d=>d.route_id===route.id&&!isCancelledSiteDelivery(d));
-    const latestGroups=groupDeliveriesByStop(latest).flatMap(g=>g.pending.length?[{...g,representative:g.pending[0],deliveries:g.pending,completed:[]}]:[]);
-    if(previewSignature(latestGroups)!==optimizerSignature){toast.warning('A rota mudou. Refaça a prévia.');return;}
-    optimizerLock.current=true;
-    setOptimizerBusy(true);
-    const feedbackId = `dfl-optimizer-${route.id}`;
-    const optimizerOwner=useAppStore.getState().user?.uid;
-    toast.loading('Salvando nova ordem da rota…', { id: feedbackId, duration: Infinity });
-
-    try {
-      const now = new Date().toISOString();
-
-      const expandedOrder = optimizerOrder.flatMap((id) => {
-        const delivery = pendingDeliveries.find((item) => item.id === id);
-        if (!delivery) return [];
-        const key = deliveryStopKey(delivery);
-        return pendingDeliveries
-          .filter((item) => deliveryStopKey(item) === key)
-          .map((item) => item.id);
-      });
-
-      await setDeliveryOrder(
-        route.id,
-        expandedOrder,
-        {
-          metadata: {
-            // O otimizador nunca cria trava em massa. Travas explícitas permanecem
-            // intactas porque setDeliveryOrder só altera os metadados informados aqui.
-            order_source: optimizerEdited ? 'manual' : 'smart',
-            order_updated_at: now,
-            order_smart_route_id: route.id,
-          },
-        },
-      );
-      setLastAppliedOrder(optimizerPreviousOrder);
-      setOptimizerOpen(false);
-
-      if(useAppStore.getState().user?.uid===optimizerOwner)toast.success(optimizerEdited ? 'Ordem manual aplicada.' : 'Ordem inteligente aplicada.', {
-        id:feedbackId,
-        description: optimizerEdited ? 'A sequência foi salva sem criar travas automáticas.' : 'A sequência continua livre para encaixar novas paradas.',
-      });
-      else toast.dismiss(feedbackId);
-    } catch (error) {
-      console.error('[DFL V60] Falha ao persistir ordem mista:', error);
-      if(useAppStore.getState().user?.uid===optimizerOwner){
-       const title='Ordem da rota sem confirmação.';
-       if(optimizerOwner)feedbackWithDetails('error',title,{owner:optimizerOwner,title,summary:operationalErrorExplanation(error),rows:[]},{id:feedbackId,duration:9000});
-       else toast.error(title,{id:feedbackId});
-      }else toast.dismiss(feedbackId);
-    } finally {
-      optimizerLock.current=false;
-      setOptimizerBusy(false);
-    }
-  };
-
-  const undoOptimizerOrder = async () => {
-    if (!lastAppliedOrder?.length) return;
-
-    try {
-      await setDeliveryOrder(
-        route.id,
-        lastAppliedOrder,
-        {
-          metadata: {
-            order_locked: false,
-            order_source: 'manual',
-            order_updated_at: new Date().toISOString(),
-          },
-        },
-      );
-      setLastAppliedOrder(null);
-
-      if (Capacitor.isNativePlatform()) {
-        void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => undefined);
-      }
-
-      toast.success('Ordem anterior restaurada.');
-    } catch {
-      toast.error('Não foi possível restaurar a ordem anterior.');
-    }
-  };
 
   const handleOpenMaps = async () => {
     await safeRouteHaptic();
@@ -1297,11 +992,26 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             })
           )}
 
-          {!isVirtualRoute && !isCompleted && sortedDeliveries.length>0 && route.status==='aberta'&&<section data-dfl-route-tools-r4="true" className="border-t border-zinc-800">
-            <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-toolbar-${route.id}`} onClick={()=>{void safeRouteHaptic();setRouteToolsOpen(!showRouteTools);}} className="flex min-h-14 w-full items-center gap-3 p-3 text-left"><Wrench size={19} className="shrink-0 text-zinc-400"/><span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Ferramentas da rota</strong><small className="mt-1 block text-[10px] text-zinc-400">Organização e deslocamento</small></span><ChevronDown size={16} className={clsx('shrink-0 text-zinc-500',showRouteTools&&'rotate-180')}/></button>
-            {showRouteTools&&<div id={`route-toolbar-${route.id}`} className="border-t border-zinc-800">
-      {!isVirtualRoute && (
-        <div id={`route-tools-${route.id}`} className="flex flex-col">
+          {!isVirtualRoute && !isCompleted && sortedDeliveries.length>0 && route.status==='aberta' && <RouteToolsPanel
+            id={`route-toolbar-${route.id}`} open={showRouteTools} onToggle={()=>{void safeRouteHaptic();setRouteToolsOpen(!showRouteTools);}}
+            organize={pendingStopGroups.length > 1 ? { title: 'Organizar entregas', hint: 'Manual ou com Ligeiro', onClick: organizer.openManual, disabled: organizer.busy } : undefined}
+            intelligence={(pendingStopGroups.length > 1 || isNotStarted) ? <section id={`route-planning-${route.id}`} aria-label="Planejamento e sequência">
+              {pendingStopGroups.length > 1 ? <>
+                <p className="text-sm font-black text-zinc-50">Posso ajudar a organizar o percurso.</p>
+                <p className="mt-1 text-[11px] text-zinc-400">{isNotStarted ? 'Analise a sequência das paradas antes de sair.' : 'Analise a ordem das paradas que faltam.'} Posições fixadas não mudam.</p>
+                <button type="button" onClick={organizer.analyze} disabled={organizer.busy} className="flex min-h-11 items-center gap-2 text-xs font-black text-emerald-300 disabled:opacity-50">{organizer.busy ? 'Analisando…' : 'Analisar sequência'}<ArrowRight size={14} aria-hidden="true"/></button>
+              </> : <p className="text-[11px] text-zinc-400">Com uma só parada não há sequência a comparar.</p>}
+              {isNotStarted && <div className="border-t border-emerald-500/15">
+                <PreRouteIntelligence route={route} deliveries={sortedDeliveries} customers={customers} />
+                <RouteSequenceAdvisor route={route} deliveries={sortedDeliveries} customers={customers} />
+              </div>}
+            </section> : undefined}
+            departure={isNotStarted && totalDeliveries > 0 ? { title: 'Conferência de saída', hint: 'Pedidos, bebidas, códigos e trocos', onClick: () => setDepartureChecklistOpen(true), disabled: actionBusy } : undefined}
+            onSend={() => { setPreviewKind('route'); setShareMode(null); setChecklistOptionsOpen(false); setIsCopyMenuOpen(true); }}
+            onMaps={handleOpenMaps}
+            onDetails={() => router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))}
+            others={<>
+              {organizer.canUndo && <button type="button" onClick={organizer.undo} className="flex min-h-11 items-center gap-2 text-xs font-black text-amber-300"><Undo2 size={14} aria-hidden="true"/>Desfazer organização</button>}
                 {isInProgress && hasSiteDelivery && (
                   <button
                     type="button"
@@ -1321,41 +1031,9 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
                     <ArrowRight size={15} className="text-sky-400" />
                   </button>
                 )}
-          {pendingStopGroups.length > 1 && <button type="button" onClick={() => void buildOptimizerPreview('organize')} disabled={optimizerBusy} className="flex min-h-14 w-full items-center gap-3 p-3 text-left active:bg-zinc-800/40 disabled:opacity-50">
-            <ListOrdered size={19} className="shrink-0 text-sky-300" aria-hidden="true"/>
-            <span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Organizar paradas</strong><small className="mt-1 block text-[11px] text-zinc-400">{pendingStopGroups.length} {pendingStopGroups.length===1?'parada':'paradas'} · Alterar sequência</small></span>
-            <ChevronRight size={16} className="shrink-0 text-zinc-500" aria-hidden="true"/>
-          </button>}
-          {(pendingStopGroups.length > 1 || isNotStarted) && <section id={`route-planning-${route.id}`} aria-label="Planejamento e sequência" className="mx-3 rounded-2xl bg-emerald-500/[.07] px-4 py-3">
-            <p className="flex items-center gap-2 text-xs font-black text-emerald-300"><Zap size={15} aria-hidden="true"/>Ligeiro<span className="ml-auto text-[11px] font-medium text-zinc-400">Inteligência da rota</span></p>
-            {pendingStopGroups.length > 1 ? <>
-              <p className="mt-2 text-sm font-black text-zinc-50">Posso ajudar a organizar o percurso.</p>
-              <p className="mt-1 text-[11px] text-zinc-400">{isNotStarted ? 'Analise a sequência das paradas antes de sair.' : 'Analise a ordem das paradas que faltam.'} Posições fixadas não mudam.</p>
-              <button type="button" onClick={() => void buildOptimizerPreview('suggest')} disabled={optimizerBusy} className="flex min-h-11 items-center gap-2 text-xs font-black text-emerald-300 disabled:opacity-50">{optimizerBusy ? 'Analisando…' : 'Analisar sequência'}<ArrowRight size={14} aria-hidden="true"/></button>
-            </> : <p className="mt-2 text-[11px] text-zinc-400">Com uma só parada não há sequência a comparar.</p>}
-            {lastAppliedOrder && <button type="button" onClick={undoOptimizerOrder} className="flex min-h-11 items-center gap-2 text-xs font-black text-amber-300"><Undo2 size={14} aria-hidden="true"/>Desfazer organização</button>}
-            {isNotStarted && <div className="border-t border-emerald-500/15">
-              <PreRouteIntelligence route={route} deliveries={sortedDeliveries} customers={customers} />
-              <RouteSequenceAdvisor route={route} deliveries={sortedDeliveries} customers={customers} />
-            </div>}
-          </section>}
-          <div role="region" aria-label="Ferramentas e compartilhamento" className="grid grid-cols-3 gap-1 border-b border-zinc-800 px-2 py-2">
-            <button type="button" aria-label="Enviar rota pelo WhatsApp" onClick={() => { setPreviewKind('route'); setShareMode(null); setChecklistOptionsOpen(false); setIsCopyMenuOpen(true); }} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl active:bg-zinc-800/50">
-              <MessageCircle size={20} className="text-emerald-300" aria-hidden="true"/><b className="text-[11px] text-zinc-100">Enviar rota</b><small className="text-[11px] text-zinc-500">WhatsApp</small>
-            </button>
-            <button type="button" aria-label="Abrir trajeto no Google Maps" onClick={handleOpenMaps} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl active:bg-zinc-800/50">
-              <Navigation size={20} className="text-sky-300" aria-hidden="true"/><b className="text-[11px] text-zinc-100">Abrir trajeto</b><small className="text-[11px] text-zinc-500">Maps</small>
-            </button>
-            <button type="button" aria-label="Ver detalhes da rota" onClick={() => router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl active:bg-zinc-800/50">
-              <FileText size={20} className="text-zinc-300" aria-hidden="true"/><b className="text-[11px] text-zinc-100">Detalhes</b><small className="text-[11px] text-zinc-500">Da rota</small>
-            </button>
-          </div>
-        </div>
-      )}
-
               <RouteStopBriefing deliveries={sortedDeliveries} routeName={route.name}/>
-            </div>}
-          </section>}
+            </>}
+          />}
           <div className="mt-2 flex flex-col gap-2">
 
 
@@ -1442,21 +1120,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
         />
       )}
 
-      {optimizerOpen && typeof document !== 'undefined' && createPortal(
-        <RouteSequenceSheet
-          origin={optimizerOrigin} originLabel={optimizerOriginLabel} rows={sequenceRows} previousIds={optimizerPreviousOrder}
-          matrix={sequenceMatrix} isRoad={Boolean(optimizerRoadMatrix)} plan={routePlan} costPerKm={storeSettings?.displacementCostPerKm}
-          stale={optimizerStale} busy={optimizerBusy} edited={optimizerEdited} acceptLonger={acceptWorseCircuit} onAcceptLonger={setAcceptWorseCircuit}
-          onMove={moveOptimizerItem} onStrategy={(ids) => { setAcceptWorseCircuit(false); setOptimizerEdited(false); setOptimizerOrder(ids); }}
-          onApply={applyOptimizerOrder} onRetry={() => void buildOptimizerPreview()} onClose={() => setOptimizerOpen(false)}
-          notice={!optimizerOrigin ? <div className="mt-3 rounded-2xl bg-red-500/10 p-3">
-              <p className="text-xs font-black text-red-200">GPS indisponível</p>
-              <p className="mt-1 text-[11px] text-zinc-400">{optimizerLocationError || 'Não foi possível determinar a origem.'}</p>
-              <div className="mt-3"><LocationPermissionGuide code={optimizerLocationFailure} compact /></div>
-              <button type="button" onClick={() => void buildOptimizerPreview()} disabled={optimizerBusy} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-red-500/10 text-xs font-black text-red-200 disabled:opacity-40"><Crosshair size={14}/>{optimizerBusy?'Consultando GPS...':'Tentar GPS novamente'}</button>
-            </div> : undefined}
-        />
-      , document.body)}
+      {organizer.sheet}
 
       {/* MODAL BOTTOM SHEET DE CÓPIA DO WHATSAPP */}
       {routeCardPreview && <ImagePreviewSheet title="Prévia da rota" src={routeCardPreview.dataUrl} alt={`Imagem da rota ${route.name}`} busy={routeCardBusy}

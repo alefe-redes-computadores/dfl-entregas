@@ -27,8 +27,17 @@ assert.equal(plan(far,[{id:'a',fixed:false,orders:1},{id:'b',fixed:false,orders:
 assert.equal(geometricMatrix(origin,[{delivery:{id:'x'},point:null}]),null,'sem localização não há comparação');
 assert.equal(plan(null,current),null);
 // Tela: confirmação explícita, sem trava em massa e painel compacto.
-const sheet=fs.readFileSync('components/home/RouteSequenceSheet.tsx','utf8'),acc=fs.readFileSync('components/home/RouteAccordion.tsx','utf8');
-for(const text of ['Ligeiro · organização','Manter ordem atual','em linha reta','do ponto anterior','Como o percurso é calculado','Retorno à loja'])assert.ok(sheet.includes(text),text);
-for(const text of ['Organizar paradas','Analisar sequência','Ver detalhes da rota','Abrir trajeto'])assert.ok(acc.includes(text),text);
+const sheet=fs.readFileSync('components/routes/RouteSequenceSheet.tsx','utf8')+fs.readFileSync('components/routes/RouteSequenceLine.tsx','utf8'),acc=[((f)=>fs.readFileSync(f,'utf8'))('components/home/RouteAccordion.tsx'),((f)=>fs.readFileSync(f,'utf8'))('hooks/useRouteOrganizer.tsx'),((f)=>fs.readFileSync(f,'utf8'))('components/routes/RouteToolsPanel.tsx')].join('\n');
+for(const text of ['Organizar entregas','Com Ligeiro','Manual','Restaurar prévia','Manter ordem atual','em linha reta','do ponto anterior','Como o percurso é calculado','Retorno à loja'])assert.ok(sheet.includes(text),text);
+for(const text of ['Organizar entregas','Analisar sequência','Ver detalhes da rota','Abrir trajeto'])assert.ok(acc.includes(text),text);
 assert.ok(!fs.readFileSync('components/home/RouteSequenceAdvisor.tsx','utf8').includes('order_locked: true'));
+// RT02: abrir o modo manual não consulta nada fora do aparelho.
+const manual=acc.slice(acc.indexOf('const openManual'),acc.indexOf('const buildOptimizerPreview'));
+assert.ok(manual.length>200&&!/geocode|fetchRoadMatrix|getCurrentOrigin|requestDeviceLocation|await/.test(manual),'manual sem consulta externa');
+assert.ok(acc.includes("order_source: optimizerEdited || mode === 'manual' ? 'manual' : 'smart'"),'ordem manual fica registrada como manual');
+assert.ok(sheet.includes('<RouteSequenceLine'),'sequência numerada compartilhada');
+// RT03: com tempo viário, "mais cedo" compara tempo e não distância.
+const timed={ids:['perto','longe'],distances:[[0,1000,1200],[1000,0,500],[1200,500,0]],times:[[0,900,60],[900,0,60],[60,60,0]]};
+assert.equal(plan(timed,[{id:'perto',fixed:false,orders:1},{id:'longe',fixed:false,orders:1}]).earliest[0],'longe','menor espera em minutos vence a distância');
+assert.ok(fs.readFileSync('app/rotas/details/page.tsx','utf8').includes('<RouteOrganizeEntry'),'Detalhes usa a mesma organização');
 console.log('ONE route strategies PASS');

@@ -1,8 +1,8 @@
 const fs=require('fs'),assert=require('assert');const read=p=>fs.readFileSync(p,'utf8');
-const route=read('components/home/RouteAccordion.tsx');const queue=read('components/store/OperationalAttentionQueue.tsx');
+const route=[read('components/home/RouteAccordion.tsx'),read('hooks/useRouteOrganizer.tsx'),read('components/routes/RouteToolsPanel.tsx')].join('\n');const queue=read('components/store/OperationalAttentionQueue.tsx');
 assert(route.includes('const physicalStop = stopMeta.get(first.id);'),'Physical stop positions must survive completed stops');
 assert(route.includes('aria-expanded={isOpen}'),'Route collapse must be accessible');
-assert(route.includes('aria-expanded={showRouteTools}'),'Route tools collapse must be accessible');
+assert(route.includes('open={showRouteTools}')&&route.includes('aria-expanded={open}'),'Route tools collapse must be accessible');
 assert(route.includes("!isVirtualRoute && !isCompleted && sortedDeliveries.length>0 && route.status==='aberta'"),'Finished routes must not show operational sequence');
 assert(queue.includes('const effectiveFilter = filter'),'Missing filter fallback');
 assert(queue.includes('aria-controls="dfl-operational-attention-details"'),'Queue disclosure must name its panel');

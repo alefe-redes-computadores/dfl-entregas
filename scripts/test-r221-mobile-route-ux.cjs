@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const ts = require('typescript');
 const read = f => fs.readFileSync(f, 'utf8');
 const card = read('components/home/DeliveryCard.tsx');
-const route = read('components/home/RouteAccordion.tsx');
+const route=[read('components/home/RouteAccordion.tsx'),read('hooks/useRouteOrganizer.tsx'),read('components/routes/RouteToolsPanel.tsx')].join('\n');
 const whatsapp = read('lib/whatsapp.ts');
 const pre = read('scripts/pre-apk.cjs');
 let passed = 0;
@@ -32,10 +32,11 @@ check(card.includes('Próxima ação operacional') && card.includes('Pagamento e
 check(card.includes('Registrar tentativa (sem dar baixa)') && card.includes('Mover / Fixar parada') && card.includes('Desfazer Baixa'), 'operacoes criticas continuam disponiveis');
 check(card.includes('onClick={() => handleTriggerAction(\'complete\')}') && card.includes('completionBusyRef.current = true'), 'baixa permanece no handler protegido');
 check(route.includes("import { createPortal } from 'react-dom';"), 'route accordion suporta portal');
-for (const name of ['optimizerOpen','isCopyMenuOpen','isDispatchModalOpen','isReopenModalOpen','fuzzyModalOpen']) {
+check(route.includes("optimizerOpen && typeof document !== 'undefined' ? createPortal("), 'modal de rota acima da navegacao: optimizerOpen');
+for (const name of ['isCopyMenuOpen','isDispatchModalOpen','isReopenModalOpen','fuzzyModalOpen']) {
   check(route.includes(`{${name} && typeof document !== 'undefined' && createPortal(`), 'modal de rota acima da navegacao: '+name);
 }
-check(read('components/home/RouteSequenceSheet.tsx').includes('max-h-[calc(100dvh-env(safe-area-inset-top)-12px)]') && read('components/home/RouteSequenceSheet.tsx').includes('overscroll-contain'), 'sheet de rota usa viewport real');
+check(read('components/routes/RouteSequenceSheet.tsx').includes('max-h-[calc(100dvh-env(safe-area-inset-top)-12px)]') && read('components/routes/RouteSequenceSheet.tsx').includes('overscroll-contain'), 'sheet de rota usa viewport real');
 check(whatsapp.includes("const ifoodPortalLines = (items: readonly Delivery[], alreadyListed = false)"), 'helper permite nao repetir dados do pedido');
 for(const call of ['ifoodPortalLines(groupedOrders, true)','ifoodPortalLines([delivery], true)','ifoodPortalLines(deliveries, true)']) {
   check(whatsapp.includes(call), 'portal unico abaixo das informacoes: '+call);

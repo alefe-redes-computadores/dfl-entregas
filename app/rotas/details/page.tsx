@@ -40,6 +40,7 @@ import { isSuperadminUid } from '@/lib/access/roles';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { sumDeliveryFinance } from '@/lib/delivery-finance';
 import { RouteDepartureChecklist } from '@/components/routes/RouteDepartureChecklist';
+import { RouteOrganizeEntry } from '@/components/routes/RouteOrganizeEntry';
 import { isRouteDepartureReady, routeDepartureNeedsReview } from '@/lib/operation/route-departure-readiness';
 
 const fmt = (...values: TimestampLike[]) => {
@@ -438,6 +439,8 @@ export default function RouteDetailsPage() {
         {returnedCount > 0 && <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo('/entregas/retornos', true))} className="mb-2 flex min-h-11 w-full items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/[.07] px-3 text-xs font-bold text-amber-200">
           <span>{returnedCount} {returnedCount === 1 ? 'pedido voltou à loja' : 'pedidos voltaram à loja'}</span><span>Replanejar ›</span>
         </button>}
+
+        <RouteOrganizeEntry route={route} deliveries={deliveries} />
 
         <div className="space-y-2">
           {visibleStopGroups.map((stop, index) => {

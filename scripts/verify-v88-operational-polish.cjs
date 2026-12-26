@@ -1,12 +1,12 @@
 const fs=require('node:fs');
 const read=file=>fs.readFileSync(file,'utf8');
 const ok=(value,label)=>{if(!value)throw new Error(`V88: ${label}`);console.log('OK:',label)};
-const route=read('components/home/RouteAccordion.tsx');
+const route=[read('components/home/RouteAccordion.tsx'),read('hooks/useRouteOrganizer.tsx'),read('components/routes/RouteToolsPanel.tsx')].join('\n');
 const card=read('lib/route-share-card.ts');
 const stock=read('app/estoque/page.tsx');
 const categories=read('lib/stock-categories.ts');
 const settlement=read('app/motoboys/acerto/page.tsx');
-ok(route.includes("!optimizerApproximateIds.includes(delivery.id) ? optimizerResolvedPoints[delivery.id]") ,'mapa reutiliza somente coordenadas resolvidas confiáveis');
+ok(route.includes('optimizerApproximateIds.includes(id) ? undefined : optimizerResolvedPoints[id]')&&route.includes('organizer.resolvedPoint(delivery.id)') ,'mapa reutiliza somente coordenadas resolvidas confiáveis');
 const policy = read('lib/operation/driver-message-policy.ts');
 ok(card.includes('customer_charge ?? item.value')&&card.includes('driverStopCollectionLabel(pendingCharges)')&&card.includes("item.drinks?.trim()")&&policy.includes('COBRAR NO PIX')&&policy.includes('COBRAR NA MAQUININHA'),'imagem resume cobranca por meio e bebida por parada');
 ok(!card.includes('Não é um mapa geográfico.')&&!card.includes('Posições ilustrativas'),'fallback verboso removido');

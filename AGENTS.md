@@ -193,3 +193,11 @@ Toda leitura e cópia passa por `lib/native/clipboard.ts` (plugin nativo no APK,
 - Fora da entrega da plataforma, o pago na plataforma é gravado como registro comum (`receipt_authority:'platform'`, pago, sem forma), porque as regras do banco só aceitam `platform_managed` com entrega da plataforma.
 - Pedido concluído admite correção auditada de quem entregou (`classification_correction`), sem mudar valor, pagamento ou baixa; com acerto registrado exige ciência expressa e não ajusta remuneração sozinho.
 - Testes permanentes: `scripts/test-one-platform-paid.cjs`, `test-one-ifood-prepaid.cjs`, `test-classification-correction.cjs`.
+
+## Organização e ferramentas da rota (RT01–RT06, GOLD 177–179/183, dono, 26/12/2026)
+
+- Uma autoridade: `hooks/useRouteOrganizer.tsx` (Início e Detalhes), com os modos **Manual** e **Com Ligeiro**. O Manual abre sem GPS, geocodificação ou serviço externo.
+- Urgentes e posições fixadas não se movem; nada é gravado antes de "Aplicar"; há "Restaurar prévia" e "Desfazer".
+- Com tempo viário disponível, "Entregas mais cedo" compara tempo; distância nunca é apresentada como tempo.
+- A sequência numerada (loja, paradas, retorno) usa `components/routes/RouteSequenceLine.tsx`; as ferramentas, `components/routes/RouteToolsPanel.tsx`.
+- Teste permanente: `scripts/test-one-route-strategies.cjs`.

@@ -52,8 +52,8 @@ ok(newProduct.includes('Estoque ao cadastrar: {formatStockQuantity(num(current),
 const store=read('store/useAppStore.ts');
 ok(store.includes('void (async () => {')&&store.includes('await autoOrganizeLoadedRouteAfterInsert'),'organização secundária não bloqueia salvamento já confirmado');
 ok(store.includes('await queueEntityWrite')&&store.includes('runTransaction(db, async (transaction)'),'autoridade transacional preservada');
-const route=read('components/home/RouteAccordion.tsx');
-ok(route.includes('startViewTransition')&&read('components/home/RouteSequenceSheet.tsx').includes('viewTransitionName'),'otimizador tem transição de posição com fallback');
+const route=[read('components/home/RouteAccordion.tsx'),read('hooks/useRouteOrganizer.tsx'),read('components/routes/RouteToolsPanel.tsx')].join('\n');
+ok(route.includes('startViewTransition')&&read('components/routes/RouteSequenceLine.tsx').includes('viewTransitionName'),'otimizador tem transição de posição com fallback');
 ok(route.includes('prefers-reduced-motion'),'acessibilidade respeitada');
 const card=read('components/home/DeliveryCard.tsx');
 ok(card.includes('aria-busy={reorderBusy}')&&card.includes('confirmando no servidor…')&&card.indexOf('await moveDeliveryToIndex(route.id, delivery.id, boundedTarget)')<card.indexOf("confirmRouteStopFeedback(route.id, delivery.id, 'move')"),'movimento mantém progresso local e conclusão confirmada');
