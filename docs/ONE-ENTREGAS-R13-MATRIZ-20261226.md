@@ -62,5 +62,7 @@ Nenhuma mensagem real, emissão automática ou serviço produtivo é ativado. BO
 
 A candidata fica de 0,04 a 0,19 s mais lenta. No Início, a repetição confirmou +0,11 s na 1ª e +0,05 s na 2ª abertura; as faixas das duas versões se sobrepõem. Medir no aparelho físico.
 
+- **Comparação com o MASTER GOLD** (capturas do laboratório): Minha Loja segue a hierarquia e a gestão em linhas da prancha C09; no Relatórios foi corrigida a frase que colocava “4 pedidos em aberto” dentro de “1 Entrega DFL”. Isso é revisão do executor, não homologação.
+
 ## Condição para nova publicação
 Autorização do proprietário para o envio `[hml]` e para um APK; depois o Muse reexecuta a homologação integral. Merge e produção em HOLD.

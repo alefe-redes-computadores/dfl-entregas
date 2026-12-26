@@ -223,7 +223,7 @@ export default function RelatoriosPage() {
             title="Entregas DFL"
             value={model.metrics.totalDeliveries}
             subtitle={model.metrics.openOrders>0
-              ? `${model.metrics.completedDeliveries} concluídas · o período inclui ${model.metrics.openOrders} ${model.metrics.openOrders===1?'pedido':'pedidos'} em aberto`
+              ? `${model.metrics.completedDeliveries} ${model.metrics.completedDeliveries===1?'concluída':'concluídas'} · somando todas as formas de entrega, ${model.metrics.openOrders} ${model.metrics.openOrders===1?'pedido':'pedidos'} em aberto`
               : variationSubtitle(model.metrics.deliveryVariation,'vs período anterior equivalente')}
             icon={<PackageOpen size={20} />}
             accentColor="emerald"
