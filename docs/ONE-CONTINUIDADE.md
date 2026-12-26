@@ -15,6 +15,9 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 | Suíte local antes do APK | `node scripts/pre-apk.cjs` (não roda `tsc`; rodar à parte) |
 | Laboratório de navegador | `scripts/test-r85-browser-lab.cjs` (variáveis no próprio arquivo; CI `chromium`) |
 
+## Estado em 26/12/2026 — P0 da B762
+- Matriz: `docs/ONE-ENTREGAS-P0-B762-MATRIZ-20261226.md`. Próximo passo: conferir a identidade da HML em `/api/system/release` e o APK acima de 762.
+
 ## Estado em 26/12/2026 — R13 (candidata 957c295d não homologada)
 - Matriz cumulativa: `docs/ONE-ENTREGAS-R13-MATRIZ-20261226.md`. Correções na PR #33, ainda sem HML nem APK.
 
