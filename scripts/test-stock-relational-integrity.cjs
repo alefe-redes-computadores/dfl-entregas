@@ -54,3 +54,4 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 for(const [f,needle] of [['app/abastecimentos/detalhes/page.tsx',"params.get('lancar')==='1'"],['app/abastecimentos/novo/page.tsx',"'&lancar=1'"],['app/abastecimentos/editar/page.tsx','stockPostingHref(supply.id)'],['app/estoque/page.tsx','pendingEntryText(pending,product.unit)'],['components/operation/OperationalNotifications.tsx','lowProductsAwaitingPosting(products,supplies)']])
   assert.ok(read(f).includes(needle),f);
 console.log('Estoque relacional: compra recebida fica visível até o lançamento; 5 + 12 = 17, uma única vez, com estorno exato.');
+assert.ok(require('node:fs').readFileSync(require('node:path').join(__dirname,'../app/estoque/page.tsx'),'utf8').includes('data-unposted-purchases'),'diagnóstico de compras fora do saldo visível no Estoque');
