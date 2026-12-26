@@ -26,6 +26,13 @@ Separação obrigatória: **correção interna** e **certificação automatizada
 - Perfil do APK: o mesmo da B759 (Epoch1 e FIN01 ligados, origem `https://dfl-entregas.vercel.app`), mesma assinatura e mesmo identificador, para atualizar por cima.
 - A candidata fica preservada durante a homologação.
 
+## Correções antes do APK (26/12/2026)
+- **Confirmação antes do servidor:** decisão, aceite, encerramento, devolução e reinserção de retorno só aparecem como feitos depois da resposta do servidor; enquanto isso a tela diz que está aguardando. Sem conexão, nada é registrado.
+- **Mensagem após recusa da loja:** não volta a oferecer nova tentativa; rascunho antigo não sobrevive à decisão nova.
+- Ensaio nos emuladores com dois aparelhos: recusa persistida e não sobrescrita pelo aparelho sem comunicação; aviso “atualizado em outro aparelho” na repetição.
+- **Robô de mensagens:** o contrato foi conferido com o código do Site (recusa, confirmação grátis, taxa; repetição igual; versão antiga barrada). O envio automático continua desligado: faltam no robô os modelos com textos aprovados pelo dono, o aceite dos eventos e o laboratório de envio simulado. Confirmação de entrega ou leitura não foi verificada.
+- Desistência do cliente é registrada por “Encerrar sem entregar”, com o motivo.
+
 ## Limites declarados
 - Entrega e leitura de mensagens a clientes não são medidas (dependem do BOT).
 - Retorno ao Site da taxa de nova tentativa recebida aguarda o contrato do Site.
@@ -41,7 +48,7 @@ Só com cenários de teste; nenhuma mensagem real.
 3. **Bairros:** cadastrar “Jd. Quebec”, “Jardim Quebec” e “Quebec” (um só nos relatórios); “Jardim” sozinho deve pedir complemento; dois bairros parecidos não podem ser unidos.
 4. **Rota:** três paradas, uma perto da loja e uma distante; organizar em Manual (sem consulta externa) e Com Ligeiro; fixar uma parada; conferir a mesma numeração na tela, conferência de saída, imagem e texto.
 5. **Relatórios:** rascunho não conta; taxa não informada não vira zero; exportar o relatório executivo em PDF; abrir um detalhe e voltar (mesmo período e aba).
-6. **Retentativas:** “Não consegui entregar”, atualizar localização e referência, remover um campo, trocar de motoboy, propor taxa com aceite, encerrar com reembolso; repetir a ação não pode duplicar efeito.
+6. **Retentativas:** “Não consegui entregar”, atualizar localização e referência, remover um campo, trocar de motoboy, propor taxa com aceite, encerrar com reembolso; repetir a ação não pode duplicar efeito. Com dois aparelhos: recusar em um e, com o outro sem comunicação, confirmar: o segundo não pode mostrar a decisão como feita nem sobrepor a recusa; ao repetir, avisa que foi atualizado em outro aparelho. Após recusa, a mensagem sugerida não oferece nova tentativa.
 7. **Minha Loja:** expediente, números do dia, rota aberta de ontem visível, Caixa de Entrada, confirmações.
 8. **Mais:** categorias, atalhos e retorno; Saúde dos serviços deve mostrar quantos foram verificados e nenhum verde sem evidência.
 9. **Epoch1/FIN01 e Android:** conferência própria, com a conta e o aparelho autorizados.

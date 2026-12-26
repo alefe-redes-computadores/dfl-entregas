@@ -3125,7 +3125,11 @@ export const useAppStore = create<AppState>()(
         const optimisticCustomer: Customer | undefined = updatedCustomerData && customer
           ? { ...customer, ...updatedCustomerData }
           : undefined;
-        set((current) => ({
+        // Decisão sobre retorno só aparece como feita depois da resposta do servidor:
+        // outro aparelho pode ter decidido antes e a conexão pode falhar.
+        const awaitsServer = updatedData.redelivery_request !== undefined || updatedData.redelivery_closure !== undefined ||
+          (updatedData.return_to_store === null && Boolean(deliveryToUpdate.return_to_store));
+        if (!awaitsServer) set((current) => ({
           deliveries: current.deliveries.map((d) => d.id === id ? nextDelivery : d),
           customers: optimisticCustomer
             ? current.customers.map((item) => item.id === optimisticCustomer.id ? optimisticCustomer : item)
@@ -3276,6 +3280,8 @@ export const useAppStore = create<AppState>()(
           deliveryCommitCompleted = true;
           finishOperationalWrite(state.user?.uid,completionReceipt,'confirmed');
           if(criticalOperation&&!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou após a confirmação. Consulte o pedido na conta original.');
+          // Confirmado: aplica agora, sem passar por cima de uma revisão mais nova já recebida.
+          if(awaitsServer)set(current=>({deliveries:current.deliveries.map(d=>d.id===id&&d.updated_at===deliveryToUpdate.updated_at?nextDelivery:d)}));
           if(recoveredCompletion){
             const authoritative=mergeDeliveriesPreservingExpansion([recoveredCompletion],[deliveryToUpdate])[0];
             set(current=>({

@@ -60,6 +60,16 @@ const {redeliveryMessage}=require(path.join(root,'lib/operation/redelivery-messa
 const back={id:'x',customer_name:'Maria Souza',order_id:'1234',origin:'loja',route_id:'r',return_to_store:{attempt_id:'t1',route_id:'r',at:'2026-12-25T12:00:00.000Z'}};
 assert.ok(redeliveryMessage(back).includes('Podemos combinar uma nova tentativa?')&&!redeliveryMessage(back).includes('taxa'));
 assert.ok(redeliveryMessage({...back,redelivery_request:{attempt_id:'t1',version:1,status:'confirmed',fee_state:'proposed',fee_cents:500,requested_at:'2026-12-25T12:00:00.000Z'}}).includes('Você confirma?'));
+const refused=redeliveryMessage({...back,redelivery_request:{attempt_id:'t1',version:1,status:'declined',fee_state:'none',fee_cents:null,requested_at:'2026-12-25T12:00:00.000Z'}});
+assert.ok(refused.includes('não vamos conseguir fazer uma nova tentativa')&&!/Podemos combinar uma nova tentativa|taxa/.test(refused),'recusa não volta a oferecer nova tentativa');
 const returnsPage=fs.readFileSync(path.join(root,'app/entregas/retornos/page.tsx'),'utf8');
+for(const action of ['registerCustomerReturn(delivery,input','closeRedelivery(delivery,input,','settlePendingRefund(delivery,refund','decideRedelivery(delivery,choice','acceptManualFee(delivery)']){
+  const at=returnsPage.indexOf(action),guard=returnsPage.lastIndexOf('!online()',at);
+  assert.ok(at>0&&guard>0&&at-guard<300,'sem conexão nada é mostrado como decidido: '+action);
+}
 assert.ok(returnsPage.includes('RedeliveryContact')&&fs.readFileSync(path.join(root,'app/mais/page.tsx'),'utf8').includes("'/entregas/retornos'"),'Retornos acessíveis em Mais, com prévia');
+const store=fs.readFileSync(path.join(root,'store/useAppStore.ts'),'utf8');
+assert.ok(store.includes('if (!awaitsServer) set((current) => ({')&&store.includes('if(awaitsServer)set(current=>'),'decisão de retorno só aparece depois do servidor');
+assert.ok(returnsPage.includes('Aguardando a confirmação do servidor')&&returnsPage.includes('O servidor não confirmou. Confira o pedido antes de repetir.'));
+assert.ok(/RedeliveryContact key=/.test(returnsPage),'rascunho editado não sobrevive a uma decisão nova');
 console.log('Terminal GOLD: retorno com prévia e acesso.');

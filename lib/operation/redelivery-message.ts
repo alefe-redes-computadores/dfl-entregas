@@ -9,8 +9,15 @@ export function redeliveryMessage(delivery: Delivery, customerName = ''): string
   const request = currentRedeliveryRequest(delivery);
   const fee = request && request.fee_state !== 'none' && request.fee_cents
     ? (request.fee_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '';
+  const greeting = `Olá${first ? `, ${first}` : ''}! Aqui é da Da Família Lanches.`;
+  // Recusada pela loja: a mensagem não volta a oferecer outra ida.
+  if (request?.status === 'declined') return [
+    greeting,
+    `Sobre o pedido${number ? ` #${number}` : ''}, que voltou para a loja: não vamos conseguir fazer uma nova tentativa de entrega.`,
+    'Podemos combinar como resolver?',
+  ].join('\n');
   return [
-    `Olá${first ? `, ${first}` : ''}! Aqui é da Da Família Lanches.`,
+    greeting,
     `Não conseguimos concluir a entrega do seu pedido${number ? ` #${number}` : ''} e ele voltou para a loja.`,
     !fee ? 'Podemos combinar uma nova tentativa?'
       : request!.fee_state === 'accepted' ? `Nova tentativa combinada, com taxa de ${fee}.`
