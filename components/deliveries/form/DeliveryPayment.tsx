@@ -12,6 +12,7 @@ type ChoiceProps = {
   isPaid: boolean;
   /** Keeta permite registrar a forma real de um pedido já pago. */
   keepFormsWhenPaid?: boolean;
+  suggested?: boolean;
   externalCourier: boolean;
   splitEnabled: boolean;
   canSplit: boolean;
@@ -20,13 +21,14 @@ type ChoiceProps = {
   onToggleSplit: () => void;
 };
 
-export function PaymentChoice({ method, methodKnown = true, isPaid, keepFormsWhenPaid = false, externalCourier, splitEnabled, canSplit, splitLocked, onMethod, onToggleSplit }: ChoiceProps) {
+export function PaymentChoice({ method, methodKnown = true, isPaid, keepFormsWhenPaid = false, suggested = false, externalCourier, splitEnabled, canSplit, splitLocked, onMethod, onToggleSplit }: ChoiceProps) {
   const selected = (value: Method) => methodKnown && method === value && !splitEnabled;
   const paidBlocks = isPaid && !keepFormsWhenPaid;
   return (
     <div data-delivery-section="payment" className="flex scroll-mt-24 flex-col gap-2">
       <h2 className="text-base font-bold text-zinc-50">Pagamento</h2>
       {!methodKnown && <p role="status" className="text-xs text-amber-200">{isPaid ? 'Pagamento informado como pago; forma não identificada.' : 'Forma não identificada.'} Escolha a forma real.</p>}
+      {suggested && methodKnown && !splitEnabled && <p role="status" data-dfl-payment-suggested className="text-xs text-amber-200">Pix é só a sugestão para pedido pago no iFood. Toque em Pix para confirmar ou escolha a forma real.</p>}
       <div role="group" aria-label="Forma de pagamento" className="flex flex-wrap gap-1">
         {(['pix', 'cartao', 'dinheiro'] as const).map(value => <button key={value} type="button" aria-pressed={selected(value)} disabled={splitEnabled || (value !== 'pix' && paidBlocks)} onClick={() => onMethod(value)} className={`${chip} ${selected(value) ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>{value === 'pix' ? 'Pix' : value === 'cartao' ? 'Cartão' : 'Dinheiro'}</button>)}
         {canSplit && <button type="button" aria-pressed={splitEnabled} aria-label={splitEnabled ? 'Desativar pagamento dividido' : 'Ativar pagamento dividido'} disabled={splitLocked} onClick={onToggleSplit} className={`${chip} ${splitEnabled ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Dividido</button>}

@@ -522,6 +522,8 @@ export interface Delivery {
   is_paid: boolean;
   /** Null means no DFL collection method applies; legacy records remain unchanged. */
   payment_method: PaymentMethod | null;
+  /** A forma é só a sugestão do app (ex.: "pago" no iFood → Pix); ninguém a comprovou. */
+  payment_method_assumed?: boolean;
   /** Partes de pagamento validadas em centavos. Ausente nos pedidos legados. */
   payment_splits?: import('@/lib/delivery-payment-split').DeliveryPaymentPart[];
   /**

@@ -1,4 +1,5 @@
 'use client';
+import { isPaymentMethodSuggested } from '@/lib/payment-evidence';
 import { isOpenOrder } from '@/lib/operation/active-orders';
 import { LigeiroInsight } from '@/components/assistant/LigeiroNote';
 import { OrderSummaryRow } from '@/components/deliveries/OrderSummaryRow';
@@ -678,7 +679,7 @@ export default function HomePage() {
                 const mode = getFulfillmentMode(order);
                 const paymentConfirmed = deriveDeliveryPaymentState(order) === 'paid';
                 const isCard=order.payment_method==='cartao'||order.payment_method==='cartao_credito'||order.payment_method==='cartao_debito';
-                const paymentLabel=order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':isCard?'Cartão':'Forma não informada';
+                const paymentLabel=isPaymentMethodSuggested(order)?'Pix sugerido':order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':isCard?'Cartão':'Forma não informada';
                 const PaymentIcon=isPlatformManagedPayment(order)?ShoppingBag:order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:isCard?CreditCard:Wallet;
                 return <OrderSummaryRow key={order.id} order={order}
                   value={isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}

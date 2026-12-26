@@ -110,7 +110,7 @@ export function validateDeliveryFormFields(variant:'new'|'edit',v:unknown):boole
  if(variant==='edit')return (v.excludeCustomerMetrics===undefined||bool(v.excludeCustomerMetrics))&&bool(v.notifyWhatsapp)&&bool(v.moveWholeStop)&&(v.selectedCustomerId===undefined||str(v.selectedCustomerId));
  if(!['selectedCustomerId','selectedCustomerLabel','activeDraftId'].every(k=>str(v[k]))||
     !['keetaMethodKnown','isParserOpen','whatsappNoticeRequested','excludeCustomerMetrics'].every(k=>bool(v[k]))||
-    !(v.importedMethodUnknown===undefined||bool(v.importedMethodUnknown))||
+    !(v.importedMethodUnknown===undefined||bool(v.importedMethodUnknown))||!(v.methodSuggested===undefined||bool(v.methodSuggested))||
     !inValues(v.sameStopIdentityMode,['new','same'])||!inValues(v.ownerOrderContext,['','customer','owner_test','owner_provisional','store_pickup'])||
     !Array.isArray(v.extraIfoodOrders)||v.extraIfoodOrders.length>249||!v.extraIfoodOrders.every(extraOrder))return false;
  const ids=v.extraIfoodOrders.map(x=>x.id);

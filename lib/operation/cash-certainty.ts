@@ -4,6 +4,7 @@ import type { Delivery, Route } from '@/types';
 import { deliveryCustomerCharge, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { deliveryOperationalDateKey, routeStartedAt } from '@/lib/operational-time';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { isPaymentMethodSuggested } from '@/lib/payment-evidence';
 
 export type CertaintyLayerId = 'pix_confirmed' | 'on_route' | 'awaiting' | 'delivered_open';
 export const CERTAINTY_LABEL: Record<CertaintyLayerId, string> = {
@@ -33,6 +34,8 @@ export function cashCertainty(deliveries: readonly Delivery[], routes: readonly 
     const parts = delivery.payment_splits?.length
       ? delivery.payment_splits.map(part => ({ pix: part.method === 'pix', cents: part.amountCents }))
       : [{ pix: delivery.payment_method === 'pix', cents: total }];
+    // Pago com Pix apenas sugerido não é "Pix com baixa": o meio não foi comprovado.
+    if (state === 'paid' && isPaymentMethodSuggested(delivery)) continue;
     for (const part of parts) {
       if (state === 'paid') { if (part.pix) add('pix_confirmed', delivery, part.cents); }
       else if (part.pix) add('awaiting', delivery, part.cents);

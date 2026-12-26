@@ -27,6 +27,7 @@ assert.equal(pm('keeta','#5521 Maria Souza 30 reais pago')[0].paymentMethod,null
 // Formulários: Pago manual completa a forma sem apagar escolha explícita.
 const create=fs.readFileSync(path.join(root,'app/entregas/nova/page.tsx'),'utf8'),edit=fs.readFileSync(path.join(root,'app/entregas/editar/page.tsx'),'utf8');
 assert.ok(create.includes("activeMethodUnknown || activePaymentMethod === 'dinheiro')) { setActivePaymentMethod('pix'); setActiveChangeFor('')"));
-assert.ok(edit.includes("!isPaid && paymentMethod === 'dinheiro') { setPaymentMethod('pix'); setChangeFor('')"));
-assert.ok(edit.includes('if(!(parsed.paymentMethodAssumed&&isPaid))setPaymentMethod'),'releitura não troca a forma já registrada');
+assert.ok(create.includes("if (origin === 'ifood') setActiveMethodSuggested(true)"),'Pix preenchido pelo app fica marcado como sugestão');
+assert.ok(edit.includes("!isPaid && paymentMethod === 'dinheiro') { setPaymentMethod('pix'); if (origin === 'ifood') setMethodSuggested(true); setChangeFor('')"));
+assert.ok(edit.includes('if(!(parsed.paymentMethodAssumed&&isPaid)){setPaymentMethod'),'releitura não troca a forma já registrada');
 console.log('ONE iFood prepaid PASS');

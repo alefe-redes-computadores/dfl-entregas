@@ -1,5 +1,6 @@
 // components/store/PerformanceModals.tsx
 'use client';
+import { isPaymentMethodSuggested, provenPaymentMethod, SUGGESTED_PAYMENT_LABEL } from '@/lib/payment-evidence';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -27,7 +28,7 @@ type PaymentFilter='all'|'pix'|'dinheiro'|'cartao'|'platform';
 type ReceiptFilter = 'all' | 'paid' | 'open';
 const money=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const time=(value?:string)=>value?new Date(value).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:OPERATION_TIME_ZONE}):'--:--';
-const payment=(delivery:Delivery)=>{const state=deriveDeliveryPaymentState(delivery);if(state==='platform_managed')return 'Recebimento pela plataforma';if(state==='paid')return 'Pago';if(state==='pending')return delivery.payment_method==='pix'?'Pix pendente':'Pagamento pendente';return delivery.payment_method==='dinheiro'?'Cobrar em dinheiro':delivery.payment_method?.startsWith('cartao')?'Cobrar no cartão':'Cobrar na entrega';};
+const payment=(delivery:Delivery)=>{const state=deriveDeliveryPaymentState(delivery);if(state==='platform_managed')return 'Recebimento pela plataforma';if(state==='paid')return isPaymentMethodSuggested(delivery)?SUGGESTED_PAYMENT_LABEL:'Pago';if(state==='pending')return delivery.payment_method==='pix'?'Pix pendente':'Pagamento pendente';return delivery.payment_method==='dinheiro'?'Cobrar em dinheiro':delivery.payment_method?.startsWith('cartao')?'Cobrar no cartão':'Cobrar na entrega';};
 const elapsed=(route:{started_at?:string;departure_time?:string;start_time?:string;end_time?:string})=>{const start=firstValidTimestamp(route.started_at||route.departure_time||route.start_time);const end=firstValidTimestamp(route.end_time);if(!start||!end)return null;const minutes=Math.floor((end.getTime()-start.getTime())/60000);if(minutes<0)return null;return minutes>=60?`${Math.floor(minutes/60)}h ${minutes%60}min`:`${minutes}min`;};
 const FulfillmentIcon=({delivery}:{delivery:Delivery})=>{const mode=getFulfillmentMode(delivery);const Icon=mode==='pickup'?ShoppingBag:mode==='counter'?Store:Bike;return <Icon size={18}/>;};
 
@@ -165,7 +166,7 @@ function Revenue(props:Props){
     return data.selectedDateOrders.filter(item=>{
       if(isCancelledSiteDelivery(item))return false;
       const state=deriveDeliveryPaymentState(item),platform=state==='platform_managed';
-      if(filter!=='all'&&(filter==='platform'?!platform:platform||(filter==='cartao'?!item.payment_method?.startsWith('cartao'):item.payment_method!==filter)))return false;
+      if(filter!=='all'&&(filter==='platform'?!platform:platform||(filter==='cartao'?!item.payment_method?.startsWith('cartao'):provenPaymentMethod(item)!==filter)))return false;
       const paid=state==='paid';
       if(receiptFilter==='paid'&&!paid)return false;
       if(receiptFilter==='open'&&(paid||platform))return false;
@@ -188,7 +189,8 @@ function Revenue(props:Props){
   const dayRows = useMemo(() => data.selectedDateOrders.filter(item => !isCancelledSiteDelivery(item)), [data.selectedDateOrders]);
   const methodTotals = useMemo(() => dayRows.reduce((acc, item) => {
     if(deriveDeliveryPaymentState(item)==='platform_managed'){acc.platform+=deliveryEconomicValue(item);return acc;}
-    const method = item.payment_method?.startsWith('cartao') ? 'cartao' : item.payment_method;
+    const proven = provenPaymentMethod(item);
+    const method = proven?.startsWith('cartao') ? 'cartao' : proven;
     if (method === 'pix' || method === 'dinheiro' || method === 'cartao') acc[method] += deliveryEconomicValue(item);
     return acc;
   }, { pix: 0, dinheiro: 0, cartao: 0, platform:0 }), [dayRows]);

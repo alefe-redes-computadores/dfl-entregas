@@ -128,6 +128,7 @@ const tests=[
   'scripts/test-one-settlement-divergence.cjs',
   'scripts/test-one-active-orders.cjs',
   'scripts/test-one-import-integrity.cjs',
+  'scripts/test-one-payment-evidence.cjs',
   'scripts/test-one-same-building.cjs',
   'scripts/test-one-address-confidence.cjs',
   'scripts/test-one-cash-certainty.cjs',

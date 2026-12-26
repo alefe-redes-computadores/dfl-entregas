@@ -16,7 +16,7 @@ export function canCorrectClassification(previous: Delivery, next: Next): boolea
   return (local(previous.fulfillment_mode) && platformStore(next)) || (platformStore(previous) && local(next.fulfillment_mode));
 }
 
-const MONEY = ['is_paid', 'payment_method', 'payment_state', 'payment_splits', 'change_for', 'pix_confirmation_notify_requested'] as const;
+const MONEY = ['is_paid', 'payment_method', 'payment_method_assumed', 'payment_state', 'payment_splits', 'change_for', 'pix_confirmation_notify_requested'] as const;
 
 /** Retira da gravação tudo o que é dinheiro (fica exatamente o que já estava) e anexa o registro da correção. */
 export function classificationPatch(previous: Delivery, patch: Partial<Delivery>, actorUid: string, at: string): Partial<Delivery> {

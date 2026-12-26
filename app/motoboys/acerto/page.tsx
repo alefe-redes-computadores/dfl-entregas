@@ -1,4 +1,5 @@
 'use client';
+import { isPaymentMethodSuggested } from '@/lib/payment-evidence';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { advanceAboveHabit } from '@/lib/operation/ligeiro-signals';
 import { routeCashFlow } from '@/lib/route-cash-flow';
@@ -495,7 +496,7 @@ function Content(){
           return [
             ...(grouped?[{type:'route' as const,line:`${stopLabel(stopIndex+1)} · ${countLabel(stop.deliveries.length,'pedido','pedidos')}${oneName?` · ${stop.deliveries[0].customer_name||'Cliente'}`:' no mesmo endereço'}`,color:'#e2e8f0',amount:''}]:[]),
             ...stop.deliveries.map(delivery=>{
-              const identity=`#${String(delivery.external_order_id||delivery.order_id||delivery.id).slice(-8)}${delivery.ifood_id?' · ID '+delivery.ifood_id:''} · ${delivery.payment_splits?.length?'Dividido: '+delivery.payment_splits.map(part=>receiptPaymentLabel(part.method)+' R$ '+(part.amountCents/100).toFixed(2).replace('.',',')).join(' + '):receiptPaymentLabel(delivery.payment_method)}`;
+              const identity=`#${String(delivery.external_order_id||delivery.order_id||delivery.id).slice(-8)}${delivery.ifood_id?' · ID '+delivery.ifood_id:''} · ${delivery.payment_splits?.length?'Dividido: '+delivery.payment_splits.map(part=>receiptPaymentLabel(part.method)+' R$ '+(part.amountCents/100).toFixed(2).replace('.',',')).join(' + '):isPaymentMethodSuggested(delivery)?'Pago · forma não confirmada':receiptPaymentLabel(delivery.payment_method)}`;
               return {
                 type:'detail' as const,
                 line:oneName?identity:grouped?String(delivery.customer_name||'Cliente'):`${stopLabel(stopIndex+1)} · ${delivery.customer_name||'Cliente'}`,

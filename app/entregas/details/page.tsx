@@ -1,5 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
+import { isPaymentMethodSuggested, SUGGESTED_PAYMENT_LABEL } from '@/lib/payment-evidence';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { agreementLine } from '@/lib/integration/site-order';
 import { operationalAttentionTasks } from '@/lib/operational-attention';
@@ -686,7 +687,7 @@ function DeliveryDetailsContent() {
           status={<>
             <span className="inline-flex items-center justify-end gap-1.5 first-letter:uppercase">
               {isPlatformManagedPayment(delivery)?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
-              {isPlatformManagedPayment(delivery)?'Recebimento pela plataforma':delivery.payment_splits?.length?'Dividido':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : ({pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro'} as Record<string,string>)[delivery.payment_method||'']||delivery.payment_method}
+              {isPlatformManagedPayment(delivery)?'Recebimento pela plataforma':delivery.payment_splits?.length?'Dividido':paymentConfirmed ? (isPaymentMethodSuggested(delivery)?SUGGESTED_PAYMENT_LABEL:delivery.payment_method==='pix'?'Pix confirmado':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : ({pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro'} as Record<string,string>)[delivery.payment_method||'']||delivery.payment_method}
             </span>
             {!isPlatformManagedPayment(delivery) && delivery.payment_splits?.map(part => <span key={part.method} data-split-part={part.method} className="mt-0.5 block text-xs font-normal tabular-nums text-zinc-300">{receiptPaymentLabel(part.method)} {money(part.amountCents / 100)}</span>)}
             {paymentConfirmed && !cancelled && !isPlatformManagedPayment(delivery) && <span className="mt-0.5 block text-xs font-normal text-zinc-500">{redeliveryFeeDueCents(delivery) ? 'Não cobrar o pedido de novo' : 'Não cobrar'}</span>}

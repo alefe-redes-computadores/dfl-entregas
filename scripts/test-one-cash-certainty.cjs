@@ -5,6 +5,7 @@ const { cashCertainty } = load('lib/operation/cash-certainty.ts', {
   '@/lib/delivery-finance': { deliveryCustomerCharge: d => d.value, deriveDeliveryPaymentState: d => d.platform ? 'platform_managed' : d.is_paid ? 'paid' : d.payment_method === 'pix' ? 'pending' : 'collect_on_delivery' },
   '@/lib/operational-time': { deliveryOperationalDateKey: d => d.day || 'hoje', routeStartedAt: r => r.started },
   '@/lib/integration/site-order': { isCancelledSiteDelivery: d => d.cancelled },
+  '@/lib/payment-evidence': load('lib/payment-evidence.ts', {}),
 });
 const d = (id, extra) => ({ id, value: 10, payment_method: 'dinheiro', route_id: 'r', ...extra });
 const layers = cashCertainty([

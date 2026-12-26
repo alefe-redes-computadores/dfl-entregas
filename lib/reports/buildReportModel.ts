@@ -1,4 +1,5 @@
 import { deliveryFeeSummary } from '@/lib/operation/delivery-fee';
+import { isPaymentMethodSuggested } from '@/lib/payment-evidence';
 import type { Customer, Delivery, Route, StockSupply, Motoboy } from '@/types';
 import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
 import { SUPPLY_STATUS_LABELS, supplyTotal } from '@/lib/stock-supply';
@@ -80,6 +81,7 @@ function normalizePayment(delivery: Delivery): string {
     cartao_credito: 'Cartão de crédito',
     cartao_debito: 'Cartão de débito',
   };
+  if (isPaymentMethodSuggested(delivery)) return 'Pago · forma não confirmada';
   return raw ? (map[raw] ?? raw) : 'Não informado';
 }
 

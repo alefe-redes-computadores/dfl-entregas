@@ -152,6 +152,7 @@ const [routeId, setRouteId] = useState('');
   // Bloco 4: Financeiro e Carga
   const [value, setValue] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<Delivery['payment_method']>('dinheiro');
+  const [methodSuggested, setMethodSuggested] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
   const [pixExplicit,setPixExplicit]=useState(false);
   const [pixConversionNotify,setPixConversionNotify]=useState(false);
@@ -512,7 +513,7 @@ const [routeId, setRouteId] = useState('');
     if (parsed.mapsLink) { setMapsLink(parsed.mapsLink); identified.push('Link Maps'); }
     if (parsed.paymentMethod&&!parsed.paymentReview) {
       // Forma presumida não troca a que já estava registrada como paga.
-      if(!(parsed.paymentMethodAssumed&&isPaid))setPaymentMethod(parsed.paymentMethod);
+      if(!(parsed.paymentMethodAssumed&&isPaid)){setPaymentMethod(parsed.paymentMethod);setMethodSuggested(Boolean(parsed.paymentMethodAssumed));}
       if(parsed.isPaid)setIsPaid(true);
       if (parsed.paymentMethod !== 'dinheiro') setChangeFor('');
       identified.push(parsed.isPaid&&parsed.paymentMethod==='pix' ? 'Pago no app' : 'Pagamento');
@@ -650,6 +651,7 @@ const [routeId, setRouteId] = useState('');
       setReceiptMistake(false);
       const external=getFulfillmentMode(delivery)==='external_delivery'&&delivery.receipt_authority!=='store';
       setPaymentMethod(external?null:method as Delivery['payment_method']);
+      setMethodSuggested(delivery.payment_method_assumed===true);
 
       setIsPaid(external?false:delivery.is_paid);
       const savedParts = external?[]:delivery.payment_splits || [];
@@ -690,7 +692,7 @@ const [routeId, setRouteId] = useState('');
     }
   }, [deliveryId, deliveries, router, getCustomerById, routes, editOwner]);
 
-  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,locationPin.pins]);
+  const formSnapshot=useMemo(()=>({methodSuggested,selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[methodSuggested,selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,locationPin.pins]);
   const localDraft=useDeliveryFormDraft({owner:editOwner,scope:JSON.stringify(['edit',deliveryId]),enabled:Boolean(editOwner&&currentDelivery),value:formSnapshot,revision:()=>editBaseline.current?.revision??null,dirty:draftGuard.dirty,suspended:isSaving||isDeleting,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('edit',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
@@ -711,7 +713,7 @@ const [routeId, setRouteId] = useState('');
       locationPin.restore((saved as {locationPins?:unknown}).locationPins);
       setSelectedAddressNeighborhood(saved.selectedAddressNeighborhood);
       setValue(saved.value);
-      setPaymentMethod(saved.paymentMethod);
+      setPaymentMethod(saved.paymentMethod);setMethodSuggested(Boolean((saved as {methodSuggested?:boolean}).methodSuggested));
       setIsPaid(saved.isPaid);
       setChangeFor(saved.changeFor);
       setSplitEnabled(saved.splitEnabled);
@@ -957,6 +959,7 @@ const [routeId, setRouteId] = useState('');
           is_paid:isPaid,
           ...(!externalCourier&&currentDelivery&&currentDelivery.is_paid!==true&&paymentMethod==='pix'&&isPaid&&!splitActive&&(currentDelivery.payment_method==='pix'||cashToPix)?{pix_confirmation_notify_requested:requestEditedPixNotice({explicit:pixExplicit,siteOwned,manualConsent:manualNoticeSelected,cashConversion:cashToPix,conversionNotice:pixConversionNotify})}:{}),
           payment_method:splitActive?'dinheiro' as const:paymentMethod,
+          ...(methodSuggested&&isPaid&&!splitActive?{payment_method_assumed:true}:currentDelivery?.payment_method_assumed?{payment_method_assumed:false}:{}),
           payment_state:splitActive?'collect_on_delivery' as const:paymentStateForInput(paymentMethod,isPaid,externalCourier),
           ...(splitActive?{payment_splits:splitParts()}:{payment_splits:undefined}),
           change_for:externalCourier||splitActive?undefined:paymentMethod==='dinheiro'&&!isPaid?cleanChangeFor:undefined,
@@ -1238,16 +1241,16 @@ const [routeId, setRouteId] = useState('');
             <span>O recebimento pela loja foi registrado por engano: quem recebeu foi a plataforma. O registro anterior fica guardado no pedido.</span>
           </label>}
           {externalCourier&&!receiptChoice?null:platformManaged?<PlatformReceiptNotice/>:<>
-          <PaymentChoice method={paymentMethod} isPaid={isPaid} externalCourier={externalCourier} splitEnabled={splitActive}
+          <PaymentChoice method={paymentMethod} isPaid={isPaid} suggested={methodSuggested&&isPaid} keepFormsWhenPaid={methodSuggested&&isPaid} externalCourier={externalCourier} splitEnabled={splitActive}
             canSplit={!externalCourier && (!currentDelivery?.payment_splits?.length || splitEnabled) && !isPaid && !currentDelivery?.completed}
             splitLocked={Boolean(currentDelivery?.payment_splits?.length)} onToggleSplit={() => setSplitEnabled(current => !current)}
-            onMethod={method => { setPaymentMethod(method); if (method === 'pix') setChangeFor(''); else { setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); } }} />
+            onMethod={method => { setPaymentMethod(method); setMethodSuggested(false); if (method === 'pix') setChangeFor(''); else if (!(methodSuggested && isPaid)) { setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); } }} />
           {splitActive && !isPaid && !currentDelivery?.completed && <SplitPaymentFields cash={splitCash} onCash={raw => setSplitCash(formatCurrencyInput(raw))}
             other={splitOther} onOther={raw => setSplitOther(formatCurrencyInput(raw))} otherMethod={splitOtherMethod} onOtherMethod={setSplitOtherMethod} review={splitReview()} total={splitMoney(value)}
             note={currentDelivery?.payment_splits?.length ? <p className="text-[10px] text-amber-300">Divisão já registrada: não pode ser removida nesta edição para evitar perda financeira.</p> : null} />}
           {Boolean(currentDelivery?.payment_splits?.length) && !splitActive && !externalCourier && <p className="rounded-xl border border-amber-500/30 p-3 text-xs text-amber-300">Este pagamento tem parcelas registradas em formato não suportado pelo editor. Nenhuma alteração financeira será permitida.</p>}
 
-          {(paymentMethod === 'pix' || origin === 'ifood') && !splitActive && <PrepaidSwitch checked={isPaid} hint={origin === 'ifood' ? 'Marque quando o cliente já pagou pelo iFood' : undefined} onToggle={() => {if (!isPaid && paymentMethod === 'dinheiro') { setPaymentMethod('pix'); setChangeFor(''); }setPixExplicit(!isPaid);setIsPaid(!isPaid);setPixConversionNotify(false);}} />}
+          {(paymentMethod === 'pix' || origin === 'ifood') && !splitActive && <PrepaidSwitch checked={isPaid} hint={origin === 'ifood' ? 'Marque quando o cliente já pagou pelo iFood' : undefined} onToggle={() => {if (!isPaid && paymentMethod === 'dinheiro') { setPaymentMethod('pix'); if (origin === 'ifood') setMethodSuggested(true); setChangeFor(''); }setPixExplicit(!isPaid);setIsPaid(!isPaid);setPixConversionNotify(false);}} />}
 
           {paymentMethod==='pix'&&!splitActive&&currentDelivery?.site_pix_key_copied_at&&<div className="rounded-xl border border-sky-500/20 bg-sky-500/[.06] p-3 text-xs text-sky-200"><span className="font-black">Chave Pix copiada pelo cliente</span><p className="mt-1 text-[11px] text-zinc-400">{new Date(currentDelivery.site_pix_key_copied_at).toLocaleString('pt-BR')} · Não comprova pagamento.</p></div>}
           {paymentMethod==='pix'&&!splitActive&&currentDelivery?.payment_method==='pix'&&!currentDelivery.is_paid&&isPaid&&pixExplicit&&<p className="rounded-xl border border-emerald-500/20 bg-emerald-500/[.04] p-3 text-xs text-zinc-300">Confirme o crédito na conta antes de salvar. {currentDelivery.source_system==='dfl_site'?'O Site verificará a autorização de WhatsApp já registrada.':manualNoticeSelected?'O aviso seguirá a autorização deste pedido.':'O pagamento será registrado sem aviso ao cliente.'}</p>}
