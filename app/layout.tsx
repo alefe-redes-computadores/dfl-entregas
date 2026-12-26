@@ -20,6 +20,7 @@ import { OperationalConfirmationHost } from '@/components/navigation/Operational
 import { FeedbackDetailsHost } from '@/components/operation/FeedbackDetailsHost';
 import { NotificationInboxRecorder } from '@/components/operation/NotificationInbox';
 import './globals.css';
+import { ProductionIsolationGuard } from '@/components/hml/ProductionIsolationGuard';
 
 export const metadata: Metadata = {
   title: {
@@ -72,6 +73,7 @@ export default function RootLayout({
     <html lang="pt-BR" className="dark" suppressHydrationWarning>
       <body>
         <HmlVariantBadge />
+        <ProductionIsolationGuard />
         <ErrorBoundary>
           <ClientInit />
           <NativeRuntime />

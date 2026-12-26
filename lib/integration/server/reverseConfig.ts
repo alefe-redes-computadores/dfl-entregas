@@ -1,4 +1,5 @@
 import 'server-only';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 
 const int = (value: string | undefined, fallback: number, min: number, max: number) => {
   const parsed = Number(value);
@@ -7,7 +8,8 @@ const int = (value: string | undefined, fallback: number, min: number, max: numb
 
 export function reverseRelayConfig() {
   const enabled = process.env.DFL_REVERSE_INTEGRATION_RELAY_ENABLED === 'true';
-  const targetUrl = process.env.DFL_SITE_INTEGRATION_URL?.trim() || '';
+  const configured = process.env.DFL_SITE_INTEGRATION_URL?.trim() || '';
+  const targetUrl = refusedByIsolation(configured) ? '' : configured;
   const signingSecret = process.env.DFL_INTEGRATION_SIGNING_SECRET?.trim() || '';
   const triggerSecret = process.env.DFL_REVERSE_RELAY_TRIGGER_SECRET?.trim() || '';
 

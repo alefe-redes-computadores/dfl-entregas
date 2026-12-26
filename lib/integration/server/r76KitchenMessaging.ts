@@ -4,6 +4,7 @@ import { adminDb } from '@/lib/integration/server/admin';
 import { r76KitchenPlan, r76KitchenAudienceAllowed, type KitchenStage } from '@/lib/integration/r76KitchenPolicy';
 import { confirmedDelivery } from '@/lib/tracking/gate1/storage';
 import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 export type KitchenNotice = {status:'off'|'skipped'|'queued'|'duplicate'|'review_required';reason?:string};
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 const enabled=()=>process.env.DFL_R76_KITCHEN_ENABLED==='true'&&process.env.DFL_R76_KITCHEN_KILL_SWITCH==='false'&&
@@ -14,7 +15,7 @@ function site(){
   const raw=process.env.DFL_SITE_INTEGRATION_URL?.trim(),secret=process.env.DFL_INTEGRATION_SIGNING_SECRET?.trim();
   if(!raw||!secret)return null;
   try{const url=new URL(raw);if(url.protocol!=='https:'||url.port||url.search||url.hash||
-    !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname))return null;
+    !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)||refusedByIsolation(url))return null;
     return {url:`${url.origin}/api/integration/manual-messaging`,secret};
   }catch{return null;}
 }

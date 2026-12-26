@@ -6,6 +6,7 @@ import { manualPickupItems } from '../manualPickupPolicy';
 import { manualDepartureStopContext, type DepartureStopContext } from '../manualFirstStopPolicy';
 import type { Delivery, Route } from '@/types';
 import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 
 export type ManualMessageResult = { status: 'off'|'skipped'|'queued'|'duplicate'|'failed'; reason?: string };
 const off = (): ManualMessageResult => ({status:'off',reason:'manual_messages_disabled'});
@@ -74,7 +75,7 @@ const siteEndpoint = () => {
   const secret = process.env.DFL_INTEGRATION_SIGNING_SECRET?.trim();
   if (!raw || !secret) return null;
   const url = new URL(raw);
-  if (url.protocol !== 'https:' || !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)) return null;
+  if (url.protocol !== 'https:' || !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)||refusedByIsolation(url)) return null;
   return { url: `${url.origin}/api/integration/manual-messaging`, secret };
 };
 

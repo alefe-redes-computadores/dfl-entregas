@@ -12,6 +12,7 @@ import { planManualPickup, manualPickupRecipientAccess } from '@/lib/integration
 import type { Delivery } from '@/types';
 import { canonicalOrderKey, mayIssueNewTrackingGrant } from '@/lib/tracking/gate1/core';
 import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 import { capabilities, belongsToTenant, canAccessCustomer, confirmedDelivery,
   confirmInternalDelivery, issueGrant } from '@/lib/tracking/gate1/storage';
 
@@ -38,7 +39,7 @@ const siteTarget=()=>{
   try {
     const url=new URL(raw);
     if(url.protocol!=='https:'||url.port||url.username||url.password||url.search||url.hash||
-      !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname))return null;
+      !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)||refusedByIsolation(url))return null;
     return {url:`${url.origin}/api/integration/manual-tracking`,secret};
   }catch{return null;}
 };

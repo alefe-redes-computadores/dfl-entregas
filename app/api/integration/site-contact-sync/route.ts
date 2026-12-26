@@ -6,6 +6,7 @@ import { isSiteDeliveryId,siteDeliveryId } from '@/lib/integration/site-order';
 import { buildIntegrationEvent } from '@/lib/integration/contracts';
 import { assertReverseRelayConfigured } from '@/lib/integration/server/reverseConfig';
 import { contactE164,contactDigits,contactComparable,contactRevisionPattern,contactText } from '@/lib/integration/contactCorrectionPolicy';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -29,7 +30,7 @@ export async function POST(req:NextRequest){
     const config=assertReverseRelayConfigured(),target=new URL(config.targetUrl);
     if(target.pathname==='/'||target.pathname==='')target.pathname='/api/integration/events';
     target.pathname=target.pathname.replace(/\/+$/,'');
-    if(target.protocol!=='https:'||!['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(target.hostname)||target.pathname!=='/api/integration/events'||target.username||target.password||target.search||target.hash)
+    if(target.protocol!=='https:'||!['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(target.hostname)||refusedByIsolation(target)||target.pathname!=='/api/integration/events'||target.username||target.password||target.search||target.hash)
       return reply(req,{ok:false,reason:'bridge_configuration_invalid'},503);
     const snap=await adminDb.collection('deliveries').doc(id).get(),d=snap.data()||{},orderId=contactText(d.external_order_id);
     if(!snap.exists||d.source_system!=='dfl_site'||!orderId||siteDeliveryId(orderId)!==id||d.completed===true||d.operational_dismissed_at||

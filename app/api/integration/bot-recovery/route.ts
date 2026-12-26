@@ -8,6 +8,7 @@ import {manualPickupItems} from '@/lib/integration/manualPickupPolicy';
 import {inspectManualTracking,sendManualTrackingInitial} from '@/lib/tracking/manualTrackingAuto';
 import type {Delivery,Route} from '@/types';
 import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const native=new Set(['https://localhost','http://localhost','capacitor://localhost']);
@@ -30,7 +31,7 @@ export async function POST(req:NextRequest){
  const configured=process.env.DFL_SITE_INTEGRATION_URL||'',secret=process.env.DFL_INTEGRATION_SIGNING_SECRET||'';
  try{
   const target=new URL(configured);
-  if(!secret||target.protocol!=='https:'||!['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(target.hostname)||target.port||target.username||target.password)return reply(req,{ok:false},503);
+  if(!secret||target.protocol!=='https:'||!['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(target.hostname)||refusedByIsolation(target)||target.port||target.username||target.password)return reply(req,{ok:false},503);
   const snap=await adminDb.collection('deliveries').doc(id).get();
   if(!snap.exists)return reply(req,{ok:true,status:'skipped'});
   const d={...snap.data(),id} as Delivery;

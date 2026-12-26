@@ -1,5 +1,6 @@
 import 'server-only';
 import {parseSiteReceipt,type SharedHealthResult} from '../../operation/live-health';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 // Fixed pact destination. No user-controlled URL, redirect, publisher secret or browser access.
 const TARGET='https://dafamilialanches.com.br/api/internal/live-health/read';
 const LIMIT=32_768,CACHE_MS=30_000;
@@ -19,6 +20,7 @@ export async function readSharedLiveHealth():Promise<SharedHealthResult>{
  if(flight)return flight;
  const work=(async():Promise<SharedHealthResult>=>{
   try{
+   if(refusedByIsolation(TARGET))throw new Error('ISOLATED_ENVIRONMENT');
    const response=await fetch(TARGET,{method:'GET',headers:{authorization:'Bearer '+secret,accept:'application/json'},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(5000)});
    if(!response.ok||!(response.headers.get('content-type')||'').toLowerCase().includes('application/json'))return {status:'unavailable'};
    const raw:unknown=JSON.parse(await boundedText(response)),receipt=parseSiteReceipt(raw,Date.now());

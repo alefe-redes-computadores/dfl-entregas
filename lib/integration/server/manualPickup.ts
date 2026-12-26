@@ -4,6 +4,7 @@ import { adminDb } from './admin';
 import { planManualPickup, manualPickupRecipientAccess, isManualMarketplacePickup, type ManualPickupReason } from '../manualPickupPolicy';
 import type { Delivery } from '@/types';
 import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 
 export type ManualPickupResult = {
   status: 'off' | 'skipped' | 'queued' | 'duplicate' | 'failed';
@@ -24,7 +25,7 @@ const site = () => {
   if (!raw || !secret) return null;
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:' || !['dafamilialanches.com.br', 'www.dafamilialanches.com.br', 'dafamilialanches.vercel.app'].includes(url.hostname)) return null;
+    if (url.protocol !== 'https:' || !['dafamilialanches.com.br', 'www.dafamilialanches.com.br', 'dafamilialanches.vercel.app'].includes(url.hostname)||refusedByIsolation(url)) return null;
     return {url: `${url.origin}/api/integration/manual-messaging`, secret};
   } catch { return null; }
 };

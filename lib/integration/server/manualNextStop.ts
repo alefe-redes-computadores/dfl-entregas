@@ -5,6 +5,7 @@ import { planManualNextStopTransition } from '../manualNextStopPolicy';
 import { normalizeManualMessagePhone, planManualMessage } from '../manualMessagingPolicy';
 import type { Delivery, Route } from '@/types';
 import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 
 type Outcome = { status: 'off' | 'skipped' | 'processed' | 'failed'; eligible: number; queued: number; duplicates: number; failed: number; reason?: string };
 const empty = {eligible:0,queued:0,duplicates:0,failed:0};
@@ -26,7 +27,7 @@ const targetSite = () => {
   if (!raw || !secret) return null;
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:' || !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)) return null;
+    if (url.protocol !== 'https:' || !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)||refusedByIsolation(url)) return null;
     return {url:`${url.origin}/api/integration/manual-messaging`,secret};
   } catch { return null; }
 };

@@ -21,10 +21,11 @@ import { StaffConfirmDialog } from '@/components/access/StaffConfirmDialog';
 import { OperationalDatePicker } from '@/components/home/OperationalDatePicker';
 import { trackingTodayKey, trackingShiftKey, trackingDeliveryDayKey, matchingTrackingDate, type TrackingDateScope } from '@/lib/tracking/gate1/tracking-date-filter';
 import { maskedMessagePhone, siteOrderDisplayReference, shortTechnicalReference } from '@/lib/operation/site-order-presentation';
+import { HML_SITE_ORIGIN, isIsolatedEnvironment } from '@/lib/environment-isolation';
 
 const BASE = '/api/integration/tracking/v1';
 // Pinned public host; never accept operator-supplied URLs or forwarded host headers.
-const CUSTOMER_TRACKING_ORIGIN = 'https://dafamilialanches.com.br';
+const CUSTOMER_TRACKING_ORIGIN = isIsolatedEnvironment ? HML_SITE_ORIGIN : 'https://dafamilialanches.com.br';
 type Filter = 'todas'|'site'|'manual'|'ifood'|'food99'|'keeta';
 type ProtectedAction = 'issue'|'share'|'revoke'|'confirm'|'sync';
 const confirmCopy: Record<ProtectedAction, {title:string;description:string;confirmLabel:string;tone:'safe'|'caution'|'danger'}> = {

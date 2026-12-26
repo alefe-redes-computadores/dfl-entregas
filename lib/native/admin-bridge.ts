@@ -1,7 +1,9 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { HML_SITE_ORIGIN, isIsolatedEnvironment } from "@/lib/environment-isolation";
 
 const ADMIN_PACKAGE = "br.com.dafamilialanches.admin";
-const ADMIN_ORIGIN = "https://admin.dafamilialanches.com.br";
+// Na homologação o Admin é o do Site de homologação; o Admin real nunca é aberto de lá.
+const ADMIN_ORIGIN = isIsolatedEnvironment ? HML_SITE_ORIGIN : "https://admin.dafamilialanches.com.br";
 
 export type AdminOpenResult = {
   opened: boolean;
@@ -35,12 +37,14 @@ function adminPath(externalOrderId?: unknown, stage = "expedicao") {
 export function adminOrderIntentUrl(externalOrderId: unknown, stage = "expedicao") {
   const path = adminPath(externalOrderId, stage);
   const fallback = `${ADMIN_ORIGIN}${path}`;
+  if (isIsolatedEnvironment) return fallback;
   return `intent://admin.dafamilialanches.com.br${path}#Intent;scheme=https;package=${ADMIN_PACKAGE};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
 }
 
 export function adminHomeIntentUrl() {
   const path = "/admin";
   const fallback = `${ADMIN_ORIGIN}${path}`;
+  if (isIsolatedEnvironment) return fallback;
   return `intent://admin.dafamilialanches.com.br${path}#Intent;scheme=https;package=${ADMIN_PACKAGE};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
 }
 
@@ -58,7 +62,8 @@ export async function openDflAdmin(
 
   const url = adminWebUrl(externalOrderId, stage);
 
-  if (!Capacitor.isNativePlatform()) {
+  // O lançador nativo abre o aplicativo do Admin real: na homologação, só o navegador.
+  if (!Capacitor.isNativePlatform() || isIsolatedEnvironment) {
     const popup = window.open(url, "_blank", "noopener,noreferrer");
     if (popup) return { opened: true, target: "web" };
 
