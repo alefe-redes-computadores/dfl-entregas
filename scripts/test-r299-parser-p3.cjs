@@ -55,7 +55,7 @@ const stubIfood={orderId:'2255',ifoodId:'75400962',confirmationCode:'',customerN
 const m=load('lib/operation/marketplace-text-parser.ts',{
  '@/lib/ifood-order-parser':{parseIfoodOrdersText:()=>[stubIfood],normalizeSpokenMoney:raw=>raw,applyIfoodPaidDefault:order=>order},
  '@/lib/keeta-order':{parseKeetaOrdersText:()=>[{orderId:'K-777',ifoodId:'',confirmationCode:'',customerName:'Maria',drinks:[]}]},
- '@/lib/food99-order':{normalizeFood99Order:(_,base)=>({...base,orderId:'123456',ifoodId:'',confirmationCode:''})},
+ '@/lib/operation/order-field-reader':{readOrderFields:source=>[source==='keeta'?{orderId:'K-777',ifoodId:'',confirmationCode:'',customerName:'Maria',drinks:[]}:{orderId:'123456',ifoodId:'',confirmationCode:'',customerName:'',drinks:[]}]},
 });
 equal('editor iFood preserva ID iFood',m.parseMarketplaceText('ifood','pedido').ifoodId,'75400962');
 equal('editor Keeta não herda ID iFood',m.parseMarketplaceText('keeta','pedido').ifoodId,'');

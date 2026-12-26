@@ -69,7 +69,7 @@ const sources={
   'types/index.ts':['\'keeta\'','LogisticsProvider'],
   'store/useAppStore.ts':['leftKeeta','rightKeeta',"delivery.origin === 'keeta'",'deliveryImportDocumentId'],
   'lib/delivery-inbox.ts':["source === 'keeta'",'selectedSource?: DeliveryInboxSource'],
-  'lib/operation/marketplace-text-parser.ts':['parseKeetaOrdersText(input)'],
+  'lib/operation/marketplace-text-parser.ts':['parseKeetaOrdersText(body)','readOrderFields(origin,input)'],
   'app/loja/caixa-de-entrada/page.tsx':['parseUniversalOrders(raw,importSource','setImportSource','sourceMeta[draft.source]'],
   'app/entregas/nova/page.tsx':["setOrigin('keeta')", "setFulfillmentMode(mode)", "origin==='keeta'", "logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta'",'isKeetaCommercialId(orderId)'],
   'app/entregas/editar/page.tsx':["origin === 'keeta'", "origin === 'keeta' ? 'keeta'"],

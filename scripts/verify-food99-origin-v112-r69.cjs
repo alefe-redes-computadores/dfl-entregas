@@ -8,7 +8,7 @@ const ok = (condition, label) => {
 
 const types = read('types/index.ts');
 const mode = read('lib/delivery-mode.ts');
-const parser = read('lib/food99-order.ts');
+const parser = read('lib/operation/order-field-reader.ts');
 const inbox = read('lib/delivery-inbox.ts');
 const inboxPage = read('app/loja/caixa-de-entrada/page.tsx');
 const create = read('app/entregas/nova/page.tsx');
@@ -18,7 +18,8 @@ const report = read('lib/reports/buildReportModel.ts');
 ok(types.includes("'food99'") && types.includes("'external_delivery'"), 'origem e modalidade externa são contratos distintos');
 ok(types.includes("logistics_provider?: LogisticsProvider"), 'responsável logístico fica explícito e extensível');
 ok(mode.includes("external_delivery") && !mode.includes("getFulfillmentMode(delivery) !== 'pickup'"), 'entrega da plataforma não é rota DFL');
-ok(parser.includes('orderId: labelled') && parser.includes("ifoodId: ''") && parser.includes("confirmationCode: ''"), 'pedido de seis dígitos não herda ID ou código iFood');
+{const {loadPure:pure}=require('./helpers/load-residual-pure.cjs');const [got]=pure('lib/operation/order-field-reader.ts').readOrderFields('food99','Pedido: 123456\nID iFood: 75400962\nCliente: Ana Lima');
+ok(parser.includes("ifoodId: ''") && got.orderId==='123456' && got.ifoodId==='' && got.confirmationCode==='' && got.customerCharge==='', 'pedido de seis dígitos não herda ID ou código iFood nem vira valor');}
 const {loadPure}=require('./helpers/load-residual-pure.cjs');
 const market=loadPure('lib/operation/marketplace-text-parser.ts');
 const quality=loadPure('lib/ifood-parser-quality.ts');
@@ -29,7 +30,7 @@ ok(!quality.orderReviewFields(candidate.parsed,'food99').includes('endereço')&&
 ok(
   read('lib/operation/marketplace-text-parser.ts').includes("origin==='food99'") &&
   inboxPage.includes("importSource==='auto'") &&
-  read('lib/operation/marketplace-text-parser.ts').includes('normalizeFood99Order(input,parsed[0])') &&
+  read('lib/operation/marketplace-text-parser.ts').includes('readOrderFields(origin,input)') &&
   inboxPage.includes("['food99','99Food']") &&
   inboxPage.includes('createInboxDraft(') &&
   inboxPage.indexOf('parseUniversalOrders(raw,importSource')>=0 && inboxPage.indexOf('parseUniversalOrders(raw,importSource') < inboxPage.indexOf('createInboxDraft('),
