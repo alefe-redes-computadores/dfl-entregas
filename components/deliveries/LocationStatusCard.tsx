@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronRight, ExternalLink, Link2, Map as MapIcon, MapPin, MessageCircle, ShieldCheck, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Customer, Delivery } from '@/types';
 import { customerLocationPatch, destinationNeedsCheck, resolveDestination } from '@/lib/operation/destination-authority';
 import { geoEvidence } from '@/lib/operation/geo-evidence';
+import { useDestinationEvaluation, useGeoEvidenceVersion } from '@/hooks/useDestinationEvaluation';
 import { locationOrigin } from '@/lib/operation/resolved-location';
 import { trustedMapsLink } from '@/lib/maps';
 import { writeClipboardText } from '@/lib/native/clipboard';
@@ -27,6 +28,9 @@ export function LocationStatusCard({ delivery, customer, onSaveOrder, onSaveCust
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [onlyOrder, setOnlyOrder] = useState(false);
+  useGeoEvidenceVersion();
+  const single = useMemo(() => [delivery], [delivery]);
+  useDestinationEvaluation(single);
   const destination = resolveDestination(delivery, customer || undefined);
   if (destination.state === 'missing') return null;
 

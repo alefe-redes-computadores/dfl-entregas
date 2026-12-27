@@ -52,3 +52,9 @@ assert(!/wa\.me|sendMessage/.test(card),'pedir localização só copia o texto; 
 const departure=source('components/routes/RouteDepartureChecklist.tsx');
 assert(departure.includes('data-route-destinations')&&departure.includes('Iniciar rota sem confirmar'),'nunca tudo conferido com destino pendente');
 console.log('AUTORIDADE GEOGRÁFICA NAS TELAS: PASS');
+
+// AD13: conferência na entrada, sem travar o cadastro, um por vez e com teto.
+const evaluation=source('hooks/useDestinationEvaluation.ts');
+assert(evaluation.includes('SESSION_LIMIT')&&evaluation.includes("state === 'search'")&&evaluation.includes('navigator.onLine'));
+assert(source('components/operation/OperationalNotifications.tsx').includes('useDestinationEvaluation(deliveries)'));
+console.log('CONFERÊNCIA NA ENTRADA: PASS');

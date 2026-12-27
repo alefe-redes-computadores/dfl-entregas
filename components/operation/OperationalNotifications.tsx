@@ -6,7 +6,7 @@ import {createPortal} from 'react-dom';
 import {useOperationalDialog} from '@/hooks/useOperationalDialog';
 import {Bell,X,CheckCircle2,Clock3,ClipboardCheck,Search,MapPinOff,ChevronRight,History,Settings,ArrowRight,Zap} from 'lucide-react';
 import {resolveDestination} from '@/lib/operation/destination-authority';
-import {GEO_EVIDENCE_EVENT} from '@/lib/operation/geo-evidence';
+import {useDestinationEvaluation,useGeoEvidenceVersion} from '@/hooks/useDestinationEvaluation';
 import {noticeClass,todayActivity} from '@/lib/operation/activity-summary';
 import {isDeliveryFulfillment} from '@/lib/delivery-mode';
 import {isCancelledSiteDelivery} from '@/lib/integration/site-order';
@@ -81,8 +81,8 @@ type DeferredReminders=ReturnType<typeof useDeferredReminders>;
 /** AD13/LI03: endereço já diagnosticado como não localizado ou aproximado, em pedido ainda em andamento. */
 export function useLocationPending(deliveries:Delivery[]){
  const getCustomerById=useAppStore(s=>s.getCustomerById);
- const [version,setVersion]=useState(0);
- useEffect(()=>{const bump=()=>setVersion(v=>v+1);window.addEventListener(GEO_EVIDENCE_EVENT,bump);return()=>window.removeEventListener(GEO_EVIDENCE_EVENT,bump);},[]);
+ const version=useGeoEvidenceVersion();
+ useDestinationEvaluation(deliveries);
  return useMemo(()=>deliveries.flatMap(d=>{
   if(d.completed||isCancelledSiteDelivery(d)||!isDeliveryFulfillment(d))return [];
   const state=resolveDestination(d,d.customer_id?getCustomerById(d.customer_id):undefined).state;
