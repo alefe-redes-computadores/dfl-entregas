@@ -56,8 +56,7 @@ import { deliveryMessageText } from '@/lib/whatsapp';
 import { toast } from '@/lib/operational-toast';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { PersonalizationNote, SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
-import { compositionLine } from '@/lib/operation/order-composition';
+import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
 import { useAppStore } from '@/store/useAppStore';
 import { OrderDetailPane, OrderDetailTabBar, type OrderDetailTab } from '@/components/deliveries/OrderDetailTabs';
 import { CustomerRelationshipHistory } from '@/components/customers/CustomerRelationshipHistory';
@@ -741,7 +740,7 @@ function DeliveryDetailsContent() {
       {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipHistory key={delivery.id} customer={customer} addressId={delivery.selected_place?.addressId??customerAddresses(customer).find(item=>item.address===delivery.address_string)?.id} delivery={{id:delivery.id,label:`#${delivery.order_id||delivery.id.slice(-6)}`}}/><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></section>}
       </OrderDetailPane>
       <OrderDetailPane tab="pedido" active={orderTab}>
-      <SiteOrderSnapshot delivery={delivery} privacy showNote={false} highlightedElsewhere={canManageKitchen} />
+      <SiteOrderSnapshot delivery={delivery} privacy showNote={false} />
       {orderNotes && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{orderNotes}</p></section>}
       {!cancelled&&agreementLine(delivery)&&<p data-dfl-agreement className="px-1 text-xs text-sky-200"><b className="text-sky-300">Pedido pelo cliente: </b>{agreementLine(delivery)}</p>}
       {!delivery.completed&&!cancelled&&<ObservationQuickEdit value={delivery.observation?.trim()||''} onSave={observation=>updateDelivery(delivery.id,{observation})}/>}
@@ -934,7 +933,6 @@ function DeliveryDetailsContent() {
             {notes.map(note=><p key={note.key} className="mt-1 break-words text-xs text-amber-300">{note.label}: {note.details?.join(' · ')}</p>)}
           </div>;
         })()}
-        {delivery.source_system==='dfl_site'&&(delivery.site_order_commercial?.items??[]).map(compositionLine).filter(line=>line.extras.length>0).map((line,i)=><PersonalizationNote key={i} line={line} title={`Conferir no preparo · ${line.name}`} />)}
         {(()=>{
           const started=Boolean(delivery.preparation_started_at)||siteKitchenPreparing;
           const ready=Boolean(delivery.preparation_ready_at||siteKitchenReady||(mode==='pickup'&&delivery.pickup_ready_at));
