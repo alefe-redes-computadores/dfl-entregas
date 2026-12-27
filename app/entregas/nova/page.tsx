@@ -1348,6 +1348,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           onAddress={setActiveAddress} onParts={setActiveAddress}
           onNeighborhood={next=>activeExtra?updateActiveExtra({neighborhood:next}):setSelectedAddressNeighborhood(next)}
           onMapsLinkDetected={setActiveMapsLink} onManualLink={setActiveMapsLink}
+          customerId={identifiedId||undefined} onUseKnown={entry=>{setActiveAddress(entry.address);if(activeExtra)updateActiveExtra({neighborhood:entry.neighborhood||''});else setSelectedAddressNeighborhood(entry.neighborhood||'');setActiveMapsLink(entry.maps_link||'');}}
           onMoveReference={(address,reference)=>{setActiveAddress(address);setActiveObservation(joinObservation(activeObservation,reference));}}>
           {openAtAddress&&<LigeiroNote domain="rotas" text={openAtAddress}/>}
         </DeliveryDestination>

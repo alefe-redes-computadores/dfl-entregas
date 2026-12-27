@@ -1254,6 +1254,7 @@ const [routeId, setRouteId] = useState('');
           onAddress={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); setSelectedAddressNeighborhood(''); if (formIssue?.field === 'address') setFormIssue(null); }}
           onParts={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); if (formIssue?.field === 'address') setFormIssue(null); }}
           onNeighborhood={setSelectedAddressNeighborhood} onMapsLinkDetected={setMapsLink} onManualLink={handleMapsLinkChange}
+          customerId={temporaryCustomerId||currentDelivery?.customer_id||selectedCustomerId||undefined} onUseKnown={entry=>{setSelectedPlace(null);setStreetAddress(entry.address);setSelectedAddressNeighborhood(entry.neighborhood||'');setMapsLink(entry.maps_link||'');}}
           onMoveReference={(address,reference)=>{setStreetAddress(address);setObservation(joinObservation(observation,reference));}} />
           {fulfillmentMode==='delivery'&&!selectedPlace&&currentDelivery?.source_system!=='dfl_site'&&(()=>{
             const owner=currentDelivery?.customer_id&&!temporaryCustomerId?getCustomerById(currentDelivery.customer_id):undefined;

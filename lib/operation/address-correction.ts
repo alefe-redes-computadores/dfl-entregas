@@ -28,3 +28,29 @@ export function applyAddressCorrection(addresses: readonly CustomerAddress[], in
   };
   return { addresses: known ? addresses.map(item => item.id === known.id ? entry : item) : [...addresses, entry], changed: entry };
 }
+
+/** Desenho 08: endereço do cliente que difere do digitado só por um deslize. Número diferente é outro destino. */
+export function likelyTypoOf(addresses: readonly CustomerAddress[], typed: string): CustomerAddress | null {
+  const split = (value: string) => {
+    const [street = '', rest = ''] = value.split(/\s*,\s*/);
+    return { street: addressKey(street), number: rest.match(/^\s*(\d+[a-z]?|s\/?n)/i)?.[1].toLowerCase() || '' };
+  };
+  const wanted = split(typed || '');
+  if (!wanted.number || wanted.street.length < 6 || addresses.some(item => addressKey(item.address) === addressKey(typed))) return null;
+  const digits = (value: string) => value.replace(/\D+/g, '.');
+  return addresses.find(item => {
+    const known = split(item.address);
+    return known.number === wanted.number && known.street !== wanted.street && digits(known.street) === digits(wanted.street) && oneSlip(known.street, wanted.street);
+  }) || null;
+}
+
+/** Uma letra a mais, a menos, trocada ou duas vizinhas invertidas. */
+function oneSlip(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let start = 0;
+  while (start < a.length && a[start] === b[start]) start += 1;
+  let endA = a.length, endB = b.length;
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) { endA -= 1; endB -= 1; }
+  const left = a.slice(start, endA), right = b.slice(start, endB);
+  return (left.length <= 1 && right.length <= 1) || (left.length === 2 && right.length === 2 && left === right[1] + right[0]);
+}

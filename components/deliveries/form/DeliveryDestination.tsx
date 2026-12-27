@@ -3,11 +3,12 @@ import { AlertTriangle, CheckCircle2, Link2, Map as MapIcon, Navigation } from '
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
 import { AddressParts } from '@/components/deliveries/AddressParts';
 import { DestinationCard } from '@/components/deliveries/DestinationCard';
+import { KnownAddressSuggestion } from '@/components/deliveries/KnownAddressSuggestion';
 import { LocationEvidencePreview } from '@/components/deliveries/LocationEvidencePreview';
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { splitAddressReference } from '@/lib/operation/address-reference';
-import type { OrderOrigin } from '@/types';
+import type { CustomerAddress, OrderOrigin } from '@/types';
 import { platformName } from './platform';
 
 type Card = React.ComponentProps<typeof DestinationCard>;
@@ -28,6 +29,9 @@ type Props = {
   onMapsLinkDetected: (value: string) => void;
   onManualLink: (value: string) => void;
   onMoveReference: (address: string, reference: string) => void;
+  /** Cliente do pedido e a troca para um endereço dele (desenho 08). */
+  customerId?: string;
+  onUseKnown: (entry: CustomerAddress) => void;
   /** Contexto exclusivo do cadastro (ex.: rota já aberta neste endereço). */
   children?: React.ReactNode;
 };
@@ -35,7 +39,7 @@ type Props = {
 const showLocation = () => { const box = document.querySelector<HTMLDetailsElement>('[data-delivery-location]'); if (box) { box.open = true; box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
 
 /** Endereço, localização e conferências: a mesma composição no cadastro e na edição. */
-export function DeliveryDestination({ cardKey, partsKey, address, neighborhood, mapsLink, origin, pinOrigin, completed, issue, audit, onAddress, onParts, onNeighborhood, onMapsLinkDetected, onManualLink, onMoveReference, children }: Props) {
+export function DeliveryDestination({ cardKey, partsKey, address, neighborhood, mapsLink, origin, pinOrigin, completed, issue, audit, onAddress, onParts, onNeighborhood, onMapsLinkDetected, onManualLink, onMoveReference, customerId, onUseKnown, children }: Props) {
   const reference = splitAddressReference(address);
   const review = audit && !['precise', 'good'].includes(audit.status) ? audit : null;
   return (
@@ -55,6 +59,7 @@ export function DeliveryDestination({ cardKey, partsKey, address, neighborhood, 
           placeholder="Ex: Rua Zeca Mota, 123 — Alvorada" label="Endereço da Entrega*" onLocation={showLocation} localityHint="Patos de Minas · MG" />
         <AddressParts key={partsKey} value={address} onChange={onParts} onNeighborhood={onNeighborhood} />
       </DestinationCard>
+      <KnownAddressSuggestion customerId={customerId} address={address} onUse={onUseKnown} />
       {children}
       {reference && <LigeiroNote domain="rotas" text={`“${reference.reference}” parece referência, não endereço.`} action="Mover para a observação" onAction={() => onMoveReference(reference.address, reference.reference)} />}
       {issue && <p role="status" className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">{issue}</p>}
