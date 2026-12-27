@@ -16,7 +16,8 @@ import { PremiumButton } from '@/components/ui/premium';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
 import { DeliveryFeeField } from '@/components/deliveries/form/DeliveryFeeField';
-import { feeField, feeInputFrom } from '@/lib/operation/delivery-fee';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
+import { effectiveFeeInput, feeField, feeInputFrom } from '@/lib/operation/delivery-fee';
 import { restoreContact,type SelectionReceipt,validateDeliveryFormFields,type DeliveryPlaceSelection } from '@/lib/operation/delivery-form-draft';
 import { DeliveryFormDraftPanel } from '@/components/deliveries/DeliveryFormDraftPanel';
 import type {StoredDeliveryAttempt,DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
@@ -243,7 +244,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const [splitOther, setSplitOther] = useState('');
   const [splitOtherMethod, setSplitOtherMethod] = useState<'pix' | 'cartao'>('cartao');
   const [ifoodSubsidy, setIfoodSubsidy] = useState('');
-  const [deliveryFee, setDeliveryFee] = useState('');
+  // HF11: null = ninguém escolheu; o padrão da loja vale só enquanto for pedido manual nosso.
+  const [selectedFee, setDeliveryFee] = useState<string | null>(null);
+  const storeFeeDefault = useAppStore(s => s.storeSettings.manualDeliveryFeeDefault);
+  const deliveryFee = effectiveFeeInput(selectedFee, origin, storeFeeDefault);
   const [hasIfoodSubsidy, setHasIfoodSubsidy] = useState(false);
   const [, setFulfillmentOptionsOpen] = useState(false);
   const [isUrgent, setIsUrgent] = useState(false);
@@ -479,7 +483,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       setSplitOther(saved.splitOther);
       setSplitOtherMethod(saved.splitOtherMethod);
       setIfoodSubsidy(saved.ifoodSubsidy);
-      setDeliveryFee(saved.deliveryFee||'');
+      setDeliveryFee(saved.deliveryFee??null);
       setHasIfoodSubsidy(saved.hasIfoodSubsidy);
       setIsUrgent(saved.isUrgent);
       setExcludeFromReports(saved.excludeFromReports);
@@ -786,7 +790,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       return;
     }
     setOrderId(carryOver(orderId,kept.orderId));setMagicText(carryOver(magicText,kept.magicText));setIfoodId(kept.ifoodId);setConfirmationCode(kept.confirmationCode);
-    setExtraIfoodOrders(kept.extraIfoodOrders);setActiveDraftId(kept.activeDraftId);setHasIfoodSubsidy(kept.hasIfoodSubsidy);setIfoodSubsidy(kept.ifoodSubsidy);setDeliveryFee(kept.deliveryFee||'');
+    setExtraIfoodOrders(kept.extraIfoodOrders);setActiveDraftId(kept.activeDraftId);setHasIfoodSubsidy(kept.hasIfoodSubsidy);setIfoodSubsidy(kept.ifoodSubsidy);setDeliveryFee(kept.deliveryFee??null);
     setKeetaMethodKnown(kept.keetaMethodKnown);setImportedMethodUnknown(kept.importedMethodUnknown);setPlatformPrepaid(kept.platformPrepaid);setInformedMethod(kept.informedMethod);setFulfillmentMode(kept.fulfillmentMode);setRouteId(kept.routeId);
   };
 
@@ -1129,7 +1133,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         <DeliveryOriginChoice channel="keeta" selected={origin==='keeta'} onClick={() => { const kept=leaveOrigin('keeta');
             marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('keeta'); setKeetaMethodKnown(false); setFulfillmentMode(marketplaceModeTouched.current?'delivery':defaultMarketplaceFulfillment(marketplaceModes,'keeta')); setFulfillmentOptionsOpen(false);
             if(!marketplaceModeTouched.current)setRouteId(''); setOrderId(''); setIfoodId(''); setConfirmationCode('');
-            setExtraIfoodOrders([]); setMagicText(''); setIsParserOpen(true); setHasIfoodSubsidy(false); setIfoodSubsidy(''); setDeliveryFee(''); returnToOrigin(kept); }}/>
+            setExtraIfoodOrders([]); setMagicText(''); setIsParserOpen(true); setHasIfoodSubsidy(false); setIfoodSubsidy(''); setDeliveryFee(null); returnToOrigin(kept); }}/>
       </DeliveryOriginChoices>
       {siteNoteOpen&&<div data-site-orders-note="true" className="space-y-2 rounded-2xl bg-sky-500/[.08] p-3"><p className="text-xs font-bold text-sky-200">Ligeiro · Não precisa cadastrar novamente.</p><p className="text-[11px] leading-relaxed text-zinc-300">Os pedidos feitos no Site chegam sozinhos pela Caixa de Entrada, com os dados e a identidade originais.</p><button type="button" onClick={()=>router.push('/loja/caixa-de-entrada')} className="min-h-11 w-full rounded-xl bg-sky-500/20 text-xs font-bold text-sky-200">Abrir pedidos do Site</button></div>}
       </section>
@@ -1323,7 +1327,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             subsidyActive={activeHasSubsidy} subsidy={activeSubsidy} onSubsidy={raw => setActiveSubsidy(formatCurrencyInput(raw))}
             onSubsidyToggle={() => { if (activeExtra) updateActiveExtra({subsidy:activeHasSubsidy?'':'0,00'}); else { setHasIfoodSubsidy(current => !current); if (activeHasSubsidy) setIfoodSubsidy(''); } }} />
 
-          {fulfillmentMode === 'delivery' && <DeliveryFeeField value={activeDeliveryFee} orderValue={parseMoney(activeValue||'0')+(activeHasSubsidy?parseMoney(activeSubsidy||'0'):0)} onChange={setActiveDeliveryFee} mask={formatCurrencyInput} />}
+          {fulfillmentMode === 'delivery' && <DeliveryFeeField value={activeDeliveryFee} orderValue={parseMoney(activeValue||'0')+(activeHasSubsidy?parseMoney(activeSubsidy||'0'):0)} isStoreDefault={!activeExtra && selectedFee===null && deliveryFee!==''} onEditDefault={!activeExtra && !['ifood','food99','keeta'].includes(origin) ? () => router.push(withCurrentOperationalReturnTo('/mais/preferencias',true)) : undefined} onChange={setActiveDeliveryFee} mask={formatCurrencyInput} />}
 
           {origin === 'loja' && <ManualItemsField value={manualOrderItems} onValue={setManualOrderItems} />}
         </section>

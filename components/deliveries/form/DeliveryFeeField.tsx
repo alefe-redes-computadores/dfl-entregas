@@ -1,11 +1,13 @@
 'use client';
-import { Bike } from 'lucide-react';
+import { Bike, Check, SlidersHorizontal } from 'lucide-react';
 import { chargedFeeInput, feeFromInput, FREE_FEE, type FeeInput } from '@/lib/operation/delivery-fee';
 
-type Props = { value: FeeInput; orderValue: number; onChange: (value: FeeInput) => void; mask: (raw: string) => string };
+type Props = { value: FeeInput; orderValue: number; onChange: (value: FeeInput) => void; mask: (raw: string) => string;
+  /** Presentes só no pedido novo: marca o padrão aplicado e leva à preferência. */
+  isStoreDefault?: boolean; onEditDefault?: () => void };
 
-/** Opcional. Três estados explícitos para "não informada" nunca virar "grátis". */
-export function DeliveryFeeField({ value, orderValue, onChange, mask }: Props) {
+/** Três estados explícitos para "não informada" nunca virar "grátis". */
+export function DeliveryFeeField({ value, orderValue, onChange, mask, isStoreDefault, onEditDefault }: Props) {
   const charged = value.startsWith('R:');
   const fee = feeFromInput(value);
   const choices = [
@@ -14,11 +16,12 @@ export function DeliveryFeeField({ value, orderValue, onChange, mask }: Props) {
     { label: 'Cobrada', active: charged, next: charged ? value : chargedFeeInput('') },
   ];
   return <div data-dfl-delivery-fee className="scroll-mt-24">
-    <p className="flex items-center gap-2 text-sm text-zinc-300"><Bike size={15} aria-hidden="true" className="text-sky-400" />Taxa de entrega <span className="text-xs text-zinc-600">opcional</span></p>
+    <p className="flex items-center gap-2 text-sm text-zinc-300"><Bike size={15} aria-hidden="true" className="text-sky-400" />Taxa de entrega{isStoreDefault && <span className="ml-auto text-xs text-zinc-500">Padrão da loja</span>}</p>
     <div role="group" aria-label="Taxa de entrega" className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-zinc-900 p-1">
       {choices.map(choice => <button key={choice.label} type="button" aria-pressed={choice.active} onClick={() => onChange(choice.next)}
-        className={`min-h-11 rounded-lg px-1 text-xs font-bold ${choice.active ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-500'}`}>{choice.label}</button>)}
+        className={`flex min-h-11 items-center justify-center gap-1 rounded-lg border px-1 text-xs font-semibold ${!choice.active ? 'border-transparent text-zinc-400' : choice.next === '' ? 'border-zinc-600 bg-zinc-800 text-zinc-50' : 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'}`}>{choice.active && <Check size={13} aria-hidden="true" />}{choice.label}</button>)}
     </div>
+    {onEditDefault && <button type="button" onClick={onEditDefault} className="flex min-h-11 items-center gap-1.5 text-xs text-zinc-500"><SlidersHorizontal size={13} aria-hidden="true" />Alterar padrão em Minha Loja</button>}
     {charged && <>
       <div className="mt-2 flex items-center justify-between gap-3">
         <label htmlFor="dfl-delivery-fee-input" className="text-xs text-zinc-400">Quanto da cobrança é entrega (R$)</label>

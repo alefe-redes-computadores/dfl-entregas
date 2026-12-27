@@ -34,3 +34,18 @@ assert.equal(chooseGeoCandidate(query, [at({ number: undefined, level: 'street' 
 assert.equal(chooseGeoCandidate({ address: 'Rua das Acácias' }, [at({ level: 'street' }), at({ level: 'street', point: { lat: -18.64, lng: -46.51 } })]), null);
 assert.ok(sameStreet('R. das Acacias', 'Rua das Acácias'));
 console.log('order composition + geographic validation: OK');
+
+// HF11: padrão da loja só em pedido manual novo, sem escolha do operador.
+import { effectiveFeeInput, feeField, manualFeeDefault } from '../../lib/operation/delivery-fee';
+assert.equal(manualFeeDefault(undefined), 'gratis');
+assert.equal(manualFeeDefault('lixo'), 'gratis');
+assert.equal(effectiveFeeInput(null, 'loja', undefined), 'gratis');
+assert.equal(effectiveFeeInput(null, 'loja', 'R:5,00'), 'R:5,00');
+assert.equal(effectiveFeeInput(null, 'loja', ''), '');
+// Plataforma e taxa desconhecida de importação nunca viram grátis.
+assert.equal(effectiveFeeInput(null, 'ifood', 'gratis'), '');
+assert.equal(effectiveFeeInput('', 'loja', 'gratis'), '');
+assert.deepEqual(feeField('delivery', effectiveFeeInput('', 'loja', 'gratis')), {});
+assert.deepEqual(feeField('delivery', 'gratis'), { charged_delivery_fee: 0 });
+assert.deepEqual(feeField('pickup', 'gratis'), {});
+console.log('store default delivery fee: OK');

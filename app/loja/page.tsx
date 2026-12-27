@@ -1,5 +1,6 @@
 'use client';
 
+import { feeFromInput, FREE_FEE, manualFeeDefault } from '@/lib/operation/delivery-fee';
 import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { stockLevel, stockBelowConfiguredMinimum } from '@/lib/stock';
 import { useState, useEffect, useMemo, useRef, useId } from 'react';
@@ -619,6 +620,7 @@ export default function LojaPage() {
                   ['Ordem das entregas', routeOrderingMode === 'smart' ? 'Inteligente' : 'Manual'],
                   ['Lembretes de rotas', routeReminderActive ? 'Ligados' : 'Desligados'],
                   ['Fechamento automático', autoCloseActive ? 'Ligado' : 'Desligado'],
+                  ['Taxa em pedido novo', manualFeeDefault(storeSettings.manualDeliveryFeeDefault) === FREE_FEE ? 'Grátis' : feeFromInput(manualFeeDefault(storeSettings.manualDeliveryFeeDefault)) !== undefined ? `R$ ${manualFeeDefault(storeSettings.manualDeliveryFeeDefault).slice(2)}` : 'Não informada'],
                   ...(['ifood','food99','keeta'] as const).map(source => [source === 'ifood' ? 'iFood' : source === 'food99' ? '99Food' : 'Keeta', configuredMarketplaceMode(storeSettings.marketplaceDeliveryModes, source) === 'platform' ? 'Parceira entrega' : 'DFL entrega']),
                 ] as string[][]).map(([label, value]) => <div key={label} className="flex justify-between gap-3 py-2.5"><dt className="text-zinc-400">{label}</dt><dd className="font-bold text-zinc-100">{value}</dd></div>)}
               </dl>

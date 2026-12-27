@@ -1,5 +1,7 @@
 'use client';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { DeliveryFeeField } from '@/components/deliveries/form/DeliveryFeeField';
+import { feeFromInput, manualFeeDefault } from '@/lib/operation/delivery-fee';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -73,6 +75,8 @@ export default function Preferencias360() {
   const q = normalize(search.trim());
   const show = (labels: string, group: NonNullable<typeof activeGroup>) => q ? normalize(labels).includes(q) : activeGroup === group;
 
+  const [feeDraft, setFeeDraft] = useState<string | null>(null);
+  const maskFee = (raw: string) => { const digits = raw.replace(/\D/g, '').slice(0, 6); return digits ? (Number(digits) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''; };
   async function save(patch: Parameters<typeof updateSettings>[0]) {
     if (saveBusyRef.current) return;
     saveBusyRef.current = true;
@@ -149,6 +153,13 @@ export default function Preferencias360() {
         </div>
         <p className="text-[11px] leading-relaxed text-zinc-400">Usa os avisos nativos existentes e respeita a permissão e os horários de silêncio. Não envia WhatsApp.</p>
       </details>}
+    </section>}
+
+    {show('taxa entrega grátis gratis cobrada padrão frete pedido manual', 'rotas') && <section aria-label="Taxa de entrega padrão" className="space-y-3 px-1">
+      <Heading icon={Bike} title="Taxa de entrega dos pedidos novos" subtitle="Vale para pedido manual da loja. Não muda pedidos do Site, das plataformas, importados ou já salvos." tint="sky"/>
+      <div onBlur={event => { if (feeDraft && feeFromInput(feeDraft) !== undefined && !event.currentTarget.contains(event.relatedTarget as Node | null)) { void save({manualDeliveryFeeDefault: feeDraft}); setFeeDraft(null); } }}>
+        <DeliveryFeeField value={feeDraft ?? manualFeeDefault(settings.manualDeliveryFeeDefault)} orderValue={0} mask={maskFee} onChange={value => { if (value.startsWith('R:')) setFeeDraft(value); else { setFeeDraft(null); void save({manualDeliveryFeeDefault: value}); } }}/>
+      </div>
     </section>}
 
     {show('site agendados preparo preparação antecedência caixa', 'site') && <section aria-label="Preparação agendada do Site" className="space-y-3 px-1">

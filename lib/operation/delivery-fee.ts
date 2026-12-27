@@ -30,6 +30,17 @@ export function feeField(mode: string, input?: FeeInput): { charged_delivery_fee
   return fee === undefined ? {} : { charged_delivery_fee: fee };
 }
 
+/** HF11: valor inicial de pedido manual novo da loja. Sem preferência salva, grátis (operação habitual). */
+export function manualFeeDefault(preference: unknown): FeeInput {
+  return typeof preference === 'string' && (preference === '' || preference === FREE_FEE || feeFromInput(preference) !== undefined) ? preference : FREE_FEE;
+}
+
+/** `selected` null = ninguém mexeu: aplica o padrão só a pedido manual da própria loja. */
+export function effectiveFeeInput(selected: FeeInput | null, origin: string, preference: unknown): FeeInput {
+  if (selected !== null) return selected;
+  return ['ifood', 'food99', 'keeta'].includes(origin) ? '' : manualFeeDefault(preference);
+}
+
 export function feeInputFrom(value: number | null | undefined): FeeInput {
   const fee = amount(value);
   if (fee === null) return '';
