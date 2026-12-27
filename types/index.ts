@@ -383,6 +383,8 @@ export type PreparationReviewTask = {id:string; kind:'added'|'removed'|'legacy';
 export interface SiteOrderItemSnapshot {
   compositionSnapshotVersion?: 2;
   compositionMissingCount?: number;
+  /** Distribuição que o cliente viu e confirmou no Site; ausente = não afirmada. */
+  addonDistribution?: { mode: 'one_per_unit'; units: number };
   components?: {id:string;name:string;quantity:number;category:string|null;origin:string|null;note:string|null}[];
   id?: string;
   name: string;

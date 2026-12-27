@@ -393,7 +393,8 @@ function siteComposition(row:Record<string,unknown>, lineQuantity:number) {
     return [{id,name,quantity:positiveQuantity(c.quantity)*(c.quantityScope==='per_unit'?lineQuantity:1),
       category:optionalString(c.category)??null,origin:optionalString(c.origin)??null,note:optionalString(c.note)??null}];
   }):[];
-  return {...(detailsTitle?{detailsTitle}:{}),...(includedExtras?{includedExtras}:{}),
+  const spread=recordValue(row.addonDistribution),units=Number(spread?.units);
+  return {...(spread?.mode==='one_per_unit'&&Number.isSafeInteger(units)&&units>0?{addonDistribution:{mode:'one_per_unit' as const,units}}:{}),...(detailsTitle?{detailsTitle}:{}),...(includedExtras?{includedExtras}:{}),
     ...(detailsItems.length?{detailsItems}:{}),...(components.length?{components}:{}),
     ...(row.compositionSnapshotVersion===2?{compositionSnapshotVersion:2 as const}:{}),
     ...(Number.isSafeInteger(row.compositionMissingCount)&&Number(row.compositionMissingCount)>0?{compositionMissingCount:Number(row.compositionMissingCount)}:{})};

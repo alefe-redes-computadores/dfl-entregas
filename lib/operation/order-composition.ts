@@ -13,6 +13,8 @@ export type CompositionLine = {
   lineTotal: number;
   components: CompositionPart[];
   extras: CompositionExtra[];
+  /** Só quando o Site persistiu a distribuição e as quantidades conferem. */
+  distribution?: string;
   observation?: string;
   incomplete: boolean;
   /** Texto do cardápio na hora da compra, só para consulta. */
@@ -29,7 +31,13 @@ export function compositionLine(item: SiteOrderItemSnapshot): CompositionLine {
     const label = text(raw);
     if (label && !announced.some(other => plain(other) === plain(label))) announced.push(label);
   }
+  const extras = groupSiteAddons(item.selected_addons ?? item.selectedAddons ?? [])
+    .filter(addon => text(addon.name))
+    .map(addon => ({ name: text(addon.name), quantity: addon.quantity, unitPrice: Number(addon.price) || 0 }));
+  const spread = item.addonDistribution;
+  const evenly = spread?.mode === 'one_per_unit' && extras.length > 0 && extras.every(extra => extra.quantity === spread.units);
   return {
+    ...(evenly ? { distribution: '1 em cada lanche' } : {}),
     name: text(item.name),
     quantity: count(item.quantity),
     lineTotal: Number(item.line_total ?? item.lineTotal) || 0,
@@ -39,9 +47,7 @@ export function compositionLine(item: SiteOrderItemSnapshot): CompositionLine {
       const note = text(component.note);
       return [{ name, quantity: count(component.quantity), drink: plain(component.category) === 'bebidas', ...(note ? { note } : {}) }];
     }),
-    extras: groupSiteAddons(item.selected_addons ?? item.selectedAddons ?? [])
-      .filter(addon => text(addon.name))
-      .map(addon => ({ name: text(addon.name), quantity: addon.quantity, unitPrice: Number(addon.price) || 0 })),
+    extras,
     ...(text(item.observation) ? { observation: text(item.observation) } : {}),
     incomplete: Number(item.compositionMissingCount) > 0,
     announced,

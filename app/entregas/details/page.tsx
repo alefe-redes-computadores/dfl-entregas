@@ -55,7 +55,8 @@ import { deliveryMessageText } from '@/lib/whatsapp';
 import { toast } from '@/lib/operational-toast';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
+import { PersonalizationNote, SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
+import { compositionLine } from '@/lib/operation/order-composition';
 import { useAppStore } from '@/store/useAppStore';
 import { OrderDetailPane, OrderDetailTabBar, type OrderDetailTab } from '@/components/deliveries/OrderDetailTabs';
 import { CustomerRelationshipHistory } from '@/components/customers/CustomerRelationshipHistory';
@@ -925,7 +926,7 @@ function DeliveryDetailsContent() {
           const locked=Boolean(delivery.preparation_ready_at||siteKitchenReady);
           // HF04: um produto só não precisa de marcação; a prontidão confirma o pedido.
           const checkable=items.length>1&&!locked;
-          const body=(item:(typeof items)[number])=><span className="min-w-0 flex-1 py-2"><span className="block break-words text-sm font-semibold text-zinc-100">{item.label}</span>{item.details?.map((detail,i)=><span key={i} className={'mt-0.5 block break-words text-xs '+(detail.startsWith('Observação')||detail.startsWith('Composição')?'text-amber-300':detail.startsWith('Adicional')?'text-emerald-300':'text-zinc-400')}>{detail}</span>)}</span>;
+          const body=(item:(typeof items)[number])=><span className="min-w-0 flex-1 py-2"><span className="block break-words text-sm font-semibold text-zinc-100">{item.label}</span>{item.details?.filter(detail=>delivery.source_system!=='dfl_site'||!detail.startsWith('Adicional')).map((detail,i)=><span key={i} className={'mt-0.5 block break-words text-xs '+(detail.startsWith('Observação')||detail.startsWith('Composição')?'text-amber-300':detail.startsWith('Adicional')?'text-emerald-300':'text-zinc-400')}>{detail}</span>)}</span>;
           return <div className="mt-3" aria-label="Itens do preparo">
             {checkable&&items.length>1&&<p className="text-xs text-zinc-400">{done} de {items.length} produtos separados</p>}
             {progress.stale>0&&progress.done<progress.total&&<div role="status" className="mt-2 flex items-start gap-2 text-xs text-amber-200"><AlertTriangle size={15} className="mt-0.5 shrink-0"/><span>{locked?'O conteúdo mudou desde a conferência. Confira a revisão com a cozinha antes do despacho.':'Há itens alterados ou removidos desde a conferência. Confira a composição atual.'}</span></div>}
@@ -933,6 +934,7 @@ function DeliveryDetailsContent() {
             {notes.map(note=><p key={note.key} className="mt-1 break-words text-xs text-amber-300">{note.label}: {note.details?.join(' · ')}</p>)}
           </div>;
         })()}
+        {delivery.source_system==='dfl_site'&&(delivery.site_order_commercial?.items??[]).map(compositionLine).filter(line=>line.extras.length>0).map((line,i)=><PersonalizationNote key={i} line={line} title={`Conferir no preparo · ${line.name}`} />)}
         {(()=>{
           const started=Boolean(delivery.preparation_started_at)||siteKitchenPreparing;
           const ready=Boolean(delivery.preparation_ready_at||siteKitchenReady||(mode==='pickup'&&delivery.pickup_ready_at));

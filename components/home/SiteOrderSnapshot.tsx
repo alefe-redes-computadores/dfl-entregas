@@ -1,6 +1,17 @@
-import { componentLabel, compositionLine, extraLabel } from '@/lib/operation/order-composition';
-import { ChevronRight, Globe2 } from 'lucide-react';
+import { componentLabel, compositionLine, extraLabel, type CompositionLine } from '@/lib/operation/order-composition';
+import { ChevronRight, CirclePlus, Globe2 } from 'lucide-react';
 import type { Delivery } from '@/types';
+
+/** O que muda no preparo: adicionais e observação, em destaque e separados da composição do cardápio. */
+export function PersonalizationNote({ line, title }: { line: CompositionLine; title?: string }) {
+  if (!line.extras.length && !line.observation) return null;
+  return <div data-personalization className="mt-2 rounded-xl bg-amber-500/10 px-3 py-2 text-amber-200">
+    <p className="flex items-center gap-1.5 text-[11px] font-medium"><CirclePlus size={13} aria-hidden="true" />{title ?? 'Personalização'}</p>
+    {line.extras.map((extra, i) => <p key={i} className="mt-0.5 break-words text-sm font-semibold">+ {extraLabel(extra)}</p>)}
+    {line.distribution && <p className="text-xs">{line.distribution}</p>}
+    {line.observation && <p className="mt-0.5 break-words text-xs font-medium">Obs.: {line.observation}</p>}
+  </div>;
+}
 
 function money(value: number) { return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
 
@@ -20,8 +31,7 @@ export function SiteOrderSnapshot({ delivery, privacy = false, showNote = true }
           <li key={`${item.id || item.name}-${index}`} className="py-2.5">
             <div className="flex items-start justify-between gap-3"><b className="min-w-0 break-words text-sm font-semibold leading-snug text-zinc-100">{line.quantity}× {line.name}</b>{!privacy && <span className="shrink-0 text-xs text-zinc-400">{money(line.lineTotal)}</span>}</div>
             {line.components.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-zinc-300">{line.components.map((part, i) => <li key={i} className={'break-words ' + (part.drink ? 'text-sky-300' : '')}>{componentLabel(part)}</li>)}</ul>}
-            {line.extras.map((extra, i) => <p key={i} className="mt-1 break-words text-xs font-medium text-emerald-300">+ {extraLabel(extra)}</p>)}
-            {line.observation && <p className="mt-1 break-words text-xs font-medium text-amber-300">Obs.: {line.observation}</p>}
+            <PersonalizationNote line={line} />
             {line.incomplete && <p className="mt-1 text-xs text-amber-300">Composição incompleta no registro — conferir cadastro</p>}
             {line.announced.length > 0 && <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-xs text-zinc-500">Como estava no cardápio<ChevronRight size={14} aria-hidden="true" className="group-open:rotate-90" /></summary>
