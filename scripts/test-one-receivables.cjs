@@ -8,7 +8,8 @@ function load(file) {
   if (cache[file]) return cache[file];
   const code = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { compilerOptions: { module: 1, target: 99 } }).outputText;
   const module = { exports: {} };
-  new Function('exports', 'require', 'module', code)(module.exports, name => name === '@/lib/delivery-finance' ? load('lib/delivery-finance.ts') : {}, module);
+  const local = { '@/lib/delivery-finance': 'lib/delivery-finance.ts', '@/lib/delivery-attempts': 'lib/delivery-attempts.ts', '@/lib/customer-relationship-score': 'lib/customer-relationship-score.ts' };
+  new Function('exports', 'require', 'module', code)(module.exports, name => local[name] ? load(local[name]) : {}, module);
   return (cache[file] = module.exports);
 }
 const finance = load('lib/delivery-finance.ts'), r = load('lib/operation/receivables.ts');
@@ -99,6 +100,14 @@ const open = scoring.customerRelationshipScore([agreement('a', '2027-01-07', [],
 const undated = scoring.customerRelationshipScore([agreement('a', null, [], false)], now);
 assert.deepEqual([onTime.agreements, late.agreements, open.agreements, undated.agreements], [{ onTime: 1, late: 0 }, { onTime: 0, late: 1 }, { onTime: 0, late: 0 }, { onTime: 0, late: 0 }]);
 assert.ok(onTime.score > open.score && late.score < open.score && open.score === undated.score);
+
+// "O que o Ligeiro identificou": só com registro.
+const findings = load('lib/customer-relationship-findings.ts');
+const weekend = ['2026-11-27', '2026-11-28', '2026-12-04', '2026-12-05', '2026-12-11'].map((day, i) => ({ ...sale, id: 'w' + i, created_at: day + 'T23:00:00Z', site_order_items: i < 3 ? [{ name: 'Combo Família' }] : [] }));
+assert.deepEqual(findings.relationshipFindings(weekend, now).map(item => item.kind), ['frequency', 'preference']);
+assert.equal(findings.relationshipHeadline(weekend, now).title, 'Cliente recorrente');
+assert.deepEqual(findings.relationshipFindings([sale], now), [], 'um pedido não vira hábito');
+assert.equal(findings.relationshipHeadline([], now).title, 'Em formação');
 
 // EF05: nada privado sai para Site, Bão ou BOT.
 for (const dir of ['lib/integration', 'app/api']) {
