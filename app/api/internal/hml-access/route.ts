@@ -1,5 +1,6 @@
 import 'server-only';
 import { NextRequest, NextResponse } from 'next/server';
+import { HML_SITE_ORIGIN } from '@/lib/environment-isolation';
 import { adminApp, adminAuth, adminDb } from '@/lib/integration/server/admin';
 import { adminProjectIdFrom, hmlAccess, hmlBuildEnabled, hmlTesterUids, hmlTrackingGate, parseUidList, HML_FIREBASE_PROJECT_ID, HML_TENANT } from '@/lib/tracking/hml/policy';
 
@@ -9,6 +10,11 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 type Env = Record<string, string | undefined>;
 const projectOf = (env: Env) => adminProjectIdFrom(env.FIREBASE_SERVICE_ACCOUNT_JSON) || (typeof adminApp.options.projectId === 'string' ? adminApp.options.projectId : null);
 const candidateOf = (env: Env) => (env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 7);
+const hmlSiteTarget = (raw: string | undefined) => {
+  if (!raw) return 'ausente';
+  try { const url = new URL(raw); return url.protocol === 'https:' && url.hostname === new URL(HML_SITE_ORIGIN).hostname ? 'homologacao' : 'outro'; }
+  catch { return 'outro'; }
+};
 const errorCode = (error: unknown) => String((error as { code?: unknown } | null)?.code ?? 'desconhecido').slice(0, 80);
 /** Recusa sempre com motivo (nunca UID ou e-mail): sem ele a tela não distingue lista, configuração e falha do servidor. */
 function deny(env: Env, status: number, code: string, reason: string, detail?: string) {
@@ -51,6 +57,9 @@ export async function GET() {
     lista: { entradas: entries.length, validas: listed.length, formatoInvalido: entries.filter((v) => parseUidList(v).length !== 1).length, revogadasPorVariavel: parseUidList(env.DFL_TRACKING_HML_REVOKED_UIDS).length },
     contas: { existentes: 0, inexistentes: 0, desativadas: 0, revogadasNoBanco: 0 },
     liberadasNoSite: { ativas: 0, naListaDoEntregas: 0 },
+    // Isolamento do retorno ao Site, sem expor o endereço: só o destino reconhecido e a chave do aviso de devolução.
+    destinoSite: hmlSiteTarget(env.DFL_SITE_INTEGRATION_URL),
+    avisoDevolucao: env.DFL_DELIVERY_FAILED_EMIT === '1',
     erros: {} as Record<string, string>,
   };
   // Nunca consulta identidades com credencial de outro projeto.

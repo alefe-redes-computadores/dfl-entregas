@@ -129,8 +129,10 @@ async function accessRoute() {
       where: () => ({ limit: () => ({ get: async () => ({ docs: name === 'hml_admins' ? Object.keys(UIDS).map((id) => ({ id })) : [] }) }) }),
     }) },
   };
+  const iso = { exports: {} };
+  new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync('lib/environment-isolation.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(() => ({ isHmlVariant: false }), iso, iso.exports);
   const m = { exports: {} };
-  const deps = { 'server-only': {}, 'next/server': { NextResponse: { json: (body, init) => ({ status: init.status, body }) } }, '@/lib/integration/server/admin': admin, '@/lib/tracking/hml/policy': p };
+  const deps = { '@/lib/environment-isolation': iso.exports, 'server-only': {}, 'next/server': { NextResponse: { json: (body, init) => ({ status: init.status, body }) } }, '@/lib/integration/server/admin': admin, '@/lib/tracking/hml/policy': p };
   new Function('require', 'module', 'exports', out)((id) => deps[id], m, m.exports);
   const saved = { ...process.env }, warn = console.warn;
   console.warn = () => {};
@@ -145,6 +147,13 @@ async function accessRoute() {
     ok(report.lista.entradas === 2 && report.lista.validas === 1 && report.lista.formatoInvalido === 1 && report.contas.existentes === 1, 'diagnóstico: acusa entrada que não é UID');
     ok(report.liberadasNoSite.ativas === 2 && report.liberadasNoSite.naListaDoEntregas === 1, 'diagnóstico: conta liberada no Site e ausente da lista');
     ok(!/museTester0001|foraDaLista001|@teste/.test(JSON.stringify([report, other.body])), 'diagnóstico e recusa sem UID nem e-mail');
+    ok(report.destinoSite === 'ausente' && report.avisoDevolucao === false, 'diagnóstico: sem destino nem aviso de devolução');
+    Object.assign(process.env, { DFL_SITE_INTEGRATION_URL: 'https://dfl-site-tracking-hml.vercel.app/api/x', DFL_DELIVERY_FAILED_EMIT: '1' });
+    const wired = (await m.exports.GET()).body;
+    ok(wired.destinoSite === 'homologacao' && wired.avisoDevolucao === true && !/vercel\.app/.test(JSON.stringify(wired)), 'diagnóstico: destino reconhecido sem expor o endereço');
+    process.env.DFL_SITE_INTEGRATION_URL = 'https://dafamilialanches.com.br/api/x';
+    ok((await m.exports.GET()).body.destinoSite === 'outro', 'diagnóstico: destino que não é o Site de homologação aparece como outro');
+    delete process.env.DFL_SITE_INTEGRATION_URL; delete process.env.DFL_DELIVERY_FAILED_EMIT;
     world.tokenError = 'auth/insufficient-permission';
     const token = await ask('museTester0001');
     ok(token.status === 401 && token.body.detail === 'auth/insufficient-permission', 'API: falha de sessão não se confunde com lista');

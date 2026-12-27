@@ -3,7 +3,7 @@
 import type { Customer, Delivery } from '@/types';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isOpenOrder } from '@/lib/operation/active-orders';
-import { excludedFromReports } from '@/lib/operation/report-eligibility';
+import { countsInReports } from '@/lib/reports/eligibility';
 import { routeOutstandingPayment } from '@/lib/operation/routeCollection';
 
 export function dayOrderIndicators(orders: readonly Delivery[], customers: readonly Customer[] = []) {
@@ -14,7 +14,7 @@ export function dayOrderIndicators(orders: readonly Delivery[], customers: reado
     completed: valid.filter(order => order.completed === true).length,
     pending: valid.filter(isOpenOrder).length,
     dismissed: valid.filter(order => order.completed !== true && Boolean(order.operational_dismissed_at)).length,
-    outsideReports: valid.filter(order => excludedFromReports(order, byId.get(order.customer_id))).length,
+    outsideReports: valid.filter(order => !countsInReports(order, byId.get(order.customer_id))).length,
   };
 }
 

@@ -1,5 +1,7 @@
 import type { Customer, Delivery, Route, StockSupply } from '@/types';
 
+export interface ReportScope { orders: number; ownDelivery: number; otherDelivery: number; cancelled: number; outside: number }
+
 export type ReportPeriodKey = 'today' | 'yesterday' | '7d' | '14d' | '30d' | 'month' | 'lastMonth' | 'custom' | 'all';
 
 export type ReportDelivery = Delivery & {
@@ -81,6 +83,7 @@ export interface ReportModel {
   previousDeliveries: ReportDelivery[];
   metrics: {
     totalDeliveries: number;
+    scope: ReportScope;
     completedDeliveries: number;
     openOrders: number;
     totalRevenue: number;

@@ -33,7 +33,7 @@ receber localização por WhatsApp e escolher o pedido (49–50) dependem do rob
 
 ## Limites
 - Laboratório usa dados sintéticos e o pedido real de ponta a ponta entre as duas HML ainda não foi feito.
-- A emissão `delivery.failed` segue atrás de `DFL_DELIVERY_FAILED_EMIT` (desligada).
+- A emissão `delivery.failed` depende de `DFL_DELIVERY_FAILED_EMIT`: ligada só na homologação (27/12, autorizada), vale na próxima publicação; produção inalterada. Ativar não certifica a integração.
 - Não há evento para o cliente desistir nem para encerramento sem entrega; por isso não há mensagem para eles.
 
 ## Evidência bilateral (27/12, ~19:25 UTC, relatada pelo executor do Site)

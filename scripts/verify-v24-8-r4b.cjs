@@ -7,7 +7,7 @@ const normalizedStart=report.indexOf('const normalized: ReportDelivery[]');
 const periodStart=report.indexOf('const period = buildPeriod', normalizedStart);
 ok(normalizedStart >= 0 && periodStart > normalizedStart, 'bloco normalized do relatório localizado');
 const normalizedBlock=report.slice(normalizedStart, periodStart);
-ok(normalizedBlock.includes('delivery.developer_test !== true'), 'teste explícito excluído antes das agregações gerais');
+ok(normalizedBlock.includes('countsInReports(delivery, delivery.customer)')&&read('lib/reports/eligibility.ts').includes('delivery.developer_test !== true'), 'teste explícito excluído antes das agregações gerais');
 ok(report.includes('customerOperationalCurrent = logisticsCurrent.filter')&&report.includes('delivery.exclude_customer_metrics !== true'), 'exclusão de cliente aplicada somente aos recortes de cliente');
 ok(report.includes('!isInternalOperationalRoute(delivery.route, input.motoboys || [])'), 'rota interna excluída apenas da produtividade de entregas');
 ok(!report.includes('Comercial permanece íntegro; apenas os recortes operacionais'), 'regra antiga de exclusão parcial removida');

@@ -33,7 +33,7 @@ const normalized=reports.indexOf('const normalized: ReportDelivery[]');
 const period=reports.indexOf('const period = buildPeriod', normalized);
 ok(normalized>=0&&period>normalized,'pipeline normalized dos relatórios localizado');
 const clean=reports.slice(normalized,period);
-ok(clean.includes('delivery.developer_test !== true'),'teste explícito excluído antes das agregações');
+ok(clean.includes('countsInReports(delivery, delivery.customer)')&&r('lib/reports/eligibility.ts').includes('delivery.developer_test !== true'),'teste explícito excluído antes das agregações');
 ok(reports.includes('customerOperationalCurrent = logisticsCurrent.filter')&&reports.includes('delivery.exclude_customer_metrics !== true'),'perfil interno excluído apenas da análise de cliente');
 ok(reports.includes('!isInternalOperationalRoute(delivery.route, input.motoboys || [])'),'rota interna excluída da produtividade e não do faturamento');
 ok(exclusions.includes('export function isInternalOperationalCustomer')&&exclusions.includes('export function isInternalOperationalRoute'),

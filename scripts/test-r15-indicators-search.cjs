@@ -16,6 +16,17 @@ const counts=dayOrderIndicators(orders);
 assert.deepEqual(counts,{valid:5,completed:1,pending:3,dismissed:1,outsideReports:1});
 assert.equal(dayIndicatorNote(counts),'1 retirado da operação · 1 fica fora dos Relatórios');
 assert.equal(dayIndicatorNote({dismissed:0,outsideReports:0}),'');
+// Início e Relatórios usam a mesma regra de quem conta; o Relatório diz o que ficou de fora.
+const {countsInReports}=lib('lib/reports/eligibility.ts'),{reportScopeNote}=lib('lib/reports/scope-note.ts');
+assert.equal(countsInReports(order('o',{owner_order_context:'owner_test'})),false);
+assert.equal(dayOrderIndicators([order('o',{owner_order_context:'owner_test'})]).outsideReports,1);
+const {buildReportModel}=lib('lib/reports/buildReportModel.ts');
+const model=buildReportModel({deliveries:[...orders,order('7',{fulfillment_mode:'pickup',route_id:''})],routes:[],customers:[],motoboys:[],stockSupplies:[],ownerUid:'u',periodKey:'all'});
+assert.deepEqual(model.metrics.scope,{orders:5,ownDelivery:4,otherDelivery:1,cancelled:1,outside:1});
+assert.equal(model.metrics.scope.orders+model.metrics.scope.outside,dayOrderIndicators([...orders,order('7',{})]).valid,'fecha com o Início');
+assert.equal(reportScopeNote(model.metrics.scope),'5 pedidos no período: 4 entregas da loja e 1 por plataforma, retirada ou rota interna. Fora da conta: 1 cancelado e 1 de teste ou interno.');
+assert.equal(reportScopeNote({orders:3,ownDelivery:3,otherDelivery:0,cancelled:0,outside:0}),'');
+assert.ok(read('app/relatorios/page.tsx').includes('data-report-scope'));
 // Ligeiro e conferência da rota dão o mesmo "a receber" para o mesmo universo.
 const sameSet=[orders[0],orders[1],orders[5]];
 const routes=[{id:'r',name:'Rota',motoboy_name:'M',status:'aberta',created_at:at}];

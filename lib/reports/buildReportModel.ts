@@ -6,6 +6,7 @@ import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isInternalOperationalCustomer, isInternalOperationalRoute } from '@/lib/operational-exclusions';
 import { orderOperationalDate } from '@/lib/operation/contextual-orders';
 import { excludedFromReports } from '@/lib/operation/report-eligibility';
+import { countsInReports } from './eligibility';
 import { reportOrderStatus } from './report-order-status';
 import { isPlatformManagedPayment, deliveryCustomerCharge, deliveryEconomicValue, deliveryIfoodSubsidy, platformPaymentLabel } from '@/lib/delivery-finance';
 import {
@@ -596,7 +597,7 @@ export function buildReportModel(input: {
     input.customers.map((customer) => [customer.id, customer]),
   );
 
-  const normalized: ReportDelivery[] = input.deliveries
+  const mapped: ReportDelivery[] = input.deliveries
     .map((delivery) => {
       const reportDate = deliveryOperationalTimestamp(delivery);
       const customer = customerMap.get(delivery.customer_id) ?? null;
@@ -615,20 +616,8 @@ export function buildReportModel(input: {
         originLabel: normalizeOrigin(delivery),
         paymentLabel: normalizePayment(delivery),
       };
-    })
-    .filter(
-      (delivery) =>
-        delivery.developer_test !== true &&
-        !excludedFromReports(delivery, delivery.customer) && // exclusão de indicadores, não do ledger
-        delivery.owner_order_context !== 'owner_test' &&
-        // O cadastro pessoal do proprietario nao infla volume/faturamento gerencial.
-        // Provisorio e retirada na loja podem ser VENDAS REAIS: nao excluir.
-        (
-          !isInternalOperationalCustomer(delivery.customer) ||
-          delivery.owner_order_context === 'owner_provisional' ||
-          delivery.owner_order_context === 'store_pickup'
-        ) // Vendas reais em rotas internas continuam elegiveis
-    );
+    });
+  const normalized: ReportDelivery[] = mapped.filter((delivery) => countsInReports(delivery, delivery.customer));
 
   // Grafias equivalentes do mesmo bairro formam uma só barra.
   const territory = preferredNeighborhoodLabels(normalized.map(delivery => delivery.neighborhood));
@@ -759,6 +748,14 @@ export function buildReportModel(input: {
       // Entrega significa logística executada pela DFL. Pedidos entregues pela
       // plataforma continuam em receita/origem/clientes, mas não inflam motoboy.
       totalDeliveries: dflLogisticsCurrent.length,
+      scope: {
+        orders: sales.length,
+        ownDelivery: dflLogisticsCurrent.length,
+        otherDelivery: sales.length - dflLogisticsCurrent.length,
+        cancelled: current.length - sales.length,
+        outside: mapped.filter((delivery) => !countsInReports(delivery, delivery.customer) && notCancelled(delivery) &&
+          (input.periodKey === 'all' || inPeriod(delivery, periodStartKey, periodEndKey))).length,
+      },
       completedDeliveries: dflLogisticsCurrent.filter((delivery) => delivery.completed === true).length,
       openOrders: sales.filter((delivery) => delivery.completed !== true && !delivery.operational_dismissed_at).length,
       totalRevenue: Number(currentRevenue.toFixed(2)),
