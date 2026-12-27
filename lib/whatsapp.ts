@@ -168,7 +168,13 @@ export function deliveryMessageText(
     // mas nunca confirma um pedido diferente do histórico do cliente.
     const currentCode = orderConfirmationCode(delivery.confirmation_code);
     const clientPhone = formatOperationalPhone(delivery.phone);
-    const mapLink = resolveDestination(delivery, customer).url || compactMapsSearch(cleanAddressForMaps(delivery.address_string));
+    const destination = resolveDestination(delivery, customer);
+    // Nunca apresentar uma pesquisa como localização: o entregador precisa saber a diferença (AD08).
+    const mapLink = destination.state === 'not_found'
+      ? '⚠️ *Endereço não localizado no mapa* · confirmar com a loja antes de ir'
+      : destination.state === 'suggested' ? `⚠️ *Localização a conferir*\n${destination.url}`
+      : destination.state === 'search' ? `🔎 Busca pelo endereço (local não confirmado)\n${destination.url}`
+      : destination.url || compactMapsSearch(cleanAddressForMaps(delivery.address_string));
     const codeLine = (code: string) => code
       ? `🔑 Código: *${code}*${driverConfirmsIfood ? ' · confirmar no portal' : ''}`
       : `🔑 *Pedir código de 4 dígitos${driverConfirmsIfood ? ' · confirmar no portal' : ''}*`;
@@ -484,6 +490,8 @@ export async function generateRouteMessages(
       const stopTotal = stopGroup.deliveries.reduce((sum, item) => sum + deliveryCharge(item), 0);
       msg1.push(`*${emojiNum} ${clientName}*`);
       msg1.push(`📍 *${neighborhood}* · ${addressParts.streetWithNumber}`);
+      if (destination.state === 'not_found') msg1.push('⚠️ *Endereço não localizado no mapa* · confirmar antes de ir');
+      else if (destination.state === 'suggested') msg1.push('⚠️ Localização a conferir');
       const stopToCollect = stopGroup.deliveries.filter((item) => hasDirectPaymentPending(item)).reduce((sum, item) => sum + deliveryCharge(item), 0);
       if (stopGroup.deliveries.length > 1) {
         const paidCount=stopGroup.deliveries.filter(deliveryPaid).length;

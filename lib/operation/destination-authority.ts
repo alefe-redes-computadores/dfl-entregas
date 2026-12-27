@@ -1,13 +1,18 @@
 /**
  * Uma só decisão sobre para onde navegar, usada por card, ficha, mensagem, rota e navegação.
- * Ordem: localização do próprio pedido > mapa salvo no MESMO endereço do cliente > busca pelo endereço.
- * Link de busca nunca é apresentado como localização confirmada; endereço diferente não herda mapa.
+ * Ordem soberana (AD07): link do próprio pedido > mapa salvo no MESMO endereço do cliente >
+ * correspondência automática exata > possível correspondência > não encontrada.
+ * Link de pesquisa montado pelo texto NÃO é localização; endereço diferente não herda mapa.
  */
 import type { Customer, Delivery } from '@/types';
 import { cleanAddressForMaps, navigationDestinationPoint, trustedMapsLink } from '@/lib/maps';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
+import { locationOrigin } from '@/lib/operation/resolved-location';
+import { geoEvidence, type GeoEvidence } from '@/lib/operation/geo-evidence';
 
-export type DestinationState = 'order' | 'customer' | 'search' | 'missing';
+export type DestinationState = 'order' | 'customer' | 'automatic' | 'suggested' | 'search' | 'not_found' | 'missing';
+/** Só link salvo ou correspondência exata dispensam conferência antes da saída. */
+export const destinationNeedsCheck = (state: DestinationState) => state !== 'order' && state !== 'customer' && state !== 'automatic';
 export type Destination = {
   state: DestinationState;
   /** Mapa salvo que vale para este pedido; vazio quando só há busca. */
@@ -33,7 +38,7 @@ export function customerMapForAddress(address: string | null | undefined, custom
   const key = addressKey(address);
   if (!customer || !key) return '';
   const saved = [...(customer.addresses || []), { address: customer.address, maps_link: customer.maps_link }];
-  const links = Array.from(new Set(saved.filter(item => item.maps_link?.trim() && addressKey(item.address) === key).map(item => item.maps_link!.trim())));
+  const links = Array.from(new Set(saved.filter(item => item.maps_link?.trim() && locationOrigin(item.maps_link) === 'point' && addressKey(item.address) === key).map(item => item.maps_link!.trim())));
   // Dois mapas diferentes para o mesmo endereço: nenhum é escolhido sozinho.
   return links.length === 1 && trustedMapsLink(links[0]) ? links[0] : '';
 }
@@ -43,14 +48,21 @@ export function searchUrl(address: string): string {
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(plain).replace(/%20/g, '+').replace(/%2C/g, ',');
 }
 
-export function resolveDestination(order: Order, customer?: Person): Destination {
-  const own = String(order.maps_link || '').trim();
+export function resolveDestination(order: Order, customer?: Person, evidence: GeoEvidence | null = geoEvidence(order.address_string)): Destination {
+  const saved = String(order.maps_link || '').trim();
+  // Pedidos antigos guardaram o link de pesquisa no lugar da localização: ele não vale como destino salvo.
+  const own = locationOrigin(saved) === 'point' ? saved : '';
   const fromCustomer = own ? '' : customerMapForAddress(order.address_string, customer);
   const savedLink = own || fromCustomer;
   const address = String(order.address_string || '').trim();
   const point = navigationDestinationPoint(savedLink);
   const stop = point ? `${point.lat},${point.lng}` : cleanAddressForMaps(address);
   if (savedLink) return { state: own ? 'order' : 'customer', savedLink, url: savedLink, stop };
-  if (!address) return { state: 'missing', savedLink: '', url: '', stop };
-  return { state: 'search', savedLink: '', url: searchUrl(address), stop };
+  if (!address) return { state: 'missing', savedLink: '', url: saved, stop };
+  if (evidence?.kind === 'exact') {
+    const coordinates = `${evidence.point.lat},${evidence.point.lng}`;
+    return { state: 'automatic', savedLink: '', url: `https://www.google.com/maps/search/?api=1&query=${coordinates}`, stop: coordinates };
+  }
+  if (evidence?.kind === 'not_found') return { state: 'not_found', savedLink: '', url: '', stop };
+  return { state: evidence ? 'suggested' : 'search', savedLink: '', url: searchUrl(address), stop };
 }

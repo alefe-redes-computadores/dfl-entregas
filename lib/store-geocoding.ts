@@ -1,6 +1,7 @@
 import { DEFAULT_REGION, mentionsRegionCity, operationRegion, regionSuffix } from '@/lib/operation-region';
 import type { LatLngPoint } from '@/lib/maps';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
+import { rememberGeoEvidence } from '@/lib/operation/geo-evidence';
 import { chooseGeoCandidate, type GeoCandidate, type GeoMatch } from '@/lib/operation/geo-validation';
 
 const GEO_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -101,9 +102,9 @@ function queryCandidates(address: string) {
 
 const GEOAPIFY_LEVEL: Record<string, GeoCandidate['level']> = { building: 'address', amenity: 'address', street: 'street' };
 
-async function geocodeWithGeoapify(query: string): Promise<GeoCandidate[]> {
+async function geocodeWithGeoapify(query: string): Promise<GeoCandidate[] | null> {
   const key = process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY?.trim();
-  if (!key) return [];
+  if (!key) return null; // fonte não configurada: não respondeu
 
   const params = new URLSearchParams({
     text: query,
@@ -146,11 +147,11 @@ async function geocodeWithGeoapify(query: string): Promise<GeoCandidate[]> {
   });
 }
 
-async function geocodeWithGoogle(query: string): Promise<GeoCandidate[]> {
+async function geocodeWithGoogle(query: string): Promise<GeoCandidate[] | null> {
   try {
     await loadGoogleMaps();
   } catch {
-    return [];
+    return null; // serviço não carregou: não é "endereço não encontrado"
   }
 
   const geocoder = new window.google.maps.Geocoder();
@@ -211,14 +212,18 @@ async function resolveGeocodeAddress(address: string, key: string): Promise<GeoM
   const canonical = canonicalizeOperationalAddress(address);
   const wanted = { address: canonical.address, neighborhood: canonical.neighborhood };
   const failures: string[] = [];
+  let answered = false;
 
   // Geoapify primeiro (a mesma fonte do autocomplete); Google como segunda fonte.
   for (const source of [geocodeWithGeoapify, geocodeWithGoogle]) {
     for (const query of queryCandidates(address)) {
       try {
-        const match = chooseGeoCandidate(wanted, await source(query));
+        const candidates = await source(query);
+        if (candidates) answered = true;
+        const match = chooseGeoCandidate(wanted, candidates || []);
         if (match) {
           remember(key, match);
+          rememberGeoEvidence(address, { kind: match.precision, point: match.point });
           return match;
         }
       } catch (error) {
@@ -227,6 +232,8 @@ async function resolveGeocodeAddress(address: string, key: string): Promise<GeoM
     }
   }
 
+  // Só registra "não encontrado" quando alguma fonte respondeu e nenhuma falhou.
+  if (answered && !failures.length) rememberGeoEvidence(address, { kind: 'not_found' });
   const reason = failures.slice(-2).join(' · ');
   throw new Error(
     reason

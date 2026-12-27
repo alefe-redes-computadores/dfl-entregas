@@ -1,9 +1,11 @@
 const assert = require('assert'); const path = require('path'); const fs = require('fs'); const ts = require('typescript');
 const root = path.join(__dirname, '..');
+// Regra real de origem do link (ponto salvo × pesquisa pelo texto), carregada sem simulação.
+const origin = (() => { const source = fs.readFileSync(path.join(__dirname, '..', 'lib/operation/resolved-location.ts'), 'utf8'); const m = { exports: {} }; new Function('module', 'exports', 'require', ts.transpileModule(source, { compilerOptions: { module: 1, target: 9 } }).outputText)(m, m.exports, () => ({})); return m.exports.locationOrigin; })();
 function load(file) {
   const out = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { compilerOptions: { module: 1, target: 9 } }).outputText;
   const mod = { exports: {} };
-  new Function('module', 'exports', 'require', out)(mod, mod.exports, () => ({ isCancelledSiteDelivery: item => item.cancelled === true, isAwaitingRedelivery: item => item.returned === true }));
+  new Function('module', 'exports', 'require', out)(mod, mod.exports, () => ({ locationOrigin: origin, isCancelledSiteDelivery: item => item.cancelled === true, isAwaitingRedelivery: item => item.returned === true }));
   return mod.exports;
 }
 const m = load('lib/operation/route-updates.ts');

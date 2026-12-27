@@ -288,3 +288,10 @@ Desenhos 17–22 em `docs/prototipos/gold-relacional-e-endereco/`.
 - Acontecimento tem identidade estável (contexto + entidade + condição): nova detecção atualiza, não duplica; relacionados se agrupam sem perder os registros.
 - Lida não é resolvida. Resolver a causa resolve o aviso em todo lugar; silenciar não esconde inconsistência crítica da conferência.
 - Sino conta situações, não detecções; menu flutuante mostra só o relevante com ação direta; Central única com Ativas, Resolvidas, Todas e categorias. Análise positiva não vira alerta.
+
+## Relevância das notificações (determinação permanente do dono, 27/12/2026 — NT07–NT11; desenhos 23–25 revisam 17–22)
+- Três classes compartilhadas: **Atenção** (pendência, falha, risco), **Inteligência** (recomendação fundamentada do Ligeiro) e **Atividade** (rotina concluída). A classe depende do resultado: rota com divergência é Atenção; normal é Atividade.
+- Atividade nunca desloca Atenção: conclusões agrupam por categoria e período ("12 rotas concluídas"), com acesso aos registros. O sino conta o que exige atenção.
+
+## Fornecedor meteorológico (determinação do dono, 27/12/2026 — LI02-A)
+WeatherAPI.com (https://www.weatherapi.com/docs/), plano gratuito (100 mil consultas/mês, previsão de 3 dias, uso comercial, atribuição obrigatória). Adaptador substituível; `WEATHER_API_KEY` só no backend, nunca no app ou APK; cache compartilhado com atualização de 15 a 30 min, controle de consumo e indisponibilidade honesta; local vindo das configurações da loja; histórico operacional respeitando a licença; sem plano pago nem recurso só de avaliação. A falta da chave não bloqueia a candidata.

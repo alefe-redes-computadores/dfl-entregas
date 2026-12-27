@@ -1,3 +1,4 @@
+import { locationOrigin } from '@/lib/operation/resolved-location';
 /**
  * OI04: destino melhorado numa nova tentativa pode valer para o endereço cadastrado, só depois da
  * entrega concluída e por escolha do operador. Sugere apenas quando há melhoria ainda não salva.
@@ -20,7 +21,8 @@ export function learnedDestination(customer: Customer | undefined, delivery: Pic
   const matches = addresses(customer).filter(item => exact(item.address) === exact(delivery.address_string));
   if (matches.length !== 1) return null; // endereço ausente ou ambíguo: nada é adivinhado
   const address = matches[0];
-  const mapsLink = String(delivery.maps_link || '').trim();
+  // Link de pesquisa pelo texto não é localização: não é aprendido no cadastro.
+  const mapsLink = locationOrigin(delivery.maps_link) === 'point' ? String(delivery.maps_link).trim() : '';
   const reference = String(delivery.observation || '').split(' · ').find(part => part.startsWith(REFERENCE))?.slice(REFERENCE.length).trim() || '';
   const newLink = mapsLink && mapsLink !== String(address.maps_link || '').trim() ? mapsLink : '';
   const newReference = reference && !exact(address.reference).includes(exact(reference)) ? reference : '';

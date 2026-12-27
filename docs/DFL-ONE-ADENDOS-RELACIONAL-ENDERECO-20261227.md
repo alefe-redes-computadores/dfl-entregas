@@ -625,3 +625,117 @@ Não realizar microdeploys.
 ZERO FALSE GREEN.
 ZERO DATA LOSS.
 LEVEL UP — NEVER DOWN.
+
+---
+
+ONE — DFL ENTREGAS | NOTIFICATION RELEVANCE & ACTIVITY AUTHORITY
+
+ADENDO NT07–NT11 — PR #33
+
+Complementar NT01–NT06 e LI03.
+
+NT07 — REGRESSÃO OPERACIONAL IDENTIFICADA
+
+O proprietário constatou durante a utilização real que notificações sucessivas de rotas concluídas ocuparam praticamente todo o menu flutuante, deslocando avisos anteriores de maior importância.
+
+Corrigir a causa estrutural, não apenas aumentar a quantidade de notificações exibidas.
+
+NT08 — CLASSIFICAÇÃO SEMÂNTICA
+
+Estabelecer três classes compartilhadas:
+
+ATENÇÃO — Pendências, falhas, riscos e situações que exigem ação.
+
+INTELIGÊNCIA — Recomendações fundamentadas e análises contextuais do Ligeiro.
+
+ATIVIDADE — Histórico de acontecimentos operacionais, incluindo conclusões normais de rotas, pedidos, compras e acertos.
+
+Acontecimentos rotineiros não devem competir com pendências relevantes.
+
+A classificação deve considerar o contexto e o resultado da operação, não apenas o tipo da entidade.
+
+NT09 — PRIORIDADE E AGRUPAMENTO
+
+Garantir que acontecimentos recentes de baixa relevância não desloquem pendências importantes ainda não resolvidas.
+
+Agrupar conclusões rotineiras por categoria e período, preservando acesso aos registros individuais.
+
+Exemplo: 12 rotas concluídas devem ocupar uma única representação resumida no menu flutuante.
+
+Não eliminar histórico nem fabricar resolução.
+
+O contador principal do sino deve representar situações relevantes, não o volume indiscriminado de atividades.
+
+NT10 — FIDELIDADE GOLD
+
+Aplicar os desenhos GOLD revisados do Guardian para o menu flutuante e a Central completa.
+
+Separar Atenção, Inteligência e Atividade.
+
+Preservar histórico, filtros, busca, navegação contextual e acesso às resoluções.
+
+Manter tipografia leve, hierarquia clara, cores semânticas, compactação e Progressive Disclosure.
+
+Não criar outra central concorrente.
+
+NT11 — GATE ADVERSARIAL PERMANENTE
+
+Criar cenário comportamental com:
+
+- Endereço não localizado.
+- Alerta de estoque baixo.
+- Recomendação do Ligeiro.
+- Conclusão sucessiva de 20 rotas.
+- Registro de compras e acertos.
+- Resolução posterior do endereço.
+- Reposição do estoque.
+
+Comprovar que os acontecimentos rotineiros não escondem pendências importantes.
+
+Comprovar agrupamento, contadores, resolução legítima, histórico, persistência e sincronização.
+
+Incluir na homologação independente do Muse e na governança permanente de AGENTS.md.
+
+Incorporar à candidata cumulativa atual.
+
+ZERO FALSE GREEN.
+ZERO DATA LOSS.
+LEVEL UP — NEVER DOWN.
+
+---
+
+DFL ENTREGAS — LI02-A | WEATHER PROVIDER
+
+O Guardian selecionou a WeatherAPI.com como fornecedor inicial da integração meteorológica do Ligeiro.
+
+Documentação:
+https://www.weatherapi.com/docs/
+
+Plano Free:
+
+- 100.000 consultas mensais.
+- Previsão de 3 dias.
+- Uso comercial permitido.
+- Atribuição obrigatória ao fornecedor.
+
+Preparar o adaptador real, mantendo independência de fornecedor.
+
+Utilizar WEATHER_API_KEY exclusivamente como segredo do backend, nunca no frontend ou APK.
+
+Implementar cache compartilhado, atualização preferencial de 15 a 30 minutos, controle de consumo, tratamento de indisponibilidade e localização baseada nas configurações da loja.
+
+Integrar à Home e ao Ligeiro conforme os desenhos GOLD.
+
+Preparar histórico meteorológico operacional, respeitando as condições de licenciamento, para futuras correlações com demanda e duração das entregas.
+
+Não contratar planos pagos nem utilizar funcionalidades exclusivas do período de avaliação.
+
+Informar ao proprietário o local exato e seguro para configurar a chave quando a infraestrutura estiver pronta.
+
+Não bloquear a engenharia atual pela ausência da chave.
+
+Preservar todos os mandatos anteriores.
+
+ZERO FALSE GREEN.
+ZERO DATA LOSS.
+LEVEL UP — NEVER DOWN.

@@ -1,3 +1,4 @@
+import { locationOrigin } from '@/lib/operation/resolved-location';
 /**
  * OI09–OI11: o que mudou desde a última cópia da rota. Só compara o que o motoboy usa (quem, onde,
  * instrução, cobrança e tentativa). Copiar não comprova que a mensagem chegou.
@@ -65,7 +66,7 @@ export function routeUpdatesMessage(route: Pick<Route, 'name' | 'motoboy_name'>,
     if (kinds.includes('removed')) { lines.push('Não é necessário ir até o endereço.'); continue; }
     if (stop.observation) lines.push(stop.observation);
     lines.push(stop.address);
-    if (stop.maps_link) lines.push(stop.maps_link);
+    if (locationOrigin(stop.maps_link) === 'point') lines.push(stop.maps_link);
     if (stop.collection) lines.push(stop.collection);
   }
   lines.push('', 'As demais entregas permanecem iguais.');

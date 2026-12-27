@@ -1,3 +1,4 @@
+import { locationOrigin } from '@/lib/operation/resolved-location';
 import type { Delivery } from '@/types';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
 
@@ -35,7 +36,7 @@ export function routeStopBriefing(deliveries: Delivery[]): StopBrief[] {
       completed: stop.completed.length,
       urgent: active.some((d) => d.is_urgent === true),
       needsAddress: active.length > 0 && (!address || !numberPresent),
-      needsLocation: active.length > 0 && !active.some((d) => Boolean(String(d.maps_link || '').trim())),
+      needsLocation: active.length > 0 && !active.some((d) => locationOrigin(d.maps_link) === 'point'),
       missingIfoodCode,
     };
   });
