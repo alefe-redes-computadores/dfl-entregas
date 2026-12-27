@@ -378,9 +378,19 @@ export interface SiteOrderAddonSnapshot {
   price: number;
 }
 
+/** Composição por lanche informada pelo Site. Vale para CADA um dos `quantity` combos da linha.
+ * `unassigned` são porções sem lanche definido: a divisão nunca é presumida. */
+export interface SiteUnitComposition {
+  version: 1;
+  sandwichesPerCombo: number;
+  units: { unit: number; name: string; added: { id: string; name: string; quantity: number }[]; removed: string[] }[];
+  unassigned: { id: string; name: string; quantity: number }[];
+}
+
 export type PreparationReviewTask = {id:string; kind:'added'|'removed'|'legacy'; item_key:string; label:string; details?:string[]};
 
 export interface SiteOrderItemSnapshot {
+  composition?: SiteUnitComposition;
   compositionSnapshotVersion?: 2;
   compositionMissingCount?: number;
   components?: {id:string;name:string;quantity:number;category:string|null;origin:string|null;note:string|null}[];

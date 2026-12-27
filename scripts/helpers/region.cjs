@@ -10,6 +10,7 @@ function load(rel){
  return mod.exports;
 }
 module.exports={
+ get '@/lib/operation/order-composition'(){return load('lib/operation/order-composition.ts');},
  get '@/lib/operation-region'(){return load('lib/operation-region.ts');},
  get '@/lib/operation/destination-authority'(){return load('lib/operation/destination-authority.ts');},
 };

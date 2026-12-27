@@ -1,4 +1,4 @@
-import { componentLabel, compositionLine, extraLabel, type CompositionLine } from '@/lib/operation/order-composition';
+import { componentLabel, compositionLine, distributionLabels, extraLabel, type CompositionLine } from '@/lib/operation/order-composition';
 import { ChevronRight, CirclePlus, Globe2 } from 'lucide-react';
 import type { Delivery } from '@/types';
 
@@ -6,15 +6,20 @@ import type { Delivery } from '@/types';
 const times = (label: string) => label.replace(/^(\d+)x /, '$1× ');
 
 /** O que muda no preparo, sempre junto do produto a que pertence: total pedido e quanto vai em cada unidade.
- * O contrato do Site repete `selectedAddons` em cada unidade da linha; distribuição além disso não é presumida. */
+ * `selectedAddons` vale para cada unidade da linha; a divisão por lanche só aparece quando o Site a informou. */
 export function PersonalizationNote({ line, title }: { line: CompositionLine; title?: string }) {
-  if (!line.extras.length && !line.observation) return null;
+  const distribution = line.distribution ? distributionLabels(line.distribution) : [];
+  if (!line.extras.length && !line.observation && !distribution.length) return null;
   return <div data-personalization className="mt-2 rounded-xl bg-amber-500/10 px-3 py-2 text-amber-200">
-    <p className="flex items-center gap-1.5 text-[11px] font-medium"><CirclePlus size={13} aria-hidden="true" />{title ?? (line.extras.length ? 'Personalização' : 'Observação')}</p>
+    <p className="flex items-center gap-1.5 text-[11px] font-medium"><CirclePlus size={13} aria-hidden="true" />{title ?? (line.extras.length || distribution.length ? 'Personalização' : 'Observação')}</p>
     {line.extras.map((extra, i) => <p key={i} className="mt-0.5 flex items-baseline justify-between gap-3">
       <span className="min-w-0 break-words text-sm font-semibold">+ {times(extraLabel({ ...extra, quantity: extra.quantity * line.quantity }))}</span>
       {line.quantity > 1 && <span className="shrink-0 text-xs text-amber-300">{extra.quantity} por unidade</span>}
     </p>)}
+    {distribution.length > 0 && <ul data-distribution className="mt-1 space-y-0.5 border-t border-amber-500/20 pt-1 text-xs">
+      {line.quantity > 1 && <li className="text-amber-300">Vale para cada uma das {line.quantity} unidades</li>}
+      {distribution.map(label => <li key={label} className="break-words">{label.replace(/(\d+)x /g, '$1× ')}</li>)}
+    </ul>}
     {line.observation && <p className="mt-0.5 break-words text-xs font-medium">{line.extras.length ? 'Obs.: ' : ''}{line.observation}</p>}
   </div>;
 }

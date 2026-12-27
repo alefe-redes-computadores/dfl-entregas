@@ -1,4 +1,5 @@
 // lib/integration/site-order.ts
+import { readUnitComposition } from '@/lib/operation/order-composition';
 import type {
   Customer,
   Delivery,
@@ -393,7 +394,8 @@ function siteComposition(row:Record<string,unknown>, lineQuantity:number) {
     return [{id,name,quantity:positiveQuantity(c.quantity)*(c.quantityScope==='per_unit'?lineQuantity:1),
       category:optionalString(c.category)??null,origin:optionalString(c.origin)??null,note:optionalString(c.note)??null}];
   }):[];
-  return {...(detailsTitle?{detailsTitle}:{}),...(includedExtras?{includedExtras}:{}),
+  const composition=readUnitComposition(row.composition);
+  return {...(composition?{composition}:{}),...(detailsTitle?{detailsTitle}:{}),...(includedExtras?{includedExtras}:{}),
     ...(detailsItems.length?{detailsItems}:{}),...(components.length?{components}:{}),
     ...(row.compositionSnapshotVersion===2?{compositionSnapshotVersion:2 as const}:{}),
     ...(Number.isSafeInteger(row.compositionMissingCount)&&Number(row.compositionMissingCount)>0?{compositionMissingCount:Number(row.compositionMissingCount)}:{})};

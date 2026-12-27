@@ -1,5 +1,5 @@
 import type { Delivery, PreparationReviewTask } from '@/types';
-import { componentLabel, compositionLine, extraLabel } from './operation/order-composition';
+import { componentLabel, compositionLine, distributionLabels, extraLabel } from './operation/order-composition';
 
 export type PreparationItem = { key: string; label: string; details?: string[]; kind?: 'note' };
 
@@ -28,7 +28,10 @@ export function preparationItems(delivery: Pick<Delivery, 'site_order_commercial
         if (name) marks.push('Adicional: '+name);
       }
       const line = compositionLine(item);
-      const details = [...line.components.map(componentLabel), ...line.extras.map(extra => 'Adicional: '+extraLabel(extra))];
+      const distribution = line.distribution ? distributionLabels(line.distribution) : [];
+      // Trocar quem recebe o quê reabre a conferência; pedidos sem distribuição mantêm a marcação.
+      marks.push(...distribution);
+      const details = [...line.components.map(componentLabel), ...line.extras.map(extra => 'Adicional: '+extraLabel(extra)), ...distribution];
       const common = [
         ...(line.incomplete ? ['Composição incompleta no registro — conferir cadastro'] : []),
         ...(line.observation ? ['Observação: '+line.observation] : []),

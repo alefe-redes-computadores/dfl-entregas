@@ -36,6 +36,7 @@ equal('bebida manual desconhecida não desaparece',JSON.stringify(b.normalizeBev
 const site=load('lib/integration/site-order.ts',{
  './contracts':{INTEGRATION_SCHEMA_VERSION:1,isIntegrationEventEnvelope:()=>true},
  './site-combo-unit-guard':{legacySiteOrderCanPreserveContent:()=>true},
+ '@/lib/operation/order-composition':require('./helpers/region.cjs')['@/lib/operation/order-composition'],
  '@/lib/operation/beverage-normalization':b,
 });
 const siteDrinks=site.siteOrderDrinksFromPayload;

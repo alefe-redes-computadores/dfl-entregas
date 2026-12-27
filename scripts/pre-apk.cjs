@@ -140,6 +140,7 @@ const tests=[
   'scripts/test-bot-composicao.cjs',
   'scripts/test-one-communication.cjs',
   'scripts/test-one-destination-authority.cjs',
+  'scripts/test-one-site-unit-composition.cjs',
   'scripts/test-one-change-notes.cjs',
   'scripts/test-settlement-preview-never-settled.cjs',
   'scripts/test-route-neighborhood-authority.cjs',
