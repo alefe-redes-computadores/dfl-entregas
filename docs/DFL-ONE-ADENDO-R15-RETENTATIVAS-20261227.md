@@ -1,0 +1,30 @@
+# Adendo R15 "Absolute Cross-Platform Closure": retentativas D01–D05 (27/12/2026)
+
+Cumulativo, mesma PR #33. Envio real de mensagens, webhooks produtivos, merge e produção seguem em HOLD.
+Referências: 81 capturas de 21/12 (`ONE-RETENTATIVAS-HERANCA-20261221.md`), decisões D01–D05 de 23/12 e
+certificação cruzada do Site (26/12, `DFL-ONE-RETENTATIVAS-CERTIFICACAO-CRUZADA-20261226.md`, repositório do Site).
+
+## Lacunas fechadas nesta rodada (confronto das capturas com as telas atuais)
+
+| Desenho | Lacuna | Entrega |
+|---|---|---|
+| OI16/OI18 (16, 18, 19) | condições da nova tentativa escondidas numa taxa opcional | três condições à vista; "Definir posteriormente" não confirma nem promete; nota da remuneração do motoboy |
+| OI06 (24, 29) | cartão da entrega reinserida igual ao de uma entrega comum | "2ª tentativa · aguardando saída / na rua", localização atualizada, referência e taxa (sem nova taxa, a receber ou recebida) |
+| OI17 (43–45) | mensagem sugerida única para pedido fora do Site | texto conforme o que chegou: localização, só referência ou só o endereço; o app continua sem enviar |
+
+Pedidos do Site continuam com os textos aprovados pelo proprietário em 26/12.
+
+## Estado por decisão
+
+| Item | Estado | Evidência automática | Falta |
+|---|---|---|---|
+| D01 grátis por padrão; taxa só com aceite | implementado, aguardando certificação | `test-redelivery-fee`, `test-redelivery-request`, `test-r15-redelivery-closure-ui`, laboratório de telas | ensaio hospedado nas duas HML; aparelho |
+| D02 cliente pede pelo acompanhamento; loja confirma | implementado, aguardando certificação | `test-redelivery-request`, `test-redelivery-integrity`; rota assinada exercitada com emuladores | ensaio hospedado nas duas HML |
+| D03 mensagens preparadas, envio real desligado | preparado e desligado | ensaios do robô no repositório do Site (simulados) | publicar e ligar dependem de autorização |
+| D04 encerramento humano | implementado (manual e plataforma; pedido do Site é cancelado no Admin do Site) | `test-redelivery-closure`, laboratório de telas | certificação independente |
+| D05 validade e continuidade do link | implementado; capacidade de link reutilizável desligada | `test-d05-reusable-link` | ativação e ensaio conjunto dependem de autorização |
+
+## Limites
+- Laboratório usa dados sintéticos e o pedido real de ponta a ponta entre as duas HML ainda não foi feito.
+- A emissão `delivery.failed` segue atrás de `DFL_DELIVERY_FAILED_EMIT` (desligada).
+- Não há evento para o cliente desistir nem para encerramento sem entrega; por isso não há mensagem para eles.
