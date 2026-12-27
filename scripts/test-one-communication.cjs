@@ -41,3 +41,8 @@ assert.match(legacy, /Valor registrado: R\$ 80,00/); assert.doesNotMatch(legacy,
 console.log('comunicação do acerto: OK');
 assert.equal(composer.settlementCountsLine({ routes: 2, stops: 5, orders: 7 }), '2 rotas · 5 paradas · 7 pedidos');
 assert.equal(composer.settlementCountsLine({ routes: 1, stops: 3, orders: 3 }), '1 rota · 3 paradas');
+
+// Sem promessa de prazo no aviso de saída, e resumo de dinheiro sem linhas zeradas.
+assert.doesNotMatch(fs.readFileSync('lib/whatsapp.ts', 'utf8'), /logo chega/);
+assert.match(fs.readFileSync('lib/route-change-plan.ts', 'utf8'), /plan\.flow\.initialCash>0\?/);
+console.log('avisos ao cliente e dinheiro da rota: OK');

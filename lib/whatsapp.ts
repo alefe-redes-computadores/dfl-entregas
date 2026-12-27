@@ -228,7 +228,7 @@ export function deliveryMessageText(
 export function generateClientDispatchUrl(customerName: string, phone: string, motoboyName: string): string {
   const cleanPhone = phone.replace(/\D/g, '');
   const firstName = customerName.split(' ')[0] || 'Cliente';
-  const text = `Olá, ${firstName}! 👋\nSeu pedido da *Da Família Lanches* acabou de sair para entrega com o entregador *${motoboyName}* e logo chega aí! 🛵💨`;
+  const text = `Olá, ${firstName}! 👋\nSeu pedido da *Da Família Lanches* saiu para entrega com *${motoboyName}*. 🛵`;
   return `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
 
