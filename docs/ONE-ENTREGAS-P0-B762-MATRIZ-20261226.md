@@ -14,6 +14,10 @@ Candidata anterior `84911052` / APK 762: **reprovada**. Correções na PR #33. H
 | Mensagens compactas e paridade | implementado, aguarda Muse | `test-compact-operational-messages` (1, 3, 5, 10, 20) |
 | Sem forma informada não vira dinheiro | implementado | cartão, mensagem, imagem, política do motoboy |
 
+## Conferência visual (laboratório, 27/12 UTC)
+- Importação (GOLD 192), financeiro da rota (GOLD 193) e seletor por categoria (GOLD 194): conferidos na tela renderizada.
+- Achado na conferência: contorno duplo na busca do seletor. Corrigido na regra compartilhada dos campos (`1ea1bc08`). **Posterior à HML `77013c8e` e à APK 763**, que ainda têm o contorno duplo.
+
 ## Por que as certificações anteriores não pegaram os P0
 Os testes usavam entradas limpas de uma origem só, conferiam trechos do código em vez do texto ou dado gerado, e a homologação não tinha teste de destino externo. Os novos testes usam lote misto, o resultado gerado e o registro real de pagamento; a regra está em `AGENTS.md`.
 
