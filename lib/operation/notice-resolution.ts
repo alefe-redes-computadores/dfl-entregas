@@ -33,3 +33,9 @@ export function noticeState(notice: Pick<Notice, 'key' | 'category' | 'at'>, fac
   }
   return 'open';
 }
+
+/** NT03: a mesma condição em aberto aparece uma vez (a mais recente); os registros seguem em "Todas". */
+export function latestPerCondition<T extends Pick<Notice, 'key'>>(rows: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter(row => !seen.has(row.key) && Boolean(seen.add(row.key)));
+}

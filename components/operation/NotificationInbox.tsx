@@ -5,7 +5,7 @@ import {Bell,CheckCheck,CheckCircle2,ChevronRight,Package,Bike,ShoppingBag,Clock
 import {useRouter} from 'next/navigation';
 import {RecentFeedbackDetails} from '@/components/operation/FeedbackDetailsHost';
 import {useAppStore} from '@/store/useAppStore';
-import {noticeState} from '@/lib/operation/notice-resolution';
+import {noticeState,latestPerCondition} from '@/lib/operation/notice-resolution';
 import {latestSuccessfulSyncDiagnostic} from '@/lib/sync-diagnostics';
 import {isSuperadminUid} from '@/lib/access/roles';
 import {notificationTargetHref,safeNotificationHref} from '@/lib/native/notification-target';
@@ -86,7 +86,8 @@ function AccountInbox({uid,compact=false,onNavigate}:{uid?:string|null;compact?:
  const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState<string[]>([]);
  const now=Date.now(),today=saoPauloDateKey(new Date(now)),yesterday=saoPauloDateKey(new Date(now-86400000));
  const filtered=useMemo(()=>rows.filter(n=>!n.deleted&&(compact||situation==='all'||states.get(n.id)===situation)&&Boolean(n.archived)===(compact?false:archive)&&(!kind||category(n)===kind)&&(filter==='all'||(filter==='read'?n.read:!n.read))&&(!query||[n.title,typeof n.body==='string'?n.body:''].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')))),[rows,archive,compact,kind,filter,query,situation,states]);
- const pagination=noticePage(filtered,page,compact?4:15),visible=pagination.rows;
+ const listed=!compact&&situation==='open'?latestPerCondition(filtered):filtered;
+ const pagination=noticePage(listed,page,compact?4:15),visible=pagination.rows;
  const reset=()=>{setPage(1);setSelected([]);setMenu(null);};
  const selectedIds=selected.filter(id=>filtered.some(n=>n.id===id));
  // DV29: sem nenhum acontecimento, busca, filtros e ações em lote não têm função e saem da tela.

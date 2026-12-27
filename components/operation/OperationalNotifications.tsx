@@ -117,10 +117,13 @@ function TodayActivity({uid,onOpen}:{uid?:string;onOpen:()=>void}){
  </section>;
 }
 
+export function useLigeiroAdvice(){
+ const products=useAppStore(s=>s.stockProducts),movements=useAppStore(s=>s.stockMovements),supplies=useAppStore(s=>s.stockSupplies);
+ return useMemo(()=>stockPriorityAdvice({products,movements,committed:committedStockQuantityMap(supplies)}),[products,movements,supplies]);
+}
 export function LigeiroIntelligence({onNavigate,empty=false}:{onNavigate?:()=>void;empty?:boolean}){
  const router=useRouter();
- const products=useAppStore(s=>s.stockProducts),movements=useAppStore(s=>s.stockMovements),supplies=useAppStore(s=>s.stockSupplies);
- const advice=useMemo(()=>stockPriorityAdvice({products,movements,committed:committedStockQuantityMap(supplies)}),[products,movements,supplies]);
+ const advice=useLigeiroAdvice();
  if(!advice)return empty?<p className="py-8 text-center text-xs text-zinc-400">Sem recomendações agora. O Ligeiro avisa quando os dados mostrarem algo que valha a decisão.</p>:null;
  return <section aria-label="Inteligência do Ligeiro" className="py-3">
   <h3 className="flex items-center gap-2 text-xs font-semibold text-emerald-300"><Zap size={15} aria-hidden="true"/>Inteligência do Ligeiro</h3>

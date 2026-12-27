@@ -1,7 +1,7 @@
 'use client';
 import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import {NotificationInbox,useNotificationInbox} from '@/components/operation/NotificationInbox';
-import {useOperationalAlerts,OperationalAlertActions,LocationAttentionRow,LigeiroIntelligence} from '@/components/operation/OperationalNotifications';
+import {useOperationalAlerts,OperationalAlertActions,LocationAttentionRow,LigeiroIntelligence,useLigeiroAdvice} from '@/components/operation/OperationalNotifications';
 import {noticeClass} from '@/lib/operation/activity-summary';
 import { PageHeader } from '@/components/layout/PageHeader';
 
@@ -144,6 +144,7 @@ export default function NotificationSettingsPage() {
   const inbox=useNotificationInbox(uid);
   const {scope,projection,reminders,actionCount,locationPending}=useOperationalAlerts();
   const activityCount=inbox.rows.filter(row=>!row.deleted&&!row.archived&&noticeClass(row)==='activity').length;
+  const adviceCount=Number(Boolean(useLigeiroAdvice()));
   const [tab,setTab]=useState<'actions'|'intelligence'|'inbox'|'settings'>('actions');
   useEffect(()=>{const requested=new URLSearchParams(window.location.search).get('tab');if(requested==='actions'||requested==='intelligence'||requested==='inbox'||requested==='settings')setTab(requested);},[]);
   const openTab=(key:'actions'|'intelligence'|'inbox'|'settings')=>{setTab(key);const url=new URL(window.location.href);url.searchParams.set('tab',key);window.history.replaceState(window.history.state,'',url);};
@@ -341,13 +342,13 @@ export default function NotificationSettingsPage() {
 
   return (
     <div className="pb-28">
-      <PageHeader title="Notificações" subtitle="Ações, avisos e preferências" to="/mais"/>
+      <PageHeader title="Central de atividade" subtitle="Acompanhe sua operação" to="/mais"/>
 
       <nav aria-label="Seções de notificações" className="mb-4 space-y-2">
-        <div className="grid grid-cols-3 gap-2">{([['actions','Atenção',actionCount,'text-amber-300','border-amber-400'],['intelligence','Inteligência',null,'text-emerald-300','border-emerald-400'],['inbox','Atividade',activityCount,'text-sky-300','border-sky-400']] as const).map(([value,label,count,tone,border])=><button key={value} type="button" aria-current={tab===value?'page':undefined} onClick={()=>openTab(value)} className={`min-h-16 rounded-2xl border bg-zinc-900/60 px-3 py-2 text-left ${tab===value?border:'border-zinc-800'}`}><span className={`block text-xl font-black tabular-nums ${tone}`}>{count===null?<Zap size={20} aria-hidden="true" className="my-1"/>:count}</span><span className="block text-[11px] text-zinc-300">{label}</span></button>)}</div>
+        <div className="grid grid-cols-3 gap-2">{([['actions','Atenção',actionCount,'text-amber-300','border-amber-400'],['intelligence','Inteligência',adviceCount,'text-emerald-300','border-emerald-400'],['inbox','Atividade',activityCount,'text-sky-300','border-sky-400']] as const).map(([value,label,count,tone,border])=><button key={value} type="button" aria-current={tab===value?'page':undefined} onClick={()=>openTab(value)} className={`min-h-16 rounded-2xl border bg-zinc-900/60 px-3 py-2 text-left ${tab===value?border:'border-zinc-800'}`}><span className={`block text-xl font-black tabular-nums ${tone}`}>{count}</span><span className="block text-[11px] text-zinc-300">{label}</span></button>)}</div>
         <button type="button" aria-current={tab==='settings'?'page':undefined} onClick={()=>openTab(tab==='settings'?'actions':'settings')} className={`flex min-h-11 w-full items-center justify-end gap-1.5 text-xs font-bold ${tab==='settings'?'text-sky-300':'text-zinc-400'}`}><Settings size={15} aria-hidden="true"/>Preferências</button>
       </nav>
-      {tab==='actions'?<><LocationAttentionRow pending={locationPending}/><OperationalAlertActions searchable scope={scope} projection={projection} reminders={reminders} extraAttention={locationPending.length}/></>:tab==='intelligence'?<LigeiroIntelligence empty/>:tab==='inbox'?<NotificationInbox/>:<>
+      {tab==='actions'?<><h2 className="mb-1 text-xs font-semibold text-zinc-400">Pendências operacionais</h2><LocationAttentionRow pending={locationPending}/><OperationalAlertActions searchable scope={scope} projection={projection} reminders={reminders} extraAttention={locationPending.length}/></>:tab==='intelligence'?<LigeiroIntelligence empty/>:tab==='inbox'?<NotificationInbox/>:<>
       <p className="mb-3 text-xs leading-relaxed text-zinc-400">Escolha quais avisos chegam ao dispositivo. Pausar as notificações externas não resolve pendências nem apaga o histórico interno.</p>
       <div className="dfl-searchbox mb-3"><Search size={16} className="text-zinc-500"/><input id="dfl-notification-category-search" aria-label="Buscar preferências" value={categorySearch} onChange={e=>setCategorySearch(e.target.value)} placeholder="Buscar preferências" className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none"/></div>
       {saving && <p role="status" className="mb-3 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2 text-xs text-sky-200">Salvando suas preferências…</p>}
