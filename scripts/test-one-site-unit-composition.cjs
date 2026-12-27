@@ -29,4 +29,13 @@ assert(kitchen.details.includes('Lanche 1 · X-Teste: + 3x Ovo · Sem cebola'),'
 const swapped={...uneven,units:[burger(1,[{...egg,quantity:1}]),burger(2,[{...egg,quantity:3}],[{id:'c',label:'Sem cebola'}])]};
 assert.notEqual(preparationItems(delivery(swapped))[0].key,kitchen.key,'trocar o lanche reabre a conferência');
 assert.equal(preparationItems(delivery(undefined))[0].key,preparationItems({site_order_commercial:{items:[item(undefined)]}})[0].key);
+// Formato confirmado pelo Site (27/12/2026): só aparecem lanches com escolha; o que ficou sem lanche não é repartido.
+{
+  const add=q=>({id:'ovo',name:'Ovo',quantity:q,unitPriceCents:200});
+  const unit=(n,q)=>({unit:n,productId:'lanche-a',name:'Uai',added:[add(q)],removed:[]});
+  const same={version:1,sandwichesPerCombo:4,units:[1,2,3,4].map(n=>unit(n,1)),unassigned:[]};
+  const mixed={version:1,sandwichesPerCombo:4,units:[unit(2,3)],unassigned:[add(1)]};
+  assert.deepEqual(distributionLabels(compositionLine(item(same)).distribution),['Em cada lanche: + Ovo']);
+  assert.deepEqual(distributionLabels(compositionLine(item(mixed)).distribution),['Lanche 2 · Uai: + 3x Ovo','Lanche não informado: + Ovo']);
+}
 console.log('OK composição por lanche do Site');
