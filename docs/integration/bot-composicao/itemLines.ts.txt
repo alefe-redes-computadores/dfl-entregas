@@ -1,0 +1,42 @@
+/** Quatro ocorrências legítimas viram "4x", nunca "1x" nem quatro nomes em fila. */
+function countNames(names:string[]):[string,number][] {
+  const counts=new Map<string,number>()
+  for(const n of names)counts.set(n,(counts.get(n)??0)+1)
+  return [...counts]
+}
+
+function itemLines(payload: Record<string, unknown>) {
+  const source = Array.isArray(payload.items) ? payload.items : []
+  const groups=new Map<string,{name:string;qty:number;emoji:string;price:number;addons:string[];parts:{name:string;qty:number}[];obs:string}>()
+  for (const value of source) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue
+    const item = value as Record<string, unknown>
+    const originalName = safeMd(item.name || item.nome)
+    const name = originalName.replace(/^\d+\s*x\s*/i, "").replace(/\bCOCA[- ]COLA\b/gi,"COCA").replace(/(\d)\s*L\b/gi,"$1L")
+    if (!name) continue
+    const qty = Math.max(1, Math.trunc(Number(item.quantity ?? item.qtd ?? /^([0-9]+)\s*x\s*/i.exec(originalName)?.[1] ?? 1) || 1))
+    const unit = Number(item.unitPrice ?? item.unit_price ?? item.price ?? item.preco)
+    const line = Number(item.lineTotal ?? item.line_total)
+    const price = Number.isFinite(line) && line > 0 ? line : Number.isFinite(unit) && unit >= 0 ? unit * qty : NaN
+    const raw = Array.isArray(item.selectedAddons) ? item.selectedAddons : Array.isArray(item.selected_addons) ? item.selected_addons : []
+    const addons = raw.flatMap((a:unknown)=>{const n=typeof a==="string"?safeMd(a):safeMd(record(a).name||record(a).nome);return n?[n]:[]}).flatMap((n:string)=>Array<string>(qty).fill(n))
+    const obs=safeMd(item.observation||item.observacao)
+    // Composição estruturada do combo (nunca a descrição promocional).
+    const parts=(Array.isArray(item.components)?item.components:[]).flatMap((c:unknown)=>{const r=record(c),n=safeMd(r.name);if(!n)return []
+      const each=Math.max(1,Math.trunc(Number(r.quantity)||1));return [{name:n,qty:r.quantityScope==="per_unit"?each*qty:each}]})
+    // Preserve different modifiers and observations. Identical lines become a
+    // single quantity/price total, never disappear or multiply combo components.
+    const emoji=itemEmoji(item)
+    const key=JSON.stringify([name.toLocaleLowerCase("pt-BR"),emoji,addons,parts.map(p=>p.name),obs,Number.isFinite(price)])
+    const known=groups.get(key)
+    if(known){known.qty+=qty;known.price+=price;known.addons.push(...addons);known.parts.forEach((p,i)=>p.qty+=parts[i].qty)}
+    else groups.set(key,{name,qty,emoji,price,addons:[...addons],parts,obs})
+  }
+  return [...groups.values()].flatMap(item=>[
+    `• *${item.qty}x ${item.name}*${item.emoji}${Number.isFinite(item.price)?` — ${money(item.price)}`:""}`,
+    ...item.parts.map(part=>`  · ${part.qty}x ${part.name}`),
+    ...(item.addons.length?["  *Adicionais*",...countNames(item.addons).map(([n,c])=>`  + ${c}x ${n}`)]:[]),
+    ...(item.obs?[`  Obs.: ${item.obs}`]:[]),
+  ])
+}
+

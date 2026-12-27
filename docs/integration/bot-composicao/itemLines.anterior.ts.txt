@@ -1,0 +1,31 @@
+function itemLines(payload: Record<string, unknown>) {
+  const source = Array.isArray(payload.items) ? payload.items : []
+  const groups=new Map<string,{name:string;qty:number;emoji:string;price:number;addons:string[];obs:string}>()
+  for (const value of source) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue
+    const item = value as Record<string, unknown>
+    const originalName = safeMd(item.name || item.nome)
+    const name = originalName.replace(/^\d+\s*x\s*/i, "").replace(/\bCOCA[- ]COLA\b/gi,"COCA").replace(/(\d)\s*L\b/gi,"$1L")
+    if (!name) continue
+    const qty = Math.max(1, Math.trunc(Number(item.quantity ?? item.qtd ?? /^([0-9]+)\s*x\s*/i.exec(originalName)?.[1] ?? 1) || 1))
+    const unit = Number(item.unitPrice ?? item.unit_price ?? item.price ?? item.preco)
+    const line = Number(item.lineTotal ?? item.line_total)
+    const price = Number.isFinite(line) && line > 0 ? line : Number.isFinite(unit) && unit >= 0 ? unit * qty : NaN
+    const raw = Array.isArray(item.selectedAddons) ? item.selectedAddons : Array.isArray(item.selected_addons) ? item.selected_addons : []
+    const addons = raw.flatMap((a:unknown)=>{const n=typeof a==="string"?safeMd(a):safeMd(record(a).name||record(a).nome);return n?[n]:[]})
+    const obs=safeMd(item.observation||item.observacao)
+    // Preserve different modifiers and observations. Identical lines become a
+    // single quantity/price total, never disappear or multiply combo components.
+    const emoji=itemEmoji(item)
+    const key=JSON.stringify([name.toLocaleLowerCase("pt-BR"),emoji,addons,obs,Number.isFinite(price)])
+    const known=groups.get(key)
+    if(known){known.qty+=qty;known.price+=price}
+    else groups.set(key,{name,qty,emoji,price,addons,obs})
+  }
+  return [...groups.values()].flatMap(item=>[
+    `• *${item.qty}x ${item.name}*${item.emoji}${Number.isFinite(item.price)?` — ${money(item.price)}`:""}`,
+    ...(item.addons.length?[`  + ${item.addons.join(", ")}`]:[]),
+    ...(item.obs?[`  Obs.: ${item.obs}`]:[]),
+  ])
+}
+

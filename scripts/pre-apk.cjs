@@ -137,6 +137,7 @@ const tests=[
   'scripts/test-one-address-confidence.cjs',
   'scripts/test-one-cash-certainty.cjs',
   'scripts/test-one-stock-tonight.cjs',
+  'scripts/test-bot-composicao.cjs',
   'scripts/test-one-change-notes.cjs',
   'scripts/test-settlement-preview-never-settled.cjs',
   'scripts/test-route-neighborhood-authority.cjs',
