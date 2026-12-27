@@ -10,6 +10,7 @@ const load=(file,stubs={})=>{
   const module={exports:{}};
   const localRequire=(name)=>{
     if(Object.hasOwn(stubs,name))return stubs[name];
+    if(name==='@/lib/operation-region')return require('./helpers/region.cjs')[name];
     throw new Error('R283 teste não autoriza require de '+name);
   };
   new Function('require','module','exports',output)(localRequire,module,module.exports);

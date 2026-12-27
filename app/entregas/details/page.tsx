@@ -1,5 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
+import { resolveDestination } from '@/lib/operation/destination-authority';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { agreementLine } from '@/lib/integration/site-order';
 import { operationalAttentionTasks } from '@/lib/operational-attention';
@@ -79,7 +80,6 @@ import {
   deliveryChannelLabel,
   deliveryReferenceLabel,
   operationalAddressLabel,
-  operationalMapsUrl,
   siteStatusLabel,
   deliveryCustomerDisplayName,
 } from '@/lib/delivery-presentation';
@@ -211,7 +211,7 @@ function DeliveryDetailsContent() {
   const modeLabel = fulfillmentLabel(delivery);
   const ModeIcon = mode === 'pickup' || mode === 'external_delivery' ? ShoppingBag : mode === 'counter' ? Store : Bike;
 
-  const mapsUrl = logistics ? operationalMapsUrl(delivery) : '';
+  const mapsUrl = logistics ? resolveDestination(delivery, customer).url : '';
 
   const customerCharge = delivery.customer_charge ?? delivery.value;
   const subsidy = delivery.ifood_subsidy || 0;
@@ -702,7 +702,7 @@ function DeliveryDetailsContent() {
       {isTrackingOwner && !privateView && mode==='delivery' && route && !cancelled && !delivery.completed && (() => {
         const message = previewOpen ? deliveryMessageText(delivery,customer?.name,undefined,[delivery],
           typeof delivery.order_index==='number'?delivery.order_index+1:undefined,
-          driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact') : '';
+          driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact', customer) : '';
         const act = async (share:boolean) => {
           if (sharing || !message) return;
           setSharing(true);
@@ -1058,7 +1058,7 @@ function DeliveryDetailsContent() {
               {orderTabs.includes('mensagens') && <button role="menuitem" type="button" onClick={() => { setOrderTab('mensagens'); setMoreOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex min-h-12 w-full items-center gap-2 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><MessageCircle size={16} />Mensagens do pedido</button>}
               {orderTabs.includes('cliente') && <button role="menuitem" type="button" onClick={() => { setOrderTab('cliente'); setMoreOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><UserRound size={16} />Cliente e relacionamento</button>}
               <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); setOrderTab(orderTabs.includes('mensagens') ? 'mensagens' : 'pedido'); setTimeout(() => document.getElementById('historico-do-pedido')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><History size={16} className="text-violet-300" />Histórico</button>
-              <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); const text = deliveryMessageText(delivery, customer?.name, undefined, [delivery], typeof delivery.order_index === 'number' ? delivery.order_index + 1 : undefined, driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact'); const share = typeof navigator.share === 'function'; void (share ? navigator.share({ text }) : writeClipboardText(text).then(() => { toast.success('Pedido copiado.'); })).catch(error => { if (!(error instanceof Error && error.name === 'AbortError')) toast.error('Não foi possível compartilhar.'); }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Share2 size={16} className="text-sky-300" />Compartilhar pedido</button>
+              <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); const text = deliveryMessageText(delivery, customer?.name, undefined, [delivery], typeof delivery.order_index === 'number' ? delivery.order_index + 1 : undefined, driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact', customer); const share = typeof navigator.share === 'function'; void (share ? navigator.share({ text }) : writeClipboardText(text).then(() => { toast.success('Pedido copiado.'); })).catch(error => { if (!(error instanceof Error && error.name === 'AbortError')) toast.error('Não foi possível compartilhar.'); }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Share2 size={16} className="text-sky-300" />Compartilhar pedido</button>
               {delivery.address_string && <button role="menuitem" type="button" onClick={() => { void writeClipboardText(delivery.address_string).then(() => toast.success('Endereço copiado.')).catch(() => toast.error('Não foi possível copiar.')); setMoreOpen(false); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Copy size={16} />Copiar endereço</button>}
             </div>}
           </div>

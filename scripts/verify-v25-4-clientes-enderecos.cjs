@@ -15,7 +15,8 @@ ok(customer.includes("document.addEventListener(")&&customer.includes("'mousedow
 ok(customer.includes('onClick={closeSuggestions}'), 'novo cliente pode fechar sugestões explicitamente');
 
 ok(address.includes('SUGGESTION_CACHE_MS = 10 * 60 * 1000'), 'cache Geoapify de 10 minutos preservado');
-ok(address.includes('`${query}, Patos de Minas, MG`'), 'consulta Geoapify recebe contexto explícito de Patos');
+// O município vem de Minha Loja; Patos de Minas/MG segue como padrão.
+ok(address.includes('`${query}, ${regionLabel()}`')&&read('lib/operation-region.ts').includes("city: 'Patos de Minas', uf: 'MG'"), 'consulta Geoapify recebe o município da operação');
 ok(address.includes('filter: `rect:${PATOS_BOUNDS.lon1}'), 'limite geográfico de Patos preservado');
 ok(address.includes('bias: `proximity:${PATOS_CENTER.longitude}'), 'ranking por proximidade preservado');
 ok(address.includes('canonicalizeOperationalAddress('), 'resultado selecionado passa pela autoridade canônica');

@@ -1,5 +1,6 @@
 // app/entregas/editar/page.tsx
 'use client';
+import { regionSuffixPattern } from '@/lib/operation-region';
 import { CLIPBOARD_MANUAL_HINT, readClipboard } from '@/lib/native/clipboard';
 import { MoneyKeypadSheet } from '@/components/ui/MoneyKeypadSheet';
 import { SwitchTrack } from '@/components/ui/SwitchTrack';
@@ -416,7 +417,7 @@ const [routeId, setRouteId] = useState('');
       // Endereço e Observações
       if (lower.includes('r.') || lower.includes('rua') || lower.includes('av.') || lower.includes('avenida') || lower.includes('alameda') || lower.includes('travessa') || lower.includes('cep')) {
         let clean = line
-          .replace(/,\s*Patos de Minas(?:\s*\/\s*MG|\s*-\s*MG)?/gi, '')
+          .replace(regionSuffixPattern(), '')
           .replace(/-\s*CEP\s*[\d-]+/gi, '')
           .replace(/CEP\s*[\d-]+/gi, '')
           .trim();

@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),cp=require('node:child_process'),perf=require('node:perf_hooks').performance;
 const base='992950bc0c5a8ae50178e67ec2ff8746f34372dc';
-function load(src,dependencies={}){const m={exports:{}};const out=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('module','exports','require',out)(m,m.exports,id=>{assert(Object.hasOwn(dependencies,id),id);return dependencies[id];});return m.exports;}
+function load(src,dependencies={}){const m={exports:{}};const out=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('module','exports','require',out)(m,m.exports,id=>{if(require('./helpers/region.cjs')[id])return require('./helpers/region.cjs')[id];assert(Object.hasOwn(dependencies,id),id);return dependencies[id];});return m.exports;}
 const path='lib/operation/assistant-search-premium.ts',normPath='lib/operation/searchR99.ts';
 const compare=process.argv.includes('--compare');
 const baseline=compare?load(cp.execFileSync('git',['show',base+':'+path],{encoding:'utf8'}),{'@/lib/operation/searchR99':load(cp.execFileSync('git',['show',base+':'+normPath],{encoding:'utf8'})),'@/lib/operation/neighborhood-intelligence':load(fs.readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'))}):null;

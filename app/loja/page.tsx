@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_REGION, normalizeRegion, regionLabel } from '@/lib/operation-region';
 import { feeFromInput, FREE_FEE, manualFeeDefault } from '@/lib/operation/delivery-fee';
 import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { stockLevel, stockBelowConfiguredMinimum } from '@/lib/stock';
@@ -86,7 +87,9 @@ export default function LojaPage() {
   const [storeToggleBusy, setStoreToggleBusy] = useState(false);
   const [storeSettingsBusy, setStoreSettingsBusy] = useState(false);
   const [alertsEnabled, setAlertsEnabled] = useState(false);
-  const [storeAddress, setStoreAddress] = useState('Patos de Minas, MG');
+  const [storeAddress, setStoreAddress] = useState(regionLabel());
+  const [operationCity,setOperationCity]=useState(DEFAULT_REGION.city);
+  const [operationUf,setOperationUf]=useState(DEFAULT_REGION.uf);
   const [storePoint, setStorePoint] = useState<{lat:number;lng:number}|null>(null);
   const [storeLocationReference,setStoreLocationReference]=useState('');
 
@@ -145,8 +148,10 @@ export default function LojaPage() {
     setAlertsEnabled(storeSettings.alertsEnabled ?? false);
     setStoreAddress(
       storeSettings.storeAddress ||
-        'Patos de Minas, MG',
+        regionLabel(),
     );
+    setOperationCity(storeSettings.operationCity || DEFAULT_REGION.city);
+    setOperationUf(storeSettings.operationUf || DEFAULT_REGION.uf);
 
     setStorePoint(
       Number.isFinite(storeSettings.storeLatitude) &&
@@ -229,6 +234,8 @@ export default function LojaPage() {
     try {
       await updateStoreSettings({
         storeAddress: storeAddress.trim(),
+        operationCity: normalizeRegion(operationCity, operationUf).city,
+        operationUf: normalizeRegion(operationCity, operationUf).uf,
         storeLatitude: storePoint?.lat,
         storeLongitude: storePoint?.lng,
         storeMapsLink:
@@ -631,6 +638,10 @@ export default function LojaPage() {
               <div className="px-3.5 pb-3.5">
             <div className="flex flex-col gap-2">
               <AddressAutocomplete value={storeAddress} onChange={setStoreAddress} placeholder="Rua, Número, Bairro, Cidade - MG" label="Endereço Base (Origem)" />
+              <div className="grid grid-cols-[1fr_4.5rem] gap-2">
+                <label className="min-w-0 text-[11px] font-semibold text-zinc-400">Município atendido<input value={operationCity} onChange={e=>setOperationCity(e.target.value)} className="mt-1 h-11 w-full min-w-0 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-xs text-zinc-200 outline-none focus:border-sky-500"/></label>
+                <label className="text-[11px] font-semibold text-zinc-400">UF<input value={operationUf} maxLength={2} onChange={e=>setOperationUf(e.target.value.toUpperCase())} className="mt-1 h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-xs text-zinc-200 outline-none focus:border-sky-500"/></label>
+              </div>
               <p className="px-1 text-[11px] font-medium text-zinc-400">Origem das rotas. Informe rua e número ou salve um ponto exato no mapa.</p>
               {!(storePoint || storedOriginPoint(storeSettings)) && !hasSpecificStoreAddress(storeAddress) && (
                 <p role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/[.05] p-3 text-[11px] leading-relaxed text-amber-200">

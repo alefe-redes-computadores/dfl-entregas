@@ -5,7 +5,7 @@ function load(file,mocks={}) {
  const s=fs.readFileSync(file,'utf8');
  const compiled=ts.transpileModule(s,{fileName:file,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
  assert.equal(compiled.diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,file);
- const m={exports:{}};new Function('require','module','exports',compiled.outputText)(id=>{if(!Object.hasOwn(mocks,id))throw Error(id);return mocks[id]},m,m.exports);return m.exports;
+ const m={exports:{}};new Function('require','module','exports',compiled.outputText)(id=>{if(require('./helpers/region.cjs')[id])return require('./helpers/region.cjs')[id];if(!Object.hasOwn(mocks,id))throw Error(id);return mocks[id]},m,m.exports);return m.exports;
 }
 const events=[];const haptics=[];const sonner={dismiss:()=>{}};
 for(const kind of ['success','error','warning','info','message','loading'])sonner[kind]=(message,opts)=>events.push({kind,message,opts});

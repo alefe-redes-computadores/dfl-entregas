@@ -244,3 +244,9 @@ Mudança funcional, relacional, financeira ou visual lista as superfícies consu
 - Campo zerado ou desconhecido não aparece; saldo, abatimento, acréscimo, divergência e pendência relevantes aparecem. O valor líquido vem sempre com a sua composição. Remuneração do motoboy e conferência de caixa ficam separadas.
 - "Quitação registrada" não é comprovante bancário; nunca afirmar transferência sem evidência.
 - WhatsApp: negrito nativo, seções curtas, sem tabela alinhada por espaços, sem linguagem de registro interno. Acerto: `lib/operation/settlement-message.ts`; gate `scripts/test-one-communication.cjs`.
+
+## Endereços e destino (determinação permanente do dono, 27/12/2026)
+
+- Uma autoridade de destino: `lib/operation/destination-authority.ts`. Ordem: mapa do próprio pedido > mapa salvo no mesmo endereço do cliente > busca pelo endereço. Card, ficha, mensagens, rota, conferência e navegação usam essa regra.
+- Link de busca não é localização confirmada. Endereço diferente não herda o mapa do cliente. Dois mapas diferentes para o mesmo endereço não são escolhidos sozinhos. Coordenada nunca é inventada.
+- O município vem de Minha Loja (`lib/operation-region.ts`); Patos de Minas/MG é o padrão atual. Não escrever cidade fixa em código novo.

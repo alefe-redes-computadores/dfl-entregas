@@ -8,12 +8,12 @@ const load=(name,overrides={})=>{
   const text=fs.readFileSync(name,'utf8');
   const out=ts.transpileModule(text,{fileName:name,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
   const mod=new Module(name,module);mod.filename=process.cwd()+'/'+name;mod.paths=module.paths;
-  mod.require=id=>Object.hasOwn(overrides,id)?overrides[id]:require(id);
+  mod.require=id=>Object.hasOwn(overrides,id)?overrides[id]:require('./helpers/region.cjs')[id]||require(id);
   mod._compile(out.outputText,mod.filename);
   return mod.exports;
 };
 const searchR99=load('lib/operation/searchR99.ts');
-const intel=load('lib/operation/assistant-search-premium.ts',{'@/lib/operation/searchR99':searchR99,'@/lib/operation/neighborhood-intelligence':(()=>{const m={exports:{}};new Function('module','exports',ts.transpileModule(require('node:fs').readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports);return m.exports;})()});
+const intel=load('lib/operation/assistant-search-premium.ts',{'@/lib/operation/searchR99':searchR99,'@/lib/operation/neighborhood-intelligence':(()=>{const m={exports:{}};new Function('require','module','exports',ts.transpileModule(require('node:fs').readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(id=>require('./helpers/region.cjs')[id],m,m.exports);return m.exports;})()});
 const order=(id,day)=>({id,customer_id:'c1',customer_name:'Michele',created_at:`2026-11-${String(day).padStart(2,'0')}T21:00:00.000Z`,completed:true,order_id:'p-'+id});
 const snapshot={customers:[{id:'c1',name:'Michele'}],deliveries:[order('old',1),order('mid',16),order('new',28)],routes:[],motoboys:[],products:[]};
 const before=JSON.stringify(snapshot);

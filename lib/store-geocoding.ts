@@ -1,3 +1,4 @@
+import { DEFAULT_REGION, mentionsRegionCity, operationRegion, regionSuffix } from '@/lib/operation-region';
 import type { LatLngPoint } from '@/lib/maps';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
 import { chooseGeoCandidate, type GeoCandidate, type GeoMatch } from '@/lib/operation/geo-validation';
@@ -23,6 +24,8 @@ const PATOS_BOUNDS = {
 };
 
 function inPatosBounds(point: LatLngPoint) {
+  // Limites conhecidos só do município padrão; em outro, a validação é por nome e via.
+  if (operationRegion().city !== DEFAULT_REGION.city) return true;
   return (
     point.lat >= PATOS_BOUNDS.lat1 &&
     point.lat <= PATOS_BOUNDS.lat2 &&
@@ -88,9 +91,9 @@ function queryCandidates(address: string) {
   const candidates = [address.trim(), canonical]
     .filter(Boolean)
     .map((item) =>
-      /patos de minas/i.test(item)
+      mentionsRegionCity(item)
         ? item
-        : `${item}, Patos de Minas - MG, Brasil`,
+        : `${item}, ${regionSuffix()}, Brasil`,
     );
 
   return Array.from(new Set(candidates));

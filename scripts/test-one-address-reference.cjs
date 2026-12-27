@@ -2,7 +2,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), ts = requ
 const load = (file, mocks = {}) => {
   const m = { exports: {} };
   new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync(file, 'utf8'),
-    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)((id) => mocks[id], m, m.exports);
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)((id) => mocks[id] || require('./helpers/region.cjs')[id], m, m.exports);
   return m.exports;
 };
 const operational = load('lib/operational-address.ts');
@@ -27,7 +27,7 @@ console.log('ONE address reference PASS');
 
 // O complemento movido para observações pelo normalizador precisa continuar visível para quem entrega.
 { const fsx=require('node:fs'),tsx=require('typescript'),m={exports:{}};
-  new Function('module','exports',tsx.transpileModule(fsx.readFileSync('lib/operational-address.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports);
+  new Function('module','exports','require',tsx.transpileModule(fsx.readFileSync('lib/operational-address.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports,id=>require('./helpers/region.cjs')[id]);
   const A=m.exports,shown=raw=>A.addressWithComplement(A.compactAddressForCard(raw),raw),ok=require('node:assert/strict');
   ok.equal(shown('Avenida X, 2890, Apartamento 1204 Bloco B - Jardim Peluzzo'),'Avenida X, 2890 - Jardim Peluzzo, Apartamento 1204 Bloco B');
   for(const [raw,part] of [['Rua A, 10 - Apto 2 - Centro','Apto 2'],['Rua A, 10, fundos - Centro','fundos'],['Rua A, 10 - Centro - interfone 12','interfone 12']])ok.ok(shown(raw).includes(part),raw);

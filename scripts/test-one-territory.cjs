@@ -2,7 +2,7 @@
 /** Territorial Intelligence Gold: uma identidade por bairro, sem inventar e sem fundir o ambíguo. */
 const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript');
 const mod = { exports: {} };
-new Function('module', 'exports', ts.transpileModule(fs.readFileSync('lib/operation/neighborhood-intelligence.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(mod, mod.exports);
+new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync('lib/operation/neighborhood-intelligence.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(id => require('./helpers/region.cjs')[id], mod, mod.exports);
 const { resolveNeighborhood: resolve, neighborhoodKey: key, neighborhoodForReport: report, preferredNeighborhoodLabels, auditNeighborhoods } = mod.exports;
 
 const same = list => assert.equal(new Set(list.map(value => key(value))).size, 1, list.join(' | '));

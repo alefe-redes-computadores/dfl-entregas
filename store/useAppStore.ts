@@ -1,3 +1,4 @@
+import { setOperationRegion } from '@/lib/operation-region';
 import {transitionShift,normalizeShiftRoster,currentOpenShift,shiftForNewRecord,assertSameOpenShift,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
 import { readStockProduct } from '@/lib/stock';
 import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
@@ -403,6 +404,9 @@ interface AppState {
     activeDays: number[]; // Legado
     alertsEnabled: boolean;
     storeAddress?: string;
+    /** Município da operação (busca e mapas). Ausente = Patos de Minas/MG. */
+    operationCity?: string;
+    operationUf?: string;
     storeLatitude?: number;
     storeLongitude?: number;
     storeMapsLink?: string;
@@ -5088,3 +5092,6 @@ export const useAppStore = create<AppState>()(
     }
   )
 );
+
+// Busca, mapas e validação leem o município da mesma configuração.
+useAppStore.subscribe(state => setOperationRegion(state.storeSettings.operationCity, state.storeSettings.operationUf));

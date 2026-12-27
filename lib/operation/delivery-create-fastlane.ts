@@ -1,3 +1,4 @@
+import { mentionsRegionCity, regionSuffix } from '@/lib/operation-region';
 /**
  * R227: navegação de endereço independente de geocodificação remota.
  * Nenhum endereço é alterado; um link informado pelo operador prevalece.
@@ -8,7 +9,7 @@ export function deliverySearchMapLink(address: string, suppliedLink?: string): s
   if (typed) return typed;
   const clean = (address || '').trim();
   if (!clean) return '';
-  const destination = /patos\s+de\s+minas/i.test(clean)
-    ? clean : `${clean}, Patos de Minas - MG, Brasil`;
+  const destination = mentionsRegionCity(clean)
+    ? clean : `${clean}, ${regionSuffix()}, Brasil`;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination)}`;
 }

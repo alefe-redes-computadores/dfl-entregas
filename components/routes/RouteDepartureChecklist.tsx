@@ -1,6 +1,7 @@
 // components/routes/RouteDepartureChecklist.tsx
 'use client';
 
+import { resolveDestination } from '@/lib/operation/destination-authority';
 import { useAppStore } from '@/store/useAppStore';
 import { departureStopRisks, departureWaitFacts } from '@/lib/operation/ligeiro-signals';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
@@ -141,7 +142,7 @@ export function RouteDepartureChecklist({
   const shortFrom=useMemo(()=>{if(!(cashFlow.plannedPixChange>0))return null;const ordered=groupDeliveriesByStop(deliveries).flatMap(stop=>stop.deliveries);const line=routeCashFlow(ordered,route.change_money,'initial_fund_only').changeAllocations.find(item=>item.pixChange>0);return ordered.find(item=>item.id===line?.id)?.customer_name?.trim()||null;},[cashFlow.plannedPixChange,deliveries,route.change_money]);
   const changeStops=useMemo(()=>{const ordered=groupDeliveriesByStop(deliveries).flatMap(stop=>stop.deliveries);const numbers=stopNumberMap(ordered);return routeCashFlow(ordered,route.change_money,'initial_fund_only').changeAllocations.flatMap(item=>{const order=ordered.find(d=>d.id===item.id);const changeCents=Math.round((item.cashChange+item.pixChange)*100);return order&&changeCents>0?[{stop:numbers.get(deliveryStopKey(order))||1,label:order.customer_name||getCustomerById(order.customer_id)?.name||'Cliente',changeCents}]:[];});},[deliveries,route.change_money,getCustomerById]);
   const storeDeliveries=useAppStore(state=>state.deliveries);
-  const stopRisks=useMemo(()=>departureStopRisks({orders:deliveries,history:storeDeliveries,phoneOf:d=>d.phone||(d.customer_id?getCustomerById(d.customer_id)?.phone:undefined)}),[deliveries,storeDeliveries,getCustomerById]);
+  const stopRisks=useMemo(()=>departureStopRisks({orders:deliveries,history:storeDeliveries,phoneOf:d=>d.phone||(d.customer_id?getCustomerById(d.customer_id)?.phone:undefined),mapOf:d=>resolveDestination(d,d.customer_id?getCustomerById(d.customer_id):undefined).savedLink}),[deliveries,storeDeliveries,getCustomerById]);
   const waitFacts=useMemo(()=>departureWaitFacts({routeId:route.id,orders:deliveries,deliveries:storeDeliveries,nowMs:Date.now()}),[route.id,deliveries,storeDeliveries]);
   const needsCard=deliveries.some(item=>deriveDeliveryPaymentState(item)==='collect_on_delivery'&&
     (item.payment_splits?.length?Boolean(deliverySplitStatus(item)?.valid&&deliverySplitStatus(item)?.cardCents):item.payment_method?.includes('cartao')));

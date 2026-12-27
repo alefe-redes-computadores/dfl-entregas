@@ -6,7 +6,7 @@ const ts = require('typescript');
 const source = fs.readFileSync('lib/operational-address.ts', 'utf8');
 const out = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const mod = { exports: {} };
-new Function('require', 'module', 'exports', out)(require, mod, mod.exports);
+new Function('require', 'module', 'exports', out)(id => require('./helpers/region.cjs')[id] || require(id), mod, mod.exports);
 const pick = mod.exports.customerNeighborhoodForDestination;
 assert.equal(pick('Alameda das Flores, 10 - Jardim América', 'Rua A, 1', 'Centro'), undefined, 'bairro do pedido manda');
 assert.equal(pick('Rua Nova, 500', 'Rua A, 1', 'Centro'), undefined, 'outro destino não herda o bairro do cadastro');

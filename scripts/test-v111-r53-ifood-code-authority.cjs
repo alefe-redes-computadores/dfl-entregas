@@ -19,6 +19,7 @@ function loadTs(file, dependencies = {}) {
   m.require = function(request) {
     if (Object.hasOwn(dependencies,request)) return dependencies[request];
     if (request === '@/lib/native/clipboard') return { writeClipboardText: async text => navigator.clipboard.writeText(text) };
+    if (require('./helpers/region.cjs')[request]) return require('./helpers/region.cjs')[request];
     throw Error(`Unexpected dependency: ${request}`);
   };
   m._compile(result.outputText,m.filename);

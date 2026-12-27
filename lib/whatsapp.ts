@@ -1,9 +1,10 @@
 
+import { resolveDestination } from '@/lib/operation/destination-authority';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { redeliveryFeeDueCents, deriveDeliveryPaymentState, hasDirectPaymentPending, isPlatformManagedPayment, platformPaymentLabel } from '@/lib/delivery-finance';
 import { ROUTE_ORDER } from '@/lib/document-language';
 import type { Delivery, Route, Customer } from '@/types';
-import { resolveStopLocation, buildGoogleMapsRouteUrl, buildGoogleMapsRouteLegs, cleanAddressForMaps } from '@/lib/maps';
+import { navigationDestinationPoint, buildGoogleMapsRouteUrl, buildGoogleMapsRouteLegs, cleanAddressForMaps } from '@/lib/maps';
 import { routeStartedAt } from '@/lib/operational-time';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { addressWithComplement, canonicalizeOperationalAddress, bestOperationalAddress,
@@ -137,9 +138,10 @@ export async function copyDeliveryToClipboard(
   stopPosition?: number,
   ifoodConfirmationMode: 'store' | 'motoboy' = 'store',
   messageDetailMode: 'compact' | 'guided' = 'compact',
+  customer?: Customer | null,
 ): Promise<boolean> {
   try {
-    const textToCopy = deliveryMessageText(delivery, customerName, savedCustomerCode, relatedDeliveries, stopPosition, ifoodConfirmationMode, messageDetailMode);
+    const textToCopy = deliveryMessageText(delivery, customerName, savedCustomerCode, relatedDeliveries, stopPosition, ifoodConfirmationMode, messageDetailMode, customer);
     if (!textToCopy) return false;
     await writeClipboardText(textToCopy);
     return true;
@@ -156,6 +158,7 @@ export function deliveryMessageText(
   stopPosition?: number,
   ifoodConfirmationMode: 'store' | 'motoboy' = 'store',
   messageDetailMode: 'compact' | 'guided' = 'compact',
+  customer?: Customer | null,
 ): string {
   try {
     const parts: string[] = [];
@@ -165,7 +168,7 @@ export function deliveryMessageText(
     // mas nunca confirma um pedido diferente do histórico do cliente.
     const currentCode = orderConfirmationCode(delivery.confirmation_code);
     const clientPhone = formatOperationalPhone(delivery.phone);
-    const mapLink = delivery.maps_link || compactMapsSearch(cleanAddressForMaps(delivery.address_string));
+    const mapLink = resolveDestination(delivery, customer).url || compactMapsSearch(cleanAddressForMaps(delivery.address_string));
     const codeLine = (code: string) => code
       ? `🔑 Código: *${code}*${driverConfirmsIfood ? ' · confirmar no portal' : ''}`
       : `🔑 *Pedir código de 4 dígitos${driverConfirmsIfood ? ' · confirmar no portal' : ''}*`;
@@ -470,11 +473,12 @@ export async function generateRouteMessages(
         : stopClientNames[0] || customer?.name || representative.customer_name || 'Cliente';
       const clientPhone = formatOperationalPhone(representative.phone || customer?.phone);
 
-      if (!hasHouseNumber(street) && !customer?.maps_link) {
+      if (!hasHouseNumber(street) && !resolveDestination(representative, customer).savedLink) {
         hasFuzzyAddresses = true;
         fuzzyDeliveries.push({ id: representative.id, index: stopNumber, name: clientName, address: representative.address_string, neighborhood });
       }
-      routeMapAddresses.push(resolveStopLocation(representative, customer?.maps_link));
+      const destination = resolveDestination(representative, customer);
+      routeMapAddresses.push(destination.stop);
 
       const ifoodOrders = stopGroup.deliveries.filter((item) => item.origin === 'ifood');
       const stopTotal = stopGroup.deliveries.reduce((sum, item) => sum + deliveryCharge(item), 0);
@@ -522,6 +526,9 @@ export async function generateRouteMessages(
         if (item.manual_order_items?.trim() && item.origin === 'loja') msg1.push(`   🛍️ *Pedido:* ${oneLine(item.manual_order_items)}`);
         // O resumo usa a mesma interpretação e evidência do checklist da rota.
       });
+
+      // Mapa salvo sem coordenadas não entra no roteiro: vai na própria parada, para não se perder.
+      if (destination.savedLink && !navigationDestinationPoint(destination.savedLink)) msg1.push(`📌 Mapa: ${destination.savedLink}`);
 
       Array.from(new Set(stopGroup.deliveries.map((item) => item.observation?.trim()).filter(Boolean))).forEach((observation) => msg1.push(`⚠️ *ATENÇÃO:* ${observation}`));
 

@@ -1,3 +1,4 @@
+import { operationRegion } from '@/lib/operation-region';
 /** Autoridade territorial única (R299 P11 + Territorial Intelligence Gold). Só interpreta para
  * agrupar, buscar e analisar: o texto recebido continua gravado como veio. Etapas numeradas nunca
  * são colapsadas e nome incompleto ou ambíguo nunca vira bairro por adivinhação.
@@ -88,9 +89,9 @@ function candidatesFor(name: string, city: string): string[] {
     .sort((a, b) => a.distance - b.distance).slice(0, 3).map(x => x.name);
 }
 
-export function resolveNeighborhood(input: string | null | undefined, cityName: string = DEFAULT_CITY): NeighborhoodResolution {
+export function resolveNeighborhood(input: string | null | undefined, cityName: string = operationRegion().city): NeighborhoodResolution {
   const original = cleaned(String(input || ''));
-  const city = fold(cityName || DEFAULT_CITY);
+  const city = fold(cityName || operationRegion().city);
   const name = territoryName(original);
   const base = { input: original, canonical: null, candidates: [] as string[], reviewRequired: true, incomplete: false };
   if (!name) return { ...base, display: 'Sem bairro', confidence: 'unknown', key: '' };

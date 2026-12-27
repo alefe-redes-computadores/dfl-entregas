@@ -1,6 +1,7 @@
 // components/deliveries/AddressAutocomplete.tsx
 'use client';
 
+import { operationRegion } from '@/lib/operation-region';
 import { CLIPBOARD_MANUAL_HINT, readClipboard } from '@/lib/native/clipboard';
 import {
   ClipboardPaste,
@@ -57,7 +58,7 @@ export function AddressAutocomplete({
   placeholder = 'Ex: Major Gote, 123',
   label = 'Rua e Número*',
   onMapsLinkDetected,
-  localityHint = 'Busca priorizada em Patos de Minas · MG',
+  localityHint = `Busca priorizada em ${operationRegion().city} · ${operationRegion().uf}`,
   onLocation,
 }: AddressAutocompleteProps) {
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
@@ -284,7 +285,7 @@ export function AddressAutocomplete({
         <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/50">
           <div className="flex items-center gap-2 border-b border-zinc-900 px-3 py-2 text-[9px] font-black text-zinc-600">
             <Search size={11} />
-            Sugestões em Patos de Minas
+            Sugestões em {operationRegion().city}
           </div>
 
           <div className="max-h-72 overflow-y-auto p-1.5">

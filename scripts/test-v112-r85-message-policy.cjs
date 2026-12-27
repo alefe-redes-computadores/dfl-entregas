@@ -14,7 +14,7 @@ ok(wa.includes("ifoodConfirmationMode: 'store' | 'motoboy' = 'store'"),'modo leg
 ok((route.match(/generateRouteMessages\(route, pendingDeliveries, storeAddr, getCustomerById, getPreviousRoute\(\), ifoodConfirmationMode, messageDetailMode\)/g)||[]).length===3,'tres chamadas usam configuracao nova');
 ok(route.includes('route.motoboy_id?motoboys.find(m=>m.id===route.motoboy_id):legacyMotoboys.length===1?legacyMotoboys[0]:undefined'),'autoridade pelo ID de motoboy');
 ok(route.includes('ifoodConfirmationMode={ifoodConfirmationMode}')&&route.includes('stops: stopPoints,\n      }, ifoodConfirmationMode, messageDetailMode)'),'checklist e imagem por motoboy');
-ok(card.includes('delivery.order_index + 1 : undefined, ifoodConfirmationMode, messageDetailMode)'),'copiar cada parada com modo atual');
+ok(card.includes('delivery.order_index + 1 : undefined, ifoodConfirmationMode, messageDetailMode, customer)'),'copiar cada parada com modo atual');
 ok(check.includes('driverConfirmsIfood')&&check.includes('target="_blank" rel="noopener noreferrer"'),'checklist tela tem portal seguro e condicional');
 ok(image.includes('...(detailedIfoodInstructions ?')&&image.includes('iFood: você confirma a entrega no portal'),'imagem com bloco dedicado sem sobreposicao');
 ok(image.includes('pendingCodes')&&image.includes('paintDflBrand'),'identidade premium e contagem preservadas');
@@ -26,7 +26,7 @@ function loadTs(file,deps={}){
  ok(!(code.diagnostics||[]).some(d=>d.category===ts.DiagnosticCategory.Error),'TS transpile '+file);
  const mod={exports:{}};
  vm.runInNewContext(`(function(require,module,exports){${code.outputText}\n})`,{console,Date,Number,String,Math,Map,Set,Intl,navigator:clipboardShim}, {filename:file})(id=>{
-  if(Object.prototype.hasOwnProperty.call(deps,id)) return deps[id];throw Error('R85 require nao previsto '+id);
+  if(Object.prototype.hasOwnProperty.call(deps,id)) return deps[id];if(require('./helpers/region.cjs')[id]) return require('./helpers/region.cjs')[id];throw Error('R85 require nao previsto '+id);
  },mod,mod.exports);
  return mod.exports;
 }

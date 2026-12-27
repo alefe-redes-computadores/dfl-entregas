@@ -66,7 +66,7 @@ const routeExports={};
 vm.runInNewContext(routeJs,{exports:routeExports,require:name=>{
  if(name==='@/lib/maps')return{distanceMeters:(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng)*1000,extractLatLngFromMapsUrl:()=>null,navigationDestinationPoint:()=>null};
  if(name==='@/lib/route-stops')return{deliveryStopKey:d=>d.id};
- if(name==='@/lib/operation/neighborhood-intelligence')return (()=>{const m={exports:{}};new Function('module','exports',ts.transpileModule(require('node:fs').readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports);return m.exports;})();
+ if(name==='@/lib/operation/neighborhood-intelligence')return (()=>{const m={exports:{}};new Function('require','module','exports',ts.transpileModule(require('node:fs').readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(id=>require('./helpers/region.cjs')[id],m,m.exports);return m.exports;})();
  throw Error('Unexpected dependency: '+name);
 }});
 const {buildReturnAwareRoutePreview:preview,geometricCircuitMeters:meters,buildSmartRouteOrder:smart,neighborMetadata}=routeExports;
@@ -114,7 +114,7 @@ ok(accordion.includes('order_locked:g.locked,is_urgent:g.urgent'),'grupo físico
 console.log('R85 road matrix: validated directional fixture and preview integration');
 
 // IV-R3 — insertion into fixed routes and cash-to-Pix consent/compatibility.
-function ivr3Load(path){const m={exports:{}};new Function('module','exports',ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);return m.exports;}
+function ivr3Load(path){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>require('./helpers/region.cjs')[id],m,m.exports);return m.exports;}
 const insertion=ivr3Load('lib/operation/route-sparse-order.ts');
 const fixedOrders=[0,1,2,3].map(order_index=>({id:'fixed'+order_index,order_index,order_locked:true,order_source:'smart'}));
 ok(insertion.routeHasProtectedOrder(fixedOrders),'legacy smart pins prevent automatic rearrangement');

@@ -131,7 +131,7 @@ export function departureWaitFacts(input:{routeId:string;orders:readonly Deliver
 
 /** L04 — risco da parada antes da saída. Um fato relevante basta; telefone ausente só soma a outro.
  * Tentativa antiga ou seguida de entrega concluída no mesmo destino não conta. Aviso sobre o destino, nunca sobre a pessoa. */
-export function departureStopRisks(input:{orders:readonly Delivery[];history:readonly Delivery[];phoneOf?:(delivery:Delivery)=>string|undefined;nowMs?:number}):{id:string;name:string;reasons:string[]}[]{
+export function departureStopRisks(input:{orders:readonly Delivery[];history:readonly Delivery[];phoneOf?:(delivery:Delivery)=>string|undefined;mapOf?:(delivery:Delivery)=>string|undefined;nowMs?:number}):{id:string;name:string;reasons:string[]}[]{
   const now=input.nowMs??Date.now(),oldest=now-ATTEMPT_MEMORY_DAYS*86_400_000;
   const failed=new Map<string,{at:number;reason:string}>(),solved=new Map<string,number>();
   for(const d of input.history){
@@ -145,7 +145,7 @@ export function departureStopRisks(input:{orders:readonly Delivery[];history:rea
   }
   return input.orders.flatMap(d=>{
     if(d.completed||isCancelledSiteDelivery(d)||!isDeliveryFulfillment(d))return [];
-    const reasons:string[]=[],kind=locationEvidence(d.address_string||'',d.maps_link).kind,key=destinationKey(d),last=failed.get(key);
+    const reasons:string[]=[],kind=locationEvidence(d.address_string||'',input.mapOf?.(d)||d.maps_link).kind,key=destinationKey(d),last=failed.get(key);
     if(last&&!((solved.get(key)??0)>last.at))reasons.push(`${ATTEMPT_FACT[last.reason]||ATTEMPT_FACT.other} neste destino em ${saoPauloDateKey(new Date(last.at)).slice(5).split('-').reverse().join('/')}`);
     if(kind==='approximate')reasons.push('sem número nem ponto no mapa');
     if(reasons.length&&!(input.phoneOf?.(d)||d.phone||'').replace(/\D/g,''))reasons.push('sem telefone');

@@ -1,4 +1,6 @@
 'use client';
+import { resolveDestination } from '@/lib/operation/destination-authority';
+import { regionLabel } from '@/lib/operation-region';
 import { routeMoneySummary } from '@/lib/operation/route-money-summary';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
@@ -52,7 +54,6 @@ import { routeShareSnapshot, routeUpdates, routeUpdatesMessage, routeUpdatesSumm
 import {
   buildGoogleMapsRouteUrl,
   extractLatLngFromMapsUrl,
-  resolveStopLocation,
   type LatLngPoint,
 } from '@/lib/maps';
 import { dateKey, routeDate, routeStartedAt } from '@/lib/operational-time';
@@ -410,7 +411,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   // Preparar apenas enquanto o painel estiver aberto. Nenhum envio ou cópia na prévia.
   const previewInput = useMemo(() => !isCopyMenuOpen || isPrivacyMode ? null : ({
     route, pendingDeliveries, sortedDeliveries, getCustomerById, ifoodConfirmationMode,
-    messageDetailMode, storeAddress: storeSettings?.storeAddress || 'Patos de Minas, MG',
+    messageDetailMode, storeAddress: storeSettings?.storeAddress || regionLabel(),
     previous: getPreviousRoute(), previewKind,
   } as const), [isCopyMenuOpen, isPrivacyMode, route, pendingDeliveries, sortedDeliveries,
     customers, getCustomerById, ifoodConfirmationMode, messageDetailMode, storeSettings?.storeAddress,
@@ -654,7 +655,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     setRouteCopyBusy(true);
     try {
       await safeRouteHaptic();
-      const storeAddr = storeSettings?.storeAddress || 'Patos de Minas, MG';
+      const storeAddr = storeSettings?.storeAddress || regionLabel();
       const result = await generateRouteMessages(route, pendingDeliveries, storeAddr, getCustomerById, getPreviousRoute(), ifoodConfirmationMode, messageDetailMode);
       if (result.hasFuzzyAddresses && result.fuzzyList.length > 0 && msgType === 1) {
         setCurrentFuzzyList(result.fuzzyList);
@@ -693,7 +694,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     routeCopyLock.current = true;
     setRouteCopyBusy(true);
     try {
-      const storeAddr = storeSettings?.storeAddress || 'Patos de Minas, MG';
+      const storeAddr = storeSettings?.storeAddress || regionLabel();
       const prepared = messages || (await generateRouteMessages(route, pendingDeliveries, storeAddr, getCustomerById, getPreviousRoute(), ifoodConfirmationMode, messageDetailMode)).messages;
       await copyGeneratedRouteMessage(msgType, prepared);
     } catch (error) {
@@ -765,7 +766,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     routeCardLock.current = true;
     setRouteCardBusy(true);
     try {
-      const storeAddr = storeSettings?.storeAddress || 'Patos de Minas, MG';
+      const storeAddr = storeSettings?.storeAddress || regionLabel();
       const generated = await generateRouteMessages(route, pendingDeliveries, storeAddr, getCustomerById, getPreviousRoute(), ifoodConfirmationMode, messageDetailMode);
       const message = mode === 'checklist' ? (generated.messages[1] || '') : [generated.messages[0], generated.messages[1]].filter(Boolean).join('\n\n');
       if (mode === 'full' && generated.hasFuzzyAddresses) {
@@ -815,12 +816,12 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     const stops = pendingStopGroups.map((group) => {
       const d = group.representative;
       const cust = getCustomerById(d.customer_id);
-      return resolveStopLocation(d, cust?.maps_link);
+      return resolveDestination(d, cust).stop;
     });
 
     if (stops.length === 0) return;
 
-    const storeAddr = storeSettings?.storeAddress || 'Patos de Minas, MG';
+    const storeAddr = storeSettings?.storeAddress || regionLabel();
     const mapUrl = buildGoogleMapsRouteUrl(storeAddr, stops);
 
     window.open(mapUrl, '_blank');

@@ -1,3 +1,4 @@
+import { mentionsRegionCity, regionSuffixPattern } from '@/lib/operation-region';
 // lib/operational-address.ts
 //
 // V3 — normalização conservadora.
@@ -51,7 +52,7 @@ const protectStreetCountryName = (value: string) =>
 
 const stripKnownGeoNoise = (value: string) =>
   compactWhitespace(protectStreetCountryName(value))
-    .replace(/,?\s*Patos de Minas\s*(?:[-/,]\s*MG)?\b/gi, ' ')
+    .replace(regionSuffixPattern(), ' ')
     .replace(/,?\s*Minas Gerais\b/gi, ' ')
     .replace(/,?\s*Brasil\b/gi, ' ')
     .replace(/,?\s*Brazil\b/gi, ' ')
@@ -269,7 +270,7 @@ export function canonicalizeOperationalAddress(
 
   const selectedBrasilNeighborhood = normalizeToken(fallback) === 'brasil' ||
     (/(?:^|\s+-\s+)(?:bairro\s+)?brasil\s*(?:$|,)/i.test(original) &&
-      !/\bpatos de minas\b/i.test(original));
+      !mentionsRegionCity(original));
   if (selectedBrasilNeighborhood) {
     neighborhood = 'Brasil';
     if (!/\s+-\s+brasil$/i.test(address)) address = address ? `${address} - Brasil` : 'Brasil';

@@ -1,5 +1,6 @@
 // HF12: um resultado do provedor só vira ponto de parada quando é compatível com o
 // endereço pedido e com a cidade da operação. Nunca "o primeiro que vier".
+import { operationRegion } from '@/lib/operation-region';
 import type { LatLngPoint } from '@/lib/maps';
 import { neighborhoodKey } from './neighborhood-intelligence';
 
@@ -15,7 +16,6 @@ export type GeoCandidate = {
 };
 export type GeoMatch = { point: LatLngPoint; precision: GeoPrecision };
 export type GeoQuery = { address: string; neighborhood?: string };
-export const OPERATION_CITY = 'Patos de Minas';
 
 const plain = (value: unknown) => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const STREET_WORDS = new Set(['rua', 'r', 'avenida', 'av', 'travessa', 'tv', 'alameda', 'praca', 'pc', 'rodovia', 'rod', 'estrada', 'de', 'da', 'do', 'dos', 'das', 'e']);
@@ -43,7 +43,7 @@ function meters(a: LatLngPoint, b: LatLngPoint): number {
   return 6371000 * Math.hypot((b.lat - a.lat) * rad, (b.lng - a.lng) * rad * Math.cos(a.lat * rad));
 }
 
-export function chooseGeoCandidate(query: GeoQuery, candidates: readonly GeoCandidate[], city = OPERATION_CITY): GeoMatch | null {
+export function chooseGeoCandidate(query: GeoQuery, candidates: readonly GeoCandidate[], city = operationRegion().city): GeoMatch | null {
   const street = queryStreet(query.address), number = queryNumber(query.address);
   const area = query.neighborhood ? neighborhoodKey(query.neighborhood) : '';
   const usable = candidates.filter(item => item.level !== 'area'

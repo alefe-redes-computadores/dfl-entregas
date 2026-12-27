@@ -12,7 +12,7 @@ function load(path, env={}, extras='', supplied={}) {
   const exports={};
   // Transporte ao Site fica fora deste teste: qualquer chamada real é erro.
   const imports={'@/lib/environment-isolation':(()=>{const load=(file,deps={})=>{const m={exports:{}};new Function('require','module','exports','process',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9}}).outputText)(x=>deps[x],m,m.exports,{env:{}});return m.exports;};return load('lib/environment-isolation.ts',{'@/lib/app-variant':load('lib/app-variant.ts')});})(),'server-only':{},'node:crypto':crypto,'./admin':{adminDb:{}},'@/lib/integration/server/siteFetch':{siteFetch:()=>{throw Error('R52: teste sem rede');}},...supplied};
-  const context={exports,require(name){if(Object.hasOwn(imports,name))return imports[name];if(/^\.\.\/manual\w+Policy$/.test(name))return real('lib/integration/'+name.slice(3)+'.ts');throw Error('R52 unexpected import '+name+' at '+path);},process:{env},Date,Number,String,Math,Map,Set,JSON,RegExp,URL,AbortController,setTimeout,clearTimeout,console};
+  const context={exports,require(name){if(Object.hasOwn(imports,name))return imports[name];if(name==='@/lib/operation-region')return require('./helpers/region.cjs')[name];if(/^\.\.\/manual\w+Policy$/.test(name))return real('lib/integration/'+name.slice(3)+'.ts');throw Error('R52 unexpected import '+name+' at '+path);},process:{env},Date,Number,String,Math,Map,Set,JSON,RegExp,URL,AbortController,setTimeout,clearTimeout,console};
   vm.runInNewContext(code,context,{filename:path});
   return exports;
 }

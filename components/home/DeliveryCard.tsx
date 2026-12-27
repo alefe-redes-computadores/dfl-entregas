@@ -1,4 +1,5 @@
 'use client';
+import { resolveDestination } from '@/lib/operation/destination-authority';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { agreementLine } from '@/lib/integration/site-order';
 import { amountBR } from '@/lib/format-money';
@@ -85,7 +86,8 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const messageDetailMode = useAppStore((state) => (state.motoboys.find(item => item.id === route.motoboy_id) || state.motoboys.find(item => item.name === route.motoboy_name))?.message_detail_mode === 'guided' ? 'guided' : 'compact');
   const isExpanded = useAppStore((state) => isDeliveryExpanded(state.deliveries, delivery.id));
   const groupedDeliveries = useMemo(() => [...new Map((stopDeliveries?.length ? stopDeliveries : [delivery]).map(item=>[item.id,item] as const)).values()], [stopDeliveries,delivery]);
-  const navigationLinks = useMemo(() => buildNavigationLinks(delivery.address_string, delivery.maps_link), [delivery.address_string, delivery.maps_link]);
+  const destinationLink = resolveDestination(delivery, customer).savedLink;
+  const navigationLinks = useMemo(() => buildNavigationLinks(delivery.address_string, resolveDestination(delivery, customer).savedLink), [delivery, customer]);
   const isGroupedStop = groupedDeliveries.length > 1;
   const groupedFinance = useMemo(() => summarizeStopFinance(groupedDeliveries), [stopDeliveries, delivery]);
   const groupedTotal = groupedFinance.economicTotal;
@@ -198,7 +200,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const isUrgent = groupedDeliveries.some((item) => item.is_urgent);
   const shortAddress = compactAddressForCard(delivery.address_string, customer?.address, customer?.neighborhood);
   const mapTarget = delivery.maps_link || (!delivery.address_string?.trim() ? customer?.maps_link : '') || (shortAddress && shortAddress !== 'Endereço pendente' ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shortAddress)}` : '');
-  const hasCoordinatesOrLink = !!(delivery.maps_link || (!delivery.address_string?.trim() && customer?.maps_link));
+  const hasCoordinatesOrLink = !!(destinationLink || (!delivery.address_string?.trim() && customer?.maps_link));
   const hasStreetNumber = hasHouseNumber(shortAddress);
   const addressQuality = auditOperationalAddress(
     delivery.address_string || customer?.address,
@@ -314,7 +316,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     copyBusyRef.current = true;
     setCopyBusy(true);
     try {
-      const copied = await copyDeliveryToClipboard(delivery, customer?.name, isIfood ? delivery.confirmation_code : customer?.last_confirmation_code, groupedDeliveries, typeof delivery.order_index === 'number' ? delivery.order_index + 1 : undefined, ifoodConfirmationMode, messageDetailMode);
+      const copied = await copyDeliveryToClipboard(delivery, customer?.name, isIfood ? delivery.confirmation_code : customer?.last_confirmation_code, groupedDeliveries, typeof delivery.order_index === 'number' ? delivery.order_index + 1 : undefined, ifoodConfirmationMode, messageDetailMode, customer);
       if (copied) confirmClipboardFeedback('Entrega copiada');
       else toast.error('Não foi possível copiar a entrega.', { description: 'Tente novamente. Nenhum pedido foi alterado.' });
     } finally {
@@ -332,6 +334,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
         item, name, item.origin === 'ifood' ? item.confirmation_code : undefined,
         [item], typeof item.order_index === 'number' ? item.order_index + 1 : undefined,
         ifoodConfirmationMode, messageDetailMode,
+        item.customer_id === delivery.customer_id ? customer : undefined,
       );
       if (copied) confirmClipboardFeedback('Pedido copiado');
       else toast.error('Não foi possível copiar este pedido.');
@@ -1267,7 +1270,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 <div className="flex items-center gap-2 pl-1 flex-wrap">
                   {hasCoordinatesOrLink ? (
                     <span className="flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-400 border border-emerald-500/30">
-                      <Navigation size={10} /> {locationEvidence(delivery.address_string, delivery.maps_link).title}
+                      <Navigation size={10} /> {locationEvidence(delivery.address_string, destinationLink).title}
                     </span>
                   ) : !hasStreetNumber ? (
                     <span className="flex items-center gap-1 rounded bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-400 border border-amber-500/30">
@@ -1382,7 +1385,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
       <SiteOrderSnapshot delivery={delivery} privacy={isPrivacyMode} />
               <details className="mx-3 mb-2 rounded-xl border border-sky-500/15 bg-sky-500/[.035] p-2.5 text-[11px] text-zinc-300">
                 <summary className="cursor-pointer font-semibold text-sky-300">Mais sobre a localização</summary>
-                <div className="mt-2"><LocationEvidencePreview address={delivery.address_string} mapsLink={delivery.maps_link} compact /></div>
+                <div className="mt-2"><LocationEvidencePreview address={delivery.address_string} mapsLink={destinationLink} compact /></div>
               </details>
                 </div>
               </details>
@@ -1404,7 +1407,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     <div className="mt-2">
                       <MiniMap
                         address={delivery.address_string}
-                        mapsLink={delivery.maps_link}
+                        mapsLink={destinationLink}
                       />
 
                     </div>

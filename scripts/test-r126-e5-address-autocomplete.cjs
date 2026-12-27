@@ -13,6 +13,7 @@ const context={exports:{},AbortController,URLSearchParams,Date,Number,String,Arr
   options.signal.addEventListener('abort',()=>reject(Object.assign(new Error('aborted'),{name:'AbortError'})),{once:true});
 })};
 const mod={exports:{}};context.module=mod;context.exports=mod.exports;context.require=id=>{
+ if(require('./helpers/region.cjs')[id])return require('./helpers/region.cjs')[id];
  if(id==='@/lib/maps')return {normalizeAddressText:v=>v.trim()};
  if(id==='@/lib/operational-address')return {canonicalizeOperationalAddress:v=>({address:v})};
  throw Error('unexpected import '+id)
