@@ -21,7 +21,8 @@ ok(repeatedAcrossRoutes.physicalDeliveryCount===2,'mesmo endereço em rotas dife
 const page=fs.readFileSync('app/motoboys/acerto/page.tsx','utf8');
 const whatsapp=fs.readFileSync('lib/whatsapp.ts','utf8');
 ok(page.includes('Caixa separado')&&page.includes('Compensar diária nas vendas')&&page.includes('Conferência manual'),'três estratégias explícitas');
-ok(page.includes('*Rotas e serviços*')&&page.includes('item.groupedOrderCount>0')&&page.includes('receiptCounts(item.orderCount,item.physicalDeliveryCount)'),'comprovante explica pedidos paradas e agrupamentos');
+// Comunicação GOLD (27/12): o texto do acerto sai de lib/operation/settlement-message.ts, item a item.
+ok(page.includes('routes:data.completedRoutes,stops:data.physicalDeliveryCount,orders:data.orderCount,collections:collectionRows.length')&&fs.readFileSync('lib/operation/settlement-message.ts','utf8').includes('input.orders !== input.stops'),'comprovante explica pedidos paradas e agrupamentos');
 ok(page.includes('settlementEquation')&&page.includes('settlement_strategy:settlementStrategy'),'equação visível e estratégia auditável');
 {const M=require('./helpers/driver-message.cjs'),text=M.group({is_paid:true,payment_state:'paid'},{is_paid:true,payment_state:'paid'});ok(text.includes('Todos os pedidos estão pagos')&&text.includes('1. *Cliente Teste*')&&text.includes('2. *Cliente Teste*'),'pago não desaparece em grupos');}
 ok(require('./helpers/driver-message.cjs').group({},{}).includes('https://www.google.com/maps/search/?api=1'),'mensagem agrupada individual preserva mapa');

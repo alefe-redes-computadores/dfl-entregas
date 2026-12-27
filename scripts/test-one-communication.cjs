@@ -39,3 +39,5 @@ assert.match(carried, /próximo acerto: R\$ 9,00 a seu favor/); assert.doesNotMa
 const legacy = recorded.recordedSettlementText({ id: 'l', amount: 80 }, 'Antigo', '2026-01-02').replace(/ /g, ' ');
 assert.match(legacy, /Valor registrado: R\$ 80,00/); assert.doesNotMatch(legacy, /Valor líquido|Composição do acerto|Quitação/); assert.match(legacy, /não foram detalhados/);
 console.log('comunicação do acerto: OK');
+assert.equal(composer.settlementCountsLine({ routes: 2, stops: 5, orders: 7 }), '2 rotas · 5 paradas · 7 pedidos');
+assert.equal(composer.settlementCountsLine({ routes: 1, stops: 3, orders: 3 }), '1 rota · 3 paradas');

@@ -280,7 +280,7 @@ function Content(){
     const returns=redeliveryCompensationPreview.visits.length;
     return settlementMessageText({
       name:motoboy.name,date,preview:true,
-      routes:data.completedRoutes,stops:data.physicalDeliveryCount,collections:collectionRows.length,
+      routes:data.completedRoutes,stops:data.physicalDeliveryCount,orders:data.orderCount,collections:collectionRows.length,
       dailyFee:data.fee.amount,dailyFeeNote:data.includedCollectionIds.length?`${data.remunerableCount} serviços na regra, sem taxa duplicada`:undefined,
       entries:previewEntries(),net:data.liquidFee,excessDeductions:data.excessDeductions,
       priorStoreCredit:data.priorStoreCredit,priorRiderCredit:data.priorMotoboyCredit,

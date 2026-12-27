@@ -19,7 +19,8 @@ new Function('module','exports',ts.transpileModule(policySource,{compilerOptions
 const {driverCollectionInstruction:action,driverStopCollectionLabel:stop,driverMessageDetailMode:mode}=mod.exports;
 const format=mod.exports.formatOperationalDriverMessage;
 ok(format(['──────────────','*Rota 1*','','──────────────','', 'Cobrar R$ 20,00','  ↳ ID 1234','──────────────','──────────────','https://example.invalid/rota',''])==='*Rota 1*\n\nCobrar R$ 20,00\n  ↳ ID 1234\n\nhttps://example.invalid/rota','formatação preserva dados, ordem, links, sem separadores repetidos');
-ok(read('lib/whatsapp.ts').includes('formatOperationalDriverMessage(msg1)')&&read('app/motoboys/acerto/page.tsx').includes('formatOperationalDriverMessage(lines)'),'rota individual/unificada e acerto usam formatação compartilhada');
+// Comunicação GOLD (27/12): o texto do acerto sai de lib/operation/settlement-message.ts, item a item.
+ok(read('lib/whatsapp.ts').includes('formatOperationalDriverMessage(msg1)')&&read('app/motoboys/acerto/page.tsx').includes('settlementMessageText(')&&read('lib/operation/settlement-message.ts').includes('return formatOperationalDriverMessage(['),'rota individual/unificada e acerto usam formatação compartilhada');
 ok(!read('app/motoboys/acerto/page.tsx').includes("'ACERTO QUITADO':'LOJA PAGA AO MOTOBOY'"),'prévia de saldo zero não declara quitação');
 for(const [args,word] of [
   [['pix',82,false], 'Cobrar R$ 82,00 no Pix'],

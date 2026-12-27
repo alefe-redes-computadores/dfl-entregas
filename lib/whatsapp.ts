@@ -849,10 +849,12 @@ export async function generateRouteMessages(
         compactMoney.push('',`${getNumberEmoji(line.stop)} *${line.customer}*`, `Cobrar R$ ${formatMoney(line.charge)} · Receber *R$ ${formatMoney(line.tendered)}*`, line.change > 0 ? `Troco R$ ${formatMoney(line.change)}${splits.length ? ` (${splits.join(' + ')})` : ''}` : '✅ Sem troco');
       });
       compactMoney.push('', '──────────────', '📊 *RESUMO DO CAIXA*');
-      compactMoney.push(`👜 Fundo de troco: R$ ${formatMoney(changePlan.flow.initialCash)}`);
-      compactMoney.push(`↩️ Troco em espécie: R$ ${formatMoney(changePlan.flow.plannedCashChange)}${changePlan.flow.plannedPixChange > 0 ? ` · via Pix: R$ ${formatMoney(changePlan.flow.plannedPixChange)}` : ''}`);
+      // Só o que existe: fundo ou troco zerado não vira linha.
+      if (changePlan.flow.initialCash > 0) compactMoney.push(`👜 Fundo de troco: R$ ${formatMoney(changePlan.flow.initialCash)}`);
+      const changeParts = [changePlan.flow.plannedCashChange > 0 ? `em espécie R$ ${formatMoney(changePlan.flow.plannedCashChange)}` : '', changePlan.flow.plannedPixChange > 0 ? `via Pix R$ ${formatMoney(changePlan.flow.plannedPixChange)}` : ''].filter(Boolean);
+      if (changeParts.length) compactMoney.push(`↩️ Troco: ${changeParts.join(' · ')}`);
       compactMoney.push(`🏁 *TOTAL BRUTO A TRAZER PARA A LANCHONETE: R$ ${formatMoney(changePlan.flow.tenderedCash)}*`);
-      compactMoney.push(`Troco e fundo inicial não são abatidos deste total bruto.`);
+      if (changeParts.length || changePlan.flow.initialCash > 0) compactMoney.push(`_Valor cheio recebido; troco e fundo não descontam._`);
       if (changePlan.flow.unusedInitialCash > 0) compactMoney.push(`👜 Sobra prevista do fundo, a devolver à parte: R$ ${formatMoney(changePlan.flow.unusedInitialCash)}`);
     }
 

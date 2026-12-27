@@ -110,7 +110,8 @@ const image = read('lib/route-share-card.ts');
 ok(image.includes('requiredChecks') && image.includes('pendingCodes > 0 ?') && !image.includes('Sem códigos ou Pix pendentes'), 'imagem não apresenta falsa pendência de zero códigos nem "sem pendências" ao lado de um ID que falta');
 const settlement = read('app/motoboys/acerto/page.tsx');
 ok(settlement.includes('const displayAdjustments=existing?.settlement_adjustments||adjustments;'), 'texto/imagem usam snapshot de ajustes do registro de acerto');
-ok(settlement.includes('displayAdjustments.filter(item=>item.direction') && (settlement.match(/settlementAdjustmentText\(adjustmentKindLabel\(item\),item\.description\)/g)||[]).length===2 && read('lib/motoboy-settlement-visual.ts').includes('Motivo não informado'), 'motivos de abatimento e acréscimo aparecem após registro');
+// Comunicação GOLD (27/12): o texto do acerto sai de lib/operation/settlement-message.ts, item a item.
+ok(settlement.includes('const payableAdjustments=displayAdjustments.filter(') && settlement.includes('payableAdjustments.map(item=>({label:settlementAdjustmentText(adjustmentKindLabel(item),item.description)') && settlement.includes('entries:previewEntries()') && read('lib/motoboy-settlement-visual.ts').includes('Motivo não informado'), 'motivos de abatimento e acréscimo aparecem após registro');
 const receiptSource=ts.transpileModule(read('lib/settlement-receipt-presentation.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
 const receiptModule={exports:{}};new Function('module','exports',receiptSource)(receiptModule,receiptModule.exports);
 const rp=receiptModule.exports;const threeRoutes=[1,2,3].flatMap(route=>[{type:'header',id:'r'+route},...Array.from({length:18},(_,i)=>({type:'detail',meta:'r'+route+'p'+i}))]);

@@ -10,6 +10,8 @@ export type SettlementMessage = {
   preview?: boolean;
   routes?: number;
   stops?: number;
+  /** Só aparece quando há mais pedidos que paradas (agrupados). */
+  orders?: number;
   collections?: number;
   dailyFee?: number;
   dailyFeeNote?: string;
@@ -36,10 +38,11 @@ const money = (value: number) => 'R$ ' + value.toLocaleString('pt-BR', { minimum
 const present = (value: number | undefined): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-export function settlementCountsLine(input: Pick<SettlementMessage, 'routes' | 'stops' | 'collections'>): string {
+export function settlementCountsLine(input: Pick<SettlementMessage, 'routes' | 'stops' | 'orders' | 'collections'>): string {
   return [
     present(input.routes) ? plural(input.routes, 'rota', 'rotas') : '',
     present(input.stops) ? plural(input.stops, 'parada', 'paradas') : '',
+    present(input.orders) && input.orders !== input.stops ? plural(input.orders, 'pedido', 'pedidos') : '',
     present(input.collections) ? plural(input.collections, 'coleta', 'coletas') : '',
   ].filter(Boolean).join(' · ');
 }
