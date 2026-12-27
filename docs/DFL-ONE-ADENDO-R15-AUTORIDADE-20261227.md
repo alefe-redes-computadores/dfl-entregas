@@ -1,0 +1,22 @@
+# Adendo R15 "Absolute Authority & Retry Closure": parecer do Muse sobre 2ab7438 (E01–E08)
+
+Cumulativo, PR #33. O relatório do Muse não veio anexado: a base são os achados descritos no mandato do
+proprietário (27/12/2026). Dados reproduzidos aqui são sintéticos. Envio real, APK, merge e produção em HOLD.
+
+## Estado por determinação
+
+| Item | Antes | Causa | Depois | Certificação |
+|---|---|---|---|---|
+| E01 indicadores | Início, Ligeiro e Relatórios contavam universos diferentes sem dizer | pendentes do Início incluíam retirados da operação; o Ligeiro somava "a receber" por outra regra; rotas "abertas" sem escopo | Início lê `dayOrderIndicators` e diz quem foi retirado e quem fica fora dos Relatórios; Ligeiro usa a regra da conferência da rota e diz que conta rotas de todos os dias | parcial: a tela de Relatórios não mudou |
+| E02 dinheiro | "Valor total dos pedidos" R$ 152 ao lado de parcelas somando R$ 162 | o total não incluía a taxa de nova entrega, que "A receber" incluía; quem voltou à loja virava "sem cobrança"; taxa já recebida sumia | pedidos + taxas = a receber + na plataforma + recebido + depois; taxa e "total com taxa" à vista; ficha casa o recebimento pela tentativa; cartão compartilhado não cobra quem voltou à loja | automática (`test-r15-retry-money`, 8 cenários); falta laboratório hospedado |
+| E03 identidade | "2ª tentativa" só no cartão da entrega | cada tela montava o próprio texto | `retryAttemptLabel` na ficha, na parada da conferência, no resumo de dinheiro, no histórico e no cartão | automática; conferência visual no laboratório |
+| E04 link | "Failed to fetch" | o app chamava o próprio servidor sem cookie; a proteção da HML web desvia para o login da Vercel (302) e o navegador recusa | cookie da mesma origem só na HML web (`clientCredentials`); produção e nativo seguem sem cookie; falha de rede em português | automática (`test-r15-hml-fetch`); falta ensaio hospedado com login |
+| E05 busca | a busca do Ligeiro não achava a Fanta e o termo seguia para outra aba | só filtrava avisos, clientes e bairros; o texto não era limpo | usa a busca completa do app (produtos ativos, clientes, pedidos) e limpa ao trocar de aba ou área; privacidade respeitada | automática (`test-r15-indicators-search`) |
+| E06 previsão | "indisponível" com sessão autenticada | na HML a rota só aceita a conta do dono de produção, que não existe no Firebase de homologação: recusa toda sessão. A variável da chave existe (conferido pelo nome) | a tela diz que o acesso não está liberado; o servidor registra só o código do erro | **não resolvido**: liberar a leitura para a conta de teste amplia o acesso dela e espera decisão do proprietário. Fornecedor não exercitado na HML |
+| E07 bilateral | — | — | pedido enviado ao executor do Site | pendente; nenhum evento real HML × HML foi exercitado |
+| E08 falso verde | suítes verdes com os defeitos presentes | testavam cada número e cada função isolados, ou a presença de texto; nenhuma exigia que total e parcelas fechassem com taxa, buscava produto pela tela do Ligeiro, trocava de aba ou chamava o servidor atrás da proteção da HML | três suítes novas de comportamento | feito para E02, E04, E05 e parte de E01/E03 |
+
+## Testes atualizados
+Oito suítes exigiam o texto fixo `credentials:'omit'`; passam a exigir a regra compartilhada, cuja garantia
+"sem cookie em produção" é provada em `test-r15-hml-fetch`. `verify-v111-r68-premium-ux` passa a exigir a
+contagem compartilhada de pendentes. Nenhuma proteção removida.

@@ -447,3 +447,7 @@ Verificação de 26/12/2026 sobre esses lotes (emuladores, navegador; não é ap
 
 ## Candidata HML de 27/12/2026 — R15 (compras e conferência)
 Conteúdo certificado no CI: `e7edde8a`. Inclui conferência em lista com revisão das divergências, compra como cesta e Ligeiro de preços. Faltam homologação física, ensaios hospedados (previsão do tempo real, Site × Entregas) e APK. Sem merge nem produção.
+
+## Parecer Muse sobre 2ab7438 (27/12/2026)
+E01–E08 em `DFL-ONE-ADENDO-R15-AUTORIDADE-20261227.md`. Abertos: E06 (decisão sobre a conta de teste ler a
+previsão), E07 (certificação com o Site), tela de Relatórios em E01.
