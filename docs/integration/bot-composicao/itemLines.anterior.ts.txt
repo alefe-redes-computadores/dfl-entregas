@@ -28,4 +28,3 @@ function itemLines(payload: Record<string, unknown>) {
     ...(item.obs?[`  Obs.: ${item.obs}`]:[]),
   ])
 }
-
