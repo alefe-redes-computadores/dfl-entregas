@@ -391,7 +391,7 @@ export default function DeliveryInboxPage() {
           <div className="space-y-3"><SiteInboxPanel focusedId={focusedSiteOrder} openHistoryOnLoad={params.get('historico')==='1'}/><SitePlanningPreview /><FutureRoutePlanPanel/><ReservationAuditPanel/></div></>:<div className="space-y-4">
         <PlatformImport origin={importSource==='auto'?'loja':importSource} text={text} onText={setText} onPaste={paste} onRead={processText} inputRef={textRef} rows={4}
           label="Texto dos pedidos" pasteLabel="Colar" placeholder="Cole um ou vários pedidos para analisar..."
-          actionLabel={processing ? 'Analisando...' : 'Analisar pedidos'} actionDisabled={processing || !text.trim()}
+          actionTone="bg-teal-700 text-white" actionLabel={processing ? 'Analisando...' : 'Analisar pedidos'} actionDisabled={processing || !text.trim()}
           hint={importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'iFood, 99Food, Keeta ou WhatsApp. A origem é reconhecida pelo texto.':'O texto é lido como o canal escolhido.'}
           note="Você revisa antes de cadastrar; nada vira entrega sozinho."
           selector={<div role="group" aria-label="Plataforma de origem do texto" className="grid grid-cols-4 gap-1 rounded-2xl bg-zinc-950/60 p-1">

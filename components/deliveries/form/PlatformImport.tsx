@@ -23,6 +23,8 @@ type Props = {
   label?: string;
   pasteLabel?: string;
   actionLabel?: string;
+  /** Cor da ação conforme a tela (E11: verde-petróleo na aba Importar). */
+  actionTone?: string;
   actionDisabled?: boolean;
   rows?: number;
 };
@@ -34,7 +36,7 @@ const examples: Record<string, string> = {
 };
 
 /** Importar com Ligeiro: uma só composição no cadastro, na edição e na Caixa de Entrada. */
-export function PlatformImport({ origin, text, onText, onPaste, onPasteIntoEmpty, onRead, inputRef, note, children, selector, placeholder, hint, label, pasteLabel = 'Colar do Celular', actionLabel = 'Identificar informações do pedido', actionDisabled = false, rows = 3 }: Props) {
+export function PlatformImport({ origin, text, onText, onPaste, onPasteIntoEmpty, onRead, inputRef, note, children, selector, placeholder, hint, label, pasteLabel = 'Colar do Celular', actionTone = 'bg-sky-500/15 text-sky-200', actionLabel = 'Identificar informações do pedido', actionDisabled = false, rows = 3 }: Props) {
   const platform = platformName(origin);
   return (
     <div className={`flex animate-in flex-col gap-3 rounded-[24px] border bg-zinc-900/70 p-4 fade-in ${origin === 'keeta' ? 'border-keeta/25' : origin === 'food99' ? 'border-amber-400/25' : origin === 'loja' ? 'border-zinc-800' : 'border-red-500/20'}`}>
@@ -49,7 +51,7 @@ export function PlatformImport({ origin, text, onText, onPaste, onPasteIntoEmpty
       {children}
       <div className="px-1 text-[11px] leading-relaxed text-zinc-500">{hint ?? (examples[origin] || examples.ifood)}</div>
       <p className="px-1 text-xs text-zinc-400">{note}</p>
-      <button type="button" onClick={onRead} disabled={actionDisabled} className="min-h-14 w-full rounded-2xl bg-sky-500/15 text-sm font-bold text-sky-200 active:scale-[.98] disabled:bg-zinc-800/70 disabled:text-zinc-400">{actionLabel}</button>
+      <button type="button" onClick={onRead} disabled={actionDisabled} className={`min-h-14 w-full rounded-2xl text-sm font-bold active:scale-[.98] disabled:bg-zinc-800/70 disabled:text-zinc-400 ${actionTone}`}>{actionLabel}</button>
     </div>
   );
 }
