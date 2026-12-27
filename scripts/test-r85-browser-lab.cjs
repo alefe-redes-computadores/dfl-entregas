@@ -738,12 +738,14 @@ try{
     await review.getByRole('button',{name:'Adicionar produtos à compra'}).click();
     await review.waitFor({state:'hidden'});
     assert.equal(await page.getByText('Importado do cupom',{exact:true}).count(),2);
+    // R15 (CP07): produtos recolhidos, um aberto por vez; o operador abre o item para ver os campos.
+    await page.getByRole('button',{name:'Editar ARROZ',exact:true}).click();
     assert.equal((await page.getByRole('textbox',{name:'Total líquido de ARROZ'}).inputValue()).replace(/\s/g,''),'R$31,00');
-    await physical.waitFor();
     assert(await page.getByRole('button',{name:/Cupom adicionado/}).isDisabled());
     await page.screenshot({path:path.join(artifacts,'receipt-applied-'+width+'.png'),fullPage:true});
     await page.waitForFunction(()=>Object.keys(localStorage).some(k=>k.includes('dfl-stock-supply-draft:new:account:')&&JSON.parse(localStorage.getItem(k)||'{}').value?.items?.filter(x=>x.receiptSource).length===2));
     await page.reload({waitUntil:'domcontentloaded'});
+    await page.getByRole('button',{name:'Editar ARROZ',exact:true}).click();
     await page.getByRole('textbox',{name:'Total líquido de ARROZ'}).waitFor();
     assert.equal((await page.getByRole('textbox',{name:'Total líquido de ARROZ'}).inputValue()).replace(/\s/g,''),'R$31,00');
     await page.getByRole('button',{name:'Trocar cupom importado'}).click();
@@ -751,6 +753,7 @@ try{
     assert.equal(await page.getByText('Importado do cupom',{exact:true}).count(),2);
     await page.getByRole('button',{name:'Trocar cupom importado'}).click();
     await page.getByRole('button',{name:'Remover cupom',exact:true}).click();
+    await page.getByRole('button',{name:'Editar Refrigerante Fixture Normal',exact:true}).click();
     await physical.waitFor();
     assert.equal(await page.getByText('Importado do cupom',{exact:true}).count(),0);
     assert(await page.getByRole('button',{name:/Importar cupom fiscal/}).isEnabled());
