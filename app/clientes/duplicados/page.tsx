@@ -22,6 +22,9 @@ import { customerDuplicateCandidates } from '@/lib/customer-duplicates';
 import { customerDuplicateGroups, directDuplicateEvidence, customerUnverifiedNameGroups } from '@/lib/customer-duplicate-groups';
 import { customerAddresses, customerPhones } from '@/lib/customer-contact-book';
 import type { Customer } from '@/types';
+import { customerReviewCases, reviewQueue } from '@/lib/customer-review-cases';
+import { activeCustomer } from '@/lib/customer-identity-360';
+import { CustomerReviewCard } from '@/components/customers/CustomerReviewCard';
 
 const address = (customer: Customer) =>
   customer.address || customer.neighborhood || 'Sem endereço';
@@ -48,6 +51,12 @@ export default function CustomerDuplicatesPage() {
   const [visibleGroups, setVisibleGroups] = useState(12);
   const [primaryByGroup, setPrimaryByGroup] = useState<Record<string,string>>({});
   const [search, setSearch] = useState('');
+  const [showAll,setShowAll]=useState(false);
+  const [postponed,setPostponed]=useState<string[]>([]);
+  const cases=useMemo(()=>reviewQueue(customerReviewCases(customers,deliveries,dismissed),postponed),[customers,deliveries,dismissed,postponed]);
+  const current=cases[0];
+  // A posição acompanha quantos casos já foram deixados para depois nesta visita.
+  const position=cases.length?(postponed.filter(key=>cases.some(item=>item.key===key)).length%cases.length)+1:0;
   const [pendingMerge, setPendingMerge] = useState<{
     source: Customer;
     target: Customer;
@@ -55,7 +64,7 @@ export default function CustomerDuplicatesPage() {
   } | null>(null);
 
   const allCandidates = useMemo(
-    () => customerDuplicateCandidates(customers, deliveries),
+    () => customerDuplicateCandidates(customers.filter(activeCustomer), deliveries),
     [customers, deliveries],
   );
   const groupsCount = useMemo(() => new Set(allCandidates.map(candidate =>
@@ -72,7 +81,7 @@ export default function CustomerDuplicatesPage() {
   }, [allCandidates, search]);
 
   const allGroups = useMemo(()=>customerDuplicateGroups(allCandidates),[allCandidates]);
-  const unverifiedGroups = useMemo(()=>customerUnverifiedNameGroups(customers,allCandidates),[customers,allCandidates]);
+  const unverifiedGroups = useMemo(()=>customerUnverifiedNameGroups(customers.filter(activeCustomer),allCandidates),[customers,allCandidates]);
   const nothingToReview = allGroups.length===0 && unverifiedGroups.length===0 && candidates.length===0 && !search.trim();
   const filteredUnverified = useMemo(()=>{
     const term=search.trim().normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -155,16 +164,20 @@ export default function CustomerDuplicatesPage() {
           <ChevronLeft size={20} />
         </button>
         <div>
-          <p className="text-[10px] font-black text-amber-400">
-            Higiene de dados
-          </p>
           <h1 className="font-heading text-xl font-bold text-zinc-50">
-            Possíveis duplicados
+            Revisar cadastros
           </h1>
         </div>
       </header>
 
-      <section className="rounded-[24px] border border-emerald-500/20 bg-emerald-500/[.06] p-4">
+      {!showAll&&current&&<CustomerReviewCard item={current} position={position} total={cases.length}
+        onShowAll={()=>setShowAll(true)}
+        onReview={()=>{setShowAll(true);setSearch(current.name);setReviewOpen(current.key.slice('identity:'.length));}}
+        onDifferent={()=>void dismissGroups([current.key])}
+        onLater={()=>setPostponed(old=>[...old.filter(key=>key!==current.key),current.key])}
+        onIdentify={id=>router.push('/clientes/editar?id='+encodeURIComponent(id))}/>}
+      {showAll&&cases.length>0&&<button type="button" onClick={()=>{setShowAll(false);setSearch('');setReviewOpen(null);}} className="min-h-11 self-start text-xs font-semibold text-violet-300">Voltar ao caso em revisão</button>}
+      {(showAll||!current)&&<section className="rounded-[24px] border border-emerald-500/20 bg-emerald-500/[.06] p-4">
         <div className="flex gap-3">
           <ShieldCheck className="mt-0.5 shrink-0 text-emerald-400" size={20} />
           <div>
@@ -176,12 +189,12 @@ export default function CustomerDuplicatesPage() {
             </p>
           </div>
         </div>
-      </section>
+      </section>}
 
-      {strongPairs.length>0&&<button type="button" disabled={Boolean(busy)} onClick={()=>void consolidateStrong()} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-black text-emerald-200"><GitMerge size={17}/> Revisar correspondências · {Math.min(strongPairs.length,20)}</button>}
+      {showAll&&strongPairs.length>0&&<button type="button" disabled={Boolean(busy)} onClick={()=>void consolidateStrong()} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-black text-emerald-200"><GitMerge size={17}/> Revisar correspondências · {Math.min(strongPairs.length,20)}</button>}
       {(history.length>0||historyError)&&<details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-200">Histórico de unificações · {history.length}</summary>{historyError&&<button type="button" className="text-xs text-amber-300" onClick={()=>void refreshHistory()}>Não foi possível consultar. Tentar novamente</button>}{history.map(h=><div key={h.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="text-xs font-bold text-zinc-200">{h.sourceName} → {h.targetName}</p><p className="mt-1 text-[10px] text-zinc-500">{h.deliveriesMoved} {h.deliveriesMoved===1?'pedido':'pedidos'} · {new Date(h.at).toLocaleDateString('pt-BR')} · {h.status==='merged'?'Unificado':'Desfeito'}</p>{h.status==='merged'&&<button type="button" disabled={Boolean(busy)} onClick={()=>void undoIdentity(h.id)} className="mt-2 min-h-10 rounded-lg border border-amber-500/25 px-3 text-xs font-bold text-amber-300">Desfazer unificação</button>}</div>)}</details>}
       {nothingToReview&&<div role="status" className="flex flex-col items-center gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-9 text-center"><span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-500/10 text-emerald-300"><ShieldCheck size={24}/></span><p className="mt-1 text-sm font-black text-zinc-100">Nenhum possível duplicado</p><p className="text-xs text-zinc-500">Quando surgirem cadastros parecidos, eles aparecem aqui para revisão. Nada é unificado sem confirmação.</p></div>}
-      {!nothingToReview&&<>
+      {!nothingToReview&&showAll&&<>
       <div className="rounded-[18px] border border-zinc-800 bg-zinc-900/35 p-3">
         <label htmlFor="r299-customer-duplicate-search" className="mb-2 block text-xs font-bold text-zinc-300">Encontrar grupo por nome, telefone ou endereço</label>
         <input id="r299-customer-duplicate-search" type="search" value={search}
@@ -199,7 +212,7 @@ export default function CustomerDuplicatesPage() {
       </>}
 
       {selectedGroups.length>0&&<button type="button" onClick={()=>void dismissGroups(selectedGroups)} className="min-h-11 w-full rounded-xl border border-sky-500/30 bg-sky-500/10 text-xs font-black text-sky-200">Não são duplicados · {selectedGroups.length} selecionados</button>}
-      <div className="space-y-3">
+      {showAll&&<div className="space-y-3">
         {filteredGroups.slice(0,visibleGroups).map(group=>{
           const reviewKey='identity:'+group.key;
           const chosen=group.members.find(row=>row.customer.id===primaryByGroup[group.key])||group.members[0];
@@ -230,16 +243,16 @@ export default function CustomerDuplicatesPage() {
           </section>;
         })}
         {filteredGroups.length>visibleGroups&&<button type="button" className="min-h-12 w-full rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-200" onClick={()=>setVisibleGroups(v=>v+12)}>Mostrar mais grupos · {filteredGroups.length-visibleGroups} restantes</button>}
-      </div>
+      </div>}
 
-      {filteredUnverified.length>0&&<details className="rounded-[24px] border border-sky-500/20 bg-zinc-900/30 p-3">
+      {showAll&&filteredUnverified.length>0&&<details className="rounded-[24px] border border-sky-500/20 bg-zinc-900/30 p-3">
         <summary className="min-h-11 cursor-pointer py-3 text-xs font-black text-sky-300">Mesmo nome e endereço · conferir identidade · {filteredUnverified.length} {filteredUnverified.length===1?'grupo':'grupos'}</summary>
         <p className="mb-3 text-[11px] leading-relaxed text-zinc-400">Estes cadastros compartilham endereço completo, mas ainda precisam de identidade confirmada. Compare os dados; não faremos fusão automática.</p>
         {filteredUnverified.slice(0,30).map(group=>{const key='address:'+group.members.map(c=>c.id).sort().join('|');return <div key={key} className="mb-3 rounded-xl border border-zinc-800 p-3"><div className="flex items-center gap-2"><p className="flex-1 text-sm font-black text-zinc-200">{group.name} · {group.members.length}</p><label className="text-xs text-zinc-400"><input type="checkbox" checked={selectedGroups.includes(key)} onChange={e=>setSelectedGroups(old=>e.target.checked?[...old,key]:old.filter(k=>k!==key))}/> Selecionar</label></div><div className="mt-2 flex gap-2"><button type="button" onClick={()=>setReviewOpen(reviewOpen===key?null:key)} className="min-h-10 flex-1 rounded-xl bg-sky-500/10 text-xs text-sky-200">Comparar cadastros</button><button type="button" onClick={()=>void dismissGroups([key])} className="min-h-10 rounded-xl border border-zinc-700 px-2 text-xs text-zinc-400">Não são duplicados</button></div>{reviewOpen===key&&group.members.map(customer=><div key={customer.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="font-bold text-zinc-200">{customer.name}</p>{customerAddresses(customer).map(a=><p key={a.id} className="mt-1 text-xs text-zinc-400">{a.address}</p>)}<p className="mt-1 text-xs text-zinc-400">{customerPhones(customer).map(p=>p.number).join(' · ')||'Telefone não confirmado'}</p><button type="button" onClick={()=>router.push('/clientes/editar?id='+encodeURIComponent(customer.id))} className="mt-2 min-h-10 text-xs font-bold text-sky-300">Completar identificação <ArrowRight size={13} className="inline"/></button></div>)}</div>})}
         {filteredUnverified.length>30&&<p className="text-[10px] text-zinc-500">Mostrando 30 grupos. Pesquise pelo nome para localizar os demais.</p>}
       </details>}
 
-      {candidates.length>0&&<details className="rounded-[24px] border border-zinc-800 bg-zinc-900/30 p-3">
+      {showAll&&candidates.length>0&&<details className="rounded-[24px] border border-zinc-800 bg-zinc-900/30 p-3">
         <summary className="min-h-11 cursor-pointer py-3 text-xs font-black text-zinc-300">Comparações individuais (opcional) · {candidates.length} pares</summary>
       <div className="mt-3 space-y-3">
         {candidates.slice(0, visibleCount).map((candidate) => {

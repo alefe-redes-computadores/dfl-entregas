@@ -103,11 +103,11 @@ export function LocationAttentionRow({pending,onNavigate}:{pending:{id:string;st
 
 /** NT07/NT09: rotina do dia em uma linha por categoria; o histórico completo fica na Central. */
 function TodayActivity({uid,onOpen}:{uid?:string;onOpen:()=>void}){
- const {rows,available}=useNotificationInbox(uid);
+ const {rows,available,unread,setRead}=useNotificationInbox(uid);
  const groups=todayActivity(rows);
  if(!groups.length&&available)return null;
  return <section aria-label="Histórico de avisos" className="border-t border-zinc-800 pt-3">
-  <h3 className="flex items-center gap-2 text-xs font-semibold text-zinc-400"><History size={15} aria-hidden="true"/>Atividade de hoje</h3>
+  <div className="flex items-center gap-2"><h3 className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-zinc-400"><History size={15} aria-hidden="true"/>Atividade de hoje</h3>{unread>0&&<button type="button" disabled={!available} onClick={()=>setRead(null)} className="min-h-11 rounded-xl px-2 text-xs font-bold text-sky-300">Ler todas</button>}</div>
   {!available&&<p role="status" className="mt-2 text-xs text-amber-200">Não foi possível acessar o histórico local. Os dados conhecidos foram preservados.</p>}
   {groups.map(group=><button key={group.key} type="button" data-activity-group={group.count} onClick={onOpen} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
    <CheckCircle2 size={19} className="shrink-0 text-emerald-300" aria-hidden="true"/>

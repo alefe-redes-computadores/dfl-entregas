@@ -1296,19 +1296,20 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   const badge=alertBell.locator('[data-dfl-inbox-badge]');await badge.waitFor();
   const expectedAlertCount=Number(await alertBell.getAttribute('data-dfl-alert-count'));
   const unreadBefore=Number(await alertBell.getAttribute('data-dfl-unread-count'));
-  assert.equal(Number(await badge.getAttribute('data-dfl-inbox-badge')),expectedAlertCount+unreadBefore);
+  // NT09: o número do sino é o que exige ação; atividade não lida aparece só como ponto.
+  assert.equal(Number(await badge.getAttribute('data-dfl-inbox-badge')),expectedAlertCount);
   assert(expectedAlertCount>0,'badge counts real projected fronts');
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('dfl:notification-inbox-event',{detail:{key:'r85-systemic-notice',title:'Aviso sintético de laboratório',body:'Registro exclusivo do fixture',category:'siteOrder'}})));
   await page.waitForFunction(()=>Number(document.querySelector('button[data-dfl-unread-count]')?.getAttribute('data-dfl-unread-count'))>0);
-  assert.equal(await badge.count(),1,'one visual badge for both sources');
-  assert.equal(Number(await badge.getAttribute('data-dfl-inbox-badge')),expectedAlertCount+Number(await alertBell.getAttribute('data-dfl-unread-count')));
-  assert.equal(await badge.textContent(),String(Math.min(99,expectedAlertCount+Number(await alertBell.getAttribute('data-dfl-unread-count')))),'badge reflects combined fixture count');
+  assert.equal(await badge.count(),1,'one visual badge');
+  assert.equal(Number(await badge.getAttribute('data-dfl-inbox-badge')),expectedAlertCount,'routine activity does not raise the count');
+  assert.equal(await badge.textContent(),String(Math.min(99,expectedAlertCount)));
   const bellRect=await alertBell.boundingBox(),badgeRect=await badge.boundingBox(),searchRect=await page.getByRole('button',{name:'Abrir busca do Ligeiro'}).boundingBox();
   assert(badgeRect&&bellRect&&searchRect&&badgeRect.x+badgeRect.width<=searchRect.x+1&&badgeRect.y>=bellRect.y-4,'single badge does not overlap search');
   await alertBell.screenshot({path:path.join(artifacts,'gold-inbox-header-'+width+'.png'),animations:'disabled'});
   await alertBell.click();
   const alerts=page.getByRole('dialog',{name:'Central de alertas operacionais'});await alerts.waitFor();
-  await alerts.getByText(new RegExp('^'+expectedAlertCount+' frente')).waitFor();
+  await alerts.getByText(/^Precisa da sua atenção · [0-9]+$/).waitFor();
   await alerts.getByRole('button',{name:/Pix aguardando conferência/}).waitFor();
   const recentNotices=alerts.getByRole('region',{name:'Histórico de avisos'});
   await recentNotices.getByText('Aviso sintético de laboratório',{exact:true}).waitFor();
@@ -1316,7 +1317,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await recentNotices.getByText('Aviso sintético de laboratório',{exact:true}).waitFor();
   assert.equal(Number(await alertBell.getAttribute('data-dfl-alert-count')),expectedAlertCount,'reading notices does not resolve actions');
   assert.equal(Number(await alertBell.getAttribute('data-dfl-unread-count')),0);
-  assert.equal(Number(await badge.getAttribute('data-dfl-inbox-badge')),expectedAlertCount,'combined badge decreases without completing actions');
+  assert.equal(Number(await badge.getAttribute('data-dfl-inbox-badge')),expectedAlertCount,'reading notices keeps the action count');
   assert.equal(await badge.count(),1);
   const stockAlert=alerts.getByRole('region',{name:'Conferência de estoque'});
   await stockAlert.waitFor();
@@ -2134,9 +2135,10 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await screen.getByText(/Separar embalagens/).first().waitFor();
       await capture('cx17-pickup',units,true);
       await visit('/clientes/duplicados');
+      await screen.getByRole('button',{name:'Ver todos os casos',exact:true}).click();
       await screen.getByRole('button',{name:'Comparar cadastros',exact:true}).first().click();
       await screen.getByText('PRINCIPAL',{exact:true}).first().waitFor();
-      await capture('ci02-review',screen.getByRole('heading',{name:'Possíveis duplicados'}),true);
+      await capture('ci02-review',screen.getByRole('heading',{name:'Revisar cadastros'}),true);
       await visit('/loja/caixa-de-entrada?aba=site');
       await screen.getByRole('button',{name:'Importar',exact:true}).click();
       for(const state of ['Conferido','Possível duplicado','Revisar pedido'])await screen.getByText(state,{exact:true}).first().waitFor();

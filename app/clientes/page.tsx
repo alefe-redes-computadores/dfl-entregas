@@ -26,8 +26,7 @@ import { ContextualAssistantCard } from '@/components/assistant/ContextualAssist
 import { repeatedCustomerContextSignals } from '@/lib/operation/contextual-signals';
 import { useAppStore } from '@/store/useAppStore';
 import { buildCustomerStatsIndex, isOperationalCustomer, normalizeCustomerName } from '@/lib/customer-analytics';
-import { customerDuplicateCandidates } from '@/lib/customer-duplicates';
-import { customerDuplicateGroups, customerUnverifiedNameGroups } from '@/lib/customer-duplicate-groups';
+import { customerReviewCases } from '@/lib/customer-review-cases';
 import { customerPhoneMatches, customerSearchBlob, customerPhones, customerAddresses, contactEntryLabel } from '@/lib/customer-contact-book';
 import { OPERATION_BATCH, OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 import { Segmented } from '@/components/ui/premium/Segmented';
@@ -125,13 +124,11 @@ export default function CustomersPage(){
   const maxOrders=ranked[0]?.stats.orderCount||1;
   const renderRankRow=({customer,stats}:typeof ranked[number],index:number)=><button type="button" key={customer.id} onClick={()=>{setRankSheet(null);router.push(withCurrentOperationalReturnTo('/clientes/details?id='+encodeURIComponent(customer.id),true));}} className="flex min-h-12 w-full items-center gap-2.5 py-2 text-left"><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-black ${index===0?'bg-amber-500/15 text-amber-300':'bg-zinc-800 text-zinc-300'}`}>{index===0?<Crown size={15}/>:index+1}</span><span className="min-w-0 flex-1"><strong className="block break-words text-xs leading-tight text-zinc-100">{identityDisplayName(customer)}</strong><span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full bg-amber-400" style={{width:`${Math.max(8,(stats.orderCount/maxOrders)*100)}%`}}/></span></span><strong className="shrink-0 text-xs tabular-nums text-amber-300">{stats.orderCount} pedido{stats.orderCount!==1?'s':''}</strong><ChevronRight size={14} className="shrink-0 text-zinc-500"/></button>;
 
-  // Grupos marcados "Não são duplicados" (mesma lista da tela de revisão) não contam como pendentes.
+  // Contador e tela de revisão usam a mesma lista de casos.
   const duplicateCount=useMemo(()=>{
-    let dismissed=new Set<string>();
-    try{dismissed=new Set(uid?JSON.parse(window.localStorage.getItem('dfl:duplicate-review:v1:'+uid)||'[]'):[]);}catch{/* lista ilegível */}
-    const pairs=customerDuplicateCandidates(customers,deliveries);
-    return customerDuplicateGroups(pairs).filter(group=>!dismissed.has('identity:'+group.key)).length+
-      customerUnverifiedNameGroups(customers.filter(activeCustomer),pairs).filter(group=>!dismissed.has('address:'+group.members.map(c=>c.id).sort().join('|'))).length;
+    let dismissed:string[]=[];
+    try{dismissed=uid?JSON.parse(window.localStorage.getItem('dfl:duplicate-review:v1:'+uid)||'[]'):[];}catch{/* lista ilegível */}
+    return customerReviewCases(customers,deliveries,dismissed).length;
   },[customers,deliveries,uid]);
 
   // During hydration or account switch do not expose empty/stale filters or allow
