@@ -1798,7 +1798,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     assert(await temporalPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'temporal field has no horizontal overflow');
   }finally{await temporalPage.close();}
   // Visual inventory: all primary management destinations use the same shell.
-  for(const [route,title] of [['/clientes','Clientes'],['/motoboys','Equipe de motoboys'],['/equipe','Equipe'],['/estoque','Estoque'],['/estoque/fornecedores','Fornecedores'],['/abastecimentos','Compras'],['/despesas','Despesas'],['/mais/preferencias','Preferências'],['/mais/comunicacao','Comunicação e avisos'],['/mais/notificacoes','Notificações'],['/relatorios','Relatórios']]){
+  for(const [route,title] of [['/clientes','Clientes'],['/motoboys','Equipe de motoboys'],['/equipe','Equipe'],['/estoque','Estoque'],['/estoque/fornecedores','Fornecedores'],['/abastecimentos','Compras'],['/despesas','Despesas'],['/mais/preferencias','Preferências'],['/mais/comunicacao','Comunicação e avisos'],['/mais/notificacoes','Central de atividade'],['/relatorios','Relatórios']]){
     const auditPage=await ctx.newPage();try{await auditPage.goto(base+route,{waitUntil:'domcontentloaded',timeout:120000});await auditPage.getByRole('heading',{name:title,exact:true}).first().waitFor({timeout:30000});assert(await auditPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow: '+route);await auditPage.screenshot({path:path.join(artifacts,'gold-consistency-'+width+'-'+route.replaceAll('/','-')+'.png'),fullPage:true});console.log('GOLD_PAGE_AUDIT '+width+' '+route);}finally{await auditPage.close();}
   }
   // CI01: homonyms and shared address stay linked to different customer IDs.
