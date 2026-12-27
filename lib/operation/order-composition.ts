@@ -13,8 +13,6 @@ export type CompositionLine = {
   lineTotal: number;
   components: CompositionPart[];
   extras: CompositionExtra[];
-  /** Só quando o Site persistiu a distribuição e as quantidades conferem. */
-  distribution?: string;
   observation?: string;
   incomplete: boolean;
   /** Texto do cardápio na hora da compra, só para consulta. */
@@ -34,10 +32,7 @@ export function compositionLine(item: SiteOrderItemSnapshot): CompositionLine {
   const extras = groupSiteAddons(item.selected_addons ?? item.selectedAddons ?? [])
     .filter(addon => text(addon.name))
     .map(addon => ({ name: text(addon.name), quantity: addon.quantity, unitPrice: Number(addon.price) || 0 }));
-  const spread = item.addonDistribution;
-  const evenly = spread?.mode === 'one_per_unit' && extras.length > 0 && extras.every(extra => extra.quantity === spread.units);
   return {
-    ...(evenly ? { distribution: '1 em cada lanche' } : {}),
     name: text(item.name),
     quantity: count(item.quantity),
     lineTotal: Number(item.line_total ?? item.lineTotal) || 0,

@@ -50,7 +50,7 @@ assert.deepEqual(feeField('delivery', 'gratis'), { charged_delivery_fee: 0 });
 assert.deepEqual(feeField('pickup', 'gratis'), {});
 console.log('store default delivery fee: OK');
 
-// Combo Armaria (dados sintéticos): 4 adicionais legítimos nunca viram 1; distribuição só quando o Site persistiu.
+// Combo Armaria (dados sintéticos): 4 adicionais legítimos nunca viram 1; distribuição só a que o Site registrou.
 import { commercialSnapshotFromSite as fromSite } from '../../lib/integration/site-order';
 import { compositionLine as lineOf } from '../../lib/operation/order-composition';
 const comboRow = (extra: object) => ({ id: 'c', name: 'Combo Armaria + Kuat', quantity: 1, unitPrice: 79.95,
@@ -58,7 +58,8 @@ const comboRow = (extra: object) => ({ id: 'c', name: 'Combo Armaria + Kuat', qu
   selectedAddons: Array.from({ length: 4 }, () => ({ id: 'h56', name: 'Hambúrguer tradicional 56g', price: 2.99 })), ...extra });
 const readCombo = (extra: object) => lineOf(fromSite({ itens: [comboRow(extra)], subtotal: 79.95, taxaEntrega: 0, desconto: 0, total: 79.95 } as never).items[0]);
 assert.deepEqual(readCombo({}).extras.map(e => [e.name, e.quantity]), [['Hambúrguer tradicional 56g', 4]]);
-assert.equal(readCombo({}).distribution, undefined, 'pedido sem distribuição persistida não é reinterpretado');
-assert.equal(readCombo({ addonDistribution: { mode: 'one_per_unit', units: 4 } }).distribution, '1 em cada lanche');
-assert.equal(readCombo({ addonDistribution: { mode: 'one_per_unit', units: 3 } }).distribution, undefined, 'quantidades que não conferem não afirmam distribuição');
+// Quando o cliente posiciona por lanche, o Site grava a distribuição no recado da cozinha; ele chega inteiro ao preparo.
+const placed = 'Lanches 1, 2, 3 e 4 (Armaria): com hambúrguer tradicional 56g';
+assert.equal(readCombo({ observation: placed }).observation, placed);
+assert.equal(readCombo({}).observation, undefined, 'sem registro, nenhuma distribuição é afirmada');
 console.log('combo personalization: OK');

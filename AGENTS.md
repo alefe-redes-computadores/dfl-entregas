@@ -233,3 +233,8 @@ Mudança funcional, relacional, financeira ou visual lista as superfícies consu
 - **Identidade**: cards e sequências de rota mostram cliente, depois bairro e endereço; o bairro nunca ocupa o lugar do nome.
 - **Preferência da loja**: só dá valor inicial a registro novo elegível. Taxa padrão vale para pedido manual da loja; nunca para Site, plataforma, importação, edição ou escolha do operador; desconhecida não vira grátis. Sem aprendizado silencioso em preferência financeira.
 - **Localização**: destino confirmado pelo operador vale mais que estimativa; resultado de provedor passa por `lib/operation/geo-validation.ts` (cidade, rua, número; bairro/cidade não é ponto; ambíguo não se escolhe). Salvar pedido não espera o mapa nem grava estimativa como destino. Link de busca não é coordenada; estimativa aparece como aproximada; sem serviço pago novo.
+
+## Composição do pedido e comunicação (determinação permanente do dono, 27/12/2026)
+- Uma autoridade de composição (`lib/operation/order-composition.ts`): produto, quantidade, componentes, adicionais, retiradas, bebidas, observação e valores. Toda mudança de composição é conferida em todas as superfícies que a consomem, inclusive mensagens ao cliente.
+- Adicionais aparecem consolidados com a quantidade real (4× nunca vira 1) e em destaque antes do preparo; a distribuição por lanche só é afirmada quando o Site a registrou; pedido antigo não é reinterpretado.
+- Sem tarefa por ingrediente; texto promocional nunca vira instrução. Informação gravada mas invisível para quem prepara não é aprovação; composição certa apresentada de forma ambígua não é excelência.

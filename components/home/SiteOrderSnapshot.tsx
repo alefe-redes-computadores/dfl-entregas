@@ -8,7 +8,6 @@ export function PersonalizationNote({ line, title }: { line: CompositionLine; ti
   return <div data-personalization className="mt-2 rounded-xl bg-amber-500/10 px-3 py-2 text-amber-200">
     <p className="flex items-center gap-1.5 text-[11px] font-medium"><CirclePlus size={13} aria-hidden="true" />{title ?? 'Personalização'}</p>
     {line.extras.map((extra, i) => <p key={i} className="mt-0.5 break-words text-sm font-semibold">+ {extraLabel(extra)}</p>)}
-    {line.distribution && <p className="text-xs">{line.distribution}</p>}
     {line.observation && <p className="mt-0.5 break-words text-xs font-medium">Obs.: {line.observation}</p>}
   </div>;
 }
