@@ -1407,7 +1407,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         <section id="dfl-delivery-route" data-delivery-section="route" className={`scroll-mt-24 transition-colors ${formIssue?.field === 'route' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
           <h2 className="sr-only">Rota de entrega</h2>
         <div className="relative flex flex-col gap-2">
-          <RoutePickerSheet selectedId={routeId} auto={!routeSelectionTouched.current} invalid={formIssue?.field === 'route'} describedBy={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
+          <RoutePickerSheet selectedId={routeId}
+            order={{ title: origin === 'loja' ? `Pedido da loja${customerName.trim() ? ' · ' + customerName.trim() : ''}` : `Pedido ${platformName(origin)}`,
+              detail: [selectedAddressNeighborhood, orderId.trim() ? '#' + orderId.trim().replace(/^#/, '') : ''].filter(Boolean).join(' · ') || undefined,
+              value: Number(value.replace(/\./g, '').replace(',', '.')) || undefined }} auto={!routeSelectionTouched.current} invalid={formIssue?.field === 'route'} describedBy={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
             routes={rankedOpenRoutes.map(r => ({ ...routeChoice(r, deliveries), insertion: routeInsertionLines.get(r.id) }))}
             onSelect={id => { routeSelectionTouched.current = true; setRouteId(id); rememberActiveOperationalRouteId(id); setFormIssue(null); }}
             onCreate={() => router.push(`/rotas/nova?date=${encodeURIComponent(historicalContext ? todayDateKey : returnDate || todayDateKey)}`)} />

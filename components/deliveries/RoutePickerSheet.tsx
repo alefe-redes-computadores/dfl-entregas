@@ -11,12 +11,13 @@ import type { RouteChoice } from '@/lib/operation/routeChoice';
 export type RouteOption = RouteChoice;
 
 /** DS22: rotas em montagem separadas das que já saíram; a escolha só vale ao confirmar. */
-export function RoutePickerSheet({ routes, selectedId, auto, invalid, describedBy, linked, order, emptyText = 'Nenhuma rota aberta hoje.', onSelect, onCreate }: {
+export function RoutePickerSheet({ routes, selectedId, auto, invalid, describedBy, linked, order, day = 'Hoje', emptyText = 'Nenhuma rota aberta hoje.', onSelect, onCreate }: {
   routes: RouteOption[]; selectedId: string; auto?: boolean; invalid?: boolean; describedBy?: string;
   /** Vínculo atual que não pode mais ser escolhido (rota fechada): aparece na linha, fora da lista. */
   linked?: { name: string; motoboy: string }; emptyText?: string;
   /** Pedido em vinculação, mostrado no topo da escolha. */
   order?: { title: string; detail?: string; value?: number };
+  day?: string;
   onSelect: (id: string) => void; onCreate?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -53,11 +54,13 @@ export function RoutePickerSheet({ routes, selectedId, auto, invalid, describedB
             <h2 className="text-lg font-bold text-zinc-50">Vincular à rota</h2>
             <button ref={close} type="button" aria-label="Fechar" onClick={dismiss} className="grid h-11 w-11 place-items-center rounded-full text-zinc-300"><X size={20} /></button>
           </div>
+          <p className="-mt-2 text-xs text-zinc-400">Selecione uma rota aberta para este pedido.</p>
           {order && <RouteOrderCard {...order} />}
+          {routes.length > 0 && <div className="flex items-baseline justify-between gap-2"><h3 className="text-sm font-bold text-zinc-50">Rotas disponíveis</h3><span className="text-xs tabular-nums text-zinc-400">{day} · {routes.length} {routes.length === 1 ? 'aberta' : 'abertas'}</span></div>}
           {routes.length > 3 && <label className="flex min-h-11 items-center gap-2 rounded-2xl bg-zinc-800/70 px-3"><Search size={16} className="text-zinc-500" aria-hidden="true" />
             <input aria-label="Buscar rota" value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar rota ou motoboy" className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none" /></label>}
           {groups.map(([title, list]) => list.length > 0 && <div key={title} role="group" aria-label={title} className="space-y-2">
-            <h3 className="text-xs font-bold text-zinc-400">{title}</h3>
+            {groups.every(group => group[1].length > 0) && <h4 className="text-xs font-bold text-zinc-400">{title}</h4>}
             <RouteChoiceList routes={list} selectedId={draft} onPick={setDraft} />
           </div>)}
           {routes.some(route => route.insertion) && <p className="text-[11px] leading-relaxed text-zinc-500">A distância é em linha reta, não o trajeto. Confira carga, horário e urgência; a escolha é sua.</p>}

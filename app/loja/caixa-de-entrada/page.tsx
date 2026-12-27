@@ -178,7 +178,10 @@ export default function DeliveryInboxPage() {
     try { const handed = sessionStorage.getItem(INBOX_HANDOFF_KEY); if (handed) { setChannel('manual'); setText(current => current.trim() ? current : handed); sessionStorage.removeItem(INBOX_HANDOFF_KEY); } } catch { /* sem armazenamento: o operador cola de novo */ }
   }, []);
 
+  // Com rascunhos salvos a lista vem primeiro; a importação aberta não se fecha sozinha.
+  const [importOpen,setImportOpen]=useState(false);
   const processText = async () => {
+    setImportOpen(true);
     // Lock synchronously: the native haptic awaits before React can disable the button.
     if (importLock.current) return;
     const raw = text.trim();
@@ -363,12 +366,10 @@ export default function DeliveryInboxPage() {
           </button>
 
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black text-violet-400">
-              Operação de hoje
-            </p>
             <h1 className="font-heading text-lg font-black">
               Caixa de Entrada
             </h1>
+            <p className="text-xs text-zinc-400">Gerencie os pedidos recebidos e importados.</p>
           </div>
 
 
@@ -389,14 +390,14 @@ export default function DeliveryInboxPage() {
         {!channel?null:channel==='site'?<>
           {/* O pedido que pede ação vem primeiro; prévia e reservas são consulta. */}
           <div className="space-y-3"><SiteInboxPanel focusedId={focusedSiteOrder} openHistoryOnLoad={params.get('historico')==='1'}/><SitePlanningPreview /><FutureRoutePlanPanel/><ReservationAuditPanel/></div></>:<div className="space-y-4">
-        <PlatformImport origin={importSource==='auto'?'loja':importSource} text={text} onText={setText} onPaste={paste} onRead={processText} inputRef={textRef} rows={4}
+        {(importOpen||active.length===0||text.trim())?<PlatformImport origin={importSource==='auto'?'loja':importSource} text={text} onText={setText} onPaste={paste} onRead={processText} inputRef={textRef} rows={4}
           label="Texto dos pedidos" pasteLabel="Colar" placeholder="Cole um ou vários pedidos para analisar..."
           actionTone="bg-teal-700 text-white" actionLabel={processing ? 'Analisando...' : 'Analisar pedidos'} actionDisabled={processing || !text.trim()}
           hint={importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'iFood, 99Food, Keeta ou WhatsApp. A origem é reconhecida pelo texto.':'O texto é lido como o canal escolhido.'}
           note="Você revisa antes de cadastrar; nada vira entrega sozinho."
           selector={<div role="group" aria-label="Plataforma de origem do texto" className="grid grid-cols-4 gap-1 rounded-2xl bg-zinc-950/60 p-1">
             {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,name])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl text-[11px] font-black ${importSource===key?importTone[key]:'text-zinc-400'}`}>{name}</button>)}
-          </div>} />
+          </div>} />:<div className="flex items-baseline justify-between gap-2 px-1"><h2 className="text-sm font-bold text-zinc-50">Pedidos salvos</h2><span className="text-xs tabular-nums text-zinc-400">{active.length} {active.length===1?'pendente':'pendentes'}</span></div>}
         {/* R133_TRIAGEM_CAIXA: UI nao altera rascunhos nem importacao. */}
         {(active.length>0||blockedRepeats>0)&&<section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
           <div className="grid grid-cols-3 gap-2 text-center">
@@ -483,6 +484,8 @@ export default function DeliveryInboxPage() {
             )}
           </section>
         )}
+
+        {!(importOpen||active.length===0||text.trim())&&<button type="button" onClick={()=>{setImportOpen(true);window.scrollTo({top:0,behavior:'smooth'});}} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 text-sm font-bold text-white active:scale-[.98]"><ClipboardPaste size={20} strokeWidth={1.75} aria-hidden="true"/>Importar com Ligeiro</button>}
 
         {discarded.length > 0 && (
           <details className="rounded-2xl border border-zinc-900 bg-zinc-900/25 p-3">

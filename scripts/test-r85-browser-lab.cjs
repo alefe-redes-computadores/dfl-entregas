@@ -1271,7 +1271,8 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.getByRole('button',{name:'Voltar para Mais',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/mais');
   await page.getByRole('button',{name:/Inteligência de clientes/}).click();
-  await page.getByRole('heading',{name:'Ligeiro',exact:true}).waitFor();
+  // O servidor de desenvolvimento recompila a rota sob demanda (23,6 s medidos no CI).
+  await page.getByRole('heading',{name:'Ligeiro',exact:true}).waitFor({timeout:90000});
   // E05: a busca do Ligeiro acha o produto e o termo não segue para a aba vizinha.
   const ligeiroSearch=page.getByRole('textbox',{name:'Buscar no Ligeiro',exact:true});
   await ligeiroSearch.fill('refrigerante fixture');
@@ -1443,6 +1444,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   }
   const inboxPage=await ctx.newPage();try{
     await inboxPage.goto(base+'/loja/caixa-de-entrada?aba=site',{waitUntil:'domcontentloaded',timeout:120000});
+    await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).waitFor();
     await inboxPage.screenshot({path:path.join(artifacts,'inbox-site-'+width+'.png'),fullPage:true});
     await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).click();
     const siteFilters=inboxPage.getByRole('dialog',{name:'Filtrar pedidos do Site'});await siteFilters.waitFor();

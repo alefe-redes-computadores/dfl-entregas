@@ -1323,8 +1323,12 @@ const [routeId, setRouteId] = useState('');
             </div>
           )}
 
-          <RoutePickerSheet selectedId={routeId} invalid={formIssue?.field === 'route'} describedBy={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
+          <RoutePickerSheet selectedId={routeId}
+            order={{ title: origin === 'loja' ? `Pedido da loja${customerName.trim() ? ' · ' + customerName.trim() : ''}` : `Pedido ${platformName(origin)}`,
+              detail: [selectedAddressNeighborhood, orderId.trim() ? '#' + orderId.trim().replace(/^#/, '') : ''].filter(Boolean).join(' · ') || undefined,
+              value: Number(value.replace(/\./g, '').replace(',', '.')) || undefined }} invalid={formIssue?.field === 'route'} describedBy={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
             routes={selectableRoutes.map(r => ({ ...routeChoice(r, deliveries), insertion: routeInsertionLines.get(r.id) }))}
+            day={deliveryOperationalDateKey === dateKey(new Date()) ? 'Hoje' : 'Neste dia'}
             linked={currentRoute ? { name: currentRoute.name, motoboy: currentRoute.motoboy_name || 'Sem motoboy' } : undefined}
             emptyText="Nenhuma rota aberta deste dia. Crie ou reabra uma rota compatível antes de reassociar a entrega."
             onSelect={id => { setRouteId(id); setFormIssue(null); }}
