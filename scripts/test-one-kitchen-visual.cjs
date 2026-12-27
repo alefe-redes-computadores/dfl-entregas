@@ -101,7 +101,7 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    const boxes=dialog.getByRole('checkbox');
    for(let i=0;i<await boxes.count();i++)if(!await boxes.nth(i).isChecked())await boxes.nth(i).click();
    assert(await dialog.getByRole('button',{name:'Salvar conferência para sair depois'}).isEnabled());
-   assert(await dialog.getByRole('button',{name:/Tudo conferido.*Iniciar rota/}).isEnabled());
+   assert(await dialog.getByRole('button',{name:/(Tudo conferido.*|^)Iniciar rota( sem confirmar.*)?$/}).isEnabled());
    await dialog.getByRole('progressbar',{name:'Itens conferidos'}).evaluate(async bar=>{
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     await Promise.all(bar.firstElementChild.getAnimations().map(animation=>animation.finished));

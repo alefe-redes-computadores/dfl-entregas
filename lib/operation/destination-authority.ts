@@ -66,3 +66,18 @@ export function resolveDestination(order: Order, customer?: Person, evidence: Ge
   if (evidence?.kind === 'not_found') return { state: 'not_found', savedLink: '', url: '', stop };
   return { state: evidence ? 'suggested' : 'search', savedLink: '', url: searchUrl(address), stop };
 }
+
+/**
+ * Grava a localização confirmada no cadastro sem criar outro cliente: atualiza o endereço igual
+ * ou, se o cliente ainda não o tem, acrescenta como outro endereço do mesmo cliente.
+ */
+export function customerLocationPatch(customer: Pick<Customer, 'address' | 'neighborhood' | 'maps_link' | 'addresses'>, address: string, link: string, newId: string): { patch: Partial<Customer>; isNewAddress: boolean } | null {
+  const key = addressKey(address);
+  if (!key || locationOrigin(link) !== 'point') return null;
+  const list = customer.addresses || [];
+  const primaryMatches = addressKey(customer.address) === key;
+  const listed = list.some(item => addressKey(item.address) === key);
+  const addresses = listed ? list.map(item => addressKey(item.address) === key ? { ...item, maps_link: link } : item)
+    : primaryMatches ? list : [...list, { id: newId, address: address.trim(), maps_link: link }];
+  return { patch: { ...(listed || !primaryMatches ? { addresses } : {}), ...(primaryMatches ? { maps_link: link } : {}) }, isNewAddress: !listed && !primaryMatches };
+}

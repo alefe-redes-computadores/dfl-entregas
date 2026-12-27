@@ -11,7 +11,7 @@ async function open(ctx,name){const p=await ctx.newPage();p.on('pageerror',e=>co
   await p.getByText('Conferir saída').last().click();await p.waitForTimeout(1500);
   for(const t of ['Pedidos e embalagens','Dinheiro e troco','Destinos e instruções']){await p.getByText(t,{exact:true}).first().click().catch(()=>{});await p.waitForTimeout(300);}
  }
- const go=p=>p.getByText('Tudo conferido · Iniciar rota').first().click();
+ const go=p=>p.getByText(/Tudo conferido · Iniciar rota|Iniciar rota sem confirmar/).first().click();
  await Promise.allSettled([go(pa),go(pb)]);
  await pa.waitForTimeout(7000);
  await pa.screenshot({path:SP+'/conc_a.png'});await pb.screenshot({path:SP+'/conc_b.png'});

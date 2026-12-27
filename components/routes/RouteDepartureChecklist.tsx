@@ -1,7 +1,7 @@
 // components/routes/RouteDepartureChecklist.tsx
 'use client';
 
-import { resolveDestination } from '@/lib/operation/destination-authority';
+import { destinationNeedsCheck, resolveDestination } from '@/lib/operation/destination-authority';
 import { useAppStore } from '@/store/useAppStore';
 import { departureStopRisks, departureWaitFacts } from '@/lib/operation/ligeiro-signals';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
@@ -142,7 +142,13 @@ export function RouteDepartureChecklist({
   const shortFrom=useMemo(()=>{if(!(cashFlow.plannedPixChange>0))return null;const ordered=groupDeliveriesByStop(deliveries).flatMap(stop=>stop.deliveries);const line=routeCashFlow(ordered,route.change_money,'initial_fund_only').changeAllocations.find(item=>item.pixChange>0);return ordered.find(item=>item.id===line?.id)?.customer_name?.trim()||null;},[cashFlow.plannedPixChange,deliveries,route.change_money]);
   const changeStops=useMemo(()=>{const ordered=groupDeliveriesByStop(deliveries).flatMap(stop=>stop.deliveries);const numbers=stopNumberMap(ordered);return routeCashFlow(ordered,route.change_money,'initial_fund_only').changeAllocations.flatMap(item=>{const order=ordered.find(d=>d.id===item.id);const changeCents=Math.round((item.cashChange+item.pixChange)*100);return order&&changeCents>0?[{stop:numbers.get(deliveryStopKey(order))||1,label:order.customer_name||getCustomerById(order.customer_id)?.name||'Cliente',changeCents}]:[];});},[deliveries,route.change_money,getCustomerById]);
   const storeDeliveries=useAppStore(state=>state.deliveries);
-  const stopRisks=useMemo(()=>departureStopRisks({orders:deliveries,history:storeDeliveries,phoneOf:d=>d.phone||(d.customer_id?getCustomerById(d.customer_id)?.phone:undefined),mapOf:d=>resolveDestination(d,d.customer_id?getCustomerById(d.customer_id):undefined).savedLink}),[deliveries,storeDeliveries,getCustomerById]);
+  const allStopRisks=useMemo(()=>departureStopRisks({orders:deliveries,history:storeDeliveries,phoneOf:d=>d.phone||(d.customer_id?getCustomerById(d.customer_id)?.phone:undefined),mapOf:d=>resolveDestination(d,d.customer_id?getCustomerById(d.customer_id):undefined).savedLink}),[deliveries,storeDeliveries,getCustomerById]);
+  // AD12: destinos efetivos da rota, confirmados × a conferir (mesma autoridade das mensagens).
+  const destinations=useMemo(()=>{const rows=groupDeliveriesByStop(deliveries).map(stop=>stop.deliveries[0]).map(d=>({d,state:resolveDestination(d,d.customer_id?getCustomerById(d.customer_id):undefined).state}));return {confirmed:rows.filter(row=>!destinationNeedsCheck(row.state)).length,pending:rows.filter(row=>destinationNeedsCheck(row.state))};},[deliveries,getCustomerById]);
+  const unresolved=destinations.pending.length;
+  // O risco de endereço sem número já aparece na lista de destinos: não repetir o mesmo aviso.
+  const stopRisks=allStopRisks.map(risk=>destinations.pending.some(row=>row.d.id===risk.id)?{...risk,reasons:risk.reasons.filter(reason=>reason!=='sem número nem ponto no mapa')}:risk).filter(risk=>risk.reasons.length);
+  const openOrder=(id:string)=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(id)));};
   const waitFacts=useMemo(()=>departureWaitFacts({routeId:route.id,orders:deliveries,deliveries:storeDeliveries,nowMs:Date.now()}),[route.id,deliveries,storeDeliveries]);
   const needsCard=deliveries.some(item=>deriveDeliveryPaymentState(item)==='collect_on_delivery'&&
     (item.payment_splits?.length?Boolean(deliverySplitStatus(item)?.valid&&deliverySplitStatus(item)?.cardCents):item.payment_method?.includes('cartao')));
@@ -259,6 +265,18 @@ export function RouteDepartureChecklist({
           ...stopRisks.slice(0,3).map((risk):LigeiroBriefingItem=>({id:risk.id,kind:'attention',title:`Confira o endereço de ${risk.name}`,detail:`${risk.reasons.join(' e ').replace(/^./,c=>c.toUpperCase())}.`,action:'Abrir pedido',onAction:()=>{onClose();router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(risk.id)}`,true));}})),
           ...(waitFacts?[{id:'espera',kind:'context' as const,...waitFacts}]:[]),
         ]}/>
+        {unresolved>0&&<section className="mt-5" aria-label="Destinos da rota" data-route-destinations>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-2xl bg-emerald-500/[.08] p-3"><p className="text-xl font-black tabular-nums text-emerald-300">{destinations.confirmed}</p><p className="text-[11px] text-zinc-400">{destinations.confirmed===1?'Destino confirmado':'Destinos confirmados'}</p></div>
+            <div className="rounded-2xl bg-amber-500/[.09] p-3"><p className="text-xl font-black tabular-nums text-amber-300">{unresolved}</p><p className="text-[11px] text-zinc-400">{unresolved===1?'Precisa de conferência':'Precisam de conferência'}</p></div>
+          </div>
+          {destinations.pending.map(({d,state})=><button key={d.id} type="button" onClick={()=>openOrder(d.id)} className="flex min-h-14 w-full items-center gap-3 border-b border-zinc-800 py-2 text-left">
+            <AlertTriangle size={17} className="shrink-0 text-amber-300" aria-hidden="true"/>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">{d.customer_name||getCustomerById(d.customer_id||'')?.name||'Cliente'}</span><span className="block text-[11px] text-zinc-400">{state==='not_found'?'Endereço não localizado no mapa.':state==='suggested'?'Só há um local aproximado.':state==='missing'?'Sem endereço de entrega.':'Localização ainda não confirmada.'}</span><span className="block text-xs font-bold text-amber-300">Resolver localização</span></span>
+            <ChevronRight size={16} className="shrink-0 text-zinc-500" aria-hidden="true"/>
+          </button>)}
+          <LigeiroNote domain="rotas" text={unresolved===1?'Resolva o destino pendente antes de enviar a rota. Isso evita atrasos e nova tentativa.':'Resolva os destinos pendentes antes de enviar a rota. Isso evita atrasos e nova tentativa.'}/>
+        </section>}
         <section className="mt-5" aria-label="Conferência da rota">
           {pendingChanged.length>0&&<p role="status" className="text-xs text-amber-300">{pendingChanged.length===taskKeys.length?'A rota mudou. Confira os itens novamente.':'A rota mudou. Confira apenas: '+pendingChanged.map(k=>taskRows[k].title).join(', ')+'.'}</p>}
           <div className="mb-2 flex items-center justify-between gap-2 text-xs font-bold text-zinc-200"><span className="text-sm font-black">Conferência da rota</span><span className={"shrink-0 tabular-nums "+(done===taskKeys.length&&done>0?"text-emerald-300":"text-zinc-400")}>{done} de {taskKeys.length} {taskKeys.length===1?'item':'itens'}</span></div>
@@ -439,7 +457,7 @@ export function RouteDepartureChecklist({
             ? submitMode==='prepare'||submitMode==='partial' ? 'Salvando conferência…' : busySeconds >= 4
               ? 'Conferindo gravação da rota…'
               : 'Registrando saída...'
-            : complete?'Tudo conferido · Iniciar rota':'Iniciar rota'}
+            : complete?unresolved?`Iniciar rota sem confirmar ${unresolved} ${unresolved===1?'destino':'destinos'}`:'Tudo conferido · Iniciar rota':'Iniciar rota'}
         </button>
         {onPrepare&&(!onSavePartial||complete)&&<button type="button" disabled={busy||!complete} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
         {!complete&&onSavePartial&&<>

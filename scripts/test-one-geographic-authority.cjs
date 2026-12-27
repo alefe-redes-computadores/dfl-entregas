@@ -36,3 +36,19 @@ assert(/if \(!key\) return null;/.test(geocoding));
 const whatsapp=fs.readFileSync(path.join(root,'lib/whatsapp.ts'),'utf8');
 for(const text of ['Endereço não localizado no mapa','Busca pelo endereço (local não confirmado)','Localização a conferir'])assert(whatsapp.includes(text),text);
 console.log('AUTORIDADE GEOGRÁFICA: PASS');
+
+// Ficha, conferência e cadastro consomem a mesma autoridade.
+const {customerLocationPatch}=load('lib/operation/destination-authority');
+const customer={address:'Rua A, 1',addresses:[]};
+assert.deepStrictEqual(customerLocationPatch(customer,'Rua A, 1',manual,'n1'),{patch:{maps_link:manual},isNewAddress:false});
+assert.strictEqual(customerLocationPatch(customer,'Rua B, 2',manual,'n2').patch.addresses[0].id,'n2','outro endereço do mesmo cliente');
+assert.strictEqual(customerLocationPatch(customer,'Rua B, 2',manual,'n2').patch.maps_link,undefined,'não troca o endereço principal');
+assert.strictEqual(customerLocationPatch(customer,'Rua A, 1',search,'n3'),null,'pesquisa não é gravada como localização');
+const source=file=>fs.readFileSync(path.join(root,file),'utf8');
+assert(source('app/entregas/details/page.tsx').includes('<LocationStatusCard'));
+const card=source('components/deliveries/LocationStatusCard.tsx');
+for(const text of ['Pedir localização ao cliente','Colar link da localização','O endereço original permanece preservado.','Usar somente neste pedido'])assert(card.includes(text),text);
+assert(!/wa\.me|sendMessage/.test(card),'pedir localização só copia o texto; nada é enviado sozinho');
+const departure=source('components/routes/RouteDepartureChecklist.tsx');
+assert(departure.includes('data-route-destinations')&&departure.includes('Iniciar rota sem confirmar'),'nunca tudo conferido com destino pendente');
+console.log('AUTORIDADE GEOGRÁFICA NAS TELAS: PASS');

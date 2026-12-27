@@ -6,6 +6,7 @@ import { agreementLine } from '@/lib/integration/site-order';
 import { operationalAttentionTasks } from '@/lib/operational-attention';
 import { pixPriorityReason, siteDivergence } from '@/lib/operation/ligeiro-signals';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
+import { LocationStatusCard } from '@/components/deliveries/LocationStatusCard';
 import {kickManualPixConfirmation,kickSitePixConfirmation} from '@/lib/integration/client/r76KitchenKick';
 import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveries/DeliveryOriginBadge';
 
@@ -651,6 +652,7 @@ function DeliveryDetailsContent() {
 
       </header>
 
+      {logistics&&!cancelled&&!delivery.completed&&orderTab==='pedido'&&<LocationStatusCard key={delivery.id} delivery={delivery} customer={customer} onSaveOrder={link=>updateDelivery(delivery.id,{maps_link:link})} onSaveCustomer={customer&&isTrackingOwner&&!isOperationalCustomer(customer)?patch=>useAppStore.getState().updateCustomer(customer.id,patch):undefined}/>}
       {!cancelled&&siteDivergence(delivery)&&<div data-ligeiro-divergence className="rounded-2xl bg-sky-500/[.05] px-3"><LigeiroNote domain="rotas" text={siteDivergence(delivery)!}/></div>}
       {!cancelled&&!delivery.completed&&operationalAttentionTasks([delivery]).some(task=>task.kind==='pix_pending')&&<div data-ligeiro-pix className="rounded-2xl bg-emerald-500/[.05] px-3"><LigeiroNote domain="financeiro" text={`Pix a conferir · ${pixPriorityReason(delivery,route).toLowerCase()}. Confirme somente após verificar o recebimento.`}/></div>}
 
@@ -1049,7 +1051,7 @@ function DeliveryDetailsContent() {
           <button type="button" onClick={openWhatsApp} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900">
             <MessageCircle size={19} className="text-emerald-300" />Contato
           </button>
-          <button type="button" disabled={!logistics} onClick={() => window.open(mapsUrl, '_blank')} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900 disabled:opacity-35">
+          <button type="button" disabled={!logistics||!mapsUrl} onClick={() => window.open(mapsUrl, '_blank')} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900 disabled:opacity-35">
             <Navigation size={19} className="text-sky-300" />Destino
           </button>
           <button type="button" disabled={cancelled} onClick={() => { if (!cancelled) router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${delivery.id}${dateSuffix}`,true)); }} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900 disabled:opacity-35">

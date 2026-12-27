@@ -429,7 +429,7 @@ try{
     for(let n=0;n<count;n++) if(!await tasks.nth(n).isChecked()) await tasks.nth(n).click();
     assert.equal(await progress.getAttribute('aria-valuenow'),String(count));
     assert(await prepare.isEnabled());
-    const start=dialog.getByRole('button',{name:/Tudo conferido.*Iniciar rota/});
+    const start=dialog.getByRole('button',{name:/(Tudo conferido.*|^)Iniciar rota( sem confirmar.*)?$/});
     assert(await start.isEnabled());
     await start.scrollIntoViewIfNeeded();
     await progress.evaluate(async bar=>{

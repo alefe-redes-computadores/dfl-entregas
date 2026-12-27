@@ -24,7 +24,7 @@ ok(read('app/loja/page.tsx').includes('marketplaceDeliveryModes')&&read('app/ent
 ok(/routeReminderEnabled/.test(read('app/mais/preferencias/page.tsx'))&&/autoCloseCompletedRoutes/.test(read('app/mais/preferencias/page.tsx'))&&read('app/loja/page.tsx').includes('Fechamento automático'),'automacao e lembretes ajustaveis separadamente');
 ok(!/onSnapshot\(|getDocs\(|runTransaction\(/.test([card,preview,radar].join('\n')),'nenhum listener Firestore novo');
 function load(file,mocks={}){const code=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${code}\n})`,{URL}, {filename:file})(dep=>{if(require('./helpers/region.cjs')[dep])return require('./helpers/region.cjs')[dep];if(!(dep in mocks))throw Error('Stub inesperado '+dep);return mocks[dep]},mod,mod.exports);return mod.exports;}
-const maps=load('lib/maps.ts');const evidence=load('lib/location-evidence.ts',{'@/lib/maps':maps});
+const maps=load('lib/maps.ts');const resolved=load('lib/operation/resolved-location.ts',{'@/lib/operational-address':{hasHouseNumber:()=>false,sameAddressPinAnchor:()=>false}});const evidence=load('lib/location-evidence.ts',{'@/lib/maps':maps,'@/lib/operation/resolved-location':resolved});
 ok(evidence.locationEvidence('Rua Z, 123','https://www.google.com/maps?q=-18.590,-46.510').kind==='coordinate','link com coordenadas mas sem percentual inventado');
 ok(evidence.locationEvidence('Rua Z, 123','').kind==='numbered','endereco numerado e busca, nao pin verificado');
 ok(evidence.locationEvidence('Rua Z','').kind==='approximate','rua sem numero aproximada');
