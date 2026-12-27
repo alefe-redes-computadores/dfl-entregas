@@ -1,7 +1,8 @@
 'use strict';
 const assert=require('assert'),fs=require('fs'),path=require('path'),ts=require('typescript');
 const root=path.resolve(__dirname,'..'),m={exports:{}};
-new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(root,'lib/operation/address-correction.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);
+const interpreter={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(path.join(root,'lib/operation/address-interpreter.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(interpreter,interpreter.exports,()=>({regionSuffixPattern:()=>/[\s,-]+patos de minas\b/gi}));
+new Function('module','exports','require',ts.transpileModule(fs.readFileSync(path.join(root,'lib/operation/address-correction.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports,()=>interpreter.exports);
 const {applyAddressCorrection:apply,needsAddressScope:needs}=m.exports;
 const list=[{id:'a',address:'Rua dos Ipêss, 120',primary:true,maps_link:'pino-antigo'},{id:'b',address:'Rua B, 5'}];
 const base={previous:'Rua dos Ipêss, 120',next:'Rua dos Ipês, 120',neighborhood:'Jardim Quebec',newId:'n'};
@@ -21,4 +22,11 @@ assert.equal(typo('Rua dos Ipêss, 120'),'k');assert.equal(typo('Rua dos Iepes, 
 assert.equal(typo('Rua dos Ipês, 120'),null,'igual não avisa');assert.equal(typo('Rua dos Ipêss, 121'),null,'outro número é outro destino');
 assert.equal(typo('Rua das Flores, 120'),null);assert.equal(typo('Rua dos Ipêss'),null,'sem número não sugere');
 assert.equal(m.exports.likelyTypoOf([{id:'n',address:'Rua 17, 5 - Centro'}],'Rua 18, 5'),null,'rua numerada diferente não é erro');
+// GP01: nada de escolher o primeiro entre destinos parecidos.
+const two=[{id:'x',address:'Rua dos Ipês, 120 - Centro'},{id:'y',address:'Rua dos Ipés, 120 - Alvorada'}];
+assert.equal(m.exports.likelyTypoOf(two,'Rua dos Ipêss, 120'),null,'dois destinos: sem sugestão');
+assert.equal(m.exports.likelyTypoOf(two,'Rua dos Ipêss, 120 - Alvorada')?.id,'y','bairro desempata');
+assert.equal(m.exports.likelyTypoOf([{id:'u',address:'Rua dos Ipês, 120 - Centro - Apartamento 202'}],'Rua dos Ipêss, 120 - Centro - Apartamento 302'),null,'outra unidade é outro destino');
+assert.equal(m.exports.likelyTypoOf([{id:'u',address:'Rua dos Ipês, 120 - Bloco 2'}],'Rua dos Ipêss, 120'),null,'bloco ausente não presume');
+assert.equal(m.exports.likelyTypoOf([{id:'c',address:'Rua dos Ipês, 120',neighborhood:'Centro'}],'Rua dos Ipêss, 120 - Alvorada'),null,'outro bairro');
 console.log('CORREÇÃO DE ENDEREÇO EM TRÊS ESCOPOS: PASS');

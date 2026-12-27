@@ -16,6 +16,14 @@ export const RAIN_ALERT_CHANCE = 60;
 export const nextHours = (report: WeatherReport, now = Date.now(), count = 4) =>
   report.hours.filter(hour => hour.at + 60 * 60_000 > now).slice(0, count);
 
+export type WeatherFreshness = 'current' | 'outdated' | 'expired';
+/** Vale o tempo decorrido desde a leitura, não o último estado recebido do servidor. */
+export function weatherFreshness(report: WeatherReport, serverStale: boolean, now = Date.now()): WeatherFreshness {
+  const age = now - report.fetchedAt;
+  if (age >= WEATHER_STALE_LIMIT_MS) return 'expired';
+  return serverStale || age >= WEATHER_REFRESH_MS * 2 ? 'outdated' : 'current';
+}
+
 /** Só orienta quando há chance relevante nas próximas horas. Nunca altera prazo, equipe ou rota. */
 export function rainOutlook(report: WeatherReport, now = Date.now()): { peak: number; headline: string } | null {
   const peak = Math.max(0, ...nextHours(report, now, 5).map(hour => hour.rainChance));

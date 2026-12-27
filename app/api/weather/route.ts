@@ -9,6 +9,8 @@ export const dynamic = 'force-dynamic';
 
 /** Teto mensal bem abaixo do plano gratuito (100 mil): protege contra laço ou uso indevido. */
 const MONTHLY_CEILING = 20_000;
+const LEASE_MS = 30_000;
+const RETRY_AFTER_MS = 2 * 60_000;
 const NATIVE_ORIGINS = new Set(['https://localhost', 'http://localhost', 'capacitor://localhost']);
 function headers(req: NextRequest): Record<string, string> {
   const origin = req.headers.get('origin') || '';
@@ -41,18 +43,26 @@ export async function GET(req: NextRequest) {
     const ref = adminDb.collection('system_weather_cache').doc(id);
     const usageRef = adminDb.collection('system_weather_cache').doc('usage');
     const now = Date.now(), month = new Date(now).toISOString().slice(0, 7);
-    const cached = (await ref.get()).data()?.report as WeatherReport | undefined;
-    const usable = cached && now - cached.fetchedAt < WEATHER_STALE_LIMIT_MS ? cached : null;
-    if (usable && now - usable.fetchedAt < WEATHER_REFRESH_MS) return answer({ status: 'ok', report: usable, stale: false });
-    const allowed = await adminDb.runTransaction(async tx => {
+    // Leitura, reserva da consulta e consumo na mesma transação: só um aparelho ou instância consulta por vez.
+    const { usable, allowed } = await adminDb.runTransaction(async tx => {
+      const stored = (await tx.get(ref)).data() as { report?: WeatherReport; busyUntil?: number } | undefined;
+      const cached = stored?.report;
+      const usable = cached && now - cached.fetchedAt < WEATHER_STALE_LIMIT_MS ? cached : null;
+      if ((usable && now - usable.fetchedAt < WEATHER_REFRESH_MS) || Number(stored?.busyUntil) > now) return { usable, allowed: false };
       const usage = (await tx.get(usageRef)).data();
       const calls = usage?.month === month ? Number(usage.calls) || 0 : 0;
-      if (calls >= MONTHLY_CEILING) return false;
+      if (calls >= MONTHLY_CEILING) return { usable, allowed: false };
       tx.set(usageRef, { month, calls: calls + 1 });
-      return true;
+      tx.set(ref, { busyUntil: now + LEASE_MS }, { merge: true });
+      return { usable, allowed: true };
     });
+    if (!allowed && usable && now - usable.fetchedAt < WEATHER_REFRESH_MS) return answer({ status: 'ok', report: usable, stale: false });
     const report = allowed ? await fetchWeatherApi(key, `${city}, ${uf}, Brazil`, now).catch(() => null) : null;
-    if (!report) return answer(usable ? { status: 'ok', report: usable, stale: true } : { status: 'unavailable' });
+    if (!report) {
+      // Falha do fornecedor: espera antes de tentar de novo, sem gastar a franquia a cada tela aberta.
+      if (allowed) await ref.set({ busyUntil: now + RETRY_AFTER_MS }, { merge: true });
+      return answer(usable ? { status: 'ok', report: usable, stale: true } : { status: 'unavailable' });
+    }
     await ref.set({ report });
     // Histórico operacional fica desligado até a licença de guarda ser conferida pelo proprietário.
     if (process.env.WEATHER_HISTORY_ENABLED === '1') {

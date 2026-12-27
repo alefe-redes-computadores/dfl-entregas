@@ -22,4 +22,34 @@ assert(route.includes('isSuperadminUid')&&route.includes('MONTHLY_CEILING')&&rou
 assert(card.includes('report.source')&&card.includes('Previsão sujeita a alterações'),'atribuição e ressalva visíveis');
 assert(!/updateStoreSettings|updateRoute|updateDelivery/.test(card),'a previsão nunca altera a operação');
 assert(card.includes("Capacitor.isNativePlatform() ? origin : ''"),'na web, o próprio servidor do ambiente responde (a HML nunca consulta a produção)');
-console.log('METEOROLOGIA: PASS');
+// GP03: validade pelo tempo decorrido, mesmo sem resposta nova.
+const fresh={...report,fetchedAt:now};
+assert.equal(contract.weatherFreshness(fresh,false,now+10*60000),'current');
+assert.equal(contract.weatherFreshness(fresh,true,now+60000),'outdated','falha marca a leitura');
+assert.equal(contract.weatherFreshness(fresh,false,now+41*60000),'outdated','envelhece sozinha');
+assert.equal(contract.weatherFreshness(fresh,false,now+3*3600000),'expired');
+assert(card.includes('weatherFreshness(')&&card.includes("data-weather-card=\"expired\"")&&card.includes("data-weather-card=\"unavailable\""));
+
+// GP02: aparelhos simultâneos gastam uma única consulta; falha não vira laço.
+(async()=>{
+  const docs=new Map();let calls=0,queue=Promise.resolve(),fail=false;
+  const ref=id=>({id,async get(){return {data:()=>docs.get(id)};},async set(value,options){docs.set(id,options?.merge?{...docs.get(id),...value}:value);}});
+  const adminDb={collection:()=>({doc:ref}),runTransaction(work){const run=queue.then(()=>work({get:r=>r.get(),set:(r,v,o)=>r.set(v,o)}));queue=run.catch(()=>{});return run;}};
+  const live=load('app/api/weather/route.ts',{
+    'next/server':{NextResponse:{json:(body,init)=>({body,status:init?.status||200})}},
+    '@/lib/access/roles':{isSuperadminUid:()=>true},
+    '@/lib/integration/server/admin':{adminDb,adminAuth:{verifyIdToken:async()=>({uid:'owner'})}},
+    '@/lib/weather/contract':contract,
+    '@/lib/weather/weatherapi':{fetchWeatherApi:async()=>{calls+=1;await new Promise(done=>setTimeout(done,10));return fail?null:{...report,fetchedAt:Date.now()};}},
+  });
+  process.env.WEATHER_API_KEY='sintetica';
+  const request=()=>({headers:{get:name=>name==='authorization'?'Bearer t':''},nextUrl:{searchParams:new URLSearchParams('city=Patos de Minas&uf=MG')}});
+  const answers=await Promise.all([1,2,3,4].map(()=>live.GET(request())));
+  assert.equal(calls,1,'uma consulta para quatro aparelhos');
+  assert.equal(answers.filter(a=>a.body.status==='ok').length,1);
+  assert.equal((await live.GET(request())).body.status,'ok','depois, todos leem o cache');assert.equal(calls,1);
+  docs.clear();fail=true;calls=0;
+  await live.GET(request());await live.GET(request());
+  assert.equal(calls,1,'falha do fornecedor espera antes de repetir');
+  console.log('METEOROLOGIA: PASS');
+})().catch(error=>{console.error(error);process.exit(1);});

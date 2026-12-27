@@ -59,7 +59,7 @@ export function DeliveryDestination({ cardKey, partsKey, address, neighborhood, 
           placeholder="Ex: Rua Zeca Mota, 123 — Alvorada" label="Endereço da Entrega*" onLocation={showLocation} localityHint="Patos de Minas · MG" />
         <AddressParts key={partsKey} value={address} onChange={onParts} onNeighborhood={onNeighborhood} />
       </DestinationCard>
-      <KnownAddressSuggestion customerId={customerId} address={address} onUse={onUseKnown} />
+      <KnownAddressSuggestion customerId={customerId} address={address} mapsLink={mapsLink} onUse={onUseKnown} />
       {children}
       {reference && <LigeiroNote domain="rotas" text={`“${reference.reference}” parece referência, não endereço.`} action="Mover para a observação" onAction={() => onMoveReference(reference.address, reference.reference)} />}
       {issue && <p role="status" className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">{issue}</p>}

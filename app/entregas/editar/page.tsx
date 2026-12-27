@@ -53,7 +53,7 @@ import { OrderIdentification } from '@/components/deliveries/form/OrderIdentific
 import type { CustomerPhone, CustomerAddress } from '@/types';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
 import { AddressScopeChoice } from '@/components/deliveries/AddressScopeChoice';
-import { applyAddressCorrection, needsAddressScope, type AddressScope } from '@/lib/operation/address-correction';
+import { addressKey, applyAddressCorrection, needsAddressScope, type AddressScope } from '@/lib/operation/address-correction';
 import { AddressParts } from '@/components/deliveries/AddressParts';
 import { RoutePickerSheet } from '@/components/deliveries/RoutePickerSheet';
 import { DestinationCard } from '@/components/deliveries/DestinationCard';
@@ -1254,11 +1254,11 @@ const [routeId, setRouteId] = useState('');
           onAddress={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); setSelectedAddressNeighborhood(''); if (formIssue?.field === 'address') setFormIssue(null); }}
           onParts={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); if (formIssue?.field === 'address') setFormIssue(null); }}
           onNeighborhood={setSelectedAddressNeighborhood} onMapsLinkDetected={setMapsLink} onManualLink={handleMapsLinkChange}
-          customerId={temporaryCustomerId||currentDelivery?.customer_id||selectedCustomerId||undefined} onUseKnown={entry=>{setSelectedPlace(null);setStreetAddress(entry.address);setSelectedAddressNeighborhood(entry.neighborhood||'');setMapsLink(entry.maps_link||'');}}
+          customerId={temporaryCustomerId||currentDelivery?.customer_id||selectedCustomerId||undefined} onUseKnown={entry=>{setSelectedPlace(null);setStreetAddress(entry.address);setSelectedAddressNeighborhood(entry.neighborhood||'');setMapsLink(mapsLink.trim()||entry.maps_link||'');}}
           onMoveReference={(address,reference)=>{setStreetAddress(address);setObservation(joinObservation(observation,reference));}} />
           {fulfillmentMode==='delivery'&&!selectedPlace&&currentDelivery?.source_system!=='dfl_site'&&(()=>{
             const owner=currentDelivery?.customer_id&&!temporaryCustomerId?getCustomerById(currentDelivery.customer_id):undefined;
-            return owner&&needsAddressScope(customerAddresses(owner),currentDelivery?.address_string||'',streetAddress)?<AddressScopeChoice customerName={owner.name} value={addressScope} onChange={setAddressScope}/>:null;
+            return owner&&needsAddressScope(customerAddresses(owner),currentDelivery?.address_string||'',streetAddress)?<AddressScopeChoice dropsSavedLink={!mapsLink.trim()&&customerAddresses(owner).some(item=>Boolean(item.maps_link)&&addressKey(item.address)===addressKey(currentDelivery?.address_string))} customerName={owner.name} value={addressScope} onChange={setAddressScope}/>:null;
           })()}
 
           </>

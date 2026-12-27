@@ -8,12 +8,14 @@ import { auth } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
 import { operationRegion } from '@/lib/operation-region';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import { nextHours, rainOutlook, WEATHER_REFRESH_MS, type WeatherResponse } from '@/lib/weather/contract';
+import { nextHours, rainOutlook, weatherFreshness, WEATHER_REFRESH_MS, type WeatherResponse } from '@/lib/weather/contract';
 
 const origin = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim() || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
 const hour = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', timeZone: 'America/Sao_Paulo' });
 
-function useWeather(enabled: boolean): WeatherResponse | null {
+function useWeather(enabled: boolean): { data: WeatherResponse | null; now: number } {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(timer); }, []);
   const [data, setData] = useState<WeatherResponse | null>(null);
   useEffect(() => {
     if (!enabled) { setData(null); return; }
@@ -26,41 +28,51 @@ function useWeather(enabled: boolean): WeatherResponse | null {
         const { city, uf } = operationRegion();
         const response = await fetch(`${Capacitor.isNativePlatform() ? origin : ''}/api/weather?city=${encodeURIComponent(city)}&uf=${uf}`, { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });
         const body = await response.json();
-        if (alive && response.ok && typeof body?.status === 'string') setData(body as WeatherResponse);
-      } catch { /* sem rede: mantém o que já estava na tela, com o horário da leitura */ }
+        if (!alive) return;
+        setNow(Date.now());
+        if (!response.ok || typeof body?.status !== 'string') throw new Error('sem leitura');
+        // Uma falha não apaga a última leitura: ela passa a valer como desatualizada, até expirar.
+        setData(previous => body.status === 'unavailable' && previous?.status === 'ok' ? { ...previous, stale: true } : body as WeatherResponse);
+      } catch { if (alive) setData(previous => previous?.status === 'ok' ? { ...previous, stale: true } : { status: 'unavailable' }); }
     };
     void load();
     const timer = window.setInterval(load, WEATHER_REFRESH_MS);
     document.addEventListener('visibilitychange', load);
-    return () => { alive = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', load); };
+    window.addEventListener('online', load);
+    return () => { alive = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', load); window.removeEventListener('online', load); };
   }, [enabled]);
-  return data;
+  return { data, now };
 }
 
 /** Desenho 10: previsão e preparação. Sem chave, desligada ou sem leitura confiável, nada aparece. */
 export function WeatherCard() {
   const router = useRouter();
   const enabled = useAppStore(state => state.storeSettings.weatherEnabled !== false);
-  const data = useWeather(enabled);
-  if (!enabled || data?.status !== 'ok') return null;
-  const { report, stale } = data;
-  const hours = nextHours(report);
-  const outlook = rainOutlook(report);
+  const { data, now } = useWeather(enabled);
+  if (!enabled || !data || data.status === 'not_configured') return null;
+  if (data.status !== 'ok') return <p data-weather-card="unavailable" role="status" className="px-2 text-xs text-zinc-500">Previsão do tempo indisponível agora.</p>;
+  const { report } = data;
+  const freshness = weatherFreshness(report, data.stale, now);
+  const readAt = new Date(report.fetchedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  if (freshness === 'expired') return <p data-weather-card="expired" role="status" className="px-2 text-xs text-zinc-500">Previsão expirada: a última leitura é das {readAt}. Sem orientação até atualizar.</p>;
+  const hours = nextHours(report, now);
+  // "Está chovendo agora" só com leitura atual.
+  const outlook = rainOutlook(freshness === 'current' ? report : { ...report, raining: false }, now);
   const Icon = outlook ? CloudRain : CloudSun;
   const go = (href: string) => router.push(withCurrentOperationalReturnTo(href, true));
   return (
-    <section data-weather-card aria-label="Previsão do tempo" className="rounded-3xl bg-sky-500/[.08] p-4">
+    <section data-weather-card={freshness} aria-label="Previsão do tempo" className="rounded-3xl bg-sky-500/[.08] p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-zinc-400">{report.city}</p>
-          <p className="mt-1 text-3xl font-black tabular-nums text-zinc-50">{Math.round(report.tempC)}°C</p>
+          <p className="mt-1 text-3xl font-bold tabular-nums text-zinc-50">{Math.round(report.tempC)}°C</p>
           <p className="mt-1 text-xs text-sky-200">{report.condition}</p>
         </div>
         <Icon size={46} strokeWidth={1.6} className="shrink-0 text-sky-300" aria-hidden="true" />
       </div>
       {hours.length > 0 && (
         <ul className="mt-3 grid grid-cols-4 gap-1 text-center">
-          {hours.map(item => <li key={item.at}><p className="text-[11px] text-zinc-400">{hour.format(item.at).replace(/\D/g, '')}h</p><CloudDrizzle size={19} className="mx-auto my-1 text-sky-300" aria-hidden="true" /><p className="text-xs font-bold tabular-nums text-sky-200" aria-label={`${item.rainChance}% de chance de chuva`}>{item.rainChance}%</p></li>)}
+          {hours.map(item => <li key={item.at}><p className="text-xs text-zinc-400">{hour.format(item.at).replace(/\D/g, '')}h</p><CloudDrizzle size={19} className="mx-auto my-1 text-sky-300" aria-hidden="true" /><p className="text-xs font-bold tabular-nums text-sky-200" aria-label={`${item.rainChance}% de chance de chuva`}>{item.rainChance}%</p></li>)}
         </ul>
       )}
       {outlook && (
@@ -73,7 +85,7 @@ export function WeatherCard() {
           ))}
         </div>
       )}
-      <p className="mt-2 text-[11px] text-zinc-500">{stale ? `Sem atualização agora · leitura das ${new Date(report.fetchedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. ` : ''}Previsão sujeita a alterações · <a href="https://www.weatherapi.com/" target="_blank" rel="noreferrer" className="underline">Dados: {report.source}</a></p>
+      <p className="mt-2 text-xs text-zinc-500">{freshness === 'outdated' ? <span className="text-amber-300">Desatualizada · leitura das {readAt}. </span> : null}Previsão sujeita a alterações · <a href="https://www.weatherapi.com/" target="_blank" rel="noreferrer" className="underline">Dados: {report.source}</a></p>
     </section>
   );
 }

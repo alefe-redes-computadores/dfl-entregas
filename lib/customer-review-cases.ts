@@ -44,3 +44,9 @@ export function reviewQueue(cases: CustomerReviewCase[], postponed: readonly str
   const rank = (item: CustomerReviewCase) => postponed.indexOf(item.key);
   return [...cases].sort((a, b) => rank(a) - rank(b));
 }
+
+/** Decisões "são diferentes" guardadas neste aparelho: a mesma leitura para contador, tela e Início. */
+export function readDismissedReviews(uid?: string | null): string[] {
+  if (!uid || typeof window === 'undefined') return [];
+  try { return JSON.parse(window.localStorage.getItem('dfl:duplicate-review:v1:' + uid) || '[]'); } catch { return []; }
+}

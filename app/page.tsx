@@ -42,6 +42,7 @@ import { groupCommercialOriginRows } from '@/lib/reports/commercial-origin-chart
 import { OperationalDemandCard } from '@/components/home/OperationalDemandCard';
 import { WeatherCard } from '@/components/home/WeatherCard';
 import { OperationalCommandCenter } from '@/components/home/OperationalCommandCenter';
+import { BeforeOpening } from '@/components/home/BeforeOpening';
 import { HomeDayState, type HomeDayKind } from '@/components/home/HomeDayState';
 import { NativeApkUpdateBanner } from '@/components/updates/NativeApkUpdateBanner';
 import { OperationalDatePicker } from '@/components/home/OperationalDatePicker';
@@ -407,7 +408,7 @@ export default function HomePage() {
   const quietDay=todaySelected&&liveContext&&!globalMotoboy&&pendingOrders===0&&!anyOpenRoute&&pickupRows.length===0;
   const dayKind:HomeDayKind|null=!quietDay?null:syncError?'unconfirmed':completedOrders>0?'done':isSyncing?'syncing':shiftContext.state==='open'?'waiting':'empty';
   const lastCompletedAt=dayKind==='done'?Math.max(0,...ordersDoDia.map(order=>order.completed?Date.parse(order.completed_at||'')||0:0)):0;
-  const dayState=dayKind?<HomeDayState kind={dayKind} note={lastCompletedAt?`Último pedido concluído às ${new Date(lastCompletedAt).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})}.`:undefined}/>:null;
+  const dayState=dayKind==='empty'&&isOwner?<BeforeOpening/>:dayKind?<HomeDayState kind={dayKind} note={lastCompletedAt?`Último pedido concluído às ${new Date(lastCompletedAt).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})}.`:undefined}/>:null;
   const teamFilter=activeMotoboysToday.length>0&&(
         <div className={`flex min-h-12 items-center gap-2 px-2 ${globalMotoboy ? 'border-b border-emerald-500/50' : ''}`}>
           <Users size={15} className={globalMotoboy ? 'shrink-0 text-emerald-300' : 'shrink-0 text-zinc-400'}/>
