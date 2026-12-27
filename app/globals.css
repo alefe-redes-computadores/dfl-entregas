@@ -696,6 +696,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):
 :is(input, textarea):is([class~="border"]):is([class~="px-1"], [class~="px-2"]) { padding-inline: .75rem; }
 :is(input, textarea):is([class~="border"]):is([class~="text-xs"], [class~="text-[11px]"], [class~="text-[12px]"]) { font-size: .875rem; }
 :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea):focus-visible { outline: 2px solid var(--dfl-field-focus); outline-offset: 2px; }
+/* GOLD 194: campo com borda mostra o foco sobre a própria borda, num contorno só. */
+:is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea)[class~="border"]:focus-visible { outline-offset: -1px; }
 :is(input, textarea):disabled { opacity: .55; }
 :is(input, textarea):read-only:not(:disabled) { border-style: dashed; }
 :is(input, textarea)[aria-invalid="true"] { border-color: rgba(248,113,113,.75); }
