@@ -261,3 +261,15 @@ Desenhos vinculantes (piso visual, claro e escuro): `docs/prototipos/gold-recebi
 - **Privacidade:** Site, Bão, BOT, mensagens automáticas e superfícies públicas nunca recebem permissão, limite, previsão ou saldo devedor (gate: `scripts/test-one-receivables.cjs`). Resumo ao cliente só compartilhado à mão.
 - **Finanças (futuro):** contrato versionado `financeReceivableContract`, somente contexto **Empresa**, nunca Pessoal; sem integração produtiva, automação de cobrança, menu financeiro global ou relatório novo no Entregas.
 - **Pontuação de cliente:** só de fatos registrados, explicável; nunca penalizar valor não vencido, sem data, falha técnica, repasse ou informação não confirmada; nunca bloquear atendimento nem mudar limite sozinha.
+
+## Autoridade relacional, Ligeiro contextual e endereço (determinação permanente do dono, 27/12/2026 — adendos 01–12, LI01–LI02, AD01–AD06)
+Texto integral: `docs/DFL-ONE-ADENDOS-RELACIONAL-ENDERECO-20261227.md`. Desenhos vinculantes (régua mínima): `docs/prototipos/gold-relacional-e-endereco/` e `gold-estoque-e-inteligencia/`. Nomes e valores dos desenhos são ilustrativos e nunca viram dado.
+- **Cliente:** resolver a identidade antes de criar cadastro (telefone, nome, endereço normalizados). Identidade inequívoca reutiliza o ID e preserva o nome escolhido pelo dono; ambígua pede revisão com "É outra pessoa". Telefone ou endereço iguais sozinhos não fundem pessoas. Editar endereço, corrigir pedido, reimportar ou falhar a sincronia nunca cria cliente; nunca resolver conflito com sufixo "(2)".
+- **Duplicidades:** contador, lista, filtros e ações saem da mesma autoridade; cliente e endereço são assuntos separados; unificar preserva vínculos, é auditável e idempotente.
+- **Endereço:** interpretar ≠ normalizar ≠ localizar ≠ confirmar. Entrada em uma linha, campos estruturados e correção manual respeitada; texto original preservado; número de nome de rua não é número do imóvel; nada inventado. A correção vale para: só o pedido, pedido e endereço do cliente, ou outro endereço do mesmo cliente.
+- **Compras e estoque:** pendência de lançamento aparece independentemente do mês filtrado; nunca lançar estoque duas vezes; imagem de produto com área fixa.
+- **Conclusão de pedido do Site:** sem retentativa silenciosa nem sucesso artificial; a primeira tentativa diz a verdade.
+- **Home:** útil antes de abrir, em operação, no encerramento e em dia fechado, só com pendências reais.
+- **Ligeiro:** uma fundação analítica para todas as áreas; recomendação com evidência, período, cobertura, linguagem natural e ação; sem exemplo fixo, falsa precisão ou IA paga obrigatória.
+- **Meteorologia (GOLD FUTURE):** preparação autorizada sem atrasar a candidata: contrato independente de fornecedor, adaptador substituível, local da loja, cache, estados de falha e dado vencido, liga/desliga, cenários sintéticos identificados. Sem serviço pago, sem plano só não comercial para uso comercial, sem chave no app, sem dado de cliente; nunca mudar prazo, escala ou rota sozinho.
+- **Preservar:** os Relatórios atuais são referência positiva de maturidade; não regredir.
