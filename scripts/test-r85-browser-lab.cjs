@@ -142,6 +142,8 @@ export function AuthGuard({children}:{children:React.ReactNode}){
      // Já reentrou na rota: o cartão precisa dizer que é a segunda tentativa.
      {...delivery('fixture-return-resent','loja','delivery','Paula Segunda Ida'),address_string:'Rua das Tentativas, 9',route_id:'fixture-route',delivery_attempts:[{id:'t-resent',at,reason:'customer_absent'}],redispatch:{after_attempt_id:'t-resent',at},redelivery_request:{attempt_id:'t-resent',version:0,requested_at:at,status:'confirmed',fee_cents:null,fee_state:'none',channel:'whatsapp',reference:'Portão verde'}},
    ] as any}));
+   // E02/E03: taxa aceita numa entrega que voltou para a rota, para conferir as linhas de dinheiro na tela.
+   if(window.sessionStorage.getItem('r85:retry-fee-fixture')==='1')useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-return-resent'?{...d,redelivery_request:{...d.redelivery_request!,fee_state:'accepted',fee_cents:1000}}:d)}));
  }
  if(window.sessionStorage.getItem('r85:empty-home-fixture')==='1'){
    useAppStore.setState({routes:[],deliveries:[],stockSupplies:[]});
@@ -1967,6 +1969,17 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     assert.match(await retryCard.innerText(),/2ª tentativa[\s\S]*Portão verde[\s\S]*Sem nova taxa/);
     await retryCard.scrollIntoViewIfNeeded();
     await returnsPage.screenshot({path:path.join(artifacts,'returns-card-320.png')});
+    await returnsPage.evaluate(()=>sessionStorage.setItem('r85:retry-fee-fixture','1'));
+    for(const width of [320,412]){
+      await returnsPage.setViewportSize({width,height:780});
+      await returnsPage.goto(base+'/rotas/details?id=fixture-route',{waitUntil:'domcontentloaded',timeout:120000});
+      const money=returnsPage.locator('[data-route-money]');
+      await money.locator('[data-money-grand-total]').waitFor({timeout:60000});
+      assert.match(await money.innerText(),/Taxa de nova entrega[\s\S]*10,00[\s\S]*Total com taxa/);
+      assert(await money.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'retry fee lines without horizontal overflow');
+      await money.screenshot({path:path.join(artifacts,`r15-retry-money-${width}.png`)});
+      await returnsPage.screenshot({path:path.join(artifacts,`r15-retry-route-${width}.png`),fullPage:true});
+    }
     console.log('DFL_R15_REDELIVERY_UI_PASS');
   }finally{await returnsPage.close();}
   // Shared dialogs: keyboard focus, native back, nested confirmation and real toast action.
