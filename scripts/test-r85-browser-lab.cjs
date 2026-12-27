@@ -1496,6 +1496,8 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await collectionRegion.getByRole('button',{name:'Editar coleta',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/abastecimentos/coleta'&&u.searchParams.get('id')==='home-collection');
   await page.getByRole('heading',{name:'Editar coleta',exact:true}).waitFor();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'collection form without horizontal overflow');
+  await page.screenshot({path:path.join(artifacts,'collection-edit-'+width+'.png'),fullPage:true});
   await page.getByRole('button',{name:'Voltar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/');
   await collectionRegion.getByRole('button',{name:'Conferir recebimento',exact:true}).click();
