@@ -569,7 +569,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       // Lote ou canais misturados: nada é lido pela metade; cada pedido vai para a revisão.
       const batch = parseUniversalOrders(magicText,'auto',{knownNeighborhoods});
       if (batch.length > 1) {
-        toast.warning(`${batch.length} pedidos identificados neste texto.`, { description: 'Revise um por um na Caixa de Entrada. O texto foi preservado.', duration: 12000,
+        toast.warning(`${batch.length} ${batch.length === 1 ? 'pedido identificado' : 'pedidos identificados'} neste texto.`, { description: 'Revise um por um na Caixa de Entrada. O texto foi preservado.', duration: 12000,
           action: { label: 'Revisar', onClick: () => { try { sessionStorage.setItem(INBOX_HANDOFF_KEY, magicText); } catch { toast.error('Não foi possível levar o texto. Copie e cole na Caixa de Entrada.'); return; } router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada', true)); } } });
         return;
       }
