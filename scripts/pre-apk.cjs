@@ -21,6 +21,7 @@ const tests=[
   'scripts/test-r73-premium-closeout.cjs',
   'scripts/test-r72-p2-premium.cjs',
   'scripts/test-r15-purchase-price-insight.cjs',
+  'scripts/test-r15-redelivery-closure-ui.cjs',
   'scripts/test-one-experience.cjs',
   'scripts/test-r303-site-r38-premium.cjs',
   'scripts/test-r300-p3-release-beverages.cjs',

@@ -12,8 +12,10 @@ import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { CircleHelp,
   ShoppingBag, Banknote, CreditCard, QrCode, CupSoda, CheckCircle2, Pencil,
-  Smartphone, Store, Globe2, Bike, UtensilsCrossed, Layers3, ArrowUp, ArrowDown, MapPin, ChevronDown, ShieldCheck, X, Maximize2, Minimize2, Navigation, MessageCircle, AlertTriangle, Copy, Crown, Map as MapIcon, CheckSquare, Trash2, LoaderCircle, Pin, PinOff, ReceiptText, MoreHorizontal
+  Smartphone, Store, Globe2, Bike, UtensilsCrossed, Layers3, ArrowUp, ArrowDown, MapPin, ChevronDown, ShieldCheck, X, Maximize2, Minimize2, Navigation, MessageCircle, AlertTriangle, Copy, Crown, Map as MapIcon, CheckSquare, Trash2, LoaderCircle, Pin, PinOff, ReceiptText, MoreHorizontal,
+  RotateCcw
 } from 'lucide-react';
+import { redeliveryCardNote } from '@/lib/operation/redelivery-card';
 import { toast, confirmRouteStopFeedback, confirmClipboardFeedback, feedbackWithDetails, operationalErrorExplanation, batchCompletionFeedback } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import { CodeKeypad } from '@/components/ui/CodeKeypad';
@@ -303,6 +305,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const lastAttempt = groupedDeliveries
     .flatMap(item => item.delivery_attempts || [])
     .sort((left, right) => left.at.localeCompare(right.at)).at(-1);
+  const retryNote = groupedDeliveries.map(item => redeliveryCardNote(item, Boolean(route && routeStartedAt(route)))).find(Boolean) || null;
 
   const [skippedCodeIds, setSkippedCodeIds] = useState<string[]>([]);
 
@@ -1045,7 +1048,16 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   </div>
                 </div>
 
-                {lastAttempt && (
+                {retryNote && (
+                  <div data-redelivery-note className="mt-1 space-y-0.5 text-[11px] font-semibold">
+                    <p className="text-amber-300"><RotateCcw size={11} className="mr-1 inline" aria-hidden="true"/>{retryNote.title}</p>
+                    {retryNote.location && <p className="text-emerald-300"><MapPin size={11} className="mr-1 inline" aria-hidden="true"/>Localização atualizada pelo cliente</p>}
+                    {retryNote.reference && <p className="break-words font-normal text-zinc-400">{retryNote.reference}</p>}
+                    <p className="text-zinc-400">{retryNote.feeLabel === 'none' ? 'Sem nova taxa' : `Taxa de ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(retryNote.feeCents / 100)}`} ${retryNote.feeLabel === 'due' ? 'a receber' : 'recebida'}`}</p>
+                  </div>
+                )}
+
+                {!retryNote && lastAttempt && (
                   <p className="mt-1 max-w-full break-words text-[10px] font-semibold text-amber-300" title="Tentativa não equivale a entrega concluída">
                     <AlertTriangle size={11} className="mr-1 inline" />Tentativa: {deliveryAttemptLabel(lastAttempt.reason)}
                   </p>

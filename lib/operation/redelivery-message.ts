@@ -37,12 +37,23 @@ export function redeliveryMessage(delivery: Delivery, customerName = ''): string
     `Sobre o pedido${number ? ` #${number}` : ''}, que voltou para a loja: não vamos conseguir fazer uma nova tentativa de entrega.`,
     'Podemos combinar como resolver?',
   ].join('\n');
+  // Confirmada: o texto acompanha o que o cliente realmente mandou (ponto, referência ou só o contato).
+  if (request?.status === 'confirmed' && request.fee_state !== 'proposed') {
+    const moved = (delivery.destination_history || []).some(item => item.previous_maps_link !== String(delivery.maps_link || ''));
+    return [
+      `Olá${first ? `, ${first}` : ''}! Seu pedido${number ? ` #${number}` : ''} será encaminhado para uma nova tentativa de entrega.`,
+      request.location || moved ? 'Já recebemos sua localização atualizada e vamos utilizá-la na próxima entrega.'
+        : request.reference ? 'Recebemos sua nova referência e vamos repassá-la ao entregador.'
+        : 'Utilizaremos o endereço informado anteriormente.',
+      'Fique atento ao WhatsApp e às ligações. Nosso entregador poderá entrar em contato se precisar de ajuda para localizar o endereço.',
+      fee ? `A taxa combinada de ${fee} será cobrada na entrega.` : 'Não haverá cobrança de uma nova taxa de entrega.',
+      '❤️ Da Família Lanches',
+    ].join('\n');
+  }
   return [
     greeting,
     `Não conseguimos concluir a entrega do seu pedido${number ? ` #${number}` : ''} e ele voltou para a loja.`,
-    !fee ? 'Podemos combinar uma nova tentativa?'
-      : request!.fee_state === 'accepted' ? `Nova tentativa combinada, com taxa de ${fee}.`
-      : `A nova tentativa tem taxa de ${fee}. Você confirma?`,
+    fee ? `A nova tentativa tem taxa de ${fee}. Você confirma?` : 'Podemos combinar uma nova tentativa?',
     'Pode conferir o endereço e um ponto de referência?',
   ].join('\n');
 }

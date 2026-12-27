@@ -136,6 +136,8 @@ export function AuthGuard({children}:{children:React.ReactNode}){
    useAppStore.setState(state=>({routes:[...state.routes,{id:'fixture-next',name:'Rota seguinte',status:'aberta',created_at:at} as any],deliveries:[
      back('fixture-return-request','Maria Aparecida Souza',{redelivery_request:{attempt_id:'t-fixture-return-request',version:1,requested_at:at,note:'Estarei em casa depois das 20h',reference:'Portão azul ao lado da padaria',status:'requested',fee_cents:null,fee_state:'none'}}),
      back('fixture-return-paid','João Pago no Pix',{is_paid:true}),
+     // Já reentrou na rota: o cartão precisa dizer que é a segunda tentativa.
+     {...delivery('fixture-return-resent','loja','delivery','Paula Segunda Ida'),address_string:'Rua das Tentativas, 9',route_id:'fixture-route',delivery_attempts:[{id:'t-resent',at,reason:'customer_absent'}],redispatch:{after_attempt_id:'t-resent',at},redelivery_request:{attempt_id:'t-resent',version:0,requested_at:at,status:'confirmed',fee_cents:null,fee_state:'none',channel:'whatsapp',reference:'Portão verde'}},
    ] as any}));
  }
  if(window.sessionStorage.getItem('r85:empty-home-fixture')==='1'){
@@ -1932,6 +1934,14 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await returnsPage.screenshot({path:path.join(artifacts,`returns-${width}.png`),fullPage:true});
     }
     await returnsPage.setViewportSize({width:320,height:780});
+    // D01/D02: três condições; a indefinida não confirma e a taxa pede valor.
+    await returnsPage.getByRole('radio',{name:'Definir posteriormente'}).check();
+    assert.ok(await returnsPage.getByRole('button',{name:'Confirmar nova tentativa'}).isDisabled(),'undefined terms promise nothing');
+    await returnsPage.getByRole('radio',{name:'Cobrar nova taxa de entrega'}).check();
+    await returnsPage.getByLabel('Taxa da nova tentativa em reais').fill('5,00');
+    assert.ok(await returnsPage.getByRole('button',{name:'Propor taxa ao cliente'}).isEnabled());
+    await returnsPage.screenshot({path:path.join(artifacts,'returns-terms-320.png'),fullPage:true});
+    await returnsPage.getByRole('radio',{name:'Sem cobrança adicional'}).check();
     await returnsPage.getByRole('button',{name:'Atualizar informações do cliente'}).first().click();
     const update=returnsPage.getByRole('dialog',{name:'Atualizar informações'});
     await update.getByLabel('Referências e observações').fill('Portão azul');
@@ -1948,6 +1958,13 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await returnsPage.getByLabel('Valor do reembolso em reais').first().waitFor();
     assert.ok(await returnsPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'returns page does not overflow at 320px');
     await returnsPage.screenshot({path:path.join(artifacts,'returns-close-320.png'),fullPage:true});
+    await returnsPage.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+    const retryCard=returnsPage.locator('[data-redelivery-note]').first();
+    await retryCard.waitFor({timeout:60000});
+    assert.match(await retryCard.innerText(),/2ª tentativa[\s\S]*Portão verde[\s\S]*Sem nova taxa/);
+    await retryCard.scrollIntoViewIfNeeded();
+    await returnsPage.screenshot({path:path.join(artifacts,'returns-card-320.png')});
+    console.log('DFL_R15_REDELIVERY_UI_PASS');
   }finally{await returnsPage.close();}
   // Shared dialogs: keyboard focus, native back, nested confirmation and real toast action.
   const modalPage=await ctx.newPage();
