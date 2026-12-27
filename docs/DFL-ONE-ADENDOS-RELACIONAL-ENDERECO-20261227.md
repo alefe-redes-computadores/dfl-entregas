@@ -371,3 +371,257 @@ A preparação meteorológica não deve bloquear a resolução dos problemas ope
 ZERO FALSE GREEN.
 ZERO DATA LOSS.
 LEVEL UP — NEVER DOWN.
+
+---
+
+ONE — DFL ENTREGAS | ABSOLUTE GEOGRAPHIC AUTHORITY & PREVENTIVE INTELLIGENCE
+
+ADENDO SOBERANO CUMULATIVO — PR #33
+
+GO — CONTINUE UNTIL DONE.
+
+Complementar AD01–AD06 e LI01 sem reiniciar a engenharia.
+
+AD07 — HIERARQUIA SOBERANA DE LOCALIZAÇÃO
+
+O proprietário determinou expressamente a seguinte autoridade:
+
+1. Link manual confirmado para o destino do pedido.
+2. Localização anteriormente confirmada para o mesmo endereço.
+3. Correspondência geográfica automática suficientemente confiável.
+4. Possível correspondência, sujeita à conferência.
+5. Localização não encontrada.
+
+O link manual possui autoridade máxima para o destino ao qual está vinculado.
+
+Nenhum normalizador, geocodificador, importador, integração, atualização cadastral ou gerador de mensagens poderá substituí-lo silenciosamente.
+
+Validar o formato e a segurança do link sem alterar seu destino.
+
+AD08 — PROIBIÇÃO DE FALSA LOCALIZAÇÃO
+
+O proprietário relatou ocorrência real em que nenhum normalizador encontrou o endereço correto, mas o aplicativo encaminhou um link incorreto ao motoboy.
+
+Investigar a causa raiz.
+
+Gerar uma URL de pesquisa não equivale a encontrar uma localização.
+
+Distinguir explicitamente:
+
+- Localização confirmada.
+- Localização encontrada automaticamente.
+- Correspondência sugerida.
+- Busca textual não confirmada.
+- Localização não encontrada.
+- Serviço temporariamente indisponível.
+
+Não fabricar coordenadas, destinos ou confirmações.
+
+AD09 — PREVENÇÃO NA ORIGEM
+
+Avaliar a qualidade geográfica do endereço desde a entrada do pedido, independentemente da origem.
+
+Cobrir cadastro manual, Site, WhatsApp, plataformas, importações e edição de pedidos.
+
+Executar a avaliação sem bloquear desnecessariamente a criação do pedido ou prejudicar a performance.
+
+Quando não houver localização confiável, apresentar etiqueta contextual e intervenção do Ligeiro.
+
+Aplicar os desenhos GOLD encaminhados pelo Guardian.
+
+Disponibilizar ações:
+
+- Conferir endereço sugerido.
+- Pedir localização ao cliente.
+- Colar link manual.
+- Corrigir endereço.
+- Consultar endereços confirmados do cliente.
+
+Não enviar mensagens automaticamente sem a autorização e as regras de comunicação correspondentes.
+
+AD10 — AUTORIDADE DO PROPRIETÁRIO
+
+Ao informar uma localização manual, permitir:
+
+- Utilizar somente neste pedido.
+- Atualizar o endereço existente do cliente.
+- Vincular a outro endereço legítimo do mesmo cliente, quando pertinente.
+
+Não criar outro cliente como consequência da correção de endereço.
+
+Preservar o histórico dos pedidos anteriores.
+
+Invalidar confirmações geográficas incompatíveis quando houver mudança real de destino.
+
+AD11 — PARIDADE DE CONSUMIDORES
+
+Consolidar uma autoridade compartilhada de resolução do destino.
+
+Garantir equivalência entre:
+
+- Ficha do pedido.
+- Cadastro do cliente.
+- Organizador de rotas.
+- Mensagem de parada única.
+- Mensagem agrupada.
+- WhatsApp.
+- BOT.
+- Mapas.
+- Imagens e checklists.
+- Conferência de saída.
+
+Nenhum consumidor poderá recorrer a um normalizador independente que ignore a autoridade manual.
+
+AD12 — LIGEIRO PREVENTIVO
+
+Integrar os destinos pendentes à inteligência operacional.
+
+Identificar problemas antes da saída da rota.
+
+Apresentar quantidade de destinos confirmados e destinos que precisam de conferência.
+
+Não apresentar uma rota como integralmente conferida quando houver destinos não resolvidos.
+
+Permitir exceção operacional consciente pelo proprietário, sem fabricar confirmação geográfica.
+
+AD13 — LABORATÓRIO ADVERSARIAL
+
+Cobrir:
+
+- Rua com erro ortográfico.
+- Rua inexistente.
+- Múltiplas correspondências.
+- Endereço conhecido com pequena divergência textual.
+- Mesmo cliente com dois endereços.
+- Link manual divergente do resultado automático.
+- Pedido do Site com endereço incorreto.
+- Correção manual seguida de sincronização.
+- Serviço geográfico indisponível.
+- Reimportação e edição concorrente.
+- Rota agrupada com um destino pendente.
+- Mensagem individual e agrupada utilizando a mesma autoridade.
+
+Comprovar persistência, idempotência, ausência de duplicação cadastral e equivalência entre consumidores.
+
+Registrar a hierarquia soberana em AGENTS.md e instituir testes permanentes contra regressão.
+
+Incluir na matriz de homologação do Muse.
+
+Não postergar para outra engenharia.
+
+Preservar todos os mandatos e desenhos GOLD anteriores.
+
+ZERO FALSE GREEN.
+ZERO DATA LOSS.
+LEVEL UP — NEVER DOWN.
+
+---
+
+ONE — DFL ENTREGAS | UNIFIED INTELLIGENCE & NOTIFICATION EXPERIENCE GOLD
+
+ADENDO CUMULATIVO — PR #33
+
+GO — CONTINUE UNTIL DONE.
+
+LI03 — INTELIGÊNCIA COMPARTILHADA
+
+O proprietário confirmou uma ocorrência real em que o organizador de rotas identificou uma inconsistência geográfica, mas essa informação não foi apresentada preventivamente nas demais superfícies operacionais.
+
+Investigar e eliminar o isolamento dessa inteligência.
+
+Reutilizar evidências, diagnósticos e estados já produzidos pelo aplicativo.
+
+Não reconstruir análises equivalentes independentemente em cada tela.
+
+Compartilhar a autoridade dos acontecimentos entre Ligeiro, Home, Pedidos, Clientes, Rotas, Estoque, Compras, Relatórios e Notificações, respeitando permissões e contexto.
+
+Preservar a distinção entre coordenadas confirmadas, links manuais, correspondências automáticas e destinos não localizados.
+
+NT01 — MENU FLUTUANTE GOLD
+
+Redesenhar o menu flutuante de notificações conforme a referência GOLD encaminhada.
+
+Apresentar situações relevantes, agrupadas, com prioridade contextual e ações diretas.
+
+Não reproduzir integralmente o histórico.
+
+Eliminar redundâncias, caixas excessivas, sobreposições, textos técnicos e inconsistências tipográficas.
+
+Garantir fechamento, foco, rolagem, safe-area, posicionamento e comportamento responsivo.
+
+NT02 — CENTRAL COMPLETA GOLD
+
+Redesenhar a Central de Notificações conforme a referência aprovada.
+
+Implementar organização por acontecimentos ativos, resolvidos e histórico completo.
+
+Disponibilizar categorias contextuais e Progressive Disclosure.
+
+Preservar funcionalidades existentes que possuam valor operacional.
+
+Não criar outra central concorrente.
+
+NT03 — DEDUPLICAÇÃO E AGRUPAMENTO
+
+Investigar os produtores atuais de notificações.
+
+Consolidar identidade estável dos acontecimentos, considerando contexto, entidade, condição e ciclo de vida.
+
+Detecções repetidas da mesma condição devem atualizar o acontecimento existente.
+
+Agrupar acontecimentos relacionados quando isso melhorar a compreensão.
+
+Preservar acesso aos registros individuais.
+
+Não eliminar evidências ou registros históricos para obter uma interface visualmente limpa.
+
+NT04 — CICLO DE VIDA
+
+Distinguir:
+
+- Nova.
+- Visualizada.
+- Ativa.
+- Em resolução.
+- Resolvida.
+- Arquivada, quando pertinente.
+
+Visualizar não significa resolver.
+
+Resolver a causa deve atualizar automaticamente as superfícies correspondentes.
+
+Não manter alertas obsoletos como pendências ativas.
+
+Não permitir que silenciar uma notificação esconda uma inconsistência operacional crítica das superfícies de conferência.
+
+NT05 — INTELIGÊNCIA CONTEXTUAL
+
+Utilizar o Ligeiro para priorizar acontecimentos por relevância operacional, urgência, impacto, validade e qualidade da evidência.
+
+Não transformar cada indicador, sincronização ou informação positiva em uma notificação.
+
+Recomendações devem possuir ação contextual e navegação para a entidade correta.
+
+Preservar retorno, filtros e posição de navegação.
+
+NT06 — CERTIFICAÇÃO
+
+Validar detecções repetidas, agrupamento, resolução automática, recorrência, sincronização, concorrência, estados offline, isolamento de permissões e contadores.
+
+Validar menu flutuante e Central completa nos temas claro e escuro e nas larguras móveis homologadas.
+
+Incluir os desenhos GOLD e os cenários correspondentes na matriz do Muse.
+
+Registrar governança permanente em AGENTS.md e testes executáveis.
+
+Não reiniciar a engenharia.
+
+Não criar PR concorrente.
+
+Não enfraquecer testes.
+
+Não realizar microdeploys.
+
+ZERO FALSE GREEN.
+ZERO DATA LOSS.
+LEVEL UP — NEVER DOWN.

@@ -29,7 +29,7 @@ import { manualOrderNoticeEligible, manualOrderConsentAtSave } from '@/lib/integ
 
 import {
   useEffect, useRef, useState, useMemo, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import { Zap, Hash, ChevronLeft, Store, Smartphone, Banknote, QrCode, CreditCard, ChevronDown, AlertTriangle, Navigation, CheckCircle2, Link2, Info, Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, Trash2, UsersRound, TicketPercent, Timer, SlidersHorizontal, Split, FlaskConical, ClipboardList, ChevronRight, Check, Map as MapIcon } from 'lucide-react';
-import { toast } from '@/lib/operational-toast';
+import { toast, operationalErrorExplanation } from '@/lib/operational-toast';
 import { food99CommercialSuggestion } from '@/lib/operation/food99-commercial-suggestion';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
 import { dateKey, routeOperationalDateKey, routeStartedAt } from '@/lib/operational-time';
@@ -47,6 +47,8 @@ import { DeliveryCreationRecovery } from '@/components/deliveries/DeliveryCreati
 import { kickManualCreated, kickManualPickup, manualPickupResultDescription } from '@/lib/integration/client/manualMessagingKick';
 import { CustomerAutocomplete,IdentifiedCustomer,type CustomerDestinationChoice } from '@/components/deliveries/CustomerAutocomplete';
 import { CustomerDestinationSheet } from '@/components/customers/CustomerDestinationSheet';
+import { CustomerRecognitionCard } from '@/components/customers/CustomerRecognitionCard';
+import { recognizeCustomers, type CustomerRecognition } from '@/lib/customer-recognition';
 import { customerPhones, customerAddresses } from '@/lib/customer-contact-book';
 import type { CustomerPhone, CustomerAddress } from '@/types';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
@@ -69,7 +71,7 @@ import { keepsResolvedLocation } from '@/lib/operation/resolved-location';
 import { useRouteInsertions } from '@/hooks/useRouteInsertions';
 import { useResolvedPin } from '@/hooks/useResolvedPin';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { customerIdentityEvidence, sameCustomerAddress, sameCustomerIdentityAddress, normalizeCustomerName } from '@/lib/customer-identity';
+import { customerIdentityEvidence, sameCustomerAddress, sameCustomerIdentityAddress, normalizeCustomerName, withNameAlias } from '@/lib/customer-identity';
 import {
   auditOperationalAddress,
   knownOperationalNeighborhoods,
@@ -95,6 +97,7 @@ import { DeliverySectionMenu } from '@/components/deliveries/DeliverySectionMenu
 
 type ExtraIfoodOrderDraft = { platformPaid?:boolean|null; informedMethod?:Delivery['payment_method']; selectionReceipt?:SelectionReceipt; neighborhood?:string; id:string; selectedCustomerId?:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; methodUnknown?:boolean; changeFor:string; deliveryFee?:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
 
+const ORIGIN_SOURCE_LABEL:Record<string,string>={ifood:'Pedido recebido pelo iFood',food99:'Pedido recebido pela 99Food',keeta:'Pedido recebido pela Keeta'};
 const parsedFeeInput=(fee?:string)=>fee?feeInputFrom(Number(fee.replace(/\./g,'').replace(',','.'))):'';
 
 export default function NovaEntregaPage(){
@@ -364,6 +367,25 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (sameAddressCandidates.length) return { kind: 'same_address' as const, count: sameAddressCandidates.length };
     return { kind: 'new' as const, count: 0 };
   }, [activeCustomerName, customers, activePhone, selectedCustomerId, activeAddress,fulfillmentMode]);
+
+  // Antes de criar outro cadastro: quem já tem este telefone ou endereço?
+  const [otherPerson,setOtherPerson]=useState<string[]>([]);
+  const [recognizing,setRecognizing]=useState(false);
+  const recognitionKey=(id:string)=>`${activeDraftId}|${normalizeCustomerName(activeCustomerName)}|${id}`;
+  const recognitions=useMemo(()=>identifiedId||customerIdentity?.kind==='existing'?[]:recognizeCustomers(customers,{name:activeCustomerName,phone:activePhone||undefined,address:fulfillmentMode==='delivery'?activeAddress||undefined:undefined}),
+    [identifiedId,customerIdentity?.kind,customers,activeCustomerName,activePhone,activeAddress,fulfillmentMode]);
+  const recognized=recognitions.find(row=>!otherPerson.includes(recognitionKey(row.customer.id)));
+  const continueWithKnown=async(match:CustomerRecognition)=>{
+    if(recognizing)return;setRecognizing(true);
+    try{
+      const aliases=withNameAlias(match.customer,activeCustomerName);
+      if(aliases)await updateCustomer(match.customer.id,{name_aliases:aliases});
+      // O destino e o telefone do pedido ficam como estão; no iFood o nome importado também.
+      if(!activeExtra){setSelectedCustomerId(match.customer.id);setSelectedCustomerLabel(match.customer.name);}else updateActiveExtra({selectedCustomerId:match.customer.id});
+      if(origin!=='ifood')setActiveCustomerName(match.customer.name);
+    }catch(error){toast.error('Não foi possível vincular agora.',{description:operationalErrorExplanation(error)});}
+    finally{setRecognizing(false);}
+  };
 
   useEffect(() => {
     if (!inboxDraftId || !inboxDay || inboxSeeded.current) return;
@@ -1276,7 +1298,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                 requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('[data-customer-search]')?.focus());
               }}/>
           )}
-          {customerIdentity && customerIdentity.kind!=='new' && !identifiedId && (
+          {recognized&&<CustomerRecognitionCard typedName={activeCustomerName} sourceLabel={ORIGIN_SOURCE_LABEL[origin]||'Pedido informado agora'} match={recognized} others={recognitions.length-1} busy={recognizing}
+            onContinue={()=>void continueWithKnown(recognized)} onReviewName={()=>router.push(`/clientes/editar?id=${encodeURIComponent(recognized.customer.id)}`)} onOtherPerson={()=>setOtherPerson(old=>[...old,recognitionKey(recognized.customer.id)])}/>}
+          {customerIdentity && customerIdentity.kind!=='new' && !recognized && !identifiedId && (
             <div className={`rounded-xl border px-3 py-2 text-[10px] font-bold ${customerIdentity.kind === 'existing' ? 'border-emerald-500/25 bg-emerald-500/[.07] text-emerald-300' : customerIdentity.kind === 'multiple' || customerIdentity.kind === 'same_address' ? 'border-amber-500/25 bg-amber-500/[.07] text-amber-300' : 'border-violet-500/25 bg-violet-500/[.07] text-violet-300'}`}>
               {customerIdentity.kind === 'existing'
                 ? `Cliente encontrado: ${customerIdentity.customer?.name}. Nome e identidade são compatíveis; o cadastro será reutilizado.`

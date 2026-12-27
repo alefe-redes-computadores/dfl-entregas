@@ -202,6 +202,19 @@ export function customerNameSimilarity(
   return tokenScore;
 }
 
+/** Nome escolhido pelo dono ou outro nome que ele já confirmou para a mesma pessoa. */
+export const knownByName = (customer: Pick<Customer, 'name' | 'name_aliases'>, name?: string) => {
+  const wanted = normalizeCustomerName(name);
+  return Boolean(wanted) && [customer.name, ...(customer.name_aliases || [])].some(value => normalizeCustomerName(value) === wanted);
+};
+
+/** Lista nova de nomes alternativos; `undefined` quando não há o que registrar. */
+export function withNameAlias(customer: Pick<Customer, 'name' | 'name_aliases'>, alias?: string): string[] | undefined {
+  const value = customerBaseName(alias).slice(0, 80);
+  if (!value || knownByName(customer, value)) return undefined;
+  return [...(customer.name_aliases || []), value].slice(-12);
+}
+
 export interface CustomerIdentityEvidence {
   score: number;
   reusable: boolean;
@@ -229,7 +242,7 @@ export function customerIdentityEvidence(
 
   const exactName =
     Boolean(storedName && wantedName) &&
-    storedName === wantedName;
+    knownByName(customer, name);
 
   const similarity = customerNameSimilarity(
     customer.name,

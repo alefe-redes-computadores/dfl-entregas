@@ -273,3 +273,18 @@ Texto integral: `docs/DFL-ONE-ADENDOS-RELACIONAL-ENDERECO-20261227.md`. Desenhos
 - **Ligeiro:** uma fundação analítica para todas as áreas; recomendação com evidência, período, cobertura, linguagem natural e ação; sem exemplo fixo, falsa precisão ou IA paga obrigatória.
 - **Meteorologia (GOLD FUTURE):** preparação autorizada sem atrasar a candidata: contrato independente de fornecedor, adaptador substituível, local da loja, cache, estados de falha e dado vencido, liga/desliga, cenários sintéticos identificados. Sem serviço pago, sem plano só não comercial para uso comercial, sem chave no app, sem dado de cliente; nunca mudar prazo, escala ou rota sozinho.
 - **Preservar:** os Relatórios atuais são referência positiva de maturidade; não regredir.
+
+## Autoridade geográfica soberana (determinação permanente do dono, 27/12/2026 — AD07–AD13)
+Desenhos 14–16 em `docs/prototipos/gold-relacional-e-endereco/`.
+- Ordem do destino: 1) link manual confirmado para o destino do pedido; 2) localização já confirmada para o mesmo endereço; 3) correspondência automática confiável; 4) possível correspondência, para conferir; 5) não encontrada. Nada substitui o link manual em silêncio (normalizador, geocodificador, importação, integração, cadastro ou mensagem).
+- URL de pesquisa não é localização. Estados distintos: confirmada, encontrada automaticamente, sugerida, busca não confirmada, não encontrada, serviço indisponível. Nunca fabricar coordenada, destino ou confirmação.
+- Avaliar o destino desde a entrada, sem bloquear o pedido. Sem local confiável: etiqueta e Ligeiro com conferir sugestão, pedir localização (envio só manual), colar link, corrigir endereço, endereços confirmados do cliente.
+- Link manual: só este pedido, atualizar o endereço do cliente ou outro endereço do mesmo cliente; mudança real de destino invalida confirmações antigas; nunca cria cliente.
+- Uma autoridade para ficha, cadastro, rota, mensagens (uma ou várias paradas), WhatsApp, BOT, mapas, imagens, checklist e conferência de saída. Rota com destino pendente não se apresenta como conferida; o dono pode seguir por exceção consciente, sem virar confirmação.
+
+## Inteligência compartilhada e notificações (determinação permanente do dono, 27/12/2026 — LI03, NT01–NT06)
+Desenhos 17–22 em `docs/prototipos/gold-relacional-e-endereco/`.
+- Um diagnóstico produzido em qualquer área vale em todas (Ligeiro, Início, Pedidos, Clientes, Rotas, Estoque, Compras, Relatórios, Notificações); nenhuma tela refaz análise equivalente.
+- Acontecimento tem identidade estável (contexto + entidade + condição): nova detecção atualiza, não duplica; relacionados se agrupam sem perder os registros.
+- Lida não é resolvida. Resolver a causa resolve o aviso em todo lugar; silenciar não esconde inconsistência crítica da conferência.
+- Sino conta situações, não detecções; menu flutuante mostra só o relevante com ação direta; Central única com Ativas, Resolvidas, Todas e categorias. Análise positiva não vira alerta.

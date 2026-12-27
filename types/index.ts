@@ -696,6 +696,8 @@ export interface Customer {
   merged_into?: string;
   identity_merge_id?: string;
   name: string;
+  /** Outros nomes já confirmados pelo dono para esta pessoa; o nome escolhido continua sendo `name`. */
+  name_aliases?: string[];
   phone?: string;
   phones?: CustomerPhone[];
   addresses?: CustomerAddress[];
