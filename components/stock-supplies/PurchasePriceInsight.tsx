@@ -19,7 +19,7 @@ export function PurchasePriceInsight({ entries }: { entries: PurchasePriceEntry[
     <p className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-1.5 font-semibold text-emerald-300"><Zap size={15} aria-hidden="true" />Ligeiro</span><span className="text-zinc-500">Análise da compra</span></p>
     <p className="mt-2 text-sm leading-relaxed text-zinc-200">{summary}</p>
     {comparable.length > 0 && <button type="button" onClick={() => setOpen(true)} className="mt-1 flex min-h-11 w-full items-center justify-between text-xs font-semibold text-emerald-300">Ver comparação de preços<ChevronRight size={16} aria-hidden="true" /></button>}
-    {open && <FilterSheet title="Comparação de preços" closeLabel="Fechar comparação" headerIcon={<Zap size={20} />} onClose={() => setOpen(false)}>
+    {open && <FilterSheet title="Ligeiro" subtitle="Inteligência de compras" tone="emerald" closeLabel="Fechar comparação" headerIcon={<Zap size={20} />} onClose={() => setOpen(false)}>
       <div className="rounded-2xl bg-emerald-500/[.08] p-4">
         <p className="text-xs text-zinc-400">{saved >= 0.005 ? 'Economia identificada nesta compra' : 'Economia potencial nesta compra'}</p>
         <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-300">{brl(saved >= 0.005 ? saved : potential)}</p>
@@ -48,7 +48,10 @@ export function PurchasePriceInsight({ entries }: { entries: PurchasePriceEntry[
           </div>}
         </li>;
       })}</ul>
-      <p className="flex gap-2 rounded-2xl bg-emerald-500/[.06] p-3 text-xs text-zinc-300"><Lightbulb size={16} className="shrink-0 text-emerald-300" aria-hidden="true" />Só comparo a mesma embalagem e conversão, por unidade. Preços históricos: disponibilidade e frete precisam ser considerados.</p>
+      <div className="rounded-2xl bg-emerald-500/[.06] p-3">
+        <p className="flex items-center gap-2 text-sm font-semibold text-zinc-100"><Lightbulb size={16} className="shrink-0 text-emerald-300" aria-hidden="true" />Minha sugestão</p>
+        <p className="mt-1 text-xs leading-relaxed text-zinc-300">Compare sempre por unidade na mesma embalagem e conversão. Antes de trocar de fornecedor, confirme disponibilidade e frete: preço antigo não garante o de hoje.</p>
+      </div>
       <button type="button" onClick={() => setOpen(false)} className="min-h-12 w-full rounded-2xl bg-zinc-800 text-sm font-bold text-zinc-100">Voltar à compra</button>
     </FilterSheet>}
   </section>;

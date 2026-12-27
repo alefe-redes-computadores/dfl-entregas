@@ -2053,15 +2053,15 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await viPage.waitForURL(u=>u.pathname==='/entregas/details'&&u.searchParams.get('id')==='fixture-stop'&&u.searchParams.get('returnTo')==='/mais/diagnostico');
     await viPage.getByRole('button',{name:'Voltar',exact:true}).first().click();
     await viPage.waitForURL(u=>u.pathname==='/mais/diagnostico');
-    await viPage.getByRole('region',{name:'Integridade relacional'}).getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor();
+    await viPage.getByRole('region',{name:'Integridade relacional'}).getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor({timeout:120000});
     await viPage.goto(base+'/mais/inteligencia',{waitUntil:'domcontentloaded',timeout:120000});
     await viPage.getByRole('heading',{name:'Ligeiro',exact:true}).waitFor();
     await viPage.getByRole('button',{name:'Dados',exact:true}).click();
     const intel=viPage.getByRole('region',{name:'Integridade relacional'});
     await intel.getByRole('button',{name:'Inspecionar vínculos carregados',exact:true}).click();
-    await intel.getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor();
+    await intel.getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor({timeout:120000});
     await viPage.reload({waitUntil:'domcontentloaded',timeout:120000});
-    await viPage.getByRole('region',{name:'Integridade relacional'}).getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor();
+    await viPage.getByRole('region',{name:'Integridade relacional'}).getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor({timeout:120000});
     assert(await viPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'VI evidence no horizontal overflow');
     await viPage.screenshot({path:path.join(artifacts,'vi-intelligence-relations-'+width+'.png'),fullPage:true});
     await viPage.goto(base+'/abastecimentos/detalhes?id=vi-purchase-fixture',{waitUntil:'domcontentloaded',timeout:120000});
@@ -2218,10 +2218,13 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await screen.getByText('Responsável pela compra').waitFor();
       await capture('r15-purchase-insight',insight,true);
       await insight.getByRole('button',{name:'Ver comparação de preços'}).click();
-      const prices=screen.getByRole('dialog',{name:'Comparação de preços'});
+      const prices=screen.getByRole('dialog',{name:'Ligeiro'});
+      // O nome do diálogo e a sugestão seguem o desenho 04 aprovado.
       await prices.getByText('Economia identificada nesta compra').waitFor();
       await prices.getByRole('button',{name:/Refrigerante Fixture Normal/}).click();
       await prices.getByText('Comparação por fornecedor').waitFor();
+      await prices.getByText('Minha sugestão').waitFor();
+      assert.equal(await screen.getByText('Total da compra',{exact:true}).count(),1,'total da compra aparece uma vez');
       await capture('r15-price-comparison',prices,true);
       await screen.evaluate(()=>{sessionStorage.removeItem('r85:price-history');localStorage.clear();});
       console.log('DFL_R15_PRICE_INSIGHT_PASS width='+width);

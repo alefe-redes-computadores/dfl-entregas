@@ -12,7 +12,7 @@ Estado de cada item no código. **Certificado** só o Muse e o dono podem declar
 | HF01/02 | Cards compactos; cliente como título no organizador | verificado em laboratório |
 | Composição do pedido | Combo com adicionais repetidos: destaque único no preparo, quantidade correta | verificado em laboratório; distribuição por lanche lida do Site (`scripts/test-one-site-unit-composition.cjs`); ponta a ponta na HML pendente |
 | Taxa padrão (HF11) | Novo pedido manual abre com o padrão da loja | verificado em laboratório |
-| Endereços (HF12) | Estados honestos de localização | parcial: cidade fixa em Patos de Minas; a mensagem de parada única não usa o mapa confirmado pelo cliente |
+| Endereços (HF12) | Estados honestos de localização; mapa confirmado pelo cliente na mensagem | verificado em laboratório (`scripts/test-one-destination-authority.cjs`); município configurável em Minha Loja; a mensagem de parada única recebe o cadastro e usa o mapa salvo do mesmo endereço (conferido no código em 27/12) |
 | Compras × Estoque | Lançar, repetir, estornar, unidade incompatível; custo médio visível ou "sem custo registrado" | verificado em laboratório |
 | Comunicação | Acerto (texto e imagem), dinheiro da rota, lista de faltas, aviso de saída | verificado em laboratório; aparência no WhatsApp real não verificada |
 | BOT | Confirmação agrupada e textos curtos | preparado, não publicado |

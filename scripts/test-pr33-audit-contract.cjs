@@ -20,7 +20,7 @@ assert.match(r('app/entregas/editar/page.tsx'),/const destinationNote=addressNot
 const form=r('components/stock-supplies/StockSupplyForm.tsx');
 assert.match(form,/prior \? item\.purchasePrice === prior\.value : !item\.purchasePrice\.trim\(\)/,'zero digitado (bonificação) e edição manual nunca recebem preço automático');
 assert.match(form,/if \(prior && untouched\) \{ autoPriceRef\.current\.delete\(item\.id\); patches\[item\.id\] = ''; \}/,'preço automático sem sugestão válida é retirado');
-assert.match(form,/setExtraCostsExpanded\(true\);\},\[observation,otherCosts\]/,'seção de observação não recolhe durante a digitação');
+assert.match(form,/useEffect\(\(\)=>\{if\(hasCosts\)setCostsOpen\(true\);\},\[hasCosts\]\);/,'seção de custos abre com conteúdo e não recolhe sozinha durante a digitação');
 const det=r('app/entregas/details/page.tsx');
 assert.match(det,/<OrderDetailPane tab=\{orderTabs\.includes\('mensagens'\)\?'mensagens':'pedido'\}/,'linha do tempo visível sem a aba Mensagens');
 assert.match(det,/aria-label="Ações do pedido" data-dfl-hide-on-keyboard/,'barra de ações some com o teclado');
@@ -53,7 +53,7 @@ assert.match(hist,/setText\(current => current === submitted \? '' : current\)/,
 const cform=r('components/customers/CustomerForm.tsx');
 assert.match(cform,/untouchedAddresses\?\{\}:/,'edição sem mexer nos endereços não regrava IDs brutos');
 assert.match(cform,/observation:cleared\(observation\.trim\(\),initial\?\.observation\)/,'observação apagada é gravada vazia');
-assert.match(r('app/clientes/page.tsx'),/dismissed\.has\('identity:'\+group\.key\)/,'Revisões não conta grupos dispensados');
+assert.match(r('app/clientes/duplicados/page.tsx'),/!dismissed\.includes\('identity:'\+group\.key\)/,'Revisões não conta grupos dispensados');
 assert.match(r('lib/integration/server/customerIdentity360.ts'),/relationship_notes:\[\.\.\.targetNotes,\.\.\.movedNotes\]/,'unificação preserva notas de relacionamento');
 const acerto=r('app/motoboys/acerto/page.tsx');
 assert.match(acerto,/if\(!linkedReturn&&!ambiguous&&adjustmentAttempt\.current\?\.id===financialId\)adjustmentAttempt\.current=null;/,'recusa definitiva libera a tentativa de ajuste; falha ambígua mantém o mesmo id');
@@ -62,14 +62,14 @@ assert.match(r('app/motoboys/details/page.tsx'),/withCurrentOperationalReturnTo\
 assert.match(r('app/rotas/page.tsx'),/withCurrentOperationalReturnTo\(`\/rotas\/details\?id=/,'rota aberta pela lista volta com filtros');
 const resid=(f)=>r(f);
 assert.match(resid('app/motoboys/details/page.tsx'),/toLocaleDateString\(\s*'pt-BR',\s*\{ timeZone: 'America\/Sao_Paulo' \}\s*\)/,'data do último acerto na ficha fixa no fuso de São Paulo');
-assert.match(resid('app/motoboys/acerto/page.tsx'),/toLocaleDateString\('pt-BR',\{timeZone:'America\/Sao_Paulo'\}\):'acerto anterior'/,'data do acerto anterior no texto fixa no fuso de São Paulo');
-assert.match(resid('app/rotas/nova/page.tsx'),/toast\.warning\(`\$\{trimmed\} não tem regra de pagamento/,'cadastro rápido de motoboy avisa que falta regra de pagamento');
-assert.match(resid('app/rotas/editar/page.tsx'),/toast\.warning\(`\$\{name\} não tem regra de pagamento/,'cadastro rápido em rotas/editar avisa que falta regra de pagamento');
+assert.match(resid('app/motoboys/acerto/page.tsx'),/priorDate:[^\n]*toLocaleDateString\('pt-BR',\{timeZone:'America\/Sao_Paulo'\}\)/,'data do acerto anterior no texto fixa no fuso de São Paulo');
+assert.match(r('components/motoboys/QuickDriverSheet.tsx'),/toast\.warning\(`\$\{trimmed\} não tem regra de pagamento/,'cadastro rápido de motoboy avisa que falta regra de pagamento');
+for(const f of ['app/rotas/nova/page.tsx','app/rotas/editar/page.tsx'])assert.match(r(f),/<QuickDriverSheet /,f+': usa o cadastro rápido único, com aviso de regra de pagamento');
 assert.match(resid('app/rotas/details/page.tsx'),/useLayoutEffect\(\(\) => setVisibleStops\(route\?\.status === 'fechada' \? 0 : 8\)/,'rota finalizada abre recolhida antes da pintura, sem piscar as paradas');
 assert.match(resid('app/motoboys/page.tsx'),/const settlementsOnly=searchParams\.get\('filter'\)==='acertos';/,'filtro de acertos deriva da URL sem flash inicial');
 assert.match(resid('app/motoboys/page.tsx'),/<Suspense fallback=\{null\}><MotoboysPageView \/><\/Suspense>/,'useSearchParams protegido por Suspense');
 assert.match(resid('app/rotas/page.tsx'),/useOperationalDialog\(calendarPanel/,'calendário de rotas fecha por Escape/voltar e prende o foco');
-assert.match(resid('app/rotas/nova/page.tsx'),/useOperationalDialog\(motoboyPanel/,'cadastro de motoboy em rotas/nova fecha por Escape/voltar e prende o foco');
+assert.match(r('components/motoboys/QuickDriverSheet.tsx'),/useOperationalDialog\(panel,/,'cadastro rápido de motoboy fecha por Escape/voltar e prende o foco');
 assert.match(resid('app/estoque/page.tsx'),/grid-cols-4 gap-2"><Shortcut icon=\{ClipboardCheck\} label="Contagem"[\s\S]*label="Movimentar"/,'DS02: Movimentar é atalho direto da tela de estoque');
 // Claude's premium token uses zinc-500 instead of zinc-400. Verify the
 // original visual invariant on the actual sticky purchase CTA, not an unrelated string.
@@ -98,16 +98,16 @@ assert.match(r('lib/stock-effective-cost.ts'),/allocateByValueCents[\s\S]*remain
 assert.match(r('components/routes/CashChangeCalculator.tsx'),/Faltam \{brl\(result\.shortage\)\} para fornecer esse troco com o saldo inicial informado[\s\S]*Saldo após pagamento integral e troco efetivamente devolvido/,'O4: falta de troco e projeção de saldo com o texto aprovado');
 assert.match(r('components/routes/CashChangeCalculator.tsx'),/setInitial|onChange=\{setInitial\}/,'O4: troco inicial da calculadora é simulação local');
 assert.match(r('components/routes/RouteDepartureChecklist.tsx'),/<CashChangeCalculator initialCash=\{routeCash\} \/>/,'O4: calculadora montada no caixa da rota');
-assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/Resumo da compra[\s\S]*Custo efetivo:/,'DS08: resumo com título e custo efetivo por unidade');
-assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/Disponibilidade e frete precisam ser considerados/,'DS05/DS08: ressalva de disponibilidade e frete');
+assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/Composição do total[\s\S]*Custo efetivo:/,'DS08/R15: composição do total e custo efetivo, sem repetir o total');
+assert.match(r('components/stock-supplies/PurchasePriceInsight.tsx'),/confirme disponibilidade e frete/,'DS05/DS08: ressalva de disponibilidade e frete');
+assert.match(r('lib/stock-supplier-insights.ts'),/export function productPurchaseComparison[\s\S]*potential: Math\.max\(0, currentUnit - bestUnit\) \* quantity/,'DS05: economia potencial nunca negativa e calculada pelo menor preço unitário');
 assert.match(r('components/stock-supplies/StockPickupRoutes.tsx'),/supply\?\.status==='solicitado'\?'Em andamento':'Aguardando'/,'DS04: estado da coleta vem do status real (solicitado/em compra/recebida)');
 assert.match(r('app/estoque/movimentar/page.tsx'),/\[1, 2, 6, 12, 24\]/,'DS03: atalhos de quantidade em unidades 1/2/6/12/24 (print)');
 assert.match(r('app/estoque/page.tsx'),/Reposição prioritária<\/h2><button[\s\S]*Ver todos/,'DS02: Ver todos na reposição prioritária');
 // Guardian R15 (CP09–CP10): o cálculo segue no formulário; a comparação e as barras passaram ao painel do Ligeiro, sob demanda.
 assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/<PurchasePriceInsight[\s\S]*productPurchaseComparison\(\{/,'DS05: a compra atual alimenta a comparação pelo cálculo único');
-assert.match(r('components/stock-supplies/PurchasePriceInsight.tsx'),/Economia potencial nesta compra[\s\S]*Comparação por fornecedor[\s\S]*Disponibilidade e frete precisam ser considerados/,'DS05: economia potencial e comparação por fornecedor sob demanda');
+assert.match(r('components/stock-supplies/PurchasePriceInsight.tsx'),/Economia potencial nesta compra[\s\S]*Comparação por fornecedor[\s\S]*confirme disponibilidade e frete/,'DS05: economia potencial e comparação por fornecedor sob demanda');
 assert.match(r('components/stock-supplies/ShoppingSession.tsx'),/Total previsto<\/p><p[^>]*>\{currency\(total\)\}/,'DS01: Total previsto ao lado de Conferido no topo da sessão');
-assert.match(r('app/mais/notificacoes/page.tsx'),/\['actions','Avisos',actionCount\][\s\S]*\['inbox','Atividade',inbox\.unread\]/,'O1: Avisos para ações pendentes e Atividade para o histórico cronológico');
+assert.match(r('app/mais/notificacoes/page.tsx'),/\['actions','Atenção',actionCount[\s\S]*\['inbox','Atividade',activityCount/,'O1/NT: Atenção para ações pendentes e Atividade para o histórico cronológico');
 assert.match(r('app/entregas/details/page.tsx'),/border-\[#BE9C52\]\/60[\s\S]*bg-\[#BE9C52\] px-3 text-xs font-black text-zinc-950[\s\S]*Conferir pagamento/,'EN12/EN13: Pix aguardando conferência com identidade dourada exclusiva e CTA "Conferir pagamento" (mockup 102838)');
-assert.match(r('lib/stock-supplier-insights.ts'),/export function productPurchaseComparison[\s\S]*potential: Math\.max\(0, currentUnit - bestUnit\) \* quantity/,'DS05: economia potencial nunca negativa e calculada pelo menor preço unitário');
 console.log('PR33 audit contract OK');
