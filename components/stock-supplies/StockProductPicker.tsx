@@ -16,6 +16,7 @@ import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { stockLevel } from '@/lib/stock';
 import { rankStockProducts } from '@/lib/stock-search';
+import { normalizedCostDisplay } from '@/lib/stock-commercial-display';
 import { formatStockQuantity } from '@/lib/stock-quantity';
 import { SUPPLY_UNIT_LABELS } from '@/lib/stock-supply';
 import { StockCategoryHeader } from '@/components/stock/StockCategoryHeader';
@@ -26,6 +27,11 @@ import type {
   StockProduct,
   StockSupplyUnit,
 } from '@/types';
+
+/** Custo médio por unidade de compra (kg e litro, não grama e ml); sem registro não vira R$ 0,00. */
+const costText = (product: StockProduct) => (product.average_cost || 0) > 0
+  ? `custo médio ${normalizedCostDisplay(product, product.average_cost || 0).label}`
+  : 'sem custo registrado';
 
 const units = Object.entries(
   SUPPLY_UNIT_LABELS,
@@ -320,14 +326,7 @@ export function StockProductPicker({
                 selected.current_quantity,
                 selected.unit,
               )}{' '}
-              em estoque físico · custo médio{' '}
-              {(selected.average_cost || 0).toLocaleString(
-                'pt-BR',
-                {
-                  style: 'currency',
-                  currency: 'BRL',
-                },
-              )}
+              em estoque físico · {costText(selected)}
             </small>
           )}
         </span>
@@ -547,7 +546,7 @@ export function StockProductPicker({
                                                     product.unit,
                                                   )}{' '}
                                                   {draftIncoming[product.id]>0?'projetado nesta compra':'em estoque físico'}
-                                                  {(product.average_cost || 0) > 0 && ` · custo ${(product.average_cost || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}/${SUPPLY_UNIT_LABELS[product.unit].toLocaleLowerCase('pt-BR')}`}
+                                                  {' · '}{costText(product)}
                                                 </small>
                                               </span>
 
