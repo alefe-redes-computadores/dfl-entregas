@@ -1,0 +1,21 @@
+// PREPARADO, NÃO PUBLICADO. Substitui os dois casos equivalentes de render() do
+// dfl-messaging-worker (v97). Mesmos gatilhos e condições; só o texto fica sem repetição.
+    case "order.production":
+      return [
+        `👨‍🍳 *Pedido${ref(id)} em preparo*`,
+        "",
+        `${nameLead}já começamos a preparar.`,
+        mode === "pickup"
+          ? "Avisaremos quando estiver pronto para retirada. 🔔"
+          : mode==="external_delivery" ? "Avisaremos quando estiver pronto." : "Avisaremos quando sair para entrega. 🛵",
+      ].join("\n")
+
+    case "order.ready":
+      if (mode !== "pickup") {
+        return [
+          `✅ *Pedido${ref(id)} pronto!*`,
+          "",
+          mode==="external_delivery" ? "A entrega é acompanhada pela plataforma parceira." : "Avisaremos quando estiver a caminho. 🛵",
+        ].join("\n")
+      }
+      // Retirada: manter o bloco atual com endereço e mapa.

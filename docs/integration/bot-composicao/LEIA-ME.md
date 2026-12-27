@@ -9,3 +9,5 @@ Correção: substituir apenas a função `itemLines` por `itemLines.ts.txt` (inc
 pedido (`observation`), sem inferência.
 
 Publicar no Supabase exige autorização do dono. Teste: `node scripts/test-bot-composicao.cjs`.
+
+- `status-curtos.ts.txt`: textos de "em preparo" e "pronto" sem repetição. Também não publicado.
