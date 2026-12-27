@@ -21,6 +21,7 @@ import { Share2, History,
   Banknote,
   Bike,
   CheckCircle2,
+  Circle,
   CheckCheck,
   PackageCheck,
   Loader2,
@@ -915,22 +916,31 @@ function DeliveryDetailsContent() {
           <span className={'shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-black '+(delivery.preparation_ready_at||siteKitchenReady?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':delivery.preparation_started_at||siteKitchenPreparing?'border-amber-500/30 bg-amber-500/10 text-amber-200':'border-zinc-700 text-zinc-400')}>{delivery.preparation_ready_at||siteKitchenReady?'Pronto':delivery.preparation_started_at||siteKitchenPreparing?'Em preparo':'Aguardando'}</span>
         </div>
         {(()=>{
-          const items=preparationItems(delivery);
-          if(!items.length||hasPendingPreparationReview(delivery))return null;
-          const progress=preparationProgress(items,delivery.preparation_checklist);
+          const rows=preparationItems(delivery);
+          if(!rows.length||hasPendingPreparationReview(delivery))return null;
+          const items=rows.filter(item=>item.kind!=='note');
+          const notes=rows.filter(item=>item.kind==='note');
+          const progress=preparationProgress(rows,delivery.preparation_checklist);
+          const done=items.filter(item=>progress.checked.has(item.key)).length;
           const locked=Boolean(delivery.preparation_ready_at||siteKitchenReady);
-          return <div className="mt-3" aria-label="Checklist de preparo">
-            <div className="mb-1.5 flex items-center justify-between text-[11px] font-black"><span className="text-zinc-300">Itens separados</span><span className="tabular-nums text-amber-200">{progress.done}/{progress.total}</span></div>
-            {progress.stale>0&&progress.done<progress.total&&<div role="status" className="mb-2 flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.07] p-2.5 text-xs text-amber-200"><AlertTriangle size={15} className="mt-0.5 shrink-0"/><span>{locked?'O conteúdo mudou desde a conferência. Confira a revisão com a cozinha antes do despacho.':'Há itens alterados ou removidos desde a conferência. Confira a composição atual.'}</span></div>}
-            <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-zinc-800" aria-hidden><span className="block h-full rounded-full bg-amber-400 transition-all" style={{width:Math.round(progress.done/progress.total*100)+'%'}}/></div>
-            <ul className="space-y-1">{items.map(item=>{const on=progress.checked.has(item.key);return <li key={item.key}><button type="button" role="checkbox" aria-checked={on} disabled={locked||isMarkingKitchen} onClick={()=>{void togglePreparationItem(delivery.id,item.key,!on).catch(()=>toast.error('Não foi possível salvar a marcação. Tente novamente.'));}} className={'flex min-h-11 w-full items-center gap-2.5 rounded-xl border px-3 text-left text-xs font-semibold transition disabled:opacity-60 '+(on?'border-emerald-500/30 bg-emerald-500/[.07] text-zinc-400 line-through':'border-zinc-800 bg-zinc-950/40 text-zinc-100')}><span className={'grid h-5 w-5 shrink-0 place-items-center rounded-md border '+(on?'border-emerald-400 bg-emerald-500 text-zinc-950':'border-zinc-600')}>{on&&<CheckCircle2 size={13}/>}</span><span className="min-w-0 break-words py-2"><span className="block">{item.label}</span>{item.details?.map((detail,index)=><span key={index} className="mt-0.5 block text-[11px] font-medium text-zinc-400">{detail}</span>)}</span></button></li>;})}</ul>
+          // HF04: um produto só não precisa de marcação; a prontidão confirma o pedido.
+          const checkable=items.length>1&&!locked;
+          const body=(item:(typeof items)[number])=><span className="min-w-0 flex-1 py-2"><span className="block break-words text-sm font-semibold text-zinc-100">{item.label}</span>{item.details?.map((detail,i)=><span key={i} className={'mt-0.5 block break-words text-xs '+(detail.startsWith('Observação')||detail.startsWith('Composição')?'text-amber-300':detail.startsWith('Adicional')?'text-emerald-300':'text-zinc-400')}>{detail}</span>)}</span>;
+          return <div className="mt-3" aria-label="Itens do preparo">
+            {checkable&&<p className="text-xs text-zinc-400">{done} de {items.length} produtos separados</p>}
+            {progress.stale>0&&progress.done<progress.total&&<div role="status" className="mt-2 flex items-start gap-2 text-xs text-amber-200"><AlertTriangle size={15} className="mt-0.5 shrink-0"/><span>{locked?'O conteúdo mudou desde a conferência. Confira a revisão com a cozinha antes do despacho.':'Há itens alterados ou removidos desde a conferência. Confira a composição atual.'}</span></div>}
+            <ul className="divide-y divide-zinc-800/70">{items.map(item=>{const on=progress.checked.has(item.key);return <li key={item.key}>{checkable?<button type="button" role="checkbox" aria-checked={on} disabled={isMarkingKitchen} onClick={()=>{void togglePreparationItem(delivery.id,item.key,!on).catch(()=>toast.error('Não foi possível salvar a marcação. Tente novamente.'));}} className="flex min-h-11 w-full items-start gap-2.5 text-left">{on?<CheckCircle2 size={20} className="mt-2 shrink-0 text-emerald-400"/>:<Circle size={20} className="mt-2 shrink-0 text-zinc-500"/>}{body(item)}</button>:<div className="flex">{body(item)}</div>}</li>;})}</ul>
+            {notes.map(note=><p key={note.key} className="mt-1 break-words text-xs text-amber-300">{note.label}: {note.details?.join(' · ')}</p>)}
           </div>;
         })()}
-        <p className="mt-2 text-[11px] text-zinc-500">Registre o preparo e a prontidão do pedido.</p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={()=>void markKitchenStage('preparing')} disabled={isMarkingKitchen||Boolean(delivery.preparation_started_at)||siteKitchenPreparing} className="min-h-12 rounded-xl border border-amber-500/35 bg-amber-500/10 px-2 text-xs font-black text-amber-200 disabled:opacity-50">{delivery.preparation_started_at||siteKitchenPreparing?'Em preparo confirmado':'Iniciar preparo'}</button>
-          {mode==='pickup'? <button type="button" onClick={()=>void markPickupReady()} disabled={hasPendingPreparationReview(delivery)||!canSetReady||isMarkingReady||isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{isMarkingReady?'Registrando…':'Marcar pronto'}</button> : <button type="button" onClick={()=>void markKitchenStage('ready')} disabled={hasPendingPreparationReview(delivery)||isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)||Boolean(delivery.preparation_ready_at)||siteKitchenReady} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{delivery.preparation_ready_at||siteKitchenReady?'Pronto confirmado':'Marcar pronto'}</button>}
-        </div>
+        {(()=>{
+          const started=Boolean(delivery.preparation_started_at)||siteKitchenPreparing;
+          const ready=Boolean(delivery.preparation_ready_at||siteKitchenReady||(mode==='pickup'&&delivery.pickup_ready_at));
+          const primary="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-semibold text-zinc-950 active:scale-[0.99] disabled:opacity-50";
+          if(ready)return <p role="status" className="mt-3 flex items-center gap-2 text-sm font-medium text-emerald-300"><PackageCheck size={17} aria-hidden="true"/>Pedido pronto</p>;
+          if(!started)return <button type="button" onClick={()=>void markKitchenStage('preparing')} disabled={isMarkingKitchen} className={primary}><ChefHat size={17} aria-hidden="true"/>Iniciar preparo</button>;
+          return <button type="button" onClick={()=>{if(mode==='pickup')void markPickupReady();else void markKitchenStage('ready');}} disabled={hasPendingPreparationReview(delivery)||isMarkingKitchen||(mode==='pickup'&&(!canSetReady||isMarkingReady))} className={primary}><PackageCheck size={17} aria-hidden="true"/>{isMarkingReady?'Registrando…':'Marcar pedido como pronto'}</button>;
+        })()}
       </section>}
       {returnedToStore && <section className="rounded-[24px] border border-amber-500/25 bg-amber-500/[.06] p-4" aria-label="Retorno à loja">
         <p className="flex items-center gap-2 text-sm font-black text-amber-200"><RotateCcw size={18} aria-hidden="true"/>Este pedido voltou para a loja</p>

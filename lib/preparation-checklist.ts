@@ -1,6 +1,7 @@
 import type { Delivery, PreparationReviewTask } from '@/types';
+import { componentLabel, compositionLine, extraLabel } from './operation/order-composition';
 
-export type PreparationItem = { key: string; label: string; details?: string[] };
+export type PreparationItem = { key: string; label: string; details?: string[]; kind?: 'note' };
 
 const clean = (value: string) => value.replace(/\s+/g, ' ').trim();
 const text = (value: unknown) => clean(String(value ?? ''));
@@ -8,14 +9,15 @@ const quantity = (value: unknown) => Number.isFinite(Number(value)) && Number(va
 
 /** Site snapshot is authoritative. The derived drinks summary must not duplicate its lines. */
 export function preparationItems(delivery: Pick<Delivery, 'site_order_commercial' | 'manual_order_items' | 'drinks' | 'drinks_manual_override'>): PreparationItem[] {
-  const rows: {label:string; details:string[]; identity?:string}[] = [];
+  // `marks` preserva a identidade histórica das marcações; `details` é o que se lê.
+  const rows: {label:string; details:string[]; marks?:string[]; identity?:string}[] = [];
   const snapshot = delivery.site_order_commercial;
   const siteItems = snapshot?.items;
   if (Array.isArray(siteItems) && siteItems.length) {
     for (const item of siteItems) {
       const name = text(item?.name);
       if (!name) continue;
-      const details = (item.components ?? []).flatMap(component => {
+      const marks = (item.components ?? []).flatMap(component => {
         const name = text(component.name);
         if (!name) return [];
         const note = text(component.note);
@@ -23,12 +25,17 @@ export function preparationItems(delivery: Pick<Delivery, 'site_order_commercial
       });
       for (const addon of item.selected_addons ?? item.selectedAddons ?? []) {
         const name = text(addon.name);
-        if (name) details.push('Adicional: '+name);
+        if (name) marks.push('Adicional: '+name);
       }
-      if(Number(item.compositionMissingCount)>0)details.push('Composição incompleta no registro — conferir cadastro');
-      const observation = text(item.observation);
-      if (observation) details.push('Observação: '+observation);
-      rows.push({label:`${quantity(item.quantity)}x ${name}`,details});
+      const line = compositionLine(item);
+      const details = [...line.components.map(componentLabel), ...line.extras.map(extra => 'Adicional: '+extraLabel(extra))];
+      const common = [
+        ...(line.incomplete ? ['Composição incompleta no registro — conferir cadastro'] : []),
+        ...(line.observation ? ['Observação: '+line.observation] : []),
+      ];
+      marks.push(...common);
+      details.push(...common);
+      rows.push({label:`${quantity(item.quantity)}x ${name}`,details,marks});
     }
     const note = text(snapshot?.order_note);
     if(note) rows.push({label:'Observação do pedido',details:[note],identity:'order-note'});
@@ -43,16 +50,17 @@ export function preparationItems(delivery: Pick<Delivery, 'site_order_commercial
     if (drinks && !rows.some(row => row.label.toLowerCase() === drinks.toLowerCase())) rows.push({label:drinks,details:[]});
   }
   const seen = new Map<string, number>();
-  return rows.map(({label,details,identity}) => {
+  return rows.map(({label,details,marks,identity}) => {
     // Same physical content -> same mark. A changed component/add-on/note
     // invalidates only that line, even when name and quantity stayed identical.
     // Price/payment edits and ordering of the detail list are irrelevant.
-    const base = details.length || identity
-      ? 'prep-v2:'+JSON.stringify([identity ?? label.toLowerCase(),details.map(x=>x.toLowerCase()).sort()])
+    const content = marks ?? details;
+    const base = content.length || identity
+      ? 'prep-v2:'+JSON.stringify([identity ?? label.toLowerCase(),content.map(x=>x.toLowerCase()).sort()])
       : label.toLowerCase();
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
-    return { key: n > 1 ? `${base}#${n}` : base, label, ...(details.length ? {details} : {}) };
+    return { key: n > 1 ? `${base}#${n}` : base, label, ...(details.length ? {details} : {}), ...(identity ? {kind:'note' as const} : {}) };
   });
 }
 
