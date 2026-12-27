@@ -10,6 +10,7 @@ certificação cruzada do Site (26/12, `DFL-ONE-RETENTATIVAS-CERTIFICACAO-CRUZAD
 |---|---|---|
 | OI16/OI18 (16, 18, 19) | condições da nova tentativa escondidas numa taxa opcional | três condições à vista; "Definir posteriormente" não confirma nem promete; nota da remuneração do motoboy |
 | OI06 (24, 29) | cartão da entrega reinserida igual ao de uma entrega comum | "2ª tentativa · aguardando saída / na rua", localização atualizada, referência e taxa (sem nova taxa, a receber ou recebida) |
+| OI12 (37) | realocar uma entrega só pela edição do pedido | "Realocar entrega" no pedido: quem sai, quem recebe, o que muda; só rota aberta do mesmo dia; grava por `updateDelivery` |
 | OI17 (43–45) | mensagem sugerida única para pedido fora do Site | texto conforme o que chegou: localização, só referência ou só o endereço; o app continua sem enviar |
 
 Pedidos do Site continuam com os textos aprovados pelo proprietário em 26/12.
@@ -23,6 +24,12 @@ Pedidos do Site continuam com os textos aprovados pelo proprietário em 26/12.
 | D03 mensagens preparadas, envio real desligado | preparado e desligado | ensaios do robô no repositório do Site (simulados) | publicar e ligar dependem de autorização |
 | D04 encerramento humano | implementado (manual e plataforma; pedido do Site é cancelado no Admin do Site) | `test-redelivery-closure`, laboratório de telas | certificação independente |
 | D05 validade e continuidade do link | implementado; capacidade de link reutilizável desligada | `test-d05-reusable-link` | ativação e ensaio conjunto dependem de autorização |
+
+## Conferido nas demais capturas (já atendido, sem mudança)
+
+Rota atualizada e mensagem incremental (34–36), reaproveitamento de localização (30–32), linha do tempo (28),
+copiar e revogar o link (20, em Mais › Acompanhamento), central de avisos (33). "Reenviar pelo robô" (20) e
+receber localização por WhatsApp e escolher o pedido (49–50) dependem do robô, que segue desligado.
 
 ## Limites
 - Laboratório usa dados sintéticos e o pedido real de ponta a ponta entre as duas HML ainda não foi feito.
