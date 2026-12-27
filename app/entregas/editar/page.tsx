@@ -64,7 +64,6 @@ import { parseMarketplaceText } from '@/lib/operation/marketplace-text-parser';
 import { normalizeBeverageList,reconcileBeverageCatalogLinks,type BeverageCatalogLink } from '@/lib/operation/beverage-normalization';
 import { OrderBeverageField } from '@/components/deliveries/OrderBeverageField';
 import { isKeetaCommercialId } from '@/lib/keeta-order';
-import { geocodeAddress } from '@/lib/store-geocoding';
 import { getFulfillmentMode } from '@/lib/delivery-mode';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { dateKey, deliveryDate, routeDate, routeStartedAt } from '@/lib/operational-time';
@@ -888,15 +887,8 @@ const [routeId, setRouteId] = useState('');
       const customerAddress = fulfillmentMode === 'pickup' ? '' : fulfillmentMode === 'delivery' ? (placeSelection?.addressSnapshot||canonicalizeOperationalAddress(cleanStreet,selectedAddressNeighborhood).address) : streetAddress.trim();
       const rawPhone = explicitBrazilPhone(phone) || (phone.trim()&&phone===formatPhoneInput(currentDelivery?.phone||'') ? currentDelivery?.phone||'' : '');
 
-      let resolvedMapsLink = mapsLink.trim();
-      if (fulfillmentMode === 'delivery' && cleanStreet && !resolvedMapsLink) {
-        try {
-          const point = await geocodeAddress(cleanStreet);
-          if (point) resolvedMapsLink = `https://www.google.com/maps?q=${point.lat},${point.lng}`;
-        } catch (error) {
-          console.warn('Não foi possível resolver coordenadas automaticamente:', error);
-        }
-      }
+      // HF12: salvar não espera o mapa nem grava estimativa como se fosse destino confirmado.
+      const resolvedMapsLink = mapsLink.trim();
 
       assertDraftCurrent();
       // V23.1 — editar a logística de uma Delivery existente não pode trocar

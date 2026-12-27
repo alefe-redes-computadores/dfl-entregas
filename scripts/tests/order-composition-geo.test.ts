@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { compositionLine, componentLabel, extraLabel } from '../../lib/operation/order-composition';
+import { preparationItems } from '../../lib/preparation-checklist';
+import { chooseGeoCandidate, sameStreet, type GeoCandidate } from '../../lib/operation/geo-validation';
+
+const item = (patch: object) => ({ name: 'Item', quantity: 1, line_total: 10, selected_addons: [], ...patch }) as never;
+const patty = { id: 'h', name: 'Hambúrguer Extra', price: 3 };
+
+// HF08: produto simples sem adicional; descrição com ingredientes e quantidades não cria nada.
+const plain = compositionLine(item({ detailsTitle: 'O que vem?', detailsItems: ['4 hambúrgueres', 'Bacon'], includedExtras: 'Molho da casa' }));
+assert.deepEqual([plain.components, plain.extras], [[], []]);
+assert.deepEqual(plain.announced, ['O que vem?', '4 hambúrgueres', 'Bacon', 'Molho da casa']);
+// Combo com componentes, bebida inclusa e adicionais escolhidos.
+const combo = compositionLine(item({ name: 'Combo', components: [{ id: 'a', name: 'Lanche', quantity: 4, category: 'tradicionais' }, { id: 'b', name: 'Guaraná 2L', quantity: 1, category: 'bebidas', note: 'Composição legada reconhecida no catálogo' }], selected_addons: [patty, patty, patty, patty] }));
+assert.deepEqual(combo.components.map(componentLabel), ['4x Lanche', '1x Guaraná 2L · incluída']);
+assert.deepEqual(combo.extras.map(extraLabel), ['4x Hambúrguer Extra']);
+assert.equal(combo.lineTotal, 10, 'composição não altera o valor comercial');
+// Preparo: adicional agrupado, nunca repetido, e nada do texto do anúncio.
+const rows = preparationItems({ site_order_commercial: { items: [{ name: 'Combo', quantity: 1, detailsItems: ['4 lanches'], selected_addons: [patty, patty] }], order_note: 'Sem talher' } } as never);
+assert.deepEqual(rows[0].details, ['Adicional: 2x Hambúrguer Extra']);
+assert.deepEqual(rows.map(row => row.kind), [undefined, 'note']);
+
+// HF12: outra cidade, rua diferente e centro de bairro não viram ponto.
+const at = (patch: Partial<GeoCandidate>): GeoCandidate => ({ point: { lat: -18.58, lng: -46.51 }, level: 'address', city: 'Patos de Minas', street: 'Rua das Acácias', number: '10', ...patch });
+const query = { address: 'Rua das Acácias, 10 - Centro' };
+assert.equal(chooseGeoCandidate(query, [at({ city: 'Uberlândia' })]), null);
+assert.equal(chooseGeoCandidate(query, [at({ street: 'Rua das Flores' })]), null);
+assert.equal(chooseGeoCandidate(query, [at({ level: 'area' })]), null);
+assert.equal(chooseGeoCandidate(query, [at({})])?.precision, 'exact');
+assert.equal(chooseGeoCandidate(query, [at({ number: '99' })])?.precision, 'approximate');
+// Não é o primeiro que vence: o número certo vence.
+assert.equal(chooseGeoCandidate(query, [at({ number: undefined, level: 'street' }), at({ point: { lat: -18.59, lng: -46.52 } })])?.point.lat, -18.59);
+// Mesma rua distante, sem número: ambíguo.
+assert.equal(chooseGeoCandidate({ address: 'Rua das Acácias' }, [at({ level: 'street' }), at({ level: 'street', point: { lat: -18.64, lng: -46.51 } })]), null);
+assert.ok(sameStreet('R. das Acacias', 'Rua das Acácias'));
+console.log('order composition + geographic validation: OK');

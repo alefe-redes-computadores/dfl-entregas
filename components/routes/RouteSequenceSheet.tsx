@@ -7,7 +7,7 @@ import { distanceMeters, formatDistance, type LatLngPoint } from '@/lib/maps';
 import type { RoadMatrix } from '@/lib/route-intelligence';
 import { RouteSequenceLine } from '@/components/routes/RouteSequenceLine';
 
-export type SequenceRow = { id: string; title: string; neighborhood: string; address: string; orders: number; locked: boolean; urgent: boolean; point: LatLngPoint | null };
+export type SequenceRow = { id: string; title: string; neighborhood: string; address: string; orders: number; locked: boolean; urgent: boolean; point: LatLngPoint | null; deliveryId?: string; approximatePoint?: boolean };
 export type SequenceMode = 'manual' | 'ligeiro';
 
 const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))} min`;
@@ -116,16 +116,17 @@ export function RouteSequenceSheet({ mode, onMode, routeName, origin, originLabe
             const pinned = (offset: number) => { const next = rows[index + offset]; return !next || row.locked || row.urgent || next.locked || next.urgent; };
             const detail = [
               fromPrevious !== null && index ? `${formatDistance(fromPrevious)} do ponto anterior` : '',
-              !row.point ? 'sem localização confirmada' : '',
+              !row.point ? 'localização pendente' : '',
               review?.arrivalSeconds ? `chega em ~${minutes(review.arrivalSeconds[index])}` : '',
               before !== index && before >= 0 ? `era ${before + 1}ª` : '',
               row.orders > 1 ? `${row.orders} pedidos` : '',
             ].filter(Boolean).join(' · ');
             return {
-              key: row.id, title: row.neighborhood || row.title, transitionName: `dfl-stop-${row.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`,
+              key: row.id, title: row.title, transitionName: `dfl-stop-${row.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`,
               body: <>
-                <p className="truncate text-[11px] text-zinc-400">{row.neighborhood ? `${row.title} · ` : ''}{row.address}</p>
-                {fromStore !== null && <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-emerald-300"><MapPin size={11} aria-hidden="true" />{formatDistance(fromStore)} da loja <span className="font-medium text-zinc-500">em linha reta</span></p>}
+                {row.neighborhood && <p className="text-xs font-medium text-zinc-300 [overflow-wrap:anywhere]">{row.neighborhood}</p>}
+                <p className="truncate text-[11px] text-zinc-400">{row.address}</p>
+                {fromStore !== null && <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-emerald-300"><MapPin size={11} aria-hidden="true" />{row.approximatePoint ? '≈ ' : ''}{formatDistance(fromStore)} da loja <span className="font-medium text-zinc-500">em linha reta{row.approximatePoint ? ' · local aproximado' : ''}</span></p>}
                 {detail && <p className="text-[11px] text-zinc-500">{detail}</p>}
                 {(row.urgent || row.locked) && <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-sky-300"><Lock size={11} aria-hidden="true" />{row.urgent ? 'Urgente · posição mantida' : 'Posição fixada por você'}</p>}
               </>,
@@ -144,11 +145,13 @@ export function RouteSequenceSheet({ mode, onMode, routeName, origin, originLabe
 
         <footer className="shrink-0 border-t border-zinc-800 px-5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-3">
           {smart && changed && longer && <label className="mb-2 flex min-h-11 items-center gap-2 text-xs font-bold text-amber-300"><input type="checkbox" checked={acceptLonger} onChange={event => onAcceptLonger(event.target.checked)} />Confirmo que o percurso total fica {formatDistance(review!.total - current!.total)} maior.</label>}
-          <button type="button" onClick={onApply} disabled={busy || stale || !changed || (smart && longer && !acceptLonger)} className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3.5 text-sm font-black text-zinc-950 disabled:opacity-40">
-            {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" /> : <CheckCircle2 size={17} aria-hidden="true" />}
-            {busy ? 'Aguarde…' : !changed ? 'Ordem sem alterações' : edited ? 'Aplicar sequência' : 'Aplicar ordem sugerida'}
-          </button>
-          <button type="button" onClick={changed ? onRestore : onClose} disabled={busy} className="mt-1 flex min-h-11 w-full items-center justify-center text-xs font-bold text-zinc-400">{changed ? 'Restaurar prévia' : 'Manter ordem atual'}</button>
+          {changed ? <>
+            <button type="button" onClick={onApply} disabled={busy || stale || (smart && longer && !acceptLonger)} className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3.5 text-sm font-black text-zinc-950 disabled:opacity-40">
+              {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" /> : <CheckCircle2 size={17} aria-hidden="true" />}
+              {busy ? 'Aguarde…' : edited ? 'Aplicar sequência' : 'Aplicar ordem sugerida'}
+            </button>
+            <button type="button" onClick={onRestore} disabled={busy} className="mt-1 flex min-h-11 w-full items-center justify-center text-xs font-bold text-zinc-400">Restaurar prévia</button>
+          </> : <button type="button" onClick={onClose} disabled={busy} className="flex min-h-12 w-full items-center justify-center rounded-2xl border border-zinc-700 text-sm font-semibold text-zinc-200 disabled:opacity-40">{busy ? 'Aguarde…' : 'Manter ordem atual'}</button>}
         </footer>
       </div>
     </div>

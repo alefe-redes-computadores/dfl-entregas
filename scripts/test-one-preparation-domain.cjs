@@ -8,5 +8,5 @@ Module._resolveFilename=function(request,...rest){
 };
 require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),
   {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,filename);
-for(const file of ['preparation-checklist.test.ts','stock-beverage-auto.test.ts'])require(path.join(__dirname,'tests',file));
+for(const file of ['preparation-checklist.test.ts','order-composition-geo.test.ts','stock-beverage-auto.test.ts'])require(path.join(__dirname,'tests',file));
 console.log('ONE preparation domain PASS');

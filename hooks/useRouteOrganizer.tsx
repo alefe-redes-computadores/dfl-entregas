@@ -15,7 +15,8 @@ import { geometricMatrix, planRouteStrategies } from '@/lib/operation/route-stra
 import { requestDeviceLocation, LocationFailure, type LocationFailureCode } from '@/lib/device-location';
 import { LocationPermissionGuide } from '@/components/location/LocationPermissionGuide';
 import { storedOriginPoint, hasSpecificStoreAddress } from '@/lib/store-origin';
-import { geocodeAddress, geocodeStoreAddress } from '@/lib/store-geocoding';
+import { geocodeAddressDetailed, geocodeStoreAddress } from '@/lib/store-geocoding';
+import { canonicalizeOperationalAddress } from '@/lib/operational-address';
 import { bestOperationalAddress } from '@/lib/operational-address';
 import { deliveryStopKey, groupDeliveriesByStop } from '@/lib/route-stops';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
@@ -46,6 +47,7 @@ export function useRouteOrganizer(route: Route, pendingDeliveries: Delivery[], p
   const optimizerLock = useRef(false);
   const [optimizerApproximateIds, setOptimizerApproximateIds] = useState<string[]>([]);
   const [optimizerResolvedPoints, setOptimizerResolvedPoints] = useState<Record<string, LatLngPoint>>({});
+  const [optimizerEstimatedIds, setOptimizerEstimatedIds] = useState<string[]>([]);
   const [lastAppliedOrder, setLastAppliedOrder] = useState<string[] | null>(null);
 
   // An order snapshot is authoritative: never borrow another saved destination.
@@ -99,10 +101,14 @@ export function useRouteOrganizer(route: Route, pendingDeliveries: Delivery[], p
 
   const sequenceRows = useMemo(() => optimizerRows.map(row => {
     const group = pendingStopGroups.find(item => item.representative.id === row.delivery.id);
-    return { id: row.delivery.id, title: row.customer?.name || row.delivery.customer_name || `Pedido ${row.delivery.order_id || ''}`,
-      neighborhood: row.customer?.neighborhood || '', address: row.delivery.address_string || row.customer?.address || 'Endereço não informado',
+    const address = row.delivery.address_string || row.customer?.address || '';
+    // O bairro é o do endereço deste pedido; o do cadastro só vale quando o pedido não tem endereço próprio.
+    const neighborhood = canonicalizeOperationalAddress(address, row.delivery.address_string ? undefined : row.customer?.neighborhood).neighborhood
+      || (!row.delivery.address_string || row.delivery.address_string === row.customer?.address ? row.customer?.neighborhood : '') || '';
+    return { id: row.delivery.id, title: row.customer?.name || row.delivery.customer_name || `Cliente não informado · pedido ${row.delivery.order_id || ''}`.trim(),
+      neighborhood, address: address || 'Endereço não informado', deliveryId: row.delivery.id, approximatePoint: optimizerEstimatedIds.includes(row.delivery.id),
       orders: group?.pending.length || 1, locked: Boolean(row.delivery.order_locked), urgent: Boolean(row.delivery.is_urgent), point: row.approximate ? null : row.point };
-  }), [optimizerRows, pendingStopGroups]);
+  }), [optimizerRows, pendingStopGroups, optimizerEstimatedIds]);
   // Matriz pelas ruas quando existe; senão linha reta entre pontos confirmados. Com ponto faltando, nenhuma.
   const sequenceMatrix = useMemo(() => {
     if (optimizerRoadMatrix) return optimizerRoadMatrix;
@@ -160,7 +166,7 @@ export function useRouteOrganizer(route: Route, pendingDeliveries: Delivery[], p
     setMode('manual'); setAnalyzed(false); setOptimizerRoadMatrix(null); setAcceptWorseCircuit(false); setOptimizerEdited(false);
     setOptimizerSignature(currentOptimizerSignature);
     setOptimizerPreviousOrder(ids); setOptimizerOrder(ids);
-    setOptimizerResolvedPoints(points); setOptimizerApproximateIds(ids.filter(id => !points[id]));
+    setOptimizerResolvedPoints(points); setOptimizerEstimatedIds([]); setOptimizerApproximateIds(ids.filter(id => !points[id]));
     setOptimizerOrigin(origin); setOptimizerOriginLabel(origin ? 'Loja' : 'Saída');
     setOptimizerOpen(true);
   };
@@ -200,8 +206,8 @@ export function useRouteOrganizer(route: Route, pendingDeliveries: Delivery[], p
           }
 
           try {
-            const point = await geocodeAddress(address);
-            return { delivery, customer, point };
+            const { point, precision } = await geocodeAddressDetailed(address);
+            return { delivery, customer, point, estimated: precision !== 'exact' };
           } catch {
             // Provider errors can contain destination text; never log those payloads.
             return { delivery, customer, point: null };
@@ -222,6 +228,7 @@ export function useRouteOrganizer(route: Route, pendingDeliveries: Delivery[], p
       setOptimizerSignature(signature);
       setOptimizerPreviousOrder(previousIds);
       setOptimizerResolvedPoints(resolvedPoints);
+      setOptimizerEstimatedIds(resolvedStops.filter((item) => 'estimated' in item && item.estimated).map((item) => item.delivery.id));
       setOptimizerApproximateIds(approximate.map((item) => item.delivery.id));
       setOptimizerOrigin(current.point);
       setOptimizerOriginLabel(current.label);
