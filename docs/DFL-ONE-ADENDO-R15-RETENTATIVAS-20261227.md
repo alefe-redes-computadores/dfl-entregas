@@ -35,3 +35,10 @@ receber localização por WhatsApp e escolher o pedido (49–50) dependem do rob
 - Laboratório usa dados sintéticos e o pedido real de ponta a ponta entre as duas HML ainda não foi feito.
 - A emissão `delivery.failed` segue atrás de `DFL_DELIVERY_FAILED_EMIT` (desligada).
 - Não há evento para o cliente desistir nem para encerramento sem entrega; por isso não há mensagem para eles.
+
+## Evidência bilateral (27/12, ~19:25 UTC, relatada pelo executor do Site)
+- Site `a9285635` contra Entregas `a9dd71a7`, local, envio simulado e sem requisição externa: 4 de 4 ensaios
+  (entregas-bot 12 cenários, isolamento de link, redelivery-bot 13 cenários, recibos de entrega).
+- Neste repositório o Site rodou `test-redelivery-{closure,fee,integrity,request,step1}`, `test-d05-reusable-link` e
+  `test-r15-redelivery-closure-ui`: aprovados. Nenhum contrato mudou dos dois lados.
+- Isso não é o ensaio hospedado HML × HML, que continua pendente.

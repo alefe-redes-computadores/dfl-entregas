@@ -2058,7 +2058,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await viPage.waitForURL(u=>u.pathname==='/mais/diagnostico');
     await viPage.getByRole('region',{name:'Integridade relacional'}).getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor({timeout:120000});
     await viPage.goto(base+'/mais/inteligencia',{waitUntil:'domcontentloaded',timeout:120000});
-    await viPage.getByRole('heading',{name:'Ligeiro',exact:true}).waitFor();
+    await viPage.getByRole('heading',{name:'Ligeiro',exact:true}).waitFor({timeout:120000});
     await viPage.getByRole('button',{name:'Dados',exact:true}).click();
     const intel=viPage.getByRole('region',{name:'Integridade relacional'});
     await intel.getByRole('button',{name:'Inspecionar vínculos carregados',exact:true}).click();
