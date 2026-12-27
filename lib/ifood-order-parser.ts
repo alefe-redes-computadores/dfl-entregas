@@ -301,6 +301,27 @@ const numberValue = (value: string) => {
 const currency = (value: number) =>
   value.toFixed(2).replace('.', ',');
 
+const TENDER_FORM='(dinheiro|cart[aã]o(?:\\s+de\\s+(?:cr[eé]dito|d[eé]bito))?|cr[eé]dito|d[eé]bito|pix)';
+// Sem "R$" o valor precisa ter centavos, para quantidade nunca virar dinheiro.
+const TENDER_MONEY='(?:R\\$\\s*(\\d+(?:\\.\\d{3})*(?:[.,]\\d{1,2})?)|(\\d+(?:\\.\\d{3})*[.,]\\d{2}))';
+const TENDER_HEAD='^[-•*\\s]*(?:(?:forma\\s+de\\s+)?pagamento\\s*:\\s*|valor\\s*:\\s*)?';
+const AMOUNT_THEN_FORM=new RegExp(TENDER_HEAD+TENDER_MONEY+'\\s*(?:\\(\\s*'+TENDER_FORM+'\\s*\\)|(?:(?:em|no|na)\\s+)?'+TENDER_FORM+')(?=$|\\s*[,;|\\-–·.(]|\\s+(?:com\\s+)?troco)','i');
+const FORM_THEN_AMOUNT=new RegExp(TENDER_HEAD+TENDER_FORM+'\\s*[:\\-–]\\s*'+TENDER_MONEY+'(?![\\d.,])','i');
+
+export function tenderEvidence(lines: readonly string[]): { form: string; amount: string }[] {
+  const found = new Map<string, { form: string; amount: string }>();
+  for (const line of lines) {
+    if (/\b(?:pago|paga|online|antecipad[oa])\b/i.test(line)) continue;
+    const after = line.match(AMOUNT_THEN_FORM), before = after ? null : line.match(FORM_THEN_AMOUNT);
+    const amount = after ? after[1] || after[2] : before ? before[2] || before[3] : '';
+    const form = after ? after[3] || after[4] : before ? before[1] : '';
+    if (!amount || !(numberValue(amount) > 0)) continue;
+    const entry = { form: form.toLowerCase(), amount: currency(numberValue(amount)) };
+    found.set(entry.form + entry.amount, entry);
+  }
+  return [...found.values()];
+}
+
 function addUnique(target: string[], value: string) {
   const clean = spaces(value)
     .replace(/^[-–—,;]+|[-–—,;]+$/g, '')
@@ -1034,6 +1055,15 @@ export function parseIfoodOrderText(
   const charges=moneyEvidence('(?:cliente\\s+paga|valor\\s+a\\s+(?:cobrar|receber|pagar)|a\\s+cobrar|cobrar|valor\\s+do\\s+cliente)').filter(value=>value!=='0,00');
   const subsidies=moneyEvidence('(?:cupom(?:\\s+ifood)?|subs[ií]dio|desconto\\s+ifood|ifood\\s+paga|ifood\\s+subsidia)');
   const totals=moneyEvidence('(?:valor\\s+total|total(?:\\s+do\\s+pedido)?|valor\\s+bruto)');
+  // O valor escrito junto da forma ("2,00 (Dinheiro)", "Pix: 12,00") é a cobrança
+  // do cliente, com ou sem "R$". Total e cupom continuam separados.
+  const tenders=tenderEvidence(lines);
+  if(!charges.length&&tenders.length){
+    const fits=tenders.every(t=>totals.length!==1||numberValue(t.amount)<=numberValue(totals[0]));
+    if(tenders.length===1&&fits)charges.push(tenders[0].amount);
+    // Duas formas ou dois valores: dividir é decisão da pessoa, nunca palpite.
+    else if(tenders.length>1){result.financialReview=true;charges.push(...tenders.map((_,i)=>'conferir'+i));}
+  }
   if(charges.length>1||subsidies.length>1||totals.length>1){result.financialReview=true;result.customerCharge='';result.value='';result.changeFor='';if(subsidies.length>1)result.subsidy='';}
   else if(charges.length===1){result.customerCharge=charges[0];if(subsidies.length===1)result.subsidy=subsidies[0];result.value=currency(numberValue(result.customerCharge)+numberValue(result.subsidy||'0'));if(totals.length===1&&numberValue(totals[0])!==numberValue(result.value))result.financialReview=true;}
   else if(subsidies.length===1){result.subsidy=subsidies[0];const direct=lines.filter(line=>!/^\s*(?:cupom|subs[ií]dio|desconto|ifood\s+paga|ifood\s+subsidia|total|valor\s+total)\b/i.test(line)).some(line=>/\b(?:dinheiro|cart[aã]o|pix)\b/i.test(line)&&/r\$\s*\d/i.test(line));if(!direct){result.customerCharge='';result.value='';result.changeFor='';result.financialReview=true;}}

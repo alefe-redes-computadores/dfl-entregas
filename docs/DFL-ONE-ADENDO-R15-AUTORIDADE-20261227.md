@@ -28,3 +28,14 @@ contagem compartilhada de pendentes. Nenhuma proteção removida.
   servidor de desenvolvimento desta máquina. Não conta como aprovação local completa.
 - Sem captura renderizada das linhas novas com taxa de nova entrega (os dados do laboratório não têm
   retentativa): conferência visual pendente na homologação.
+
+## E09 e E10/OM01–OM07 — importação e mensagens ao motoboy (adendo cumulativo)
+
+| Item | Antes | Causa | Depois | Certificação |
+|---|---|---|---|---|
+| E09 valor junto da forma | "2,00 (Dinheiro)" com cupom ficava sem valor a cobrar | o interpretador só aceitava o valor direto quando vinha com "R$" | reconhecido com ou sem "R$" (com centavos) em iFood, Keeta e 99Food; total e cupom separados; duas formas ou inteiro solto vão para conferência | `test-r15-tender-import` |
+| E10 links | portal iFood colado no link do mapa, sem identificação | o compositor juntava os endereços sem rótulo | "Abrir localização", "Confirmar entrega iFood", "Abrir roteiro/trecho"; avisos de localização incerta preservados | `test-r15-courier-message` |
+| OM03 autoridade monetária | total da parada sem a taxa de nova entrega; "Receber depois" virava cobrança | soma própria do compositor | `directDueCents` (a mesma das rotas); "Receber depois · não cobrar" | `test-r15-courier-message` |
+| OM01/OM04 hierarquia | rua e bairro na mesma linha; numeração em emoji | — | "ENTREGA 01 · plataforma", endereço e bairro em linhas, cobrança em destaque, 2ª tentativa visível | `test-r15-courier-message` |
+
+Limites: botões interativos não foram usados (o compartilhamento é texto comum do WhatsApp); o BOT não envia mensagem ao motoboy por este repositório; nenhum envio real foi feito. Testes que fixavam a redação antiga ("Pedir código", "· Dinheiro") foram atualizados mantendo as garantias.

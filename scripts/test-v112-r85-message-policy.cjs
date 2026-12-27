@@ -46,6 +46,7 @@ const deps={
  '@/lib/route-cash-flow':{routeCashFlow:()=>({cashOrders:[],initialCash:0})},
  '@/lib/route-change-plan':{buildRouteChangePlan:()=>({lines:[],flow:{initialCash:0,tenderedCash:0,plannedCashChange:0,plannedPixChange:0,expectedPhysicalReturn:0}})},
  '@/lib/delivery-finance':loadTs('lib/delivery-finance.ts'),
+ '@/lib/delivery-attempts':loadTs('lib/delivery-attempts.ts'),
  '@/lib/delivery-payment-split':{deliverySplitStatus:d=>{if(d.payment_splits?.length) throw Error('Legacy iFood fixture unexpectedly contains split payments');return null;}},
  '@/lib/operation/ifoodOrderCode':codeApi,
  '@/lib/operation/route-beverage-checklist':beverageChecklist,
@@ -83,8 +84,8 @@ const getCustomer=()=>undefined;
  ok(await copyMsg.copyDeliveryToClipboard(orders[0],'Cliente 1',undefined,[orders[0]],1,'motoboy'),'copia individual via clipboard');
  ok(copied.includes(url)&&copied.includes('12345678')&&copied.includes('1234'),'individual tem portal e ID + codigo');
  ok(await copyMsg.copyDeliveryToClipboard(orders[0],'Cliente 1',undefined,orders.slice(0,2),1,'motoboy'),'copia de parada com dois pedidos');
- ok(copied.includes(url)&&copied.includes('Cliente 1')&&copied.includes('Cliente 2')&&copied.includes('Pedir código'),'parada agrupada tem portal e codigo individual');
+ ok(copied.includes(url)&&copied.includes('Cliente 1')&&copied.includes('Cliente 2')&&copied.includes('Solicitar código'),'parada agrupada tem portal e codigo individual');
  ok(await copyMsg.copyDeliveryToClipboard(orders[0],'Cliente 1',undefined,orders.slice(0,2),1,'store'),'copia agrupada loja');
- ok(!copied.includes(url)&&copied.includes('Pedir código'),'loja nao recebe link agrupado');
+ ok(!copied.includes(url)&&copied.includes('Solicitar código'),'loja nao recebe link agrupado');
  console.log(`R85: ${checks} verificacoes executaveis/estruturais aprovadas`);
 })().catch(error=>{console.error(error);process.exitCode=1;});

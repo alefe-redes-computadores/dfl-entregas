@@ -52,6 +52,7 @@ const dependencies={
  '@/lib/route-cash-flow':{routeCashFlow:()=>({cashOrders:[],initialCash:0})},
  '@/lib/route-change-plan':{buildRouteChangePlan:()=>({lines:[],flow:{initialCash:0,tenderedCash:0,plannedCashChange:0,plannedPixChange:0,expectedPhysicalReturn:0}})},
  '@/lib/delivery-finance':loadTs('lib/delivery-finance.ts'),
+ '@/lib/delivery-attempts':loadTs('lib/delivery-attempts.ts'),
  '@/lib/delivery-payment-split':{deliverySplitStatus:d=>{if(d.payment_splits?.length) throw Error('Legacy iFood fixture unexpectedly contains split payments');return null;}},
  '@/lib/operation/ifoodOrderCode':codeApi,
  '@/lib/operation/route-beverage-checklist':loadTs('lib/operation/route-beverage-checklist.ts',{'@/lib/operation/beverage-normalization':loadTs('lib/operation/beverage-normalization.ts')}),
@@ -80,9 +81,9 @@ const make=(id,c)=>({id,customer_id:'c1',customer_name:'Cliente '+id,address_str
   let captured='';
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{clipboard:{writeText:async value=>{captured=value;}}}});
   assert.equal(await whatsapp.copyDeliveryToClipboard(oldCode,customer.name,'9999'),true);cases++;
-  assert.ok(captured.includes('Pedir código')&&!/🔑[^\n]*9999/.test(captured),'individual copy never copies legacy customer code');cases++;
+  assert.ok(captured.includes('Solicitar código')&&!/🔑[^\n]*9999/.test(captured),'individual copy never copies legacy customer code');cases++;
   assert.equal(await whatsapp.copyDeliveryToClipboard(all[0],customer.name,'9999',all),true);cases++;
-  assert.ok(captured.includes('1234')&&!/🔑[^\n]*9999/.test(captured)&&captured.includes('Pedir código'),'group copy keeps codes per order');cases++;
+  assert.ok(captured.includes('1234')&&!/🔑[^\n]*9999/.test(captured)&&captured.includes('Solicitar código'),'group copy keeps codes per order');cases++;
   const many=Array.from({length:600},(_,i)=>({...make('id'+i,i%2===0?'1234':undefined),address_string:'Rua 10, '+(Math.floor(i/3)+1)}));
   stopCalls=0;
   const manyMessages=await whatsapp.generateRouteMessages(route,many,'Rua 20',getCustomer);

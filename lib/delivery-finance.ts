@@ -247,6 +247,12 @@ export function redeliveryFeeDueCents(delivery: Holder): number {
   return (delivery.redelivery_fee_receipts || []).some(item => item.attempt_id === attempt) ? 0 : fee;
 }
 
+/** O que o cliente ainda paga na porta: pedido pendente mais taxa de nova entrega aceita. */
+export function directDueCents(delivery: Delivery): number {
+  const order = hasDirectPaymentPending(delivery) ? Math.round(deliveryCustomerCharge(delivery) * 100) : 0;
+  return order + redeliveryFeeDueCents(delivery);
+}
+
 /** Recebimento confirmado por quem opera, depois da entrega (dinheiro sempre tem um acerto que o recolhe). */
 export function receiveRedeliveryFee(delivery: Holder, method: RedeliveryFeeMethod, at: string): RedeliveryFeeReceipt[] {
   const due = redeliveryFeeDueCents(delivery);

@@ -3,7 +3,7 @@
  * Cada linha é classificada uma vez; nada vira dinheiro sem "R$", centavos ou rótulo de total,
  * e número de pedido, telefone ou endereço nunca são lidos como valor. O texto original fica em sourceText.
  */
-import type { ParsedIfoodOrder } from '@/lib/ifood-order-parser';
+import { tenderEvidence, type ParsedIfoodOrder } from '@/lib/ifood-order-parser';
 
 export type FieldReaderSource = 'keeta' | 'food99';
 
@@ -94,6 +94,7 @@ export function readOrderFields(source: FieldReaderSource, raw: string): ParsedI
   const totals = new Set<number>(), loose = new Set<number>(), changes = new Set<number>();
   const lone: string[] = [], districts: string[] = [], complements: string[] = [], paymentText: string[] = [];
   let invalidAmount = false;
+  const coupons = new Set<number>();
 
   const settle = (tail: string) => { if (tail.trim()) paymentText.push(tail); };
   for (let index = 0; index < lines.length; index += 1) {
@@ -136,7 +137,11 @@ export function readOrderFields(source: FieldReaderSource, raw: string): ParsedI
         if (/^(?:n[aã]o|sem)/i.test(value)) paymentText.push('dinheiro');
         continue;
       }
-      if (field === 'discount') continue;
+      if (field === 'discount') {
+        const coupon = amountOf(value, true);
+        if (coupon && coupon !== 'invalid' && coupon.cents > 0) coupons.add(coupon.cents);
+        continue;
+      }
       const amount = amountOf(value, true);
       if (amount === 'invalid') { if (field === 'total') invalidAmount = true; continue; }
       if (!amount) {
@@ -177,9 +182,22 @@ export function readOrderFields(source: FieldReaderSource, raw: string): ParsedI
   }
   if (names.size > 1 || phones.size > 1 || addresses.size > 1) order.identityReview = true;
 
+  // Valor junto da forma ("2,00 (Dinheiro)") é o que o cliente paga; total e cupom ficam separados.
+  const tenders = tenderEvidence(lines);
+  const tender = tenders.length === 1 ? Math.round(Number(tenders[0].amount.replace(',', '.')) * 100) : 0;
+  let gross = 0;
+  if (tender) {
+    paymentText.push(tenders[0].form);
+    if (!totals.size) loose.add(tender);
+    else if (totals.size === 1 && tender < [...totals][0]) {
+      const total = [...totals][0];
+      if (coupons.size === 1 && tender + [...coupons][0] === total) { gross = total; order.subsidy = brl(total - tender); totals.clear(); totals.add(tender); }
+      else order.financialReview = true;
+    }
+  }
   const amounts = totals.size ? totals : loose;
   if (invalidAmount || amounts.size > 1) order.financialReview = true;
-  else if (amounts.size === 1) order.customerCharge = order.value = brl([...amounts][0]);
+  else if (amounts.size === 1) { order.customerCharge = brl([...amounts][0]); order.value = gross ? brl(gross) : order.customerCharge; }
 
   const payment = paymentText.join(' \n ');
   const methods = [/(?<![\p{L}])pix(?![\p{L}])/iu.test(payment) && 'pix', /cart[aã]o|cr[eé]dito|d[eé]bito/i.test(payment) && 'cartao',

@@ -23,7 +23,7 @@ console.log('confirmação consolidada: OK');
 
 // Link de mapa compacto continua apontando para o mesmo endereço.
 const src = fs.readFileSync('lib/whatsapp.ts', 'utf8');
-const fnText = src.slice(src.indexOf('export function compactMapsSearch'), src.indexOf('/** Destino em uma linha'));
+const fnText = src.slice(src.indexOf('export function compactMapsSearch'), src.indexOf('/** Rua e número; o bairro'));
 const compact = new Function(ts.transpileModule(fnText.replace('export ', ''), {}).outputText + '; return compactMapsSearch;')();
 const url = compact('Rua Ângelo Bianchini, 45 & fundos, Patos de Minas - MG');
 assert.equal(new URL(url).searchParams.get('query'), 'Rua Angelo Bianchini, 45 & fundos, Patos de Minas - MG');

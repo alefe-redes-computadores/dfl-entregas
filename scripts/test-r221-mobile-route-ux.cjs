@@ -41,9 +41,9 @@ check(whatsapp.includes("const ifoodPortalLines = (items: readonly Delivery[], a
 for(const call of ['ifoodPortalLines(groupedOrders, true)','ifoodPortalLines([delivery], true)','ifoodPortalLines(deliveries, true)']) {
   check(whatsapp.includes(call), 'portal unico abaixo das informacoes: '+call);
 }
-check(whatsapp.includes("lines.push('', '🌐 *Abrir portal de confirmação:*', IFOOD_DRIVER_CONFIRMATION_URL)"), 'link ao final da instrucao');
+check(whatsapp.includes("lines.push('', ...ifoodConfirmationLink())") && whatsapp.includes("['✅ *Confirmar entrega iFood*', IFOOD_DRIVER_CONFIRMATION_URL]"), 'link ao final da instrucao');
 check(whatsapp.includes('Abrir o link não confirma') === false || whatsapp.includes('Salvar o código no DFL ou abrir o link não confirma'), 'confirmacao externa diferenciada do DFL');
-check(whatsapp.includes('Pedir código de 4 dígitos') && whatsapp.includes('ifood_id'), 'ID e coleta individual preservados');
+check(whatsapp.includes('Solicitar código de 4 dígitos ao cliente') && whatsapp.includes('ifood_id'), 'ID e coleta individual preservados');
 check(pre.includes("'scripts/test-r221-mobile-route-ux.cjs'"), 'R221 integrada ao PRE-APK');
 const semantics = read('scripts/verify-action-semantics-v24-2.cjs');
 check(semantics.includes("['safe-bottom','max-h-[calc(100dvh-12px)]','overscroll-contain'].every(c=>share.includes(c))"), 'V24.2 valida altura responsiva, rolagem e safe-bottom');

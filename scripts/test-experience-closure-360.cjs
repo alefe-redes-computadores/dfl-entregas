@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
 const load=(file,mocks={})=>{const mod={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>{if(Object.hasOwn(mocks,id))return mocks[id];throw Error(id)},mod,mod.exports);return mod.exports;};
 const parser=load('lib/ifood-order-parser.ts',{'@/lib/operational-address':{canonicalizeOperationalAddress:v=>({address:String(v||''),observations:[]})}});
-const keeta=load('lib/keeta-order.ts'),fields=load('lib/operation/order-field-reader.ts');
+const keeta=load('lib/keeta-order.ts'),fields=load('lib/operation/order-field-reader.ts',{'@/lib/ifood-order-parser':parser});
 const market=load('lib/operation/marketplace-text-parser.ts',{'@/lib/ifood-order-parser':parser,'@/lib/operation/order-field-reader':fields,'@/lib/keeta-order':keeta});
 const quality=load('lib/ifood-parser-quality.ts',{'@/lib/ifood-order-parser':parser,'@/lib/delivery-finance':load('lib/delivery-finance.ts')});
 const single='Pedido: #2255\nID iFood: 75400962\nCliente: Ana P.\nRua Teste, 12\nPago no app\nR$ 47,00';

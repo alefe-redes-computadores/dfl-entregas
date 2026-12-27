@@ -67,7 +67,7 @@ assert.equal(stock.purchaseWeightPreview('kg',5,.3,-12),null);
 console.log('R85 GOLD: sugestao comercial e conversao fracionada aprovadas; nenhum dado produtivo.');
 
 const parser=load('lib/ifood-order-parser.ts',{'@/lib/operational-address':{canonicalizeOperationalAddress:v=>({address:String(v||''),observations:[]})}});
-const fields=load('lib/operation/order-field-reader.ts');
+const fields=load('lib/operation/order-field-reader.ts',{'@/lib/ifood-order-parser':parser});
 const keeta=load('lib/keeta-order.ts');
 const editParser=load('lib/operation/marketplace-text-parser.ts',{'@/lib/ifood-order-parser':parser,'@/lib/operation/order-field-reader':fields,'@/lib/keeta-order':keeta});
 for(const [line,change,review] of [['50 (troco para 100)','100,00',false],['50 (troco pra 10)','',true],['50 troco 10','60,00',false]]){
