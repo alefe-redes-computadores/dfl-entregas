@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Capacitor } from '@capacitor/core';
 import { ChevronRight, Clock3, CloudDrizzle, CloudRain, CloudSun, Route, Users, Zap } from 'lucide-react';
 import { auth } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
@@ -23,7 +24,7 @@ function useWeather(enabled: boolean): WeatherResponse | null {
         const token = await auth.currentUser?.getIdToken();
         if (!token) return;
         const { city, uf } = operationRegion();
-        const response = await fetch(`${origin}/api/weather?city=${encodeURIComponent(city)}&uf=${uf}`, { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });
+        const response = await fetch(`${Capacitor.isNativePlatform() ? origin : ''}/api/weather?city=${encodeURIComponent(city)}&uf=${uf}`, { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });
         const body = await response.json();
         if (alive && response.ok && typeof body?.status === 'string') setData(body as WeatherResponse);
       } catch { /* sem rede: mantém o que já estava na tela, com o horário da leitura */ }

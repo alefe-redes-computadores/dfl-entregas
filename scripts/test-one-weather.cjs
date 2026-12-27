@@ -21,4 +21,5 @@ assert(!/NEXT_PUBLIC_WEATHER/.test(route+adapterSource+card));
 assert(route.includes('isSuperadminUid')&&route.includes('MONTHLY_CEILING')&&route.includes("status: 'not_configured'")&&route.includes("WEATHER_HISTORY_ENABLED === '1'"));
 assert(card.includes('report.source')&&card.includes('Previsão sujeita a alterações'),'atribuição e ressalva visíveis');
 assert(!/updateStoreSettings|updateRoute|updateDelivery/.test(card),'a previsão nunca altera a operação');
+assert(card.includes("Capacitor.isNativePlatform() ? origin : ''"),'na web, o próprio servidor do ambiente responde (a HML nunca consulta a produção)');
 console.log('METEOROLOGIA: PASS');
