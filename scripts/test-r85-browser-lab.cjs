@@ -159,12 +159,13 @@ export function AuthGuard({children}:{children:React.ReactNode}){
    useAppStore.setState(state=>({routes:state.routes.filter(r=>r.id==='fixture-route'),deliveries:rows,isPrivacyMode:false}));
    window.addEventListener('dfl:lab-cash-complete',()=>useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='cash-manual'?{...d,completed:true,completed_at:now}:d)})),{once:true});
  }
- if(window.sessionStorage.getItem('r85:export-fixture')==='1'){
+ if(['1','recorded'].includes(window.sessionStorage.getItem('r85:export-fixture')||'')){
    useAppStore.setState({
      routes:[{id:'export-route',name:'Rota Exportação',status:'fechada',motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',created_at:now,operational_date:day,started_at:new Date(Date.parse(now)-600000).toISOString(),end_time:now,change_money:0}] as any,
      deliveries:Array.from({length:35},(_,i)=>({...delivery('EX'+String(i+1).padStart(6,'0'),'loja','delivery','Teste '+String(i+1).padStart(2,'0'),true),route_id:'export-route',customer_id:'export-customer-'+i,address_string:'Rua Sintética, '+(i+1),order_index:34-i,completed_at:new Date(Date.parse(now)-(35-i)*1000).toISOString(),order_id:'EX'+String(i+1).padStart(6,'0'),payment_method:'dinheiro',is_paid:false,payment_state:'collect_on_delivery',change_for:50})) as any,
      motoboys:[{id:'export-driver',name:'Motoboy Exportação',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}],
-     motoboyAdjustments:[{id:'export-pickup-adjustment',stock_supply_id:'export-pickup',kind:'extra_service',direction:'addition',description:'Coleta Rota 0 · Padaria Exportação',amount:7,motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',operational_date:day,status:'pending',created_at:now,updated_at:now}],operationalExpenses:[],stockSupplies:[],
+     motoboyAdjustments:[{id:'export-pickup-adjustment',stock_supply_id:'export-pickup',kind:'extra_service',direction:'addition',description:'Coleta Rota 0 · Padaria Exportação',amount:7,motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',operational_date:day,status:'pending',created_at:now,updated_at:now}],stockSupplies:[],
+     operationalExpenses:(window.sessionStorage.getItem('r85:export-fixture')==='recorded'?[{id:'export-recorded',source_id:'motoboy:export-driver:'+day,motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',category:'motoboy',description:'Acerto registrado',amount:100,date:day,created_at:now,updated_at:now,settlement_gross_amount:100,settlement_net_payable:107,settlement_route_count:1,settlement_delivery_count:35,settlement_included_collection_ids:[],settlement_adjustments:[{id:'rec-add',direction:'addition',description:'Pedágio do bairro',amount:12},{id:'rec-ded',direction:'deduction',description:'Vale combustível',amount:5}],settlement_cash_in_hand:1750,settlement_cash_collected:1750,settlement_cash_handed_over_amount:1750,settlement_cash_balance:0,settlement_balance_disposition:'zero',settlement_cash_conference_confirmed:true,settlement_carry_forward:false}]:[]) as any,
    });
  }
  if(window.sessionStorage.getItem('r85:fiscal-shopping')==='1'){
@@ -1749,6 +1750,32 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await exportPage.screenshot({path:path.join(artifacts,'settlement-export-ui-'+width+'.png'),fullPage:true});
     console.log('R85_EXPORT_PASS width='+width+' summary=1 detailed=3 all_35_orders_rendered=true');
   }finally{await exportPage.close();}
+  // Recibo já registrado: a imagem usa somente valores gravados, com cada lançamento nomeado.
+  const recordedPage=await ctx.newPage();
+  try{
+    await recordedPage.addInitScript(()=>{
+      sessionStorage.setItem('r85:export-fixture','recorded');
+      Object.defineProperty(navigator,'share',{value:undefined,configurable:true});
+      window.__r85CanvasText=[];
+      const original=CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__r85CanvasText.push(String(text));return original.call(this,text,...args);};
+    });
+    await recordedPage.goto(base+'/motoboys/acerto?id=export-driver',{waitUntil:'domcontentloaded',timeout:120000});
+    await recordedPage.getByRole('heading',{name:'Acerto da diária'}).waitFor();
+    for(const [label,suffix] of [['Resumo visual','resumido'],['Demonstrativo completo','detalhado']]){
+      await recordedPage.evaluate(()=>{window.__r85CanvasText=[];});
+      await recordedPage.getByRole('button',{name:'Compartilhar acerto',exact:true}).click();
+      const sheet=recordedPage.getByRole('dialog',{name:'Compartilhar acerto',exact:true});
+      const [download]=await Promise.all([recordedPage.waitForEvent('download',{timeout:30000}),sheet.getByRole('button',{name:new RegExp('^'+label)}).click()]);
+      assert.equal(download.suggestedFilename().startsWith('acerto-registrado-'),true,'recorded receipt keeps its own file name');
+      await download.saveAs(path.join(artifacts,'recorded-'+width+'-'+suffix+'.png'));
+      const drawn=await recordedPage.evaluate(()=>window.__r85CanvasText);
+      for(const text of ['Valor líquido registrado','R$ 107,00','Pedágio do bairro','Vale combustível','+ R$ 12,00','− R$ 5,00'])assert(drawn.includes(text),'recorded receipt draws '+text);
+      assert(!drawn.some(line=>/R\$ 0,00/.test(line)),'recorded receipt omits zero lines');
+      await sheet.waitFor({state:'hidden'});
+    }
+    console.log('R85_RECORDED_EXPORT_PASS width='+width);
+  }finally{await recordedPage.close();}
   // Actual masked field and picker share one value and a single focus boundary.
   const temporalPage=await ctx.newPage();
   try{

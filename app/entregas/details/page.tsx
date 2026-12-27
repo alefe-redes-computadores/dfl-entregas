@@ -1064,7 +1064,7 @@ function DeliveryDetailsContent() {
       </nav>
       <OrderDetailPane tab="pedido" active={orderTab}>
 
-      <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
+      <section className="empty:hidden overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
         {logistics && (
           <InfoRow
             icon={Bike}
@@ -1113,7 +1113,7 @@ function DeliveryDetailsContent() {
       </button>}
       </OrderDetailPane>
       {/* Reserva o espaço da barra de ações fixa: nenhum conteúdo fica escondido embaixo dela. */}
-      <div aria-hidden className="h-20" />
+      <div aria-hidden className="h-[calc(5rem+env(safe-area-inset-bottom))]" />
 
       {isIfoodModalOpen && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in">
