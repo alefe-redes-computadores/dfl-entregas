@@ -52,6 +52,8 @@ import { DeliveryValueFields } from '@/components/deliveries/form/DeliveryValueF
 import { OrderIdentification } from '@/components/deliveries/form/OrderIdentification';
 import type { CustomerPhone, CustomerAddress } from '@/types';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
+import { AddressScopeChoice } from '@/components/deliveries/AddressScopeChoice';
+import { applyAddressCorrection, needsAddressScope, type AddressScope } from '@/lib/operation/address-correction';
 import { AddressParts } from '@/components/deliveries/AddressParts';
 import { RoutePickerSheet } from '@/components/deliveries/RoutePickerSheet';
 import { DestinationCard } from '@/components/deliveries/DestinationCard';
@@ -150,6 +152,7 @@ const [routeId, setRouteId] = useState('');
   const [temporaryCustomerId,setTemporaryCustomerId]=useState<string|null>(null);
   const [selectionReceipt,setSelectionReceipt]=useState<SelectionReceipt|null>(null);
   const [selectedCustomerId,setSelectedCustomerId]=useState('');
+  const [addressScope,setAddressScope]=useState<AddressScope>('order');
 
   // Bloco 3: Endereço e Satélite
   const [streetAddress, setStreetAddress] = useState('');
@@ -1038,6 +1041,16 @@ const [routeId, setRouteId] = useState('');
         toast.info('Autorização salva para próximos avisos.',{description:'Nenhuma etapa anterior foi solicitada.'});
       }
 
+      // O pedido já está salvo; o cadastro só muda se o proprietário escolheu, sobre a versão atual do cliente.
+      if(!siteOwned&&!placeSelection&&fulfillmentMode==='delivery'&&addressScope!=='order'&&currentDelivery?.customer_id===selectedData.customer_id){
+        const owner=getCustomerById(String(selectedData.customer_id||''));
+        const correction=owner&&applyAddressCorrection(customerAddresses(owner),{scope:addressScope,previous:currentDelivery?.address_string||'',next:customerAddress,neighborhood:selectedAddressNeighborhood,mapsLink:mapsLink.trim(),newId:`addr-${crypto.randomUUID()}`});
+        if(owner&&correction){
+          const {changed}=correction;
+          try{await updateCustomer(owner.id,{addresses:correction.addresses,...(changed.primary?{address:changed.address,neighborhood:changed.neighborhood,maps_link:changed.maps_link}:{})});}
+          catch{toast.warning('Pedido salvo. O cadastro do cliente não foi atualizado.');}
+        }
+      }
       localDraft.finish();
       toast.success(
         routeChanged && moveWholeStop && sameStopDeliveries.length > 1
@@ -1242,6 +1255,10 @@ const [routeId, setRouteId] = useState('');
           onParts={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); if (formIssue?.field === 'address') setFormIssue(null); }}
           onNeighborhood={setSelectedAddressNeighborhood} onMapsLinkDetected={setMapsLink} onManualLink={handleMapsLinkChange}
           onMoveReference={(address,reference)=>{setStreetAddress(address);setObservation(joinObservation(observation,reference));}} />
+          {fulfillmentMode==='delivery'&&!selectedPlace&&currentDelivery?.source_system!=='dfl_site'&&(()=>{
+            const owner=currentDelivery?.customer_id&&!temporaryCustomerId?getCustomerById(currentDelivery.customer_id):undefined;
+            return owner&&needsAddressScope(customerAddresses(owner),currentDelivery?.address_string||'',streetAddress)?<AddressScopeChoice customerName={owner.name} value={addressScope} onChange={setAddressScope}/>:null;
+          })()}
 
           </>
         )}
