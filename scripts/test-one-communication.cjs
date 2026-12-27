@@ -46,3 +46,9 @@ assert.equal(composer.settlementCountsLine({ routes: 1, stops: 3, orders: 3 }), 
 assert.doesNotMatch(fs.readFileSync('lib/whatsapp.ts', 'utf8'), /logo chega/);
 assert.match(fs.readFileSync('lib/route-change-plan.ts', 'utf8'), /plan\.flow\.initialCash>0\?/);
 console.log('avisos ao cliente e dinheiro da rota: OK');
+
+const needs = load('lib/stock-purchase-export.ts').formatStockPurchaseNeedList;
+const list = needs([{ state: 'need', name: 'Fanta', remaining: 24, missing: 24, pending: 0, unit: 'un' }, { state: 'need', name: 'Pão', remaining: 2, missing: 5, pending: 3, unit: 'kg' }]);
+assert.match(list, /• Fanta: \*24 un\*\n/);
+assert.match(list, /• Pão: \*2 kg\* \(faltam 5; 3 já em pedido\)/);
+console.log('lista de faltas: OK');

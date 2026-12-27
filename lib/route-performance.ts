@@ -66,6 +66,5 @@ export function routePerformanceText(report: RoutePerformanceReport): string {
     `⏱️ ${report.durationLabel}`,
     `💰 ${report.fee === null ? report.feeLabel : `Ganho calculado: ${report.feeLabel}`}`,
     `_${report.feeDetail}_`,
-    'DFL Entregas · Resumo operacional',
   ].join('\n');
 }
