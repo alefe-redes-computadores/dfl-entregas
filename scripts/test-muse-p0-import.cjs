@@ -53,3 +53,21 @@ console.log('P0 Muse: lote misto, Keeta e 99Food sem perda, contaminação ou va
 const source=f=>fs.readFileSync(path.join(root,f),'utf8');
 assert.ok(source('app/entregas/nova/page.tsx').includes('sessionStorage.setItem(INBOX_HANDOFF_KEY, magicText)'));
 assert.ok(source('app/loja/caixa-de-entrada/page.tsx').includes('sessionStorage.getItem(INBOX_HANDOFF_KEY)'));
+
+// Contaminação antiga: só aponta observação com trecho de outro pedido; nada é alterado.
+{
+  const ts = require('typescript'), fs = require('node:fs'), assert = require('node:assert/strict');
+  const src = fs.readFileSync('lib/operation/legacy-import-audit.ts', 'utf8');
+  const part = src.slice(src.indexOf('const PLATFORM_MARKS'));
+  const find = new Function('const clean = v => String(v || "").trim();' + ts.transpileModule(part.replace('export function', 'function'), {}).outputText + '; return foreignOrderNotes;')();
+  const rows = [
+    { id: 'a', origin: 'ifood', observation: 'Keeta Pedido #5521 Cliente: Ana Total: R$ 40,00' },
+    { id: 'b', origin: 'ifood', observation: 'Deixar na portaria' },
+    { id: 'c', origin: 'loja', observation: 'Cliente pediu pelo iFood ontem, sem cebola' },
+    { id: 'd', origin: 'keeta', observation: 'Keeta: cliente: Bia' },
+  ];
+  const before = JSON.stringify(rows);
+  assert.deepEqual(find(rows), ['a']);
+  assert.equal(JSON.stringify(rows), before);
+  console.log('contaminação antiga apontada sem alterar: OK');
+}

@@ -113,3 +113,15 @@ export function legacyAuditText(report: ImportAuditReport): string {
   lines.push('Regras Firestore publicadas e colisões entre aparelhos NÃO são comprovadas por esta tela.');
   return lines.join('\n');
 }
+
+const PLATFORM_MARKS: [string, RegExp][] = [['ifood', /\bi\s?food\b/i], ['keeta', /\bkeeta\b/i], ['food99', /\b99\s?food\b/i]];
+// Só sinais de outro pedido colado junto; citar uma plataforma numa instrução não basta.
+const ORDER_MARK = /(?:pedido\s*(?:n[.ºo]*\s*)?#?\s*\d{3,}|#\s*\d{4,}|total\s*:?\s*R\$|endere[cç]o\s*:|cliente\s*:)/i;
+
+/** Pedidos cuja observação guarda trecho de outro pedido (lote antigo lido pela metade). Só aponta. */
+export function foreignOrderNotes(items: readonly Pick<Delivery, 'id' | 'origin' | 'observation'>[]): string[] {
+  return items.filter(item => {
+    const note = clean(item.observation);
+    return Boolean(note) && ORDER_MARK.test(note) && PLATFORM_MARKS.some(([origin, mark]) => origin !== item.origin && mark.test(note));
+  }).map(item => item.id);
+}
