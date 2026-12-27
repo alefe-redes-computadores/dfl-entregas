@@ -1496,15 +1496,19 @@ function AccountStockSupplyForm({
         </div>
       )}
 
-      <button
-        type="submit"
-        disabled={busy || submitting || revisionConflict}
-        aria-busy={busy || submitting}
-        className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
-      >
-        <Save size={18} />
-        {busy || submitting ? 'Aguardando confirmação…' : needsReview ? 'Revisar compra' : submitLabel}
-      </button>
+      {/* CP08: total e ação principal sempre ao alcance. */}
+      <div data-purchase-bar className="sticky bottom-[82px] z-30 -mx-1 flex items-center justify-between gap-3 border-t border-zinc-800 bg-zinc-950/95 px-1 py-3 backdrop-blur">
+        <p className="min-w-0"><span className="block text-xs text-zinc-500">Total da compra</span><span className="block break-words text-xl font-bold tabular-nums text-zinc-50">{brl(total)}</span></p>
+        <button
+          type="submit"
+          disabled={busy || submitting || revisionConflict}
+          aria-busy={busy || submitting}
+          className="flex min-h-14 shrink-0 items-center justify-center gap-2 rounded-2xl px-5 bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+        >
+          <Save size={18} />
+          {busy || submitting ? 'Aguardando confirmação…' : needsReview ? 'Revisar compra' : submitLabel}
+        </button>
+      </div>
 
       {submitting && slowPurchaseConfirmation && <p role="status" aria-live="polite" className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-200">Compra preparada. A confirmação do servidor está demorando; mantenha esta tela aberta. O rascunho permanece protegido e ainda não é uma gravação confirmada.</p>}
       {reviewOpen&&<PurchaseReviewSheet

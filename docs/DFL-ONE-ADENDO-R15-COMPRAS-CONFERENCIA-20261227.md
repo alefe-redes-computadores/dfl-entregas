@@ -12,10 +12,10 @@ Não substitui determinações anteriores (inclusive retentativas D01–D05 e in
 | CP05 | Preservação automática dos rascunhos | implementado aguardando certificação |
 | CP06 | Modo compra como cesta operacional | implementado aguardando certificação |
 | CP07 | Produtos recolhidos por padrão, expansão individual | implementado aguardando certificação |
-| CP08 | Total e ação principal sempre acessíveis | não implementado |
+| CP08 | Total e ação principal sempre acessíveis | implementado aguardando certificação |
 | CP09 | Ligeiro como autoridade de apresentação da inteligência de preços | implementado aguardando certificação |
 | CP10 | Comparações detalhadas e gráficos sob demanda | implementado aguardando certificação |
 | CP11 | Comparação por unidades equivalentes, sem economias fictícias | implementado aguardando certificação |
-| CP12 | Preservar regras financeiras, estoque, fornecedores e históricos | não implementado |
+| CP12 | Preservar regras financeiras, estoque, fornecedores e históricos | implementado aguardando certificação |
 
 Regras do mandato: sem modos Compacto/Detalhado; sem motor de cálculo paralelo; ausência de histórico não é ausência de economia; não comparar embalagens incompatíveis; certificar com 1, 5, 20 e 50 produtos (divergências, zeros, alteração concorrente, recuperação de rascunho, duplicidade).
