@@ -2,12 +2,14 @@
 'use client';
 
 import { compareToReference } from '@/lib/stock-effective-cost';
+import { PurchasePriceInsight, type PurchasePriceEntry } from './PurchasePriceInsight';
+import { StockProductTile } from '@/components/stock/SemanticIcon';
 import { physicalPurchaseContent } from '@/lib/stock-presentation-content';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { nativeBackTarget, OPERATIONAL_LEAVE_REQUEST } from '@/lib/native/navigation';
-import { Zap, AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2, ScanLine, ChevronRight } from 'lucide-react';
+import { Zap, AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2, ScanLine, ChevronDown, ChevronRight } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import type {
   PaymentMethod,
@@ -235,6 +237,8 @@ function AccountStockSupplyForm({
   const [attempted, setAttempted] = useState(false);
   const [reviewOpen,setReviewOpen]=useState(false);
   const [costsOpen,setCostsOpen]=useState(false);
+  // CP07: produtos recolhidos; um aberto por vez. undefined = abrir só o que ainda não tem produto.
+  const [openItemId,setOpenItemId]=useState<string|null|undefined>(undefined);
   const reviewedRef=useRef(false);
   const formRef=useRef<HTMLFormElement>(null);
   // Seção aberta por conteúdo fica aberta: apagar o texto não pode recolher o campo durante a digitação.
@@ -492,6 +496,7 @@ function AccountStockSupplyForm({
     );
 
   const chooseProduct = (id: string, value: string) => {
+    setOpenItemId(id);
     const existing=items.find(item=>item.id===id);
     if(existing?.receiptSource){
       if(useAppStore.getState().user?.uid!==uid)return false;
@@ -586,6 +591,7 @@ function AccountStockSupplyForm({
   const addItem = () => {
     const item = fresh();
     setItems((value) => [item, ...value]);
+    setOpenItemId(item.id);
     if (typeof feedbackSuccess === 'function') void feedbackSuccess();
     toast.info('Novo item adicionado no topo.');
 
@@ -821,7 +827,8 @@ function AccountStockSupplyForm({
 
     if (firstInvalidItem) {
       void feedbackError();
-      scrollToError(`purchase-item-${firstInvalidItem.id}`);
+      setOpenItemId(firstInvalidItem.id);
+        scrollToError(`purchase-item-${firstInvalidItem.id}`);
       return;
     }
 
@@ -937,7 +944,7 @@ function AccountStockSupplyForm({
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs font-black text-zinc-200">
-              {collectionMode?'Itens para retirada · opcional':'Produtos da compra*'}
+              {collectionMode?'Itens para retirada · opcional':'Produtos da compra*'}<span className="ml-2 font-medium text-zinc-500">{items.length} {items.length===1?'item':'itens'}</span>
             </p>
             <p className="text-[10px] text-zinc-600">
               {collectionMode?'Adicione produtos somente se precisar registrar a compra e integrar o estoque.':'Produto, quantidade e conversão precisam ser válidos.'}
@@ -967,33 +974,30 @@ function AccountStockSupplyForm({
           const weightedPackage = item.purchase_unit === 'pct' && (item.unit === 'kg' || item.unit === 'g') && !item.presentation_id;
           const weight = purchaseWeightPreview(item.unit, number(item.purchaseQty), number(item.conversion), draftUnitPrice(item));
 
+          const open = openItemId === item.id || Boolean(errors) || (openItemId === undefined && !item.stock_product_id && !item.name);
+          const presentation = product?.presentations?.find(current=>current.id===item.presentation_id);
+          const unitPrice = draftUnitPrice(item);
+          const rowTitle = product?.name || item.name || 'Novo produto';
+
           return (
             <article
               id={`purchase-item-${item.id}`}
               key={item.id}
-              className={`rounded-[18px] border bg-zinc-900/45 p-3 transition-colors ${
-                errors
-                  ? 'border-red-500/50'
-                  : 'border-zinc-800'
-              }`}
+              className={`border-b py-1 ${errors ? 'border-red-500/50' : 'border-white/[.07]'}`}
             >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p
-                    className={`text-[10px] font-black uppercase ${
-                      errors ? 'text-red-400' : 'text-zinc-600'
-                    }`}
-                  >
-                    Item {index + 1}
-                  </p>
-                  {errors && (
-                    <p className="mt-1 text-[11px] font-bold text-red-400">
-                      Confira os campos destacados
-                    </p>
-                  )}
-                </div>
+              <button type="button" aria-expanded={open} aria-label={`${open?'Recolher':'Editar'} ${rowTitle}`} onClick={()=>setOpenItemId(open?null:item.id)} className="flex min-h-16 w-full items-center gap-3 py-2 text-left">
+                <StockProductTile name={rowTitle} category={product?.category}/>
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-sm font-semibold text-zinc-100">{rowTitle}</span>
+                  <span className="block text-xs text-zinc-500">{errors?<span className="font-bold text-red-400">Confira os campos destacados</span>:`${item.purchaseQty||'0'} × ${unitPrice>0?brl(unitPrice):'sem preço'} · ${presentation?.label||purchaseUnit}`}{item.receiptSource?' · do cupom':''}</span>
+                </span>
+                {line>0&&<span className="shrink-0 text-sm font-bold tabular-nums text-zinc-100">{brl(line)}</span>}
+                <ChevronDown size={16} aria-hidden="true" className={`shrink-0 text-zinc-500 ${open?'rotate-180':''}`}/>
+              </button>
 
-                {(items.length > 1 || collectionMode) && (
+              <div hidden={!open} className="pb-3">
+              {(items.length > 1 || collectionMode) && (
+                <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() =>
@@ -1003,12 +1007,13 @@ function AccountStockSupplyForm({
                         ),
                       )
                     }
-                    className="grid h-9 w-9 place-items-center rounded-xl bg-red-500/10 text-red-400"
+                    className="flex min-h-11 items-center gap-1.5 text-xs font-bold text-red-400"
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={14} />
+                    Remover item
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
               {item.receiptSource&&<div className="mt-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-xs text-sky-200"><b>Importado do cupom</b>{Boolean(item.receiptSource.sources?.length)&&<details className="mt-1 text-zinc-400"><summary className="cursor-pointer">Valores e linhas originais</summary>{item.receiptSource.sources?.map(source=><p key={source.lines.join('-')} className="mt-1 break-words">{source.name} · {source.quantity.toLocaleString('pt-BR')} {source.unit} · {source.code||'sem código'} · {brl(source.total_cents/100)}</p>)}</details>}<p className="mt-1 text-zinc-400">{item.receiptSource.quantity.toLocaleString('pt-BR',{maximumFractionDigits:4})} {item.receiptSource.unit} · {brl(item.receiptSource.totalCents/100)} · linhas {item.receiptSource.lines.join(', ')}</p>{Math.round(line*100)!==item.receiptSource.totalCents&&<p className="mt-1 text-amber-300">Valor alterado em relação ao cupom. Confira antes de registrar.</p>}</div>}
               <label className="mt-2 block text-[10px] font-bold text-zinc-500">
@@ -1283,32 +1288,6 @@ function AccountStockSupplyForm({
                     return impact ? <p role="status" className="w-full text-[11px] font-bold text-amber-300">Acima do último preço: +{brl(currentPrice-suggestion.price)}/un · {brl(impact.absolute)} nesta compra ({qty}). Referência histórica, não cotação garantida. Disponibilidade e frete precisam ser considerados.</p> : null;
                   })()}
                   {!samePrice && <button type="button" aria-label={`Usar último preço de ${item.name}`} onClick={() => update(item.id, { purchasePrice: numberToBRLInput(suggestion.price) })} className="min-h-10 shrink-0 rounded-lg border border-emerald-500/30 px-3 py-2 text-[10px] font-black text-emerald-300">Usar preço</button>}
-                  {(() => {
-                    // DS05: comparação por fornecedor para o mesmo produto e apresentação. Economia é potencial.
-                    const cmp = currentPrice > 0 ? productPurchaseComparison({
-                      supplies: historicalSupplies,
-                      key: supplierPriceKey({ ...item, conversion_quantity: number(item.conversion) }),
-                      excludeSupplyId: initial?.id,
-                      currentUnit: currentPrice,
-                      quantity: number(item.purchaseQty) || 1,
-                      currentSupplierName: supplierText.trim() || 'Compra atual',
-                    }) : null;
-                    if (!cmp || cmp.rows.length < 2) return null;
-                    const top = Math.max(...cmp.rows.map((row) => row.unit));
-                    return <div className="w-full rounded-xl border border-emerald-500/20 bg-zinc-950/60 p-3">
-                      <p className="text-[10px] font-black text-zinc-500">Economia potencial nesta compra</p>
-                      <p className="font-heading text-xl font-black tabular-nums text-emerald-300">{cmp.potential > 0 ? brl(cmp.potential) : 'Sem economia pelo histórico'}</p>
-                      <p className="mt-0.5 text-[11px] text-zinc-500">Baseado no último preço recebido de cada fornecedor.</p>
-                      <p className="mt-2 text-[10px] font-black text-zinc-500">Comparação por fornecedor</p>
-                      <ul className="mt-1 space-y-1.5">
-                        {cmp.rows.map((row, index) => <li key={`${row.name}-${index}`} className="text-[11px]">
-                          <div className="flex items-center justify-between gap-2"><span className={`min-w-0 truncate ${row.current ? 'font-black text-zinc-100' : 'text-zinc-300'}`}>{row.current ? 'Compra atual' : row.name}{index === 0 && !row.current ? ' · menor' : ''}</span><span className="shrink-0 tabular-nums text-zinc-300">{brl(row.unit)}/un · {brl(row.total)}</span></div>
-                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className={`h-full rounded-full ${row.current ? 'bg-amber-400' : 'bg-emerald-500'}`} style={{ width: `${top > 0 ? Math.round((row.unit / top) * 100) : 0}%` }} /></div>
-                        </li>)}
-                      </ul>
-                      <p className="mt-2 text-[10px] text-zinc-500">Preços históricos. Disponibilidade e frete precisam ser considerados.</p>
-                    </div>;
-                  })()}
                 </div>;
               })()}
 
@@ -1369,10 +1348,28 @@ function AccountStockSupplyForm({
                   </p>
                 )}
               </div>
+              </div>
             </article>
           );
         })}
       </section>
+
+      <PurchasePriceInsight entries={items.flatMap((item): PurchasePriceEntry[] => {
+        const factor = number(item.conversion);
+        const currentUnit = moneyToNumber(item.purchasePrice);
+        if (item.receiptSource || !item.stock_product_id || !(factor > 0) || !(currentUnit > 0)) return [];
+        const quantity = number(item.purchaseQty) || 1;
+        // DS05: comparação por fornecedor para o mesmo produto e apresentação. Economia é potencial.
+        const comparison = productPurchaseComparison({
+          supplies: historicalSupplies,
+          key: supplierPriceKey({ ...item, conversion_quantity: factor }),
+          excludeSupplyId: initial?.id,
+          currentUnit,
+          quantity,
+          currentSupplierName: supplierText.trim() || 'Compra atual',
+        });
+        return [{ id: item.id, name: products.find((current) => current.id === item.stock_product_id)?.name || item.name, currentUnit, quantity, reference: historicalPrice(item)?.price ?? null, comparison }];
+      })}/>
 
       {receiptDocument&&<section id="receipt-reconciliation" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3 space-y-2">
         <h2 className="text-sm font-black text-amber-200">Conciliação do cupom</h2>

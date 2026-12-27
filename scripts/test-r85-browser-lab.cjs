@@ -2147,7 +2147,10 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await visit('/estoque/contagem');
       await screen.getByLabel(/Saldo conferido de/).first().fill('7');
       await screen.getByText(/Diferença: [−+]/).first().waitFor();
-      await capture('st02-count',screen.getByText('Fechamento de estoque',{exact:true}),true);
+      await capture('st02-count',screen.getByRole('heading',{name:'Conferência',exact:true}),true);
+      await screen.getByRole('button',{name:'Revisar conferência',exact:true}).click();
+      await screen.getByRole('dialog',{name:'Revisar conferência'}).getByRole('button',{name:'Confirmar ajustes de estoque'}).waitFor();
+      await capture('st02-count-review',screen.getByRole('dialog',{name:'Revisar conferência'}),true);
       await visit('/confirmacoes');
       await screen.getByText('Modo sequencial',{exact:true}).waitFor();
       await capture('op17-workspace',screen.getByRole('heading',{name:'Central de Confirmações'}),true);
