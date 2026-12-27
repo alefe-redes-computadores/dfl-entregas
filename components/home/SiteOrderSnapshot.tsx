@@ -2,12 +2,15 @@ import { componentLabel, compositionLine, extraLabel, type CompositionLine } fro
 import { ChevronRight, CirclePlus, Globe2 } from 'lucide-react';
 import type { Delivery } from '@/types';
 
+/** Na tela a multiplicação usa ×, como no título do item. */
+const times = (label: string) => label.replace(/^(\d+)x /, '$1× ');
+
 /** O que muda no preparo: adicionais e observação, em destaque e separados da composição do cardápio. */
 export function PersonalizationNote({ line, title }: { line: CompositionLine; title?: string }) {
   if (!line.extras.length && !line.observation) return null;
   return <div data-personalization className="mt-2 rounded-xl bg-amber-500/10 px-3 py-2 text-amber-200">
     <p className="flex items-center gap-1.5 text-[11px] font-medium"><CirclePlus size={13} aria-hidden="true" />{title ?? 'Personalização'}</p>
-    {line.extras.map((extra, i) => <p key={i} className="mt-0.5 break-words text-sm font-semibold">+ {extraLabel(extra)}</p>)}
+    {line.extras.map((extra, i) => <p key={i} className="mt-0.5 break-words text-sm font-semibold">+ {times(extraLabel(extra))}</p>)}
     {line.extras.length > 0 && line.quantity > 1 && <p className="text-xs">Em cada uma das {line.quantity} unidades</p>}
     {line.observation && <p className="mt-0.5 break-words text-xs font-medium">Obs.: {line.observation}</p>}
   </div>;
@@ -15,7 +18,7 @@ export function PersonalizationNote({ line, title }: { line: CompositionLine; ti
 
 function money(value: number) { return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
 
-export function SiteOrderSnapshot({ delivery, privacy = false, showNote = true }: { delivery: Delivery; privacy?: boolean; showNote?: boolean }) {
+export function SiteOrderSnapshot({ delivery, privacy = false, showNote = true, highlightedElsewhere = false }: { delivery: Delivery; privacy?: boolean; showNote?: boolean; highlightedElsewhere?: boolean }) {
   const snapshot = delivery.site_order_commercial;
   if (delivery.source_system !== 'dfl_site' || !snapshot) return null;
   const itemCount = (snapshot.items ?? []).reduce((sum, item) => sum + item.quantity, 0);
@@ -30,8 +33,8 @@ export function SiteOrderSnapshot({ delivery, privacy = false, showNote = true }
         return (
           <li key={`${item.id || item.name}-${index}`} className="py-2.5">
             <div className="flex items-start justify-between gap-3"><b className="min-w-0 break-words text-sm font-semibold leading-snug text-zinc-100">{line.quantity}× {line.name}</b>{!privacy && <span className="shrink-0 text-xs text-zinc-400">{money(line.lineTotal)}</span>}</div>
-            {line.components.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-zinc-300">{line.components.map((part, i) => <li key={i} className={'break-words ' + (part.drink ? 'text-sky-300' : '')}>{componentLabel(part)}</li>)}</ul>}
-            <PersonalizationNote line={line} />
+            {line.components.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-zinc-300">{line.components.map((part, i) => <li key={i} className={'break-words ' + (part.drink ? 'text-sky-300' : '')}>{times(componentLabel(part))}</li>)}</ul>}
+            {!(highlightedElsewhere && line.extras.length > 0) && <PersonalizationNote line={line} />}
             {line.incomplete && <p className="mt-1 text-xs text-amber-300">Composição incompleta no registro — conferir cadastro</p>}
             {line.announced.length > 0 && <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-xs text-zinc-500">Como estava no cardápio<ChevronRight size={14} aria-hidden="true" className="group-open:rotate-90" /></summary>

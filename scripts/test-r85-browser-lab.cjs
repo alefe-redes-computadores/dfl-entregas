@@ -2097,10 +2097,12 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
         await screen.screenshot({path:path.join(artifacts,key+'-'+width+'.png'),fullPage});
       };
       await visit('/entregas/details?id=fixture-pickup');
-      const units=screen.getByText('+ 2× Ovo por item',{exact:true});
+      const units=screen.getByText('+ 2× Ovo',{exact:true});
       await units.waitFor();
       await screen.getByText('4× Batata',{exact:true}).waitFor();
       assert.equal(await units.count(),1);
+      // Adicional por unidade continua explícito e aparece uma única vez, no destaque do preparo.
+      await screen.getByText('Em cada uma das 2 unidades',{exact:true}).waitFor();
       await screen.getByText('Obs.: Sem sal',{exact:true}).waitFor();
       await screen.getByText(/Separar embalagens/).first().waitFor();
       await capture('cx17-pickup',units,true);

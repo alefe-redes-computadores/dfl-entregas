@@ -15,5 +15,6 @@ ok(page.includes("'all'|'none'|'partial'")&&page.includes("'separate'|'offset'|'
 ok(analytics.includes('cashTendered')&&analytics.includes('cashChange')&&analytics.includes('cashHandedOverAmount'),'dinheiro recebido troco e caixa separados');
 ok(types.includes('settlement_cash_tendered?: number')&&types.includes('settlement_cash_change?: number'),'auditoria financeira persistida');
 ok(page.includes('const caption=summary()') && page.includes('writeClipboardText(summary())') && page.includes('text:caption,files:savedUris') && !page.includes('summaryCompact'),'arquivo único independente e texto canônico auditável');
-ok(page.includes("name:'Acréscimos'")&&page.includes("'#34d399'")&&page.includes("name:'Abatimentos'")&&page.includes("'#fb7185'"),'imagem usa semântica verde e vermelha');
+// Comunicação GOLD (27/12): cada ajuste entra pelo mesmo previewEntries() no texto e na imagem.
+ok(page.includes("color:entry.direction==='addition'?'#34d399':'#fb7185'")&&page.includes("'Acréscimos (motivo não registrado)':'Abatimentos (motivo não registrado)'"),'imagem usa semântica verde e vermelha');
 console.log('V72 ACERTO INTELIGENTE: ZERO ERROS');

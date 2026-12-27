@@ -20,4 +20,6 @@ console.log('ok settlement-preview-never-settled');
 // Troco acima do fundo fica sinalizado como não registrado, sem desconto nem quitação presumidos.
 a.ok(page.includes('changeAboveFund>0')&&page.includes('Forma de cobertura ainda não registrada.')&&page.includes('Nada é descontado nem quitado automaticamente.'),'diferença de troco fica pendente e visível');
 // A mensagem ao motoboy não leva instrução de tela destinada ao operador.
-a.ok(page.includes("data.settlementDirection==='settled'||carryForward?[settlementExplanation]:[]"),'texto compartilhado sem instrução ao operador');}
+// Comunicação GOLD (27/12): a explicação de tela fica só na tela; o compositor do motoboy não a recebe.
+const composed=page.slice(page.indexOf('return settlementMessageText({'),page.indexOf('const image='));
+a.ok(composed.length>0&&!composed.slice(0,composed.indexOf('\n    });')).includes('settlementExplanation'),'texto compartilhado sem instrução ao operador');}

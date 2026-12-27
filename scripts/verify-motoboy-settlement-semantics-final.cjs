@@ -13,8 +13,9 @@ const checks=[
   ['WhatsApp usa resultado central',s.includes('`${settlementExplanation}`') || s.includes('settlementExplanation')],
   ['canvas usa título central',s.includes("const direction=data.settlementDirection") && s.includes("Você devolve à loja")],
   ['canvas explicita dinheiro retido e estado real da conferência',s.includes("label:CASH_TERMS.kept,value:data.retainedCash") && s.includes("label:CASH_TERMS.toReturn,value:data.cashHandedOverAmount") && s.includes("existing?'Quitação registrada':'Prévia · aguardando conferência'") && !s.includes("Dinheiro da rota conferido no caixa")],
-  ['detalhe sem segundo negativo',s.includes("name:'Abatimentos'")],
-  ['total abatimentos único',s.includes("name:'Abatimentos',value:`− R$ ${money(data.totalVales)}`")],
+  // Comunicação GOLD (27/12): item a item, com um único sinal dado pela direção.
+  ['detalhe sem segundo negativo',s.includes("value:`${entry.direction==='addition'?'+':'−'} R$ ${money(entry.amount)}`")],
+  ['cada abatimento uma única vez',(s.match(/\.\.\.previewEntries\(\)\.map\(/g)||[]).length===1&&!s.includes("name:'Abatimentos',value:")],
   ['prévia explicita total',s.includes('Total dos abatimentos')],
   ['líquido sem ambiguidade',s.includes('Líquido do motoboy')],
 ];

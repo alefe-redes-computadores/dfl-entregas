@@ -33,7 +33,8 @@ const demand=read('components/home/OperationalDemandCard.tsx');
 ok(!demand.includes('<select')&&demand.includes('aria-pressed={override===value}')&&demand.includes('setOverride(value)'),'controle premium de demanda sem select nativo');
 for(const s of ['fetch(','onSnapshot(','runTransaction(','setDoc('])ok(!demand.includes(s),'painel de demanda não escreve: '+s);
 const settlement=read('app/motoboys/acerto/page.tsx');
-ok((settlement.match(/settlementAdjustmentText\(adjustmentKindLabel\(item\),item\.description\)/g)||[]).length===2,'abatimentos e acrescimos usam o mesmo formatador');
+// Comunicação GOLD (27/12): cada ajuste entra pelo mesmo previewEntries() no texto e na imagem.
+ok(settlement.includes('label:settlementAdjustmentText(adjustmentKindLabel(item),item.description)')&&settlement.includes('entries:previewEntries()')&&settlement.includes('...previewEntries().map('),'abatimentos e acrescimos usam o mesmo formatador');
 ok(settlement.includes("'Pedidos'")&&settlement.includes("'Paradas'")&&settlement.includes('data.physicalDeliveryCount')&&settlement.includes('data.groupedOrderCount'),'contagem dupla explícita sem reclassificar pedidos');
 ok(settlement.includes('settlementVisualLines(payableAdjustments)')&&settlement.includes('const payableAdjustments=displayAdjustments.filter(item=>!includedCollectionIds.has(item.id))')&&settlement.includes('ROTA 0 · COLETAS')&&settlement.includes('collectionLabel(item)')&&settlement.includes("line:'Abatimentos',color:'#fda4af'")&&settlement.includes("line:'Acréscimos',color:'#6ee7b7'"),'imagem usa snapshot de ajustes com sessões independentes');
 const pagePolicy={exports:{}};new Function('module','exports',ts.transpileModule(read('lib/settlement-receipt-presentation.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(pagePolicy,pagePolicy.exports);

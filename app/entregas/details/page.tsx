@@ -741,7 +741,7 @@ function DeliveryDetailsContent() {
       {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipHistory key={delivery.id} customer={customer} addressId={delivery.selected_place?.addressId??customerAddresses(customer).find(item=>item.address===delivery.address_string)?.id} delivery={{id:delivery.id,label:`#${delivery.order_id||delivery.id.slice(-6)}`}}/><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></section>}
       </OrderDetailPane>
       <OrderDetailPane tab="pedido" active={orderTab}>
-      <SiteOrderSnapshot delivery={delivery} privacy showNote={false} />
+      <SiteOrderSnapshot delivery={delivery} privacy showNote={false} highlightedElsewhere={canManageKitchen} />
       {orderNotes && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{orderNotes}</p></section>}
       {!cancelled&&agreementLine(delivery)&&<p data-dfl-agreement className="px-1 text-xs text-sky-200"><b className="text-sky-300">Pedido pelo cliente: </b>{agreementLine(delivery)}</p>}
       {!delivery.completed&&!cancelled&&<ObservationQuickEdit value={delivery.observation?.trim()||''} onSave={observation=>updateDelivery(delivery.id,{observation})}/>}
