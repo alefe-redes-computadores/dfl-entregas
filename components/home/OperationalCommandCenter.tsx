@@ -370,7 +370,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
       {!alertsOnly&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} />
       <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} /><CashCertainty routes={routes} deliveries={deliveries} /></>}
 
-      <div className={alertsOnly?'divide-y divide-zinc-800/70':'space-y-1.5'}>
+      <div className={alertsOnly?'divide-y divide-zinc-800/70 [&_[data-dfl-action-title]]:text-sm [&_[data-dfl-action-title]]:font-bold [&_[data-dfl-action-title]]:text-zinc-100 [&_[data-dfl-action-description]]:mt-1 [&_[data-dfl-action-description]]:text-xs':'space-y-1.5'}>
         {visibleRows.map((item) => {
           const queue = homeActionQueue(actionQueues[item.key] || []);
           const Icon = item.icon;
@@ -388,10 +388,11 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
               type="button"
               onClick={() => item.key==='site-completion-sync'?setExpandedQueue(current=>current===item.key?null:item.key):navigate(item.href)}
               aria-label={`${item.label}: ${item.count} pendência${item.count === 1 ? '' : 's'}. ${item.description}`}
-              className={`flex min-h-14 w-full items-center gap-3 py-2.5 text-left transition active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${style}`}
+              className={`flex min-h-14 w-full ${alertsOnly?'items-start':'items-center'} gap-3 py-2.5 text-left transition active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${style}`}
             >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-black/10">
-                <Icon size={14} />
+              {/* Desenhos 24/25: na Central cada aviso é uma linha com ícone em quadro e link de ação. */}
+              <span className={`grid shrink-0 place-items-center rounded-xl ${alertsOnly?`h-10 w-10 ${item.tone==='red'?'bg-red-500/10':item.tone==='amber'?'bg-amber-500/10':'bg-sky-500/10'}`:'h-8 w-8 bg-black/10'}`}>
+                <Icon size={alertsOnly?19:14} />
               </span>
 
               <div className="min-w-0 flex-1">
@@ -401,10 +402,10 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
                 <p data-dfl-action-description className="mt-0.5 break-words text-[10px] leading-relaxed text-zinc-400">
                   {LIGEIRO_DIAGNOSES.has(item.key)&&<><Zap size={11} aria-hidden="true" className="mr-0.5 inline text-sky-300"/><span className="font-bold text-sky-300">Ligeiro </span></>}{item.description}
                 </p>
-                {item.key==='pix-review'&&item.count===1&&<span aria-hidden="true" className="mt-1.5 inline-block rounded-lg bg-amber-400 px-2.5 py-1 text-[10px] font-black text-zinc-950">Conferir pagamento</span>}
+                {item.key==='pix-review'&&item.count===1&&<span aria-hidden="true" className="mt-1 block text-xs font-bold text-amber-300">Conferir pagamento</span>}
               </div>
 
-              <span aria-hidden="true" className="shrink-0 rounded-lg bg-zinc-950/30 px-1.5 py-1 text-xs font-black tabular-nums">{item.badge ?? item.count}</span>
+              {(!alertsOnly||item.badge!==undefined||item.count>1)&&<span aria-hidden="true" className="shrink-0 rounded-lg bg-zinc-950/30 px-1.5 py-1 text-xs font-black tabular-nums">{item.badge ?? item.count}</span>}
               <ChevronRight size={14} className="shrink-0 opacity-60" />
             </button>
             {alertsOnly&&item.key==='notice-consent'&&onDeferOptional&&<button type="button" onClick={onDeferOptional} className="min-h-10 rounded-lg px-3 text-xs font-bold text-sky-300">Adiar lembrete por 1h</button>}
