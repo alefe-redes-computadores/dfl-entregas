@@ -49,3 +49,10 @@ Limites: botões interativos não foram usados (o compartilhamento é texto comu
 ## Ligeiro × Relatórios (E01, complemento)
 
 A contagem por canal do Ligeiro ("iFood caiu?") abre o Relatório, mas ainda contava teste do proprietário e cadastro interno. Passou a usar `countsInReports`, a mesma regra (`test-r15-indicators-search`).
+
+## E11 e E12 (adendo "Intelligent Inbox & Route Experience", 27/12/2026)
+
+| item | feito | estado |
+|---|---|---|
+| E11 Caixa contextual | sem link ou escolha do operador, abre em Site se houver pedido pendente, senão em Importar, só depois de sincronizar (sem rede, após espera curta); escolha e importação não são trocadas; Site azul, Importar verde-petróleo, inativa neutra, contadores reais; aviso repetido do topo removido | automática (`test-r15-inbox-routes`); falta ver as capturas e a homologação |
+| E12 escolha de rota | uma lista (`RouteChoiceList`) no cadastro, na edição, no pedido do Site e no envio em lote: rota, motoboy, estado, bairros dos endereços já vinculados (sem bairro, não aparece), quantidade, pedido em vinculação, "Vincular à Rota X", nova rota. Elegibilidade, preflight e concorrência inalterados | automática; capturas com nenhuma, uma e várias rotas no laboratório |
