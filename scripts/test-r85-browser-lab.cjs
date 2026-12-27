@@ -549,6 +549,11 @@ try{
   if(await returnTools.getAttribute('aria-expanded')!=='true')await returnTools.click();
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:'Ver detalhes da rota',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/rotas/details'&&u.searchParams.get('id')==='fixture-route'&&u.searchParams.get('returnTo')==='/');
+  // GOLD 193: resumo financeiro da rota na tela real.
+  const routeMoney=page.locator('[data-route-money]');
+  await routeMoney.locator('[data-money-to-receive]').waitFor();
+  assert(await routeMoney.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'gold193 panel without horizontal overflow');
+  await routeMoney.screenshot({path:path.join(artifacts,'gold193-route-money-'+width+'.png')});
   const routeUrl=new URL(page.url());
   await page.getByRole('button',{name:'Editar rota',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/rotas/editar');
@@ -710,6 +715,14 @@ try{
     await physical.waitFor();
     assert.match(await physical.innerText(),/12\s*un em estoque físico/);
     await page.screenshot({path:path.join(artifacts,'purchase-'+width+'.png'),fullPage:true});
+    // GOLD 194: seletor agrupado por categoria, conferido na tela real e fechado sem alterar a compra.
+    await page.getByRole('button',{name:/Refrigerante Fixture Normal/}).first().click();
+    const picker=page.getByRole('dialog',{name:'Selecionar produto de estoque'});
+    await picker.locator('[data-stock-category]').first().waitFor();
+    assert(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'gold194 picker without horizontal overflow');
+    await page.screenshot({path:path.join(artifacts,'gold194-picker-'+width+'.png')});
+    await picker.getByRole('button',{name:'Fechar seleção de produtos',exact:true}).click();
+    await picker.waitFor({state:'hidden'});
     await page.getByRole('button',{name:/Importar cupom fiscal/}).click();
     const review=page.getByRole('dialog',{name:'Importar cupom'});
     await review.getByRole('textbox',{name:'Texto do cupom'}).fill('COD 123 ARROZ 2 UN X 10,00 20,00\nCOD 123 ARROZ 1 UN X 11,00 11,00\nTOMATE 0,500 KG X 8,00 4,00\nTOTAL A PAGAR 35,00');
