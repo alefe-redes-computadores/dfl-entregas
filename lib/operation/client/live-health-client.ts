@@ -5,6 +5,7 @@ import {auth} from '@/lib/firebase';
 import {isSuperadminUid,isHmlOperator} from '@/lib/access/roles';
 import {useAppStore} from '@/store/useAppStore';
 import {createHealthReader,EMPTY_HEALTH,HEALTH_TTL_MS,combinedHealthRows,siteHealthEvidence,healthSummary} from '@/lib/operation/live-health';
+import { clientCredentials } from '@/lib/native/client-credentials';
 let sessionEpoch=0;
 export function ownerDiagnosticSession(uid:string|undefined){return uid&&isSuperadminUid(uid)&&auth.currentUser?.uid===uid&&useAppStore.getState().user?.uid===uid?sessionEpoch:null;}
 const origin=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
@@ -15,7 +16,7 @@ export async function readOwnerDiagnostic(uid:string,path:string){
  try{
   const token=await u.getIdToken();
   if(ownerDiagnosticSession(uid)!==epoch)throw Error('Session changed');
-  const res=await fetch((Capacitor.isNativePlatform()?origin:'')+path,{headers:{authorization:'Bearer '+token},cache:'no-store',credentials:'omit',signal:controller.signal,redirect:'error'});
+  const res=await fetch((Capacitor.isNativePlatform()?origin:'')+path,{headers:{authorization:'Bearer '+token},cache:'no-store',credentials:clientCredentials(),signal:controller.signal,redirect:'error'});
   if(!res.ok)throw Error('Unavailable');
   const data:unknown=await res.json();
   if(ownerDiagnosticSession(uid)!==epoch)throw Error('Session changed');

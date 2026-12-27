@@ -24,6 +24,7 @@ import { temporalTouch } from '@/components/ui/TemporalSelectionSheet';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { isSyntheticOperationalRoute, routeOperationalDateKey, operationalDateFromKey } from '@/lib/operational-time';
+import { dayIndicatorNote, dayOrderIndicators } from '@/lib/operation/day-indicators';
 import { operationalRouteIndex, orderOperationalDate, ordersForContext, CONTEXT_ORIGINS, CONTEXT_ORIGIN_LABEL, countContextOrigins } from '@/lib/operation/contextual-orders';
 import { selectedShiftContext, currentOpenShift } from '@/lib/operation/shift-context';
 import { getMotoboyDayData, routeBelongsToMotoboy } from '@/lib/motoboy-analytics';
@@ -78,6 +79,7 @@ export default function HomePage() {
   const routes = useAppStore((state) => state.routes);
   const deliveries = useAppStore((state) => state.deliveries);
   const motoboys = useAppStore((state) => state.motoboys);
+  const customers = useAppStore((state) => state.customers);
   const isOwner = useAppStore((state) => isSuperadminUid(state.user?.uid));
   const selectedDate = useAppStore((state) => state.selectedDate);
   const goToPreviousDay = useAppStore((state) => state.goToPreviousDay);
@@ -386,8 +388,11 @@ export default function HomePage() {
   // A logística continua por data da rota; a visão de pedidos acrescenta as
   // modalidades da loja da mesma data, sem duplicar uma entrega por canal.
   const totalPedidos = totalEntregas + pickupCount + counterCount + platformCount;
-  const pendingOrders = pendingDeliveries + pendingStoreOrders.length;
+  // Mesmo universo do Ligeiro: retirado da operação não é pendente, e o que fica fora dos Relatórios é dito.
+  const dayCounts = useMemo(()=>dayOrderIndicators(ordersDoDia,customers),[ordersDoDia,customers]);
+  const pendingOrders = dayCounts.pending;
   const completedOrders = completedDeliveries + completedStoreOrders.length;
+  const dayNote = dayIndicatorNote(dayCounts);
   const distributionOrders=useMemo(()=>ordersDoDia.filter(o=>!isCancelledSiteDelivery(o)&&(liveContext||o.completed===true)),[ordersDoDia,liveContext]);
   const originCounts=useMemo(()=>countContextOrigins(distributionOrders),[distributionOrders]);
   const groupedOrigins=useMemo(()=>groupCommercialOriginRows(CONTEXT_ORIGINS.map(origin=>({origin,count:originCounts[origin],total:0}))),[originCounts]);
@@ -462,6 +467,7 @@ export default function HomePage() {
         {completedOrders+pendingOrders>0&&<div className="space-y-1 px-1">
           <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${(completedOrders/(completedOrders+pendingOrders))*100}%`}}/></div>
           <p className="flex justify-between gap-2 text-[11px] font-semibold"><span className="text-emerald-300">{completedOrders} {completedOrders===1?'concluído':'concluídos'}</span><span className={pendingOrders>0?'text-amber-300':'text-zinc-400'}>{pendingOrders > 0 ? `${pendingOrders} ${pendingOrders===1?'pendente':'pendentes'}` : 'Pedidos em dia'}</span></p>
+          {dayNote&&<p data-day-scope className="text-[11px] text-zinc-400">{dayNote}</p>}
         </div>}
         <Link href={withCurrentOperationalReturnTo('/rotas?'+new URLSearchParams({date:selectedDateKey,filter:liveContext&&openRoutes.length?'abertas':'finalizadas',...(globalMotoboy?{motoboy:globalMotoboy}:{})}).toString(),true)} className="flex min-h-11 items-center justify-between gap-2 border-t border-zinc-800/70 px-1 text-xs font-semibold text-zinc-300">
           <span><b className="tabular-nums text-zinc-50">{liveContext&&openRoutes.length?openRoutes.length:closedRoutes.length}</b> {liveContext&&openRoutes.length?(openRoutes.length===1?'Rota aberta':'Rotas abertas'):closedRoutes.length===1?'Rota finalizada':'Rotas finalizadas'} neste dia</span><span aria-hidden="true">›</span>

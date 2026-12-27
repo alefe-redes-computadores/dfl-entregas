@@ -1,4 +1,5 @@
 /** O que o cartão da entrega diz depois que o pedido devolvido voltou para uma rota. Só leitura. */
+import { retryAttemptLabel } from '@/lib/delivery-attempts';
 import { redeliveryFeeDueCents } from '@/lib/delivery-finance';
 import type { Delivery } from '@/types';
 
@@ -12,7 +13,7 @@ export function redeliveryCardNote(delivery: Delivery, routeStarted: boolean): R
   const due = redeliveryFeeDueCents(delivery);
   const agreed = request?.fee_state === 'accepted' ? request.fee_cents || 0 : 0;
   return {
-    title: `${(delivery.delivery_attempts?.length || 1) + 1}ª tentativa · ${routeStarted ? 'na rua' : 'aguardando saída'}`,
+    title: `${retryAttemptLabel(delivery)} · ${routeStarted ? 'na rua' : 'aguardando saída'}`,
     location: Boolean(request?.location) || learned.some(item => item.previous_maps_link !== String(delivery.maps_link || '')),
     reference: request?.reference || '',
     feeCents: due || agreed,

@@ -12,6 +12,7 @@ import { readWriteJournal, writeJournalSummary } from '@/lib/operation/operation
 import { mayApplyPwaUpdate } from '@/lib/operation/pwa-reload-guard';
 import { NativeApkUpdateCenter } from '@/components/updates/NativeApkUpdateCenter';
 import { compareReleaseRevisions, shortReleaseRevision, validReleaseRevision, type ReleaseComparison } from '@/lib/operation/release-policy';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 const INSTALLED_SHA = process.env.NEXT_PUBLIC_DFL_RELEASE_SHA || '';
 const PUBLISHED_ORIGIN = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
@@ -57,7 +58,7 @@ export default function AtualizacoesPage() {
     try {
       const endpoint = native ? `${PUBLISHED_ORIGIN}/api/system/release` : '/api/system/release';
       const response = await fetch(endpoint, {
-        method: 'GET', cache: 'no-store', credentials: 'omit', signal: controller.signal,
+        method: 'GET', cache: 'no-store', credentials: clientCredentials(), signal: controller.signal,
         headers: { accept: 'application/json' },
       });
       if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) {

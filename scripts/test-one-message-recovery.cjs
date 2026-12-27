@@ -16,7 +16,7 @@ assert.deepEqual(botRecoveryStages({...fixed,external_order_id:'x'},route,[fixed
 // Cada falha do servidor tem explicação própria; nenhuma é apresentada como "nada a enviar".
 let reply;
 global.fetch=async()=>{if(reply==='network')throw Error('offline');return {ok:reply.status===200,json:async()=>reply.body};};
-const kick=load('lib/integration/client/manualMessagingKick.ts',{'@capacitor/core':{Capacitor:{isNativePlatform:()=>false}},'@/lib/firebase':{auth:{currentUser:{getIdToken:async()=>'t'}}}});
+const kick=load('lib/integration/client/manualMessagingKick.ts',{'@/lib/native/client-credentials':{clientCredentials:()=>'omit'},'@capacitor/core':{Capacitor:{isNativePlatform:()=>false}},'@/lib/firebase':{auth:{currentUser:{getIdToken:async()=>'t'}}}});
 (async()=>{
  const run=async value=>{reply=value;return kick.reviewBotRecovery(base.id);};
  assert.equal((await run({status:200,body:{ok:true,status:'off'}})).state,'off');

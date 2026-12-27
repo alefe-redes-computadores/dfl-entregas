@@ -3,6 +3,7 @@
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
 import { isSuperadminUid } from './roles';
+import { clientCredentials } from '@/lib/native/client-credentials';
 export type StaffStagingResponse = {
   ok?: boolean;
   error?: string;
@@ -29,7 +30,7 @@ export async function requestStaffStaging(
   const timer = window.setTimeout(() => controller.abort(), 25_000);
   try {
     const response = await fetch(endpoint(), {
-      method: 'POST', cache: 'no-store', credentials: 'omit', signal: controller.signal,
+      method: 'POST', cache: 'no-store', credentials: clientCredentials(), signal: controller.signal,
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify({ operation, draftId, targetUid, ...(operation === 'stage' ? { confirmation: 'PREPARAR SEM LIBERAR LOGIN', expectedDigest } : {}) }),
     });

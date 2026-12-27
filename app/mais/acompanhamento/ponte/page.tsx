@@ -10,6 +10,7 @@ import { isSuperadminUid } from '@/lib/access/roles';
 import { toast } from '@/lib/operational-toast';
 import { TrackingGate4Handoff } from '@/components/tracking/TrackingGate4Handoff';
 import { formatGate4HandoffForSite, type Gate4Handoff } from '@/lib/tracking/gate4/handoff';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 const NATIVE_ORIGIN='https://dfl-entregas.vercel.app';
 const baseUrl=()=>Capacitor.isNativePlatform()?(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||NATIVE_ORIGIN).replace(/\/+$/,''):'';
@@ -38,7 +39,7 @@ export default function TrackingSiteBridgePage(){
     try{
       const token=await current.getIdToken();
       const response=await fetch(`${baseUrl()}/api/integration/tracking/v1/admin/handoff`,{
-        method:'GET',headers:{authorization:`Bearer ${token}`},cache:'no-store',credentials:'omit',
+        method:'GET',headers:{authorization:`Bearer ${token}`},cache:'no-store',credentials:clientCredentials(),
       });
       if(!response.ok)throw Error('A verificação protegida está indisponível.');
       const packet:unknown=await response.json();

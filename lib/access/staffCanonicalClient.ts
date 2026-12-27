@@ -6,6 +6,7 @@ import {auth,db} from '@/lib/firebase';
 import {useAppStore} from '@/store/useAppStore';
 import {isSuperadminUid} from '@/lib/access/roles';
 import type {OperationRequestRow} from '@/lib/access/staffOperationsClient';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 function url(){
   if(!Capacitor.isNativePlatform())return '/api/access/canonical';
@@ -20,7 +21,7 @@ async function post(body:Record<string,unknown>):Promise<Record<string,unknown>>
   const abort=new AbortController();
   const timer=window.setTimeout(()=>abort.abort(),25000);
   try{
-    const response=await fetch(url(),{method:'POST',cache:'no-store',credentials:'omit',signal:abort.signal,
+    const response=await fetch(url(),{method:'POST',cache:'no-store',credentials:clientCredentials(),signal:abort.signal,
       headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify(body)});
     if(!(response.headers.get('content-type')||'').includes('application/json'))throw new Error(`Resposta inesperada da API (HTTP ${response.status}).`);
     const result=await response.json() as Record<string,unknown>;

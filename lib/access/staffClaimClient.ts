@@ -2,6 +2,7 @@
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
 import { isSuperadminUid } from './roles';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 type Claim = { uid: string; receivedAt: string };
 const DEFAULT_SERVER = 'https://dfl-entregas.vercel.app';
@@ -17,7 +18,7 @@ async function send(url: string, method: 'GET' | 'POST') {
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(),12_000);
   try {
-    const result=await fetch(url,{ method, cache:'no-store',credentials:'omit',signal:controller.signal,
+    const result=await fetch(url,{ method, cache:'no-store',credentials:clientCredentials(),signal:controller.signal,
       headers:{authorization:'Bearer '+await user.getIdToken()} });
     const content=result.headers.get('content-type')||'';
     if (!content.includes('application/json')) throw new Error('Servidor de vínculo indisponível.');

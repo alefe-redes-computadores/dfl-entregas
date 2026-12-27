@@ -21,7 +21,7 @@ export function OrderFinanceSummary({ delivery, amount, confirmed, status, note 
   const updateDelivery = useAppStore(state => state.updateDelivery);
   const [busy, setBusy] = useState(false);
   const accepted = acceptedRedeliveryFeeCents(delivery), due = redeliveryFeeDueCents(delivery);
-  const receipt = accepted && !due ? (delivery.redelivery_fee_receipts || []).find(item => item.amount_cents === accepted) : undefined;
+  const receipt = accepted && !due ? (delivery.redelivery_fee_receipts || []).find(item => item.attempt_id === delivery.redelivery_request?.attempt_id) : undefined;
   const receive = async (method: RedeliveryFeeMethod, label: string) => {
     if (busy) return;
     setBusy(true);

@@ -3,7 +3,7 @@ import type { Delivery, Route, StockSupplier, StockSupply } from '@/types';
 import { normalizeOperationSearch } from '@/lib/operation/searchR99';
 import { orderOperationalDate } from '@/lib/operation/contextual-orders';
 import { needsRedeliveryDecision } from '@/lib/operation/redelivery-closure';
-import { hasDirectPaymentPending } from '@/lib/delivery-finance';
+import { outstandingCents } from '@/lib/operation/day-indicators';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isSyntheticOperationalRoute, routeStartedAt } from '@/lib/operational-time';
 import { excludedFromReports } from '@/lib/operation/report-eligibility';
@@ -33,7 +33,7 @@ function openRoutesAnswer(data: LigeiroAnswerData): LigeiroAnswer {
   const out = open.filter(route => routeStartedAt(route)).length;
   return {
     title: 'Rotas abertas',
-    headline: open.length ? `${plural(open.length, 'rota aberta', 'rotas abertas')}: ${open.length - out} em montagem e ${out} na rua.` : 'Nenhuma rota aberta agora.',
+    headline: open.length ? `${plural(open.length, 'rota aberta', 'rotas abertas')}: ${open.length - out} em montagem e ${out} na rua, contando todos os dias.` : 'Nenhuma rota aberta agora.',
     rows: open.slice(0, 6).map(route => ({ id: route.id, title: route.name,
       detail: `${route.motoboy_name || 'Sem motoboy'} · ${routeStartedAt(route) ? 'na rua' : 'em montagem'} · ${plural(data.deliveries.filter(d => d.route_id === route.id && !d.completed && !isCancelledSiteDelivery(d)).length, 'pedido a entregar', 'pedidos a entregar')}`,
       href: `/rotas/details?id=${encodeURIComponent(route.id)}` })),
@@ -53,12 +53,12 @@ function returnsAnswer(data: LigeiroAnswerData): LigeiroAnswer {
 
 function receivableAnswer(data: LigeiroAnswerData): LigeiroAnswer {
   const routes = new Map(data.routes.map(route => [route.id, route]));
-  const pending = data.deliveries.filter(d => orderOperationalDate(d, routes) === data.dateKey && !isCancelledSiteDelivery(d) && !excludedFromReports(d) && hasDirectPaymentPending(d));
-  const total = pending.reduce((sum, d) => sum + Number(d.customer_charge ?? d.value ?? 0), 0);
+  const pending = data.deliveries.filter(d => orderOperationalDate(d, routes) === data.dateKey && !isCancelledSiteDelivery(d) && !excludedFromReports(d) && outstandingCents(d) > 0);
+  const total = pending.reduce((sum, d) => sum + outstandingCents(d), 0) / 100;
   return {
     title: 'Falta receber no dia',
     headline: pending.length ? `${money(total)} em ${plural(pending.length, 'pedido', 'pedidos')}.` : 'Nada a receber nos pedidos deste dia.',
-    rows: pending.slice(0, 6).map(d => ({ id: d.id, title: orderLabel(d), detail: `${money(Number(d.customer_charge ?? d.value ?? 0))} · ${d.completed ? 'entregue, a conferir' : 'a cobrar na entrega'}`, href: orderHref(d) })),
+    rows: pending.slice(0, 6).map(d => ({ id: d.id, title: orderLabel(d), detail: `${money(outstandingCents(d) / 100)} · ${d.completed ? 'entregue, a conferir' : 'a cobrar na entrega'}`, href: orderHref(d) })),
     href: `/entregas?date=${data.dateKey}&payment=pending`, action: 'Ver pagamentos',
   };
 }

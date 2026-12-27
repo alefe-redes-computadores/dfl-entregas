@@ -16,6 +16,7 @@ import {operationalBackTarget} from '@/lib/native/navigation';
 import { TrackingBatchAudit } from '@/components/tracking/TrackingBatchAudit';
 import { auditReportText, type AuditSummary } from '@/lib/tracking/gate3/batch-audit';
 import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 type Period='today'|'7d'|'30d'|'all';
 type Origin='all'|'site'|'manual'|'ifood'|'food99';
@@ -69,7 +70,7 @@ export default function TrackingBatchAuditPage(){
       const response=await fetch(`${baseUrl()}/api/integration/tracking/v1/admin/audit`,{
         method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
         body:JSON.stringify({contract:'dfl.tracking.gate3.audit_request',version:1,delivery_ids:ids}),
-        cache:'no-store',credentials:'omit',
+        cache:'no-store',credentials:clientCredentials(),
       });
       if(myRequest!==requestCounter.current||auth.currentUser?.uid!==a.uid)return;
       if(!response.ok)throw new Error(`Auditoria indisponível (HTTP ${response.status}). Confirme o tenant e a autenticação.`);

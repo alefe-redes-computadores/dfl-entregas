@@ -4,6 +4,7 @@ import {Capacitor} from '@capacitor/core';
 import {auth} from '@/lib/firebase';
 import {isSuperadminUid} from '@/lib/access/roles';
 import type {ReadinessSummary} from '@/lib/access/staffReadinessPolicy';
+import { clientCredentials } from '@/lib/native/client-credentials';
 function endpoint(){
   if(!Capacitor.isNativePlatform())return '/api/access/readiness';
   const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN||'https://dfl-entregas.vercel.app').trim().replace(/\/+$/,'');
@@ -30,7 +31,7 @@ async function readFromServer(owner:NonNullable<typeof auth.currentUser>):Promis
   const timer=window.setTimeout(()=>controller.abort(),25000);
   try{
     const res=await fetch(endpoint(),{method:'GET',headers:{authorization:`Bearer ${token}`},
-      cache:'no-store',credentials:'omit',signal:controller.signal});
+      cache:'no-store',credentials:clientCredentials(),signal:controller.signal});
     if(!(res.headers.get('content-type')||'').includes('application/json'))throw new Error(`Resposta inesperada do servidor (HTTP ${res.status}).`);
     const response=await res.json() as ReadinessSummary&{error?:string};
     if(!res.ok||response.ok!==true||!Array.isArray(response.accounts))throw new Error(response.error||`Diagnóstico indisponível (HTTP ${res.status}).`);

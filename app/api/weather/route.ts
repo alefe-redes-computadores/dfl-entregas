@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
       return { usable, allowed: true };
     });
     if (!allowed && usable && now - usable.fetchedAt < WEATHER_REFRESH_MS) return answer({ status: 'ok', report: usable, stale: false });
-    const report = allowed ? await fetchWeatherApi(key, `${city}, ${uf}, Brazil`, now).catch(() => null) : null;
+    const report = allowed ? await fetchWeatherApi(key, `${city}, ${uf}, Brazil`, now).catch(error => { console.warn('weather: fornecedor falhou', (error as { name?: string })?.name || 'erro'); return null; }) : null;
     if (!report) {
       // Falha do fornecedor: espera antes de tentar de novo, sem gastar a franquia a cada tela aberta.
       if (allowed) await ref.set({ busyUntil: now + RETRY_AFTER_MS }, { merge: true });
@@ -70,7 +70,9 @@ export async function GET(req: NextRequest) {
         .set({ at: now, tempC: report.tempC, raining: report.raining, condition: report.condition, source: report.source });
     }
     return answer({ status: 'ok', report, stale: false });
-  } catch {
+  } catch (error) {
+    // Só o código do erro: sem chave, endereço consultado ou dado de cliente.
+    console.warn('weather: leitura indisponível', (error as { code?: string; name?: string })?.code || (error as { name?: string })?.name || 'erro');
     return answer({ status: 'unavailable' });
   }
 }

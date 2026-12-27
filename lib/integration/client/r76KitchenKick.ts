@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
 import type { KitchenStage } from '@/lib/integration/r76KitchenPolicy';
 import { isSiteDeliveryId } from '@/lib/integration/site-order';
+import { clientCredentials } from '@/lib/native/client-credentials';
 export type KitchenKick={ok?:boolean;status?:'off'|'skipped'|'queued'|'duplicate'|'review_required';reason?:string};
 export async function kickR76KitchenStage(deliveryId:string,stage:KitchenStage):Promise<KitchenKick>{
   const user=auth.currentUser;
@@ -13,7 +14,7 @@ export async function kickR76KitchenStage(deliveryId:string,stage:KitchenStage):
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
   try{const token=await user.getIdToken();const res=await fetch(url,{method:'POST',
     headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
-    body:JSON.stringify({deliveryId,stage}),credentials:'omit',cache:'no-store',keepalive:true,signal:controller.signal});
+    body:JSON.stringify({deliveryId,stage}),credentials:clientCredentials(),cache:'no-store',keepalive:true,signal:controller.signal});
     const data=await res.json().catch(()=>null) as KitchenKick|null;
     return data&&typeof data==='object'?data:{status:'review_required',reason:'response_unknown'};
   }catch{return {status:'review_required',reason:'transport_unknown'};}
@@ -31,7 +32,7 @@ export async function kickSiteKitchenStage(deliveryId:string,stage:KitchenStage)
   try{
     const token=await user.getIdToken();
     const res=await fetch(url,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
-      body:JSON.stringify({deliveryId,stage}),credentials:'omit',cache:'no-store',keepalive:true,signal:controller.signal});
+      body:JSON.stringify({deliveryId,stage}),credentials:clientCredentials(),cache:'no-store',keepalive:true,signal:controller.signal});
     const data=await res.json().catch(()=>null) as KitchenKick|null;
     return data&&typeof data==='object'?data:{status:'review_required',reason:'response_unknown'};
   }catch{return {status:'review_required',reason:'transport_unknown'};}
@@ -49,7 +50,7 @@ export async function kickSitePickupStage(deliveryId:string,stage:'ready'|'compl
   try{
     const token=await user.getIdToken();
     const res=await fetch(url,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
-      body:JSON.stringify({deliveryId,stage}),credentials:'omit',cache:'no-store',keepalive:true,signal:controller.signal});
+      body:JSON.stringify({deliveryId,stage}),credentials:clientCredentials(),cache:'no-store',keepalive:true,signal:controller.signal});
     const data=await res.json().catch(()=>null) as KitchenKick|null;
     return data&&typeof data==='object'?data:{status:'review_required',reason:'response_unknown'};
   }catch{return {status:'review_required',reason:'transport_unknown'};}
@@ -66,7 +67,7 @@ export async function kickSiteContactCorrection(input:{deliveryId:string;expecte
   try{
     const token=await user.getIdToken();
     const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
-      body:JSON.stringify(input),cache:'no-store',credentials:'omit',signal:controller.signal});
+      body:JSON.stringify(input),cache:'no-store',credentials:clientCredentials(),signal:controller.signal});
     const data=await res.json().catch(()=>null);
     return {ok:res.ok&&data?.ok===true,status:typeof data?.status==='string'?data.status:undefined,reason:typeof data?.reason==='string'?data.reason:undefined};
   }catch{return {ok:false,reason:'contact_confirmation_unknown'};}
@@ -81,7 +82,7 @@ export async function kickSitePixConfirmation(deliveryId:string):Promise<{ok:boo
  const url=Capacitor.isNativePlatform()?base+'/api/integration/site-pix-sync':'/api/integration/site-pix-sync';
  try{
   const token=await user.getIdToken();
-  const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
+  const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId}),cache:'no-store',credentials:clientCredentials(),signal:AbortSignal.timeout(20000)});
   const d=await res.json().catch(()=>null);
   return {ok:res.ok&&d?.ok===true&&d?.status==='confirmed',status:typeof d?.status==='string'?d.status:undefined};
  }catch{return {ok:false};}
@@ -92,7 +93,7 @@ export async function canNotifyPixConfirmation():Promise<boolean>{
  const user=auth.currentUser;if(!user)return false;
  const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
  const url=Capacitor.isNativePlatform()?base+'/api/integration/site-pix-sync':'/api/integration/site-pix-sync';
- try{const token=await user.getIdToken();const res=await fetch(url,{headers:{authorization:'Bearer '+token},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6000)});return res.ok&&(await res.json()).notifyEnabled===true;}catch{return false;}
+ try{const token=await user.getIdToken();const res=await fetch(url,{headers:{authorization:'Bearer '+token},cache:'no-store',credentials:clientCredentials(),signal:AbortSignal.timeout(6000)});return res.ok&&(await res.json()).notifyEnabled===true;}catch{return false;}
 }
 
 /** Fast lane manual: somente ID, com fatos financeiros relidos pelo servidor. */
@@ -103,7 +104,7 @@ export async function kickManualPixConfirmation(deliveryId:string,recover=false)
  const url=Capacitor.isNativePlatform()?base+'/api/integration/site-pix-sync':'/api/integration/site-pix-sync';
  try{
   const token=await user.getIdToken();
-  const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId,...(recover?{recover:true}:{})}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
+  const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId,...(recover?{recover:true}:{})}),cache:'no-store',credentials:clientCredentials(),signal:AbortSignal.timeout(20000)});
   const data=await res.json().catch(()=>null);
   return {ok:res.ok&&data?.ok===true,status:typeof data?.status==='string'?data.status:undefined};
  }catch{return {ok:false};}
@@ -114,5 +115,5 @@ export async function canConvertSiteCashPix():Promise<boolean>{
  const user=auth.currentUser;if(!user)return false;
  const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
  const url=Capacitor.isNativePlatform()?base+'/api/integration/site-pix-sync':'/api/integration/site-pix-sync';
- try{const token=await user.getIdToken();const res=await fetch(url,{headers:{authorization:'Bearer '+token},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6000)});return res.ok&&(await res.json()).cashToPixEnabled===true;}catch{return false;}
+ try{const token=await user.getIdToken();const res=await fetch(url,{headers:{authorization:'Bearer '+token},cache:'no-store',credentials:clientCredentials(),signal:AbortSignal.timeout(6000)});return res.ok&&(await res.json()).cashToPixEnabled===true;}catch{return false;}
 }

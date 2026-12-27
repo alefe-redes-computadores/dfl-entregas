@@ -38,6 +38,7 @@ const SERVER_ORIGIN = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim() || 'htt
 
 import {parseRecoveryEvidence, confirmsRecoveryEvent} from '@/lib/operation/recovery-evidence';
 import { PremiumEmptyState } from '@/components/ui/premium';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 type RecoveryIssue = {
   eventId: string; eventType: string; entityId: string; routeId: string;
@@ -180,7 +181,7 @@ export default function OperationalDiagnosticsPage() {
       if(auth.currentUser!==currentUser||useAppStore.getState().user?.uid!==currentUser.uid)return;
       const response = await fetch(recoveryUrl, {
         headers: { authorization: `Bearer ${token}` },
-        cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(20000),
+        cache: 'no-store', credentials: clientCredentials(), signal: AbortSignal.timeout(20000),
       });
       const payload = await response.json();
       if (!response.ok || payload.ok !== true) throw new Error('Consulta remota não confirmada.');
@@ -217,7 +218,7 @@ export default function OperationalDiagnosticsPage() {
       const response = await fetch(recoveryUrl, {
         method: 'POST',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ eventId }), cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ eventId }), cache: 'no-store', credentials: clientCredentials(), signal: AbortSignal.timeout(20000),
       });
       const payload = await response.json();
       if (!sameRecoverySession()) return;

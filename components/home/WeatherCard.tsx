@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
+import { isIsolatedEnvironment } from '@/lib/environment-isolation';
 import { ChevronRight, Clock3, CloudDrizzle, CloudRain, CloudSun, Route, Users, Zap } from 'lucide-react';
 import { auth } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
@@ -13,10 +14,11 @@ import { nextHours, rainOutlook, weatherFreshness, WEATHER_REFRESH_MS, type Weat
 const origin = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim() || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
 const hour = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', timeZone: 'America/Sao_Paulo' });
 
-function useWeather(enabled: boolean): { data: WeatherResponse | null; now: number } {
+function useWeather(enabled: boolean): { data: WeatherResponse | null; now: number; denied: boolean } {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(timer); }, []);
   const [data, setData] = useState<WeatherResponse | null>(null);
+  const [denied, setDenied] = useState(false);
   useEffect(() => {
     if (!enabled) { setData(null); return; }
     let alive = true;
@@ -27,6 +29,8 @@ function useWeather(enabled: boolean): { data: WeatherResponse | null; now: numb
         if (!token) return;
         const { city, uf } = operationRegion();
         const response = await fetch(`${Capacitor.isNativePlatform() ? origin : ''}/api/weather?city=${encodeURIComponent(city)}&uf=${uf}`, { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });
+        // Recusa de acesso não é falha do fornecedor: dizer isso, sem insistir como se fosse queda.
+        if (alive) setDenied(response.status === 401);
         const body = await response.json();
         if (!alive) return;
         setNow(Date.now());
@@ -41,15 +45,17 @@ function useWeather(enabled: boolean): { data: WeatherResponse | null; now: numb
     window.addEventListener('online', load);
     return () => { alive = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', load); window.removeEventListener('online', load); };
   }, [enabled]);
-  return { data, now };
+  return { data, now, denied };
 }
 
 /** Desenho 10: previsão e preparação. Sem chave, desligada ou sem leitura confiável, nada aparece. */
 export function WeatherCard() {
   const router = useRouter();
   const enabled = useAppStore(state => state.storeSettings.weatherEnabled !== false);
-  const { data, now } = useWeather(enabled);
+  const { data, now, denied } = useWeather(enabled);
   if (!enabled || !data || data.status === 'not_configured') return null;
+  if (denied) return <p data-weather-card="denied" role="status" className="px-2 text-xs text-zinc-500">{isIsolatedEnvironment
+    ? 'Previsão não liberada para a conta de teste da homologação.' : 'Previsão indisponível: saia e entre de novo na sua conta.'}</p>;
   if (data.status !== 'ok') return <p data-weather-card="unavailable" role="status" className="px-2 text-xs text-zinc-500">Previsão do tempo indisponível agora.</p>;
   const { report } = data;
   const freshness = weatherFreshness(report, data.stale, now);

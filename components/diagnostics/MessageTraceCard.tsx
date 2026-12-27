@@ -8,6 +8,7 @@ import { auth } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
 import { toast } from '@/lib/operational-toast';
 import type { TraceEvent, TraceSummary } from '@/lib/integration/messageTrace';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 type Result = {
   ok: true;
@@ -65,7 +66,7 @@ export function MessageTraceCard() {
         : '/api/integration/diagnostic/message-trace';
       const response = await fetch(`${url}?id=${encodeURIComponent(query)}`, {
         headers: { authorization: `Bearer ${await user.getIdToken()}` },
-        cache: 'no-store', credentials: 'omit', signal: controller.signal,
+        cache: 'no-store', credentials: clientCredentials(), signal: controller.signal,
       });
       const payload = await response.json().catch(() => null) as Result & { error?: string } | null;
       if (!response.ok || !payload || payload.ok !== true) {

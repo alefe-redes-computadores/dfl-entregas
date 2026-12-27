@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
+import { clientCredentials } from '@/lib/native/client-credentials';
 export type ManualKickResult={ok?:boolean;status?:'off'|'skipped'|'queued'|'duplicate'|'failed';reason?:string};
 /** Motivos seguros, sem expor número, token, identidade nem configuração sensível. */
 export function manualPickupResultDescription(result: ManualKickResult): string {
@@ -47,7 +48,7 @@ export async function kickManualCreated(deliveryId:string):Promise<ManualKickRes
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),16000);
   try{
     const token=await user.getIdToken();
-    const response=await fetch(url,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({action:'created',deliveryId}),cache:'no-store',credentials:'omit',keepalive:true,signal:controller.signal});
+    const response=await fetch(url,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({action:'created',deliveryId}),cache:'no-store',credentials:clientCredentials(),keepalive:true,signal:controller.signal});
     const parsed=await response.json().catch(()=>null) as ManualKickResult|null;
     return parsed&&typeof parsed==='object'?{...parsed,ok:response.ok&&parsed.ok===true}:{ok:false,status:'failed',reason:'invalid_response'};
   }catch{return {ok:false,status:'failed',reason:'bridge_unavailable'};}
@@ -65,7 +66,7 @@ export async function kickManualPickup(deliveryId:string, action:'created'|'prep
   try{
     const token=await user.getIdToken();
     const response=await fetch(url,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
-      body:JSON.stringify({action,deliveryId}),cache:'no-store',credentials:'omit',keepalive:true,signal:controller.signal});
+      body:JSON.stringify({action,deliveryId}),cache:'no-store',credentials:clientCredentials(),keepalive:true,signal:controller.signal});
     const parsed=await response.json().catch(()=>null) as ManualKickResult|null;
     return parsed&&typeof parsed==='object'?{...parsed,ok:response.ok&&parsed.ok===true}:{ok:false,status:'failed',reason:'invalid_response'};
   }catch{return {ok:false,status:'failed',reason:'response_uncertain'};}
@@ -79,7 +80,7 @@ export async function kickBotRecovery(deliveryId:string,contactRevision:string,s
   const url=Capacitor.isNativePlatform()?`${origin}/api/integration/bot-recovery`:'/api/integration/bot-recovery';
   try{
     const token=await user.getIdToken();
-    const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId,contactRevision,stages}),cache:'no-store',credentials:'omit',keepalive:true,signal:AbortSignal.timeout(35000)});
+    const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId,contactRevision,stages}),cache:'no-store',credentials:clientCredentials(),keepalive:true,signal:AbortSignal.timeout(35000)});
     const reply=await res.json().catch(()=>null);
     return reply&&typeof reply==='object'?{...reply,ok:res.ok&&reply.ok===true}:{ok:false,status:'review_required'};
   }catch{return {ok:false,status:'review_required'};}

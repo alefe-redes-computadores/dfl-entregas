@@ -47,3 +47,10 @@ export function deliveryAttemptTimeline(history: DeliveryAttempt[] | undefined) 
     detail: [deliveryAttemptLabel(item.reason), item.motoboy_name, item.returned_to_store ? 'voltou à loja' : '', item.note].filter(Boolean).join(' · '),
   }));
 }
+
+/** A identidade da nova tentativa em uma só frase, para rota, parada, ficha, conferência e histórico.
+ * Vazio fora de uma nova saída (inclusive quando o pedido voltou outra vez e espera decisão). */
+export function retryAttemptLabel(delivery: { redispatch?: { after_attempt_id?: string } | null; return_to_store?: unknown; delivery_attempts?: readonly unknown[] }): string {
+  if (!delivery.redispatch?.after_attempt_id || delivery.return_to_store) return '';
+  return `${(delivery.delivery_attempts?.length || 1) + 1}ª tentativa`;
+}

@@ -59,7 +59,7 @@ async function main(){
  for(const term of ['useAppStore','isSuperadminUid','inspectStaffReadiness','readBudget','safeReadBudgetReport','StaffPageHeader','StaffMetric','StaffPanel','StaffNavRow','staffTouch','toast.success','busy','role="alert"'])ok(budgetPage.includes(term),'Painel premium: '+term);
  for(const forbidden of ['onSnapshot(', 'setInterval(', 'localStorage.', 'sessionStorage.', 'window.confirm(', 'window.alert('])ok(!budgetPage.includes(forbidden),'Pagina nao tem polling/storage: '+forbidden);
  const clientSrc=text('lib/access/staffReadinessClient.ts');
- for(const term of ["if(activeRead?.uid===owner.uid)return activeRead.promise;",'activeRead={uid:owner.uid,promise}', 'if(activeRead?.promise===promise)activeRead=null','getIdToken(true)',"cache:'no-store'", "credentials:'omit'"])ok(clientSrc.includes(term),'Single-flight seguro: '+term);
+ for(const term of ["if(activeRead?.uid===owner.uid)return activeRead.promise;",'activeRead={uid:owner.uid,promise}', 'if(activeRead?.promise===promise)activeRead=null','getIdToken(true)',"cache:'no-store'", 'credentials:clientCredentials()'])ok(clientSrc.includes(term),'Single-flight seguro: '+term);
  // Exercita o cliente com autenticacao e fetch artificiais. NENHUMA rede real.
  let current={uid:'owner-one',getIdToken:async()=> 'token-one'};
  const auth={get currentUser(){return current;}};
@@ -70,7 +70,7 @@ async function main(){
   return new Promise((resolve)=>pending.push(()=>resolve({ok:true,status:200,headers:{get:()=> 'application/json'},json:async()=>({ok:true,accounts:[],flags:{},readBudget:{}})})));
  };
  const client=moduleExports('lib/access/staffReadinessClient.ts',{
-  '@capacitor/core':{Capacitor:{isNativePlatform:()=>false}},'@/lib/firebase':{auth},
+  '@capacitor/core':{Capacitor:{isNativePlatform:()=>false}},'@/lib/firebase':{auth},'@/lib/native/client-credentials':{clientCredentials:()=>'omit'},
   '@/lib/access/roles':{isSuperadminUid:uid=>uid?.startsWith('owner-')},
   window:{setTimeout,clearTimeout},fetch:fetchFake,
  });

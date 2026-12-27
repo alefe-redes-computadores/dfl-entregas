@@ -64,7 +64,7 @@ const route=read('app/api/integration/tracking/v1/admin/audit/route.ts');
 for(const marker of ['authorizedOwner(req)','trackingTenant()','validAuditIds(p.delivery_ids)','await req.text()','runOwnerBatchAudit','private, no-store','ownerNativeCors','AUDIT_UNAVAILABLE'])ok(route.includes(marker),'API guard '+marker);
 ok(!route.includes('sendWhatsApp')&&!route.includes('issueGrant')&&!route.includes('firestore.rules'),'sem efeitos');
 const ui=read('app/mais/acompanhamento/auditoria/page.tsx');
-for(const marker of ['isSuperadminUid(user?.uid)','getIdToken()','cache:\'no-store\'','credentials:\'omit\'','delivery_ids:ids','setSummary(null)','setBusy(false)','auditReportText(summary)','perPage=20','20 pedido','<TrackingBatchAudit'])ok(ui.includes(marker),'UI '+marker);
+for(const marker of ['isSuperadminUid(user?.uid)','getIdToken()','cache:\'no-store\'','credentials:clientCredentials()','delivery_ids:ids','setSummary(null)','setBusy(false)','auditReportText(summary)','perPage=20','20 pedido','<TrackingBatchAudit'])ok(ui.includes(marker),'UI '+marker);
 ok(ui.includes('onClick={()=>void run()}'),'somente consulta explícita');
 ok(!ui.includes('setInterval(')&&!ui.includes('setTimeout('),'sem polling');
 const home=read('app/mais/acompanhamento/page.tsx');ok(home.includes("router.push('/mais/acompanhamento/auditoria')"),'navegação admin');

@@ -3,6 +3,7 @@
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
 import { isSuperadminUid } from './roles';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 const FALLBACK_ORIGIN = 'https://dfl-entregas.vercel.app';
 export interface RevocationResponse {
@@ -30,7 +31,7 @@ export async function staffRevocationRequest(
   try {
     const res = await fetch(endpoint(), {
       method:'POST',
-      cache:'no-store', credentials:'omit', signal:controller.signal,
+      cache:'no-store', credentials:clientCredentials(), signal:controller.signal,
       headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
       body:JSON.stringify({operation,targetUid, ...(operation==='revoke' ? {expectedUpdatedAt,confirmation:'REVOGAR E LIMPAR ACESSO'} : {})}),
     });

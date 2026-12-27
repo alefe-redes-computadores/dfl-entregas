@@ -14,6 +14,7 @@ import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { AlertTriangle, CheckCircle2, ChevronRight, Circle, LoaderCircle, Lock, Wallet, X } from 'lucide-react';
 import type { Customer, Delivery, Route } from '@/types';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
+import { retryAttemptLabel } from '@/lib/delivery-attempts';
 import { routeMoneySummary } from '@/lib/operation/route-money-summary';
 import { RouteMoneyTotals } from '@/components/routes/RouteMoneyPanel';
 import { routeCashFlow } from '@/lib/route-cash-flow';
@@ -104,6 +105,7 @@ export function RouteDepartureChecklist({
     };
   };
   const physicalStops = stopSummary.length;
+  const stopRetry = (key: string) => (stopGroups.find(group => group.key === key)?.deliveries ?? []).map(retryAttemptLabel).find(Boolean) || '';
   const groupedStops = stopSummary.filter((item) => item.orderIds.length > 1);
   const checklist = useMemo(() => deliveries.map((delivery) => {
     const customer = getCustomerById(delivery.customer_id);
@@ -328,7 +330,7 @@ export function RouteDepartureChecklist({
             <RouteSequenceLine label="Sequência da conferência" originLabel="Saída da loja" stops={stopSummary.map((stop, index) => ({
               key: stop.key,
               title: stopIdentity(stop.key).name,
-              body: <>{stopIdentity(stop.key).neighborhood && <p className="text-xs font-medium text-zinc-300">{stopIdentity(stop.key).neighborhood}</p>}<p className="break-words text-[11px] text-zinc-400">{stopIdentity(stop.key).address}</p><p className="mt-0.5 break-words text-[11px] text-zinc-500">{stop.orderIds.join(' · ')}</p>{stop.warnings.length > 0 && <p className="mt-1 text-[11px] text-amber-300">Revisar: {stop.warnings.join(' · ')}</p>}</>,
+              body: <>{stopRetry(stop.key)&&<p data-retry-identity className="text-xs font-semibold text-amber-300">{stopRetry(stop.key)}</p>}{stopIdentity(stop.key).neighborhood && <p className="text-xs font-medium text-zinc-300">{stopIdentity(stop.key).neighborhood}</p>}<p className="break-words text-[11px] text-zinc-400">{stopIdentity(stop.key).address}</p><p className="mt-0.5 break-words text-[11px] text-zinc-500">{stop.orderIds.join(' · ')}</p>{stop.warnings.length > 0 && <p className="mt-1 text-[11px] text-amber-300">Revisar: {stop.warnings.join(' · ')}</p>}</>,
             }))}/>
             <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">Cada código iFood e pagamento continua individual, mesmo quando vários pedidos usam a mesma parada.</p>
           </section>

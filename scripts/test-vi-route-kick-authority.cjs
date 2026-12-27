@@ -17,7 +17,7 @@ const auth={currentUser:null};let sent=0;
 const user={uid:owner,getIdToken:async refresh=>refresh?'renewed-token':'owner-token'};
 const other={uid:'other',getIdToken:async()=>{throw Error('new session must never be used');}};
 let fetchImpl;
-const client=load('lib/integration/client/routeKick.ts',{'@capacitor/core':{Capacitor:{isNativePlatform:()=>false}},'@/lib/firebase':{auth}},{
+const client=load('lib/integration/client/routeKick.ts',{'@/lib/native/client-credentials':{clientCredentials:()=>'omit'},'@capacitor/core':{Capacitor:{isNativePlatform:()=>false}},'@/lib/firebase':{auth}},{
  window:{setTimeout:(fn,ms)=>{if(ms<30000)queueMicrotask(fn);return 1;},clearTimeout:()=>{}},
  fetch:(...args)=>{sent++;return fetchImpl(...args);}
 });

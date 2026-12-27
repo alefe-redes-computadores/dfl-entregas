@@ -4,6 +4,7 @@ import {Capacitor} from '@capacitor/core';
 import {auth} from '@/lib/firebase';
 import {isSuperadminUid} from './roles';
 import {safeRefreshUid} from './staffRefreshPolicy';
+import { clientCredentials } from '@/lib/native/client-credentials';
 export interface RefreshPreview {
  ok:true;operation:'preview';targetUid:string;accountUpdatedAt:string;digest:string;refreshEnabled:boolean;
  sampleOnly:true;projectionsRemainSuspended:true;
@@ -20,7 +21,7 @@ export async function requestStaffRefresh(uid:string,operation:'preview'|'refres
  if(operation==='refresh'&&(!previous||previous.targetUid!==uid||!previous.refreshEnabled))throw new Error('A prévia precisa ser refeita ou o servidor está bloqueado.');
  const token=await user.getIdToken(true);
  const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),30000);
- try{const response=await fetch(endpoint(),{method:'POST',cache:'no-store',credentials:'omit',signal:controller.signal,
+ try{const response=await fetch(endpoint(),{method:'POST',cache:'no-store',credentials:clientCredentials(),signal:controller.signal,
   headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
   body:JSON.stringify({operation,targetUid:uid,...(operation==='refresh'?{expectedDigest:previous!.digest,expectedUpdatedAt:previous!.accountUpdatedAt,confirmation:'SINCRONIZAR SUSPENSO'}:{})})});
   if(!(response.headers.get('content-type')||'').includes('application/json'))throw new Error(`Servidor respondeu conteúdo inválido (HTTP ${response.status}).`);

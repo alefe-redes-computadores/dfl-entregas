@@ -22,6 +22,7 @@ import { OperationalDatePicker } from '@/components/home/OperationalDatePicker';
 import { trackingTodayKey, trackingShiftKey, trackingDeliveryDayKey, matchingTrackingDate, type TrackingDateScope } from '@/lib/tracking/gate1/tracking-date-filter';
 import { maskedMessagePhone, siteOrderDisplayReference, shortTechnicalReference } from '@/lib/operation/site-order-presentation';
 import { HML_SITE_ORIGIN, isIsolatedEnvironment } from '@/lib/environment-isolation';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 const BASE = '/api/integration/tracking/v1';
 // Pinned public host; never accept operator-supplied URLs or forwarded host headers.
@@ -117,8 +118,8 @@ function ControlPanel(){
     const response=await fetch(url,{
       method:body?'POST':'GET',
       headers:{authorization:`Bearer ${token}`,...(body?{'content-type':'application/json'}:{})},
-      ...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',credentials:'omit',
-    });
+      ...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',credentials:clientCredentials(),
+    }).catch(()=>{throw new Error('Sem resposta do servidor de acompanhamento. Confira a internet e tente de novo.');});
     if(auth.currentUser?.uid!==active.uid)throw new Error('A conta mudou durante a consulta.');
     if(!response.ok){
       if(path==='/issue'){
@@ -159,7 +160,7 @@ function ControlPanel(){
     try{
       const token=await active.getIdToken();
       const response=await fetch(`${trackingBaseUrl()}/api/integration/manual-tracking?deliveryId=${encodeURIComponent(id)}`,{
-        headers:{authorization:`Bearer ${token}`},cache:'no-store',credentials:'omit'});
+        headers:{authorization:`Bearer ${token}`},cache:'no-store',credentials:clientCredentials()});
       const info=await response.json() as {ok?:boolean;status?:string};
       if(!response.ok||info.ok!==true)throw Error('Consulta indisponível.');
       const messages:Record<string,string>={

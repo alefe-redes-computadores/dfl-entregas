@@ -160,7 +160,7 @@ const req=origin=>({headers:{get:n=>n==='origin'?origin:null}});
   eq((await api.OPTIONS(req('https://localhost'))).status,204,'native OPTIONS');
   eq((await api.OPTIONS(req('https://evil.example'))).status,403,'foreign OPTIONS refused');
   const ui=read('app/mais/acompanhamento/ponte/page.tsx');
-  for(const marker of ['isSuperadminUid','getIdToken','cache:\'no-store\'','formatGate4HandoffForSite','TrackingGate4Handoff','onClick={()=>void inspect()}',"credentials:'omit'"])
+  for(const marker of ['isSuperadminUid','getIdToken','cache:\'no-store\'','formatGate4HandoffForSite','TrackingGate4Handoff','onClick={()=>void inspect()}','credentials:clientCredentials()'])
     ok(ui.includes(marker),'UI owner-only/no-polling marker '+marker);
   const forbiddenInPage=['localStorage.setItem','sessionStorage.setItem','setInterval','setTimeout','issueGrant(','window.location.hash'];
   for(const marker of forbiddenInPage)ok(!ui.includes(marker),'no active public behavior '+marker);

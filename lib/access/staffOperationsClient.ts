@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
 import { isSuperadminUid } from './roles';
 import { StaffRequestRetry } from './staffRequestRetry';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 const requestIds = new StaffRequestRetry();
 
@@ -26,7 +27,7 @@ async function request(method:'GET'|'POST',body?:unknown):Promise<Record<string,
   try {
     const response=await fetch(endpoint(),{
       method,headers:{authorization:`Bearer ${token}`,...(body?{'content-type':'application/json'}:{})},
-      ...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',credentials:'omit',signal:abort.signal,
+      ...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',credentials:clientCredentials(),signal:abort.signal,
     });
     if (!(response.headers.get('content-type') || '').includes('application/json')) throw new Error(`Resposta inválida (HTTP ${response.status}).`);
     const payload=await response.json() as Record<string,unknown>;

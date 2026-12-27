@@ -3,10 +3,11 @@ import {doc,getDocFromServer} from 'firebase/firestore';
 import {useAppStore} from '@/store/useAppStore';
 import {routeKickUrl} from './routeKick';
 import {isSuperadminUid} from '@/lib/access/roles';
+import { clientCredentials } from '@/lib/native/client-credentials';
 export async function retryTerminalSync(id:string,completedAt:string){
  const user=auth.currentUser;if(!user||!isSuperadminUid(user.uid)||useAppStore.getState().user?.uid!==user.uid)throw new Error('Sessão indisponível');
  const token=await user.getIdToken();if(auth.currentUser!==user||useAppStore.getState().user?.uid!==user.uid)throw new Error('Sessão alterada');const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),35000);
- try{const response=await fetch(routeKickUrl().replace(/route-kick$/,'terminal-sync'),{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({id,completedAt}),signal:controller.signal,cache:'no-store',redirect:'error',credentials:'omit'});
+ try{const response=await fetch(routeKickUrl().replace(/route-kick$/,'terminal-sync'),{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({id,completedAt}),signal:controller.signal,cache:'no-store',redirect:'error',credentials:clientCredentials()});
  const result=await response.json();if(!response.ok)throw new Error(result.error||'Falha na consulta');if(auth.currentUser!==user||useAppStore.getState().user?.uid!==user.uid)throw new Error('Sessão alterada');
  if(!['resolved','changed','blocked','pending'].includes(result.status)||typeof result.message!=='string')throw new Error('Resultado não confirmado');
  return result as {status:string;message:string};}finally{clearTimeout(timer);}

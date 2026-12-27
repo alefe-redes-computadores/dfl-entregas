@@ -43,7 +43,7 @@ for(const token of ['verifyIdToken(header.slice(7),true)','isSuperadminUid','ACC
 ok(!/export async function POST|batch\(|runTransaction\(|setDoc\(|updateDoc\(|tx\.set|tx\.update|\.create\(/.test(api),'API nao possui escrita ou endpoint de ativacao');
 ok(ui.includes("'/mais/acessos/homologacao'") && ui.includes("'/mais/acessos/revogacao'"),'Fluxos existentes preservados');
 ok(!/setInterval|onSnapshot|onValue|subscribe\(/.test(ui+client),'Sem polling ou listener');
-ok(client.includes('getIdToken(true)')&&client.includes("method:'GET'")&&client.includes("credentials:'omit'"),'Cliente somente consulta com token atualizado');
+ok(client.includes('getIdToken(true)')&&client.includes("method:'GET'")&&client.includes('credentials:clientCredentials()'),'Cliente somente consulta com token atualizado');
 ok(read('app/mais/acessos/page.tsx').includes("'/mais/acessos/prontidao'"),'Acesso do diagnostico visivel');
 ok(read('scripts/pre-apk.cjs').includes("'scripts/verify-v111-r29-readiness.cjs'"),'Gate incluído no PRE-APK');
 ok(read('security/firestore.v111-r26-candidate.rules').includes('allow create, update, delete: if false;'),'Regras de equipe continuam sem escrita');

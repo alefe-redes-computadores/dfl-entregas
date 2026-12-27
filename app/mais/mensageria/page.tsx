@@ -16,6 +16,7 @@ import {orderAuditKind} from '@/lib/operation/message-history';
 import {ownerDiagnosticSession,shareQueueDiagnostic} from '@/lib/operation/client/live-health-client';
 import {HEALTH_TTL_MS,parseQueueObservation} from '@/lib/operation/live-health';
 import { PremiumEmptyState } from '@/components/ui/premium';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 type Reason = 'delivery_not_found' | string;
 type Diagnostics = {
@@ -83,7 +84,7 @@ export default function MensageriaDiagnosticPage() {
       if(!current()||auth.currentUser?.uid!==requestedUid)return;
       const id = requestedId;
       const url = `${origin}/api/integration/messaging-diagnostics${id ? `?deliveryId=${encodeURIComponent(id)}` : ''}`;
-      const response = await fetch(url, { method: 'GET', cache: 'no-store', credentials: 'omit', redirect:'error', signal: controller.signal,
+      const response = await fetch(url, { method: 'GET', cache: 'no-store', credentials: clientCredentials(), redirect:'error', signal: controller.signal,
         headers: { Authorization: `Bearer ${token}` } });
       const body = await response.json().catch(() => null) as Diagnostics | null;
       if (!response.ok || !body?.ok || !body.gates || !Array.isArray(body.issues) || !parseQueueObservation({ok:body.ok,scope:'reverse_queue_only',checkedAt:body.checkedAt,reverseOutbox:body.reverseOutbox},Date.now())) throw new Error('Não foi possível consultar os diagnósticos.');

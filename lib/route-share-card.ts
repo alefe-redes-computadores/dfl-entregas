@@ -1,4 +1,5 @@
 import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
+import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { redeliveryFeeDueCents, deriveDeliveryPaymentState, hasDirectPaymentPending, isPlatformManagedPayment, platformPaid } from '@/lib/delivery-finance';
 import type { Delivery, Route } from '@/types';
 import { routeOrganizationLabel } from '@/lib/whatsapp';
@@ -70,8 +71,8 @@ export async function buildRouteShareCard(
   }
   const paid = deliveries.filter(item => deriveDeliveryPaymentState(item) === 'paid').length;
   // Uma única leitura do que falta cobrar (mistos repartidos por forma): nenhum pedido entra duas vezes.
-  const feeOf = (items: readonly Delivery[]) => items.flatMap(item => { const cents = redeliveryFeeDueCents(item); return cents ? [{payment_method:'taxa_nova_entrega',amount:cents/100}] : []; });
-  const chargesOf = (items: readonly Delivery[]) => [...feeOf(items), ...items.filter(item => hasDirectPaymentPending(item)).flatMap<{payment_method?:string|null;amount:number}>(item => {
+  const feeOf = (items: readonly Delivery[]) => items.filter(item => !isAwaitingRedelivery(item)).flatMap(item => { const cents = redeliveryFeeDueCents(item); return cents ? [{payment_method:'taxa_nova_entrega',amount:cents/100}] : []; });
+  const chargesOf = (items: readonly Delivery[]) => [...feeOf(items), ...items.filter(item => !isAwaitingRedelivery(item) && hasDirectPaymentPending(item)).flatMap<{payment_method?:string|null;amount:number}>(item => {
     const split=deliverySplitStatus(item);
     if(split?.valid)return [{payment_method:'dinheiro',amount:split.cashCents/100},{payment_method:'cartao',amount:split.cardCents/100},{payment_method:'pix',amount:split.pixCents/100}].filter(part=>part.amount>0);
     return [{payment_method:item.payment_method,amount:Math.max(0,Number(item.customer_charge ?? item.value)||0)}];

@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 export type RouteKickReason =
   | 'route_started'
@@ -122,7 +123,7 @@ export async function kickSiteRoute(
           reason: options.reason,
         }),
         cache: 'no-store',
-        credentials: 'omit',
+        credentials: clientCredentials(),
         signal: controller.signal,
       });
 

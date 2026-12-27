@@ -7,6 +7,7 @@ import { ArrowLeft, CheckCircle2, CircleAlert, LockKeyhole, RefreshCcw, Send, Sh
 import { auth } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
+import { clientCredentials } from '@/lib/native/client-credentials';
 
 type Status = {ok:boolean;pilotEnabled:boolean;phoneConfigured:boolean;bridgeConfigured:boolean;
   alreadyUsedToday:boolean;previousOutcome:string|null;note?:string};
@@ -44,7 +45,7 @@ export default function HomologacaoMensageria(){
     const token=await user.getIdToken();
     const abort=new AbortController();const timer=window.setTimeout(()=>abort.abort(),24000);
     try{
-      const response=await fetch(endpoint(),{method:payload?'POST':'GET',cache:'no-store',credentials:'omit',signal:abort.signal,
+      const response=await fetch(endpoint(),{method:payload?'POST':'GET',cache:'no-store',credentials:clientCredentials(),signal:abort.signal,
         headers:{Authorization:`Bearer ${token}`,...(payload?{'content-type':'application/json'}:{})},
         ...(payload?{body:JSON.stringify(payload)}:{})});
       const data=await response.json().catch(()=>null) as (ActionResult&Status)|null;

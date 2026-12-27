@@ -1,6 +1,6 @@
 'use client';
 
-import { BadgeCheck, Banknote, ShieldCheck, Wallet } from 'lucide-react';
+import { BadgeCheck, Banknote, Clock3, ShieldCheck, Wallet } from 'lucide-react';
 import type { Delivery } from '@/types';
 import { METHOD_LABEL, routeMoneySummary, type RouteMoneyMethod, type RouteMoneySummary } from '@/lib/operation/route-money-summary';
 import { amountBR } from '@/lib/format-money';
@@ -29,9 +29,14 @@ export function RouteMoneyTotals({ summary, money }: { summary: RouteMoneySummar
     { key: 'receive', Icon: Banknote, title: 'A receber na entrega', note: summary.toReceiveCents ? 'Cobrança pelo entregador' : 'Nada a cobrar', cents: summary.toReceiveCents, tone: 'text-emerald-300', chip: 'bg-emerald-500/10', show: true },
     { key: 'platform', Icon: ShieldCheck, title: 'Pago pela plataforma', note: 'Não cobrar do cliente', cents: summary.platformCents, tone: 'text-sky-300', chip: 'bg-sky-500/10', show: summary.platformCents > 0 },
     { key: 'received', Icon: BadgeCheck, title: 'Já recebido', note: 'Não cobrar do cliente', cents: summary.receivedCents, tone: 'text-sky-300', chip: 'bg-sky-500/10', show: summary.receivedCents > 0 },
+    { key: 'later', Icon: Clock3, title: 'A receber depois', note: 'Fora desta saída', cents: summary.laterCents, tone: 'text-amber-300', chip: 'bg-amber-500/10', show: summary.laterCents > 0 },
   ];
   return <>
     <p className="mt-2 flex items-baseline justify-between gap-3"><span className="text-xs text-zinc-400">Valor total dos pedidos</span><span className="text-xl font-semibold tabular-nums text-zinc-100">{money(summary.ordersCents)}</span></p>
+    {summary.feeCents > 0 && <>
+      <p data-money-fee className="mt-1 flex items-baseline justify-between gap-3"><span className="text-xs text-zinc-400">Taxa de nova entrega</span><span className="text-sm font-semibold tabular-nums text-amber-300">+ {money(summary.feeCents)}</span></p>
+      <p data-money-grand-total className="mt-1 flex items-baseline justify-between gap-3"><span className="text-xs text-zinc-400">Total com taxa</span><span className="text-sm font-semibold tabular-nums text-zinc-100">{money(summary.totalCents)}</span></p>
+    </>}
     <dl className="mt-2 space-y-2 border-t border-white/[.08] pt-2">{lines.filter(line => line.show).map(({ key, Icon, title, note, cents, tone, chip }) => <div key={key} data-money-total={key} className="flex items-center gap-2.5">
       <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${chip} ${tone}`}><Icon size={17} aria-hidden="true" /></span>
       <dt className="min-w-0 flex-1"><span className="block text-[13px] font-semibold text-zinc-100">{title}</span><span className="block text-xs text-zinc-400">{note}</span></dt>
