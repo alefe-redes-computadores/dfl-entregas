@@ -716,7 +716,7 @@ try{
     assert.match(await physical.innerText(),/12\s*un em estoque físico/);
     await page.screenshot({path:path.join(artifacts,'purchase-'+width+'.png'),fullPage:true});
     // GOLD 194: seletor agrupado por categoria, conferido na tela real e fechado sem alterar a compra.
-    await page.getByRole('button',{name:/Refrigerante Fixture Normal/}).first().click();
+    await physical.click();
     const picker=page.getByRole('dialog',{name:'Selecionar produto de estoque'});
     await picker.locator('[data-stock-category]').first().waitFor();
     assert(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'gold194 picker without horizontal overflow');
