@@ -20,3 +20,12 @@ assert.match(two, /2x Combo/); assert.match(two, /8x Armaria/); assert.match(two
 // Quantidade 2 na mesma linha: cada unidade leva a escolha.
 assert.match(itemLines({ items: [{ name: 'Lanche', quantity: 2, selectedAddons: [burger] }] }).join('\n'), /\+ 2x /);
 console.log('confirmação consolidada: OK');
+
+// Link de mapa compacto continua apontando para o mesmo endereço.
+const src = fs.readFileSync('lib/whatsapp.ts', 'utf8');
+const fnText = src.slice(src.indexOf('export function compactMapsSearch'), src.indexOf('/** Destino em uma linha'));
+const compact = new Function(ts.transpileModule(fnText.replace('export ', ''), {}).outputText + '; return compactMapsSearch;')();
+const url = compact('Rua Ângelo Bianchini, 45 & fundos, Patos de Minas - MG');
+assert.equal(new URL(url).searchParams.get('query'), 'Rua Angelo Bianchini, 45 & fundos, Patos de Minas - MG');
+assert.ok(!url.includes('%20') && url.length < 120);
+console.log('link de mapa compacto: OK');

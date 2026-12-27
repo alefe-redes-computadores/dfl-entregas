@@ -117,6 +117,12 @@ function paymentLines(item: Delivery): string[] {
   return [`⚠️ *Cobrar ${value} · ${item.payment_method ? item.payment_method.replace(/_/g, ' ') : 'forma a confirmar'}*`, ...feeLine];
 }
 
+/** Mesmo link oficial de busca, mais curto na mensagem: sem acentos e sem %20/%2C. */
+export function compactMapsSearch(query: string): string {
+  const plain = query.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(plain).replace(/%20/g, '+').replace(/%2C/g, ',');
+}
+
 /** Destino em uma linha: rua e número, bairro em destaque. */
 function destinationLine(address: string): string {
   const parts = routeAddressParts(address);
@@ -159,7 +165,7 @@ export function deliveryMessageText(
     // mas nunca confirma um pedido diferente do histórico do cliente.
     const currentCode = orderConfirmationCode(delivery.confirmation_code);
     const clientPhone = formatOperationalPhone(delivery.phone);
-    const mapLink = delivery.maps_link || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanAddressForMaps(delivery.address_string))}`;
+    const mapLink = delivery.maps_link || compactMapsSearch(cleanAddressForMaps(delivery.address_string));
     const codeLine = (code: string) => code
       ? `🔑 Código: *${code}*${driverConfirmsIfood ? ' · confirmar no portal' : ''}`
       : `🔑 *Pedir código de 4 dígitos${driverConfirmsIfood ? ' · confirmar no portal' : ''}*`;
