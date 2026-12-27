@@ -968,7 +968,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
           {isExpanded
             ? <button type="button" data-no-card-swipe="true" aria-expanded="true" aria-label="Minimizar esta parada" onClick={event=>{event.stopPropagation();toggleDeliveryExpansion(delivery.id,false);}} className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:right-2 focus-visible:top-2 focus-visible:z-30 focus-visible:rounded-lg focus-visible:border focus-visible:border-sky-400 focus-visible:bg-zinc-950 focus-visible:px-2 focus-visible:py-1 focus-visible:text-[10px] focus-visible:font-bold focus-visible:text-sky-200">Minimizar</button>
             : <button type="button" data-no-card-swipe="true" aria-expanded="false" aria-label="Expandir detalhes da parada" onClick={event=>{event.stopPropagation();toggleDeliveryExpansion(delivery.id,true);}} className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:right-2 focus-visible:top-2 focus-visible:z-30 focus-visible:rounded-lg focus-visible:border focus-visible:border-sky-400 focus-visible:bg-zinc-950 focus-visible:px-2 focus-visible:py-1 focus-visible:text-[10px] focus-visible:font-bold focus-visible:text-sky-200">Expandir</button>}
-          <div className={clsx("flex flex-col", isExpanded ? "p-3 sm:p-3.5" : "min-h-[144px] px-2.5 py-2")}>
+          <div className={clsx("flex flex-col", isExpanded ? "p-3 sm:p-3.5" : "px-2.5 py-2")}>
             <div className="flex items-start gap-2">
               <div className="relative mt-0.5 flex w-10 shrink-0 self-stretch flex-col items-center">
                 {mixedOrigins ? <span aria-label="Parada com origens distintas" className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-zinc-800 text-[9px] font-black text-zinc-200">MISTO</span> : <DeliveryOriginBadge channel={visualOrigin} square/>}
@@ -984,8 +984,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
               <div className="flex min-w-0 flex-1 flex-col">
                 {orderLocked && <span className="mb-1 inline-flex w-fit items-center gap-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-200" aria-label="Parada fixada na ordem"><Pin size={12} aria-hidden="true"/> Posição fixada</span>}
                 <div className="flex justify-between items-start">
-                  <div className="flex min-w-0 max-w-[54%] flex-col items-start gap-1">
-                    <button type="button" data-card-open="true" onClick={event=>{event.stopPropagation();openOrderDetails(delivery.id);}} aria-label="Abrir ficha do pedido" className="min-h-8 max-w-full line-clamp-2 break-words text-left font-heading text-[13px] font-black leading-snug tracking-tight text-zinc-50 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-sky-400">
+                  <div className="flex min-w-0 max-w-[60%] flex-col items-start gap-0.5">
+                    <button type="button" data-card-open="true" onClick={event=>{event.stopPropagation();openOrderDetails(delivery.id);}} aria-label="Abrir ficha do pedido" className="relative max-w-full line-clamp-2 break-words text-left font-heading text-[15px] font-semibold leading-snug text-zinc-50 [overflow-wrap:anywhere] after:absolute after:inset-x-0 after:-top-3 after:-bottom-1 after:content-[''] focus-visible:outline focus-visible:outline-sky-400">
+                      {stopCompleted && <CheckCircle2 size={14} role="img" aria-label="Concluída" className="mr-1 inline align-[-2px] text-emerald-400"/>}
                       {isGroupedStop
                         ? groupedDeliveries.every(item => item.customer_id === delivery.customer_id)
                           ? `${deliveryCustomerDisplayName(delivery,customer?.name)} (${groupedDeliveries.length})`
@@ -1027,8 +1028,8 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   )}
                   </div>
                   <div className="min-w-0 max-w-[43%] shrink-0 flex flex-col items-end">
-                    <span className="block text-right text-[9px] font-bold text-zinc-500">{isGroupedStop ? 'Valor dos pedidos' : 'Valor do pedido'}</span>
-                    <p className="max-w-full break-words text-right text-[clamp(0.8rem,3.2vw,1rem)] font-black tabular-nums text-zinc-100 tracking-tight">
+                    <span className={isGroupedStop ? 'block text-right text-[11px] font-medium text-zinc-500' : 'sr-only'}>{isGroupedStop ? 'Valor dos pedidos' : 'Valor do pedido'}</span>
+                    <p className="max-w-full break-words text-right text-[15px] font-semibold leading-snug tabular-nums text-zinc-100 tracking-tight">
                       {isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(isGroupedStop ? groupedTotal : deliveryEconomicValue(delivery))}`}
                     </p>
                     {(isGroupedStop ? groupedFinance.hasDifferentCustomerCharge : Math.abs(deliveryEconomicValue(delivery) - deliveryCustomerCharge(delivery)) >= 0.005) && (
@@ -1158,7 +1159,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         <span className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold text-sky-300"><ShoppingBag size={11} className="shrink-0"/>{platformPaymentLabel(delivery)}</span>
                       ) : paymentState === 'paid' ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300"><CheckCircle2 size={11}/> Pago</span>
-                      ) : (
+                      ) : delivery.payment_method === 'pix' && paymentState === 'pending' ? null : (
                         <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold', payment.className.split(' ')[0])}><PaymentIcon size={11} className="shrink-0"/>{paymentState === 'pending' ? 'Pix pendente' : payment.label === 'Dinheiro' ? 'Cobrar dinheiro' : delivery.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão'}</span>
                       )}
                       {!!groupedFinance.redeliveryFeeTotal && <span className="shrink-0 text-[11px] font-bold text-amber-200">Taxa de nova entrega {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(groupedFinance.redeliveryFeeTotal)}`}</span>}
@@ -1166,7 +1167,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                       {!isGroupedStop && delivery.drinks && <span className="truncate text-[10px] text-sky-300"><CupSoda size={11} className="mr-1 inline"/>{delivery.drinks}</span>}
                       {isNeighbor && <span className="shrink-0 text-[9px] font-bold text-sky-400">Próxima {neighborPosition || 1}/{neighborTotal || 2}</span>}
                     </div>
-                    {!isGroupedStop&&delivery.payment_method==='pix'&&paymentState==='pending'&&<button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} className="flex min-h-9 items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-2 text-[10px] font-bold text-amber-200"><span>{delivery.site_pix_key_copied_at?'Chave Pix copiada · conferir':'Conferir Pix pendente'}</span><QrCode size={14}/></button>}
+                    {!isGroupedStop&&delivery.payment_method==='pix'&&paymentState==='pending'&&<button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-2.5 text-xs font-semibold text-amber-200"><span>{delivery.site_pix_key_copied_at?'Chave Pix copiada · conferir':'Conferir Pix pendente'}</span><QrCode size={14}/></button>}
                     <div className="flex min-w-0 flex-wrap items-stretch gap-1.5" aria-label="Ações rápidas da parada">
                       {canManageStop && Boolean(routeStartedAt(route)) ? (
                         <button
