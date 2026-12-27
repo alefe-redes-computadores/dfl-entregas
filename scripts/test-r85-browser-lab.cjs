@@ -103,6 +103,9 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  window.addEventListener('dfl:lab-stop-done',()=>useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('fixture-done-stop','loja','delivery','Parada Baixada',true),address_string:'Rua Concluída, 99',customer_id:''}] as any})),{once:true});
  window.addEventListener('dfl:lab-stop-undone',()=>useAppStore.setState(state=>({deliveries:state.deliveries.filter(d=>d.id!=='fixture-done-stop')})),{once:true});
  window.addEventListener('dfl:lab-completed-restore',()=>useAppStore.setState(state=>({deliveries:state.deliveries.filter(d=>!d.id.startsWith('fixture-completed-'))})),{once:true});
+ if(window.sessionStorage.getItem('r15:reallocate')){
+   useAppStore.setState(state=>({routes:[...state.routes,{...state.routes[0],id:'fixture-route-b',name:'Rota Destino',motoboy_name:'Carlos Laboratório',started_at:undefined}]}));
+ }
  if(window.sessionStorage.getItem('r85:vi-relations')==='1'){
    useAppStore.setState(state=>({
      deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,customer_id:'fixture-missing-id'}:d),
@@ -2228,6 +2231,17 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await capture('r15-price-comparison',prices,true);
       await screen.evaluate(()=>{sessionStorage.removeItem('r85:price-history');localStorage.clear();});
       console.log('DFL_R15_PRICE_INSIGHT_PASS width='+width);
+      // R15 OI12: realocar mostra origem, destino e o que muda; nada grava sem confirmação.
+      await screen.evaluate(()=>sessionStorage.setItem('r15:reallocate','1'));
+      await visit('/entregas/details?id=fixture-stop');
+      await screen.getByRole('button',{name:/Mais/}).last().click();
+      await screen.getByRole('menuitem',{name:'Realocar entrega'}).click();
+      const realloc=screen.getByRole('dialog',{name:'Realocar entrega'});
+      await realloc.getByText('Carlos Laboratório').waitFor();
+      await realloc.getByRole('button',{name:'Confirmar realocação'}).waitFor();
+      await capture('r15-reallocate',realloc,true);
+      await screen.evaluate(()=>sessionStorage.removeItem('r15:reallocate'));
+      console.log('DFL_R15_REALLOCATE_UI_PASS width='+width);
       await visit('/confirmacoes');
       await screen.getByText('Modo sequencial',{exact:true}).waitFor();
       await capture('op17-workspace',screen.getByRole('heading',{name:'Central de Confirmações'}),true);
