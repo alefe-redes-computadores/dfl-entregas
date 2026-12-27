@@ -1266,6 +1266,14 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.waitForURL(u=>u.pathname==='/mais');
   await page.getByRole('button',{name:/Inteligência de clientes/}).click();
   await page.getByRole('heading',{name:'Ligeiro',exact:true}).waitFor();
+  // E05: a busca do Ligeiro acha o produto e o termo não segue para a aba vizinha.
+  const ligeiroSearch=page.getByRole('textbox',{name:'Buscar no Ligeiro',exact:true});
+  await ligeiroSearch.fill('refrigerante fixture');
+  await page.getByRole('region',{name:'Encontrado no app'}).getByText(/Refrigerante Fixture Normal/).first().waitFor();
+  await page.screenshot({path:path.join(artifacts,'ligeiro-search-'+width+'.png'),fullPage:true});
+  await page.getByRole('button',{name:'Oportunidades',exact:true}).click();
+  assert.equal(await ligeiroSearch.inputValue(),'','search term stays with its tab');
+  await page.getByRole('button',{name:'Atenção',exact:true}).click();
   await page.getByRole('button',{name:'Operação',exact:true}).click();
   const radar=page.getByRole('button',{name:/Radar operacional · análises avançadas/});
   await radar.click();
