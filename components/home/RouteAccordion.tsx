@@ -1,4 +1,5 @@
 'use client';
+import { routeMoneySummary } from '@/lib/operation/route-money-summary';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
@@ -289,6 +290,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   // Faturamento comercial, distinto de dinheiro a receber e do custo do motoboy.
   const routeRevenue = useMemo(() => deliveries.reduce((total, delivery) =>
     total + (isCancelledSiteDelivery(delivery) ? 0 : deliveryEconomicValue(delivery)), 0), [deliveries]);
+  const routeToReceiveCents = useMemo(() => routeMoneySummary(deliveries).toReceiveCents, [deliveries]);
   const routePaymentRule = motoboyObj?.payment_rule;
   // Diária fixa e base híbrida pertencem ao ACERTO DIÁRIO, não a cada rota.
   const routeEarnings = routePaymentRule?.type === 'per_delivery'
@@ -852,7 +854,9 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           {!isCompleted ? (
             closingRoute || (pendingDeliveriesCount === 0 && totalDeliveries > 0) ? (
               <span className="max-w-[100px] rounded-lg bg-emerald-500/15 px-2 py-1 text-center text-[10px] font-bold leading-tight text-emerald-300">{closingRoute ? 'Conferindo fechamento…' : isReview ? 'Conferência pendente' : 'A finalizar'}</span>
-            ) : totalDeliveries > 0 ? <span className="text-[10px] font-medium text-zinc-500">Total dos pedidos</span> : null
+            ) : totalDeliveries > 0 ? (routeToReceiveCents !== Math.round(routeRevenue * 100)
+              ? <span data-route-to-receive className="text-[11px] font-semibold tabular-nums text-emerald-300">Receber {isPrivacyMode ? 'R$ •••' : (routeToReceiveCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+              : <span className="text-[10px] font-medium text-zinc-500">Total dos pedidos</span>) : null
           ) : (
             <div className="flex min-w-0 items-center gap-1.5">
               {routeDuration && (

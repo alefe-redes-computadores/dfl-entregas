@@ -13,6 +13,8 @@ import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { AlertTriangle, CheckCircle2, ChevronRight, Circle, LoaderCircle, Lock, Wallet, X } from 'lucide-react';
 import type { Customer, Delivery, Route } from '@/types';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
+import { routeMoneySummary } from '@/lib/operation/route-money-summary';
+import { RouteMoneyTotals } from '@/components/routes/RouteMoneyPanel';
 import { routeCashFlow } from '@/lib/route-cash-flow';
 import { RouteSequenceLine } from '@/components/routes/RouteSequenceLine';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
@@ -190,13 +192,15 @@ export function RouteDepartureChecklist({
     finally{submitFlight.current=false;setSubmitMode(null);}
   };
 
+  const moneySummary=routeMoneySummary(deliveries);
+  const money=(cents:number)=>isPrivacyMode?'R$ •••••':(cents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   const stats=[
     {label:deliveries.length===1?'Pedido':'Pedidos',value:String(deliveries.length)},
     {label:physicalStops===1?'Parada':'Paradas',value:String(physicalStops)},
     drinks.length>0
       ?{label:beverageReview.totalUnits===1&&!beverageReview.unknown.length?'Bebida':'Bebidas',value:beverageReview.totalUnits?`${beverageReview.totalUnits}${beverageReview.unknown.length?'+':''}`:'Conferir'}
-      :{label:'Total',value:isPrivacyMode?'R$ •••••':deliveries.reduce((sum,item)=>sum+deliveryCustomerCharge(item),0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})},
-  ];
+      :null,
+  ].filter((stat):stat is {label:string;value:string}=>stat!==null);
   const hasDetail:Record<typeof taskKeys[number],boolean>={packages:true,beverages:drinks.length>0,card:false,cash:cashFlow.cashOrders.length>0||routeCash>0,instructions:hasIfoodOrders};
   // Exceção abre sozinha; o restante fica sob demanda.
   const needsAttention:Partial<Record<typeof taskKeys[number],boolean>>={beverages:beverageReview.unknown.length>0,cash:routeCashShortage>0,instructions:warnings.some(item=>item.missingConfirmation||item.missingAddress)};
@@ -247,6 +251,7 @@ export function RouteDepartureChecklist({
             <dd className="whitespace-nowrap text-lg font-black tabular-nums text-zinc-50">{stat.value}</dd>
           </div>)}
         </dl>
+        <div className="mt-3 border-t border-white/[.07] pt-1"><RouteMoneyTotals summary={moneySummary} money={money} /></div>
 
         {revisionInFlight&&<p role="status" className="mt-3 text-xs text-amber-300">Revisão comercial em andamento. Aguarde a conciliação para conferir e liberar a rota.</p>}
         <LigeiroBriefing domain="rotas" when="Antes de sair" more={stopRisks.length>3?`Mais ${stopRisks.length-3} destinos na mesma situação.`:undefined} items={[

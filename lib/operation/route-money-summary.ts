@@ -7,7 +7,7 @@ import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 
 export type RouteMoneyMethod = 'cash' | 'pix' | 'card' | 'unknown' | 'fee';
 export interface RouteMoneyRow { id: string; name: string; origin: string; label: string; cents: number; tone: 'prepaid' | 'collect' }
-export interface RouteMoneySummary { ordersCents: number; prepaidCents: number; toReceiveCents: number; methods: Partial<Record<RouteMoneyMethod, number>>; rows: RouteMoneyRow[] }
+export interface RouteMoneySummary { ordersCents: number; prepaidCents: number; platformCents: number; receivedCents: number; toReceiveCents: number; methods: Partial<Record<RouteMoneyMethod, number>>; rows: RouteMoneyRow[] }
 
 export const METHOD_LABEL: Record<RouteMoneyMethod, string> = { cash: 'Dinheiro', pix: 'Pix', card: 'Cartão', unknown: 'Forma a confirmar', fee: 'Taxa de nova entrega' };
 const cents = (value: number) => Math.round((Number(value) || 0) * 100);
@@ -15,7 +15,7 @@ const methodOf = (method?: string | null): RouteMoneyMethod => method === 'dinhe
 const originOf = (d: Delivery) => d.source_system === 'dfl_site' ? 'Site' : d.origin === 'ifood' ? 'iFood' : d.origin === 'food99' ? '99Food' : d.origin === 'keeta' ? 'Keeta' : d.manual_commercial_channel === 'whatsapp' ? 'WhatsApp' : 'Loja';
 
 export function routeMoneySummary(deliveries: readonly Delivery[]): RouteMoneySummary {
-  const out: RouteMoneySummary = { ordersCents: 0, prepaidCents: 0, toReceiveCents: 0, methods: {}, rows: [] };
+  const out: RouteMoneySummary = { ordersCents: 0, prepaidCents: 0, platformCents: 0, receivedCents: 0, toReceiveCents: 0, methods: {}, rows: [] };
   const add = (kind: RouteMoneyMethod, value: number) => { if (value) out.methods[kind] = (out.methods[kind] || 0) + value; };
   for (const d of deliveries) {
     if (isCancelledSiteDelivery(d)) continue;
@@ -28,6 +28,7 @@ export function routeMoneySummary(deliveries: readonly Delivery[]): RouteMoneySu
     if (!orderDue) {
       out.prepaidCents += order;
       const state = deriveDeliveryPaymentState(d);
+      if (isPlatformManagedPayment(d)) out.platformCents += order; else if (state === 'paid') out.receivedCents += order;
       label = isPlatformManagedPayment(d) ? `${platformPaymentLabel(d)} · não cobrar` : state === 'paid' ? (d.payment_method === 'pix' ? 'Pix confirmado · não cobrar' : 'Pago · não cobrar') : 'Sem cobrança';
     } else {
       const split = deliverySplitStatus(d);

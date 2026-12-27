@@ -1,8 +1,8 @@
 'use client';
 
-import { BadgeCheck, Wallet } from 'lucide-react';
+import { BadgeCheck, Banknote, ShieldCheck, Wallet } from 'lucide-react';
 import type { Delivery } from '@/types';
-import { METHOD_LABEL, routeMoneySummary, type RouteMoneyMethod } from '@/lib/operation/route-money-summary';
+import { METHOD_LABEL, routeMoneySummary, type RouteMoneyMethod, type RouteMoneySummary } from '@/lib/operation/route-money-summary';
 import { amountBR } from '@/lib/format-money';
 
 /** Conferência financeira da rota: quem já pagou, quem paga na entrega e o total a receber. */
@@ -12,17 +12,30 @@ export function RouteMoneyPanel({ deliveries, hidden }: { deliveries: readonly D
   const money = (value: number) => hidden ? 'R$ •••' : `R$ ${amountBR(value / 100)}`;
   const methods = (Object.keys(METHOD_LABEL) as RouteMoneyMethod[]).filter(kind => summary.methods[kind]);
   return <section aria-label="Conferência financeira da rota" data-route-money className="border-b border-white/[.07] px-1 pb-4">
-    <h2 className="font-heading text-base font-black text-zinc-100">Financeiro da rota</h2>
-    <ul className="mt-1 divide-y divide-white/[.06]">{summary.rows.map(row => <li key={row.id} data-money-row={row.tone} className="flex items-start gap-3 py-2.5">
-      {row.tone === 'prepaid' ? <BadgeCheck size={16} className="mt-0.5 shrink-0 text-emerald-300" aria-hidden="true" /> : <Wallet size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />}
-      <span className="min-w-0 flex-1"><span className="block break-words text-[13px] font-bold text-zinc-100">{row.name}</span><span className="block text-xs text-zinc-400">{row.origin} · {row.label}</span></span>
-      <span className="shrink-0 text-[13px] font-bold tabular-nums text-zinc-200">{money(row.cents)}</span>
+    <h2 className="flex items-center gap-2 font-heading text-base font-semibold text-zinc-100"><Wallet size={18} className="shrink-0 text-emerald-300" aria-hidden="true" />Conferência financeira da rota</h2>
+    <RouteMoneyTotals summary={summary} money={money} />
+    {methods.length > 0 && <p className="mt-2 text-xs text-zinc-400">Na entrega: {methods.map(kind => `${METHOD_LABEL[kind]} ${money(summary.methods[kind]!)}`).join(' · ')}</p>}
+    <ul className="mt-2 divide-y divide-white/[.06] border-t border-white/[.08]">{summary.rows.map(row => <li key={row.id} data-money-row={row.tone} className="flex items-start gap-3 py-2.5">
+      {row.tone === 'prepaid' ? <BadgeCheck size={16} className="mt-0.5 shrink-0 text-sky-300" aria-hidden="true" /> : <Wallet size={16} className="mt-0.5 shrink-0 text-emerald-300" aria-hidden="true" />}
+      <span className="min-w-0 flex-1"><span className="block break-words text-[13px] font-semibold text-zinc-100">{row.name}</span><span className="block text-xs text-zinc-400">{row.origin} · {row.label}</span></span>
+      <span className="shrink-0 text-[13px] font-semibold tabular-nums text-zinc-200">{money(row.cents)}</span>
     </li>)}</ul>
-    <dl className="space-y-1.5 border-t border-white/[.08] pt-3 text-[13px]">
-      <div className="flex justify-between gap-3 text-zinc-300"><dt>Valor dos pedidos</dt><dd className="tabular-nums">{money(summary.ordersCents)}</dd></div>
-      {summary.prepaidCents > 0 && <div className="flex justify-between gap-3 text-emerald-300"><dt>Sem cobrança na entrega</dt><dd className="tabular-nums">{money(summary.prepaidCents)}</dd></div>}
-      <div className="flex items-baseline justify-between gap-3 pt-1 font-black text-zinc-100"><dt>A receber na entrega</dt><dd data-money-to-receive className="text-xl tabular-nums text-amber-300">{money(summary.toReceiveCents)}</dd></div>
-    </dl>
-    {methods.length > 0 && <p className="mt-1 text-xs text-zinc-400">{methods.map(kind => `${METHOD_LABEL[kind]} ${money(summary.methods[kind]!)}`).join(' · ')}</p>}
   </section>;
+}
+
+/** GOLD: valor comercial, a receber na entrega e o que já está pago — a mesma leitura em toda superfície. */
+export function RouteMoneyTotals({ summary, money }: { summary: RouteMoneySummary; money: (cents: number) => string }) {
+  const lines = [
+    { key: 'receive', Icon: Banknote, title: 'A receber na entrega', note: summary.toReceiveCents ? 'Cobrança pelo entregador' : 'Nada a cobrar', cents: summary.toReceiveCents, tone: 'text-emerald-300', chip: 'bg-emerald-500/10', show: true },
+    { key: 'platform', Icon: ShieldCheck, title: 'Pago pela plataforma', note: 'Não cobrar do cliente', cents: summary.platformCents, tone: 'text-sky-300', chip: 'bg-sky-500/10', show: summary.platformCents > 0 },
+    { key: 'received', Icon: BadgeCheck, title: 'Já recebido', note: 'Não cobrar do cliente', cents: summary.receivedCents, tone: 'text-sky-300', chip: 'bg-sky-500/10', show: summary.receivedCents > 0 },
+  ];
+  return <>
+    <p className="mt-2 flex items-baseline justify-between gap-3"><span className="text-xs text-zinc-400">Valor total dos pedidos</span><span className="text-xl font-semibold tabular-nums text-zinc-100">{money(summary.ordersCents)}</span></p>
+    <dl className="mt-2 space-y-2 border-t border-white/[.08] pt-2">{lines.filter(line => line.show).map(({ key, Icon, title, note, cents, tone, chip }) => <div key={key} data-money-total={key} className="flex items-center gap-2.5">
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${chip} ${tone}`}><Icon size={17} aria-hidden="true" /></span>
+      <dt className="min-w-0 flex-1"><span className="block text-[13px] font-semibold text-zinc-100">{title}</span><span className="block text-xs text-zinc-400">{note}</span></dt>
+      <dd {...(key === 'receive' ? { 'data-money-to-receive': true } : {})} className={`shrink-0 text-lg font-semibold tabular-nums ${tone}`}>{money(cents)}</dd>
+    </div>)}</dl>
+  </>;
 }

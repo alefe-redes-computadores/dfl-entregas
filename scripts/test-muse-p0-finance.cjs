@@ -27,6 +27,9 @@ assert.ok([0,5].includes(routeOutstandingPayment(fee).amount),'nunca o valor do 
 const summary=lib('lib/operation/route-money-summary.ts').routeMoneySummary([paidOnPlatform(),collect]);
 assert.deepEqual([summary.ordersCents,summary.prepaidCents,summary.toReceiveCents,summary.methods],[11000,5000,6000,{cash:6000}]);
 assert.match(summary.rows[0].label,/plataforma · não cobrar$/);
+assert.deepEqual([summary.platformCents,summary.receivedCents],[5000,0],'pago pela plataforma não se confunde com recebido pela loja');
+for(const file of ['components/routes/RouteDepartureChecklist.tsx','components/home/RouteAccordion.tsx'])
+  assert.ok(fs.readFileSync(path.join(root,file),'utf8').includes('routeMoneySummary('),file+': mesma autoridade financeira');
 assert.ok(fs.readFileSync(path.join(root,'app/rotas/details/page.tsx'),'utf8').includes('<RouteMoneyPanel deliveries={deliveries}'));
 // Cartão do pedido e Início não podem cair em "Dinheiro"/"pendente" para a plataforma.
 const card=fs.readFileSync(path.join(root,'components/home/DeliveryCard.tsx'),'utf8');
