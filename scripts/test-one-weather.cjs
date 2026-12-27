@@ -51,5 +51,27 @@ assert(card.includes('weatherFreshness(')&&card.includes("data-weather-card=\"ex
   docs.clear();fail=true;calls=0;
   await live.GET(request());await live.GET(request());
   assert.equal(calls,1,'falha do fornecedor espera antes de repetir');
+  // Conta de teste: só na homologação, autenticada, na lista e não revogada.
+  const revoked=new Set();let principal='museTester0001';
+  const guarded=load('app/api/weather/route.ts',{
+    'next/server':{NextResponse:{json:(body,init)=>({body,status:init?.status||200})}},
+    '@/lib/access/roles':{isSuperadminUid:uid=>uid==='owner'},
+    '@/lib/integration/server/admin':{adminApp:{options:{}},adminDb:{collection:name=>({doc:id=>name==='hml_revoked_uids'?{get:async()=>({exists:revoked.has(id)})}:ref(id)}),runTransaction:adminDb.runTransaction.bind(adminDb)},adminAuth:{verifyIdToken:async()=>({uid:principal})}},
+    '@/lib/tracking/hml/policy':load('lib/tracking/hml/policy.ts'),
+    '@/lib/weather/contract':contract,
+    '@/lib/weather/weatherapi':{fetchWeatherApi:async()=>({...report,fetchedAt:Date.now()})},
+  });
+  fail=false;docs.clear();
+  const hml={DFL_HML_TRACKING_ENABLED:'1',DFL_TRACKING_TENANT_ID:'DFL_HML_A',NEXT_PUBLIC_FIREBASE_PROJECT_ID:'dfl-finance',DFL_TRACKING_HML_OWNER_OPT_IN:'1',DFL_TRACKING_HML_TESTER_UIDS:'museTester0001',FIREBASE_SERVICE_ACCOUNT_JSON:'{"project_id":"dfl-finance"}'};
+  const status=async()=>(await guarded.GET(request())).status;
+  assert.equal(await status(),401,'produção: conta de teste não lê');
+  Object.assign(process.env,hml);
+  assert.equal(await status(),200,'homologação: conta autorizada lê');
+  assert.equal((await guarded.GET({...request(),headers:{get:()=>''}})).status,401,'sem sessão não há acesso público');
+  principal='foraDaLista001';assert.equal(await status(),401,'fora da lista não lê');
+  principal='museTester0001';revoked.add(principal);assert.equal(await status(),401,'revogada não lê');revoked.clear();
+  process.env.FIREBASE_SERVICE_ACCOUNT_JSON='{"project_id":"dfl-painel"}';assert.equal(await status(),401,'credencial produtiva fecha o gate');
+  for(const key of Object.keys(hml))delete process.env[key];
+  principal='owner';assert.equal(await status(),200,'proprietário continua lendo');
   console.log('METEOROLOGIA: PASS');
 })().catch(error=>{console.error(error);process.exit(1);});

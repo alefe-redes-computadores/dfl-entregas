@@ -36,6 +36,9 @@ assert.equal(routeMoneySummary(sameSet).toReceiveCents,6000);
 assert.match(ligeiroAnswer('quantas rotas abertas',{deliveries:sameSet,routes,dateKey:day}).headline,/contando todos os dias/);
 for(const file of ['app/page.tsx'])assert.ok(read(file).includes('dayOrderIndicators(')&&read(file).includes('data-day-scope'),file);
 // Produto existente é achado, e a página do Ligeiro usa essa busca sem levar o termo de uma aba à outra.
+// A resposta por canal abre o Relatório: teste do proprietário e cadastro excluído não entram.
+const channelOrders=[order('c1',{origin:'ifood',date:day}),order('c2',{origin:'ifood',date:day,owner_order_context:'owner_test'}),order('c3',{origin:'ifood',date:day,customer_id:'fora'})];
+assert.match(ligeiroAnswer('ifood caiu?',{deliveries:channelOrders,routes:[],customers:[{id:'fora',name:'Amostra',exclude_from_analytics:true}],dateKey:day}).headline,/^1 pedido,/);
 const found=searchAssistantSnapshotPremium('fanta',{deliveries:[],customers:[],routes:[],products:[{id:'p1',name:'Fanta Laranja 2L',category:'Bebidas',active:true}]},8);
 assert.deepEqual(found.map(item=>item.title),['Fanta Laranja 2L']);
 const page=read('app/mais/inteligencia/page.tsx');

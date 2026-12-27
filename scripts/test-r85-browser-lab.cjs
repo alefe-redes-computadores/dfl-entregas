@@ -65,6 +65,9 @@ patch('components/auth/AuthGuard.tsx',`'use client';
 import {useEffect,useState} from 'react';
 import {useAppStore} from '@/store/useAppStore';
 import {DFL_SUPERADMIN_UID} from '@/lib/access/roles';
+import {auth} from '@/lib/firebase';
+// Sessão sintética só para o cartão de previsão pedir a leitura (a resposta é simulada pelo laboratório).
+if(typeof window!=='undefined'&&window.sessionStorage.getItem('r85:weather-fixture')==='1')Object.defineProperty(auth,'currentUser',{configurable:true,get:()=>({getIdToken:async()=>'lab'}),set:()=>{}});
 import {feedbackWithDetails,toast} from '@/lib/operational-toast';
 import {createInboxDraft,saveInboxDay} from '@/lib/delivery-inbox';
 import {saoPauloDateKey} from '@/lib/reports/time';
@@ -301,6 +304,20 @@ try{
   const fixtureReadyMs=Number(process.hrtime.bigint()-perfStart)/1e6;
   const browserMetrics=await page.evaluate(()=>{const nav=performance.getEntriesByType('navigation')[0];const resources=performance.getEntriesByType('resource');return {domContentLoadedMs:nav?.domContentLoadedEventEnd??null,responseEndMs:nav?.responseEnd??null,resources:resources.length,transferBytes:resources.reduce((s,r)=>s+r.transferSize,0),decodedBytes:resources.reduce((s,r)=>s+r.decodedBodySize,0)};});
   fs.writeFileSync(path.join(artifacts,'guardian-iv-home-'+width+'.json'),JSON.stringify({width,fixtureReadyMs,browserMetrics,scope:'R85 Next dev synthetic fixture; includes dev compilation; auth/sync/native lifecycle stubbed; one observation per width, not production startup'},null,2));
+  // Previsão no Início: leitura sintética, com o Ligeiro apontando a chuva.
+  {
+    const weather=await isolatedFormPage();
+    await weather.fixture.addInitScript(()=>window.sessionStorage.setItem('r85:weather-fixture','1'));
+    await weather.fixture.route('**/api/weather?**',route=>{const at=Date.now();return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'ok',stale:false,report:{city:'Cidade de Laboratório',tempC:24,condition:'Parcialmente nublado',raining:false,maxC:28,minC:19,source:'WeatherAPI.com',fetchedAt:at,hours:[1,2,3,4].map(i=>({at:at+i*3600000,rainChance:i>1?80:30,tempC:23}))}})});});
+    await weather.fixture.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+    const card=weather.fixture.getByRole('region',{name:'Previsão do tempo'});
+    await card.getByText('24°C',{exact:true}).waitFor();
+    await card.getByText('Prepare sua operação para a chuva',{exact:true}).waitFor();
+    assert(await weather.fixture.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'weather card without horizontal overflow');
+    await card.scrollIntoViewIfNeeded();
+    await card.screenshot({path:path.join(artifacts,'weather-home-'+width+'.png')});
+    await weather.close();
+  }
   const calendarTrigger=page.getByRole('button',{name:/toque para escolher a data/i});
   await calendarTrigger.click();
   const calendar=page.getByRole('dialog',{name:'Calendário operacional'});

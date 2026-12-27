@@ -46,8 +46,8 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
   const attention = useMemo(() => privacy ? [] : ligeiroAttention({ deliveries, routes, products, motoboys, movements, supplies, dateKey: day }), [privacy, deliveries, routes, products, motoboys, movements, supplies, day]);
   const suppliers = useAppStore(state => state.stockSuppliers);
   // Privacidade ativa não expõe nomes nem valores de pessoas nas respostas.
-  const answerFor = (text: string) => privacy ? null : ligeiroAnswer(text, { deliveries, routes, supplies, suppliers, attention, dateKey: day });
-  const answer = useMemo(() => answerFor(deferred), [deferred, privacy, deliveries, routes, supplies, suppliers, attention, day]);
+  const answerFor = (text: string) => privacy ? null : ligeiroAnswer(text, { deliveries, customers, routes, supplies, suppliers, attention, dateKey: day });
+  const answer = useMemo(() => answerFor(deferred), [deferred, privacy, deliveries, customers, routes, supplies, suppliers, attention, day]);
   const timeIntent = useMemo(() => parseAssistantTimeIntent(deferred), [deferred]);
   const suggestions = useMemo(() => timeIntent ? [] : assistantDestinations(deferred, day), [deferred, day, timeIntent]);
   const matches = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, ASSISTANT_SEARCH_LIMIT), [deferred, deliveries, customers, routes, products, motoboys, privacy]);

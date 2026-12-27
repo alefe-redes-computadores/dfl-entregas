@@ -1,5 +1,5 @@
 /** Ligeiro responde perguntas do dia com os mesmos dados e autoridades das telas. Só leitura; nada é estimado. */
-import type { Delivery, Route, StockSupplier, StockSupply } from '@/types';
+import type { Customer, Delivery, Route, StockSupplier, StockSupply } from '@/types';
 import { normalizeOperationSearch } from '@/lib/operation/searchR99';
 import { orderOperationalDate } from '@/lib/operation/contextual-orders';
 import { needsRedeliveryDecision } from '@/lib/operation/redelivery-closure';
@@ -7,12 +7,14 @@ import { outstandingCents } from '@/lib/operation/day-indicators';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isSyntheticOperationalRoute, routeStartedAt } from '@/lib/operational-time';
 import { excludedFromReports } from '@/lib/operation/report-eligibility';
+import { countsInReports } from '@/lib/reports/eligibility';
 import { deliveryCommercialNumber } from '@/lib/delivery-presentation';
 
 export type LigeiroAnswerRow = { id: string; title: string; detail: string; href: string };
 export type LigeiroAnswer = { title: string; headline: string; rows: LigeiroAnswerRow[]; href: string; action: string };
 export type LigeiroAnswerData = {
   deliveries: readonly Delivery[]; routes: readonly Route[];
+  customers?: readonly Customer[];
   supplies?: readonly StockSupply[]; suppliers?: readonly StockSupplier[];
   attention?: readonly { signal: { id: string; title: string; message: string }; href: string }[];
   dateKey: string;
@@ -75,8 +77,10 @@ function attentionAnswer(data: LigeiroAnswerData): LigeiroAnswer {
 
 function channelAnswer(data: LigeiroAnswerData, channel: string, label: string): LigeiroAnswer {
   const routes = new Map(data.routes.map(route => [route.id, route]));
+  // A resposta abre o Relatório: conta o mesmo universo que ele.
+  const customers = new Map((data.customers ?? []).map(customer => [customer.id, customer]));
   const count = (from: string, to: string) => data.deliveries.filter(d => {
-    if ((d.origin || '') !== channel || isCancelledSiteDelivery(d) || excludedFromReports(d)) return false;
+    if ((d.origin || '') !== channel || isCancelledSiteDelivery(d) || !countsInReports(d, customers.get(d.customer_id))) return false;
     const day = orderOperationalDate(d, routes); return day >= from && day <= to;
   });
   const current = count(shiftDay(data.dateKey, -6), data.dateKey);
