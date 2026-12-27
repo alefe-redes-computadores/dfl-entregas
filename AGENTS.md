@@ -300,3 +300,4 @@ WeatherAPI.com (https://www.weatherapi.com/docs/), plano gratuito (100 mil consu
 - `lib/operation/address-interpreter.ts` é a leitura única: só organiza o que foi escrito, não inventa número, bairro, acento nem localização, e nunca troca o texto sozinho. Endereço organizado não é localização confirmada.
 - Corrigir o endereço na edição pergunta onde vale (só o pedido, por padrão; pedido e cadastro; outro endereço), pela autoridade `lib/operation/address-correction.ts`. Nunca cria outro cliente nem leva o pino antigo para texto novo.
 - Meteorologia: uma consulta por vez entre aparelhos (reserva em transação); validade pelo tempo decorrido (atual, desatualizada, expirada, indisponível). Alternativa de endereço só quando inequívoca; link informado no pedido nunca é substituído em silêncio.
+- Aviso de atenção consta como resolvido só quando a causa sumiu nos dados (`lib/operation/notice-resolution.ts`); visualizar não resolve e o histórico não é apagado.

@@ -5,6 +5,8 @@ import {Bell,CheckCheck,CheckCircle2,ChevronRight,Package,Bike,ShoppingBag,Clock
 import {useRouter} from 'next/navigation';
 import {RecentFeedbackDetails} from '@/components/operation/FeedbackDetailsHost';
 import {useAppStore} from '@/store/useAppStore';
+import {noticeState} from '@/lib/operation/notice-resolution';
+import {latestSuccessfulSyncDiagnostic} from '@/lib/sync-diagnostics';
 import {isSuperadminUid} from '@/lib/access/roles';
 import {notificationTargetHref,safeNotificationHref} from '@/lib/native/notification-target';
 import {createNotificationHistoryStore,EMPTY_HISTORY,appendNotice,markNotices,changeNotices,noticePage,type Notice,type NoticeAction} from '@/lib/operation/notification-history';
@@ -77,10 +79,13 @@ function AccountInbox({uid,compact=false,onNavigate}:{uid?:string|null;compact?:
  const router=useRouter(),{rows,unread,available,setRead,change}=useNotificationInbox(uid);
  const [query,setQuery]=useState(''),[filter,setFilter]=useState<'all'|'unread'|'read'>('all'),[kind,setKind]=useState('');
  const [archive,setArchive]=useState(false),[page,setPage]=useState(1),[menu,setMenu]=useState<string|null>(null);
+ const [situation,setSituation]=useState<'all'|'open'|'resolved'>('all');
+ const products=useAppStore(s=>s.stockProducts),confirmations=useAppStore(s=>s.ifoodPendingConfirmations),syncError=useAppStore(s=>s.syncError);
+ const states=useMemo(()=>{const done=latestSuccessfulSyncDiagnostic(uid||null)?.finishedAt,facts={products,confirmations,syncError,lastSuccessfulSyncAt:done?Date.parse(done):null};return new Map(rows.map(n=>[n.id,noticeState(n,facts)]));},[rows,products,confirmations,syncError,uid]);
  const filterDraft=useFilterDraft({filter,kind,archive});
  const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState<string[]>([]);
  const now=Date.now(),today=saoPauloDateKey(new Date(now)),yesterday=saoPauloDateKey(new Date(now-86400000));
- const filtered=useMemo(()=>rows.filter(n=>!n.deleted&&Boolean(n.archived)===(compact?false:archive)&&(!kind||category(n)===kind)&&(filter==='all'||(filter==='read'?n.read:!n.read))&&(!query||[n.title,typeof n.body==='string'?n.body:''].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')))),[rows,archive,compact,kind,filter,query]);
+ const filtered=useMemo(()=>rows.filter(n=>!n.deleted&&(compact||situation==='all'||states.get(n.id)===situation)&&Boolean(n.archived)===(compact?false:archive)&&(!kind||category(n)===kind)&&(filter==='all'||(filter==='read'?n.read:!n.read))&&(!query||[n.title,typeof n.body==='string'?n.body:''].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')))),[rows,archive,compact,kind,filter,query,situation,states]);
  const pagination=noticePage(filtered,page,compact?4:15),visible=pagination.rows;
  const reset=()=>{setPage(1);setSelected([]);setMenu(null);};
  const selectedIds=selected.filter(id=>filtered.some(n=>n.id===id));
@@ -94,6 +99,7 @@ function AccountInbox({uid,compact=false,onNavigate}:{uid?:string|null;compact?:
   if(change(ids,action)){setSelected(prev=>prev.filter(id=>!ids.includes(id)));setMenu(null);toast.success(action==='delete'?'Avisos excluídos.':action==='archive'?'Avisos arquivados.':action==='restore'?'Avisos restaurados.':'Leitura atualizada.');}
  };
  return <section className="space-y-3" aria-label="Histórico de avisos">
+  {!compact&&!empty&&<div role="group" aria-label="Situação dos avisos" className="flex gap-1">{([['all','Todas'],['open','Em aberto'],['resolved','Resolvidas']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={situation===value} onClick={()=>{setSituation(value);setPage(1);setSelected([]);setMenu(null);}} className={'min-h-11 rounded-full px-4 text-xs font-bold '+(situation===value?'bg-zinc-800 text-zinc-100':'text-zinc-500')}>{label}</button>)}</div>}
   <header className="flex items-center gap-2"><div className="flex-1"><h2 className="text-sm font-black text-zinc-100">{compact?'Atividade recente':'Acontecimentos'}</h2><p className="text-xs text-zinc-500">{!available?'Histórico indisponível':unread?unread+' não lidos':'Tudo lido'}</p></div>{!empty&&<button type="button" disabled={!unread||!available} onClick={()=>setRead(null)} className="flex min-h-11 items-center gap-1 rounded-xl px-2 text-xs font-bold text-sky-300 disabled:opacity-40"><CheckCheck size={16}/> Ler todas</button>}</header>
   {!compact&&<RecentFeedbackDetails/>}
   {!available&&<p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs text-amber-200">Não foi possível acessar ou atualizar o histórico local. Os dados conhecidos foram preservados.</p>}
@@ -120,7 +126,7 @@ function AccountInbox({uid,compact=false,onNavigate}:{uid?:string|null;compact?:
      <div className="flex items-start gap-2">
       {selecting&&!compact?<button type="button" aria-label={'Selecionar '+n.title} aria-pressed={selected.includes(n.id)} onClick={()=>toggle(n.id)} className={'grid h-11 w-11 shrink-0 place-items-center rounded-xl border '+(selected.includes(n.id)?'border-sky-500 bg-sky-500/10 text-sky-300':'border-zinc-700 text-zinc-500')}>{selected.includes(n.id)?<Check size={18}/>:<span className="h-4 w-4 rounded border border-zinc-500"/>}</button>:<span className={'grid h-10 w-10 shrink-0 place-items-center rounded-xl '+tones[category(n)]}><Icon size={19}/></span>}
       <button type="button" onClick={()=>{if(selecting&&!compact){toggle(n.id);return;}if(href){setRead(n.id);onNavigate?.();router.push(withCurrentOperationalReturnTo(href,true));}else setRead(n.id,true);}} className="min-w-0 flex-1 text-left">
-       <span className="block text-sm font-bold text-zinc-100">{n.title}{!n.read&&!n.archived&&<span className="ml-2 inline-block h-2 w-2 rounded-full bg-sky-400"/>}</span><span className="mt-1 block text-xs leading-relaxed text-zinc-400">{typeof n.body==='string'?n.body:''}</span><span className="mt-1 block text-[10px] text-zinc-500">{noticeTime(n.at,now)} · {category(n)}</span>{href&&<span className="mt-1 inline-flex items-center text-[10px] font-bold text-sky-300">Ver detalhes <ChevronRight size={13}/></span>}
+       <span className="block text-sm font-bold text-zinc-100">{n.title}{!n.read&&!n.archived&&<span className="ml-2 inline-block h-2 w-2 rounded-full bg-sky-400"/>}</span><span className="mt-1 block text-xs leading-relaxed text-zinc-400">{typeof n.body==='string'?n.body:''}</span><span className="mt-1 block text-[10px] text-zinc-500">{noticeTime(n.at,now)} · {category(n)}{states.get(n.id)==='resolved'&&<span className="ml-1 font-bold text-emerald-300">· Resolvido</span>}</span>{href&&<span className="mt-1 inline-flex items-center text-[10px] font-bold text-sky-300">Ver detalhes <ChevronRight size={13}/></span>}
       </button>
       {!compact&&!selecting&&<button type="button" aria-label={'Opções de '+n.title} aria-expanded={menu===n.id} onClick={()=>setMenu(menu===n.id?null:n.id)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-zinc-400"><EllipsisVertical size={19}/></button>}
      </div>

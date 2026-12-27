@@ -150,6 +150,7 @@ const tests=[
   'scripts/test-one-address-interpreter.cjs',
   'scripts/test-one-address-correction.cjs',
   'scripts/test-one-before-opening.cjs',
+  'scripts/test-one-notice-resolution.cjs',
   'scripts/test-one-change-notes.cjs',
   'scripts/test-settlement-preview-never-settled.cjs',
   'scripts/test-route-neighborhood-authority.cjs',
