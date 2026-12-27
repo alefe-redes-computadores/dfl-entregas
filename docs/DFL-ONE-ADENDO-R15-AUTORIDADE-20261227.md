@@ -20,3 +20,11 @@ proprietário (27/12/2026). Dados reproduzidos aqui são sintéticos. Envio real
 Oito suítes exigiam o texto fixo `credentials:'omit'`; passam a exigir a regra compartilhada, cuja garantia
 "sem cookie em produção" é provada em `test-r15-hml-fetch`. `verify-v111-r68-premium-ux` passa a exigir a
 contagem compartilhada de pendentes. Nenhuma proteção removida.
+
+## Gates do código `d53a6ac2`
+- `pre-apk`: 512 suítes; `tsc` e `git diff --check` limpos.
+- CI: navegador (chromium), busca e regressões, emulador Firestore, montagem isolada e trava HML aprovados.
+- Laboratório local: parte principal aprovada em 320/360/390/412 px; parou depois por falta de memória do
+  servidor de desenvolvimento desta máquina. Não conta como aprovação local completa.
+- Sem captura renderizada das linhas novas com taxa de nova entrega (os dados do laboratório não têm
+  retentativa): conferência visual pendente na homologação.
