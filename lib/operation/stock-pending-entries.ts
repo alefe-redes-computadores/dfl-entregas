@@ -63,3 +63,15 @@ export function diagnoseStockEntries(supplies: readonly StockSupply[], movements
     return [{ supplyId: supply.id, kind: items.some(item => !item.stock_product_id) ? 'sem_vinculo' : 'aguardando_lancamento' }];
   });
 }
+
+/** Compras recebidas fora do saldo, de qualquer mês, com o que falta em cada uma. Somente leitura. */
+export function pendingStockPurchases(supplies: readonly StockSupply[]): { supply: StockSupply; note: string }[] {
+  const byId = new Map(supplies.map(supply => [supply.id, supply]));
+  return diagnoseStockEntries(supplies, []).flatMap(finding => {
+    const supply = byId.get(finding.supplyId);
+    if (!supply || finding.kind === 'lancada_sem_movimento') return [];
+    const note = finding.kind === 'sem_vinculo' ? 'Falta vincular produtos'
+      : supply.status === 'conferido' ? 'Registro antigo: estoque não atualizado' : 'Estoque não atualizado';
+    return [{ supply, note }];
+  }).sort((a, b) => (b.supply.occurred_at || '').localeCompare(a.supply.occurred_at || ''));
+}

@@ -1,6 +1,7 @@
 // app/abastecimentos/page.tsx
 'use client';
 import { operationalBackTarget } from '@/lib/native/navigation';
+import {PendingStockPurchases} from '@/components/stock-supplies/PendingStockPurchases';
 import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
@@ -115,7 +116,7 @@ export default function StockSuppliesPage() {
 
   const selectSupplies=useCallback(
     ({status,buyer,supplierFilter}:typeof filterDraft.value) =>
-      monthly
+      (actionOnly ? supplies : monthly)
         .filter((item) => {
           // Filtre primeiro pelos campos baratos. A montagem do texto
           // de todos os itens só acontece quando existe busca digitada.
@@ -129,7 +130,7 @@ export default function StockSuppliesPage() {
           } ${item.items.map((current) => current.name).join(' ')}`.toLocaleLowerCase('pt-BR');
           return haystack.includes(normalizedQuery);
         }),
-    [actionOnly, monthly, normalizedQuery],
+    [actionOnly, monthly, normalizedQuery, supplies],
   );
   const filtered=useMemo(()=>selectSupplies({status,buyer,supplierFilter}).sort((a,b)=>supplyDate(b).getTime()-supplyDate(a).getTime()),[selectSupplies,status,buyer,supplierFilter]);
   const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectSupplies(filterDraft.value).length:filtered.length,[filterDraft.open,filterDraft.dirty,filterDraft.value,selectSupplies,filtered.length]);
@@ -152,6 +153,7 @@ export default function StockSuppliesPage() {
     () => buildStockSupplyMetrics(monthly),
     [monthly],
   );
+  const openWork = useMemo(() => buildStockSupplyMetrics(supplies), [supplies]);
 
   const moveMonth = (direction: number) => {
     setAllHistory(false);
@@ -190,6 +192,8 @@ export default function StockSuppliesPage() {
 
       <ContextualAssistantCard scope="compras" signals={receivingContextSignals({awaiting:supplies.filter(s=>s.status==='recebido'&&!s.stock_integrated_at&&!s.stock_reversed_at).length})} onAction={()=>selectMetric(true)}/>
 
+      <PendingStockPurchases supplies={supplies} open={href=>router.push(href)} />
+
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800 bg-zinc-900/50 px-3 py-2">
         <button
           onClick={() => moveMonth(-1)}
@@ -218,7 +222,7 @@ export default function StockSuppliesPage() {
       </section>
 
       <div className="flex gap-2" role="group" aria-label="Período das compras"><button type="button" aria-pressed={!allHistory} onClick={()=>setAllHistory(false)} className={`min-h-10 flex-1 rounded-xl border text-xs font-bold ${!allHistory?'border-amber-500/35 text-amber-300':'border-zinc-700 text-zinc-400'}`}>Mês selecionado</button><button type="button" aria-pressed={allHistory} onClick={()=>setAllHistory(true)} className={`min-h-10 flex-1 rounded-xl border text-xs font-bold ${allHistory?'border-amber-500/35 text-amber-300':'border-zinc-700 text-zinc-400'}`}>Todo histórico</button></div>
-      {(metrics.count > 0 || actionOnly) && (
+      {(metrics.count > 0 || actionOnly || openWork.pendingCount + openWork.uncheckedCount > 0) && (
         <section className="grid grid-cols-2 gap-2 rounded-[24px] border border-zinc-800/70 bg-zinc-900/25 p-2">
           <CompactMetric
             label={allHistory?'Gasto no histórico':'Gasto no mês'}
@@ -241,12 +245,12 @@ export default function StockSuppliesPage() {
           <CompactMetric
             label="Aguardando ação"
             value={String(
-              metrics.pendingCount +
-              metrics.uncheckedCount
+              openWork.pendingCount +
+              openWork.uncheckedCount
             )}
             alert={
-              metrics.pendingCount +
-                metrics.uncheckedCount >
+              openWork.pendingCount +
+                openWork.uncheckedCount >
               0
             }
             active={actionOnly}
@@ -254,8 +258,8 @@ export default function StockSuppliesPage() {
           />
         </section>
       )}
-      {metrics.pendingCount + metrics.uncheckedCount > 0 && <p className="px-1 text-[11px] leading-relaxed text-zinc-400">
-        {[metrics.pendingCount ? `${metrics.pendingCount} ${metrics.pendingCount === 1 ? 'compra futura ou em andamento' : 'compras futuras ou em andamento'} (ainda fora do estoque)` : '', metrics.uncheckedCount ? `${metrics.uncheckedCount} ${metrics.uncheckedCount === 1 ? 'recebida por conferir' : 'recebidas por conferir'}` : ''].filter(Boolean).join(' · ')}
+      {openWork.pendingCount + openWork.uncheckedCount > 0 && <p className="px-1 text-[11px] leading-relaxed text-zinc-400">
+        {[openWork.pendingCount ? `${openWork.pendingCount} ${openWork.pendingCount === 1 ? 'compra futura ou em andamento' : 'compras futuras ou em andamento'} (ainda fora do estoque)` : '', openWork.uncheckedCount ? `${openWork.uncheckedCount} ${openWork.uncheckedCount === 1 ? 'recebida por conferir' : 'recebidas por conferir'}` : ''].filter(Boolean).join(' · ')}
       </p>}
 
       <div className="flex items-center gap-2">
@@ -305,7 +309,7 @@ export default function StockSuppliesPage() {
       )}
 
       <section ref={resultsRef} className="space-y-3 scroll-mt-24">
-        <div role="status" aria-live="polite" className={activeFilterCount || actionOnly || query.trim() ? "rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300" : "sr-only"}>{allHistory?'Histórico disponível':'Mês selecionado'} · {filtered.length} {filtered.length===1?'compra':'compras'}{actionOnly?' · Aguardando ação':''}{status!=='todos'?` · ${status}`:''}{buyer!=='todos'?' · Comprador filtrado':''}{supplierFilter!=='todos'?' · Fornecedor filtrado':''}{normalizedQuery?' · Busca ativa':''}</div>
+        <div role="status" aria-live="polite" className={activeFilterCount || actionOnly || query.trim() ? "rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300" : "sr-only"}>{actionOnly?'Todos os meses':allHistory?'Histórico disponível':'Mês selecionado'} · {filtered.length} {filtered.length===1?'compra':'compras'}{actionOnly?' · Aguardando ação':''}{status!=='todos'?` · ${status}`:''}{buyer!=='todos'?' · Comprador filtrado':''}{supplierFilter!=='todos'?' · Fornecedor filtrado':''}{normalizedQuery?' · Busca ativa':''}</div>
         {days.map(([key, items]) => {
           const pending = items.filter(
             (item) => ['solicitado','em_compra','recebido'].includes(item.status),

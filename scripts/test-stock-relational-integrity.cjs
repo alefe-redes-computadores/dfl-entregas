@@ -54,4 +54,13 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 for(const [f,needle] of [['app/abastecimentos/detalhes/page.tsx',"params.get('lancar')==='1'"],['app/abastecimentos/novo/page.tsx',"'&lancar=1'"],['app/abastecimentos/editar/page.tsx','stockPostingHref(supply.id)'],['app/estoque/page.tsx','pendingEntryText(pending,product.unit)'],['components/operation/OperationalNotifications.tsx','lowProductsAwaitingPosting(products,supplies)']])
   assert.ok(read(f).includes(needle),f);
 console.log('Estoque relacional: compra recebida fica visível até o lançamento; 5 + 12 = 17, uma única vez, com estorno exato.');
-assert.ok(require('node:fs').readFileSync(require('node:path').join(__dirname,'../app/estoque/page.tsx'),'utf8').includes('data-unposted-purchases'),'diagnóstico de compras fora do saldo visível no Estoque');
+assert.ok(require('node:fs').readFileSync(require('node:path').join(__dirname,'../app/estoque/page.tsx'),'utf8').includes('<PendingStockPurchases'),'diagnóstico de compras fora do saldo visível no Estoque');
+
+// Pendência de qualquer mês aparece; lançada ou estornada não volta.
+const open=P.pendingStockPurchases([
+  {id:'antiga',status:'conferido',occurred_at:'2026-11-28',items:[{id:'i',stock_product_id:'p',quantity:1}]},
+  {id:'nova',status:'recebido',occurred_at:'2026-12-26',items:[{id:'i',quantity:1}]},
+  {id:'lancada',status:'conferido',occurred_at:'2026-12-20',stock_integrated_at:'2026-12-20',items:[{id:'i',stock_product_id:'p',quantity:1}]},
+  {id:'estornada',status:'recebido',occurred_at:'2026-12-21',stock_reversed_at:'2026-12-22',items:[{id:'i',stock_product_id:'p',quantity:1}]},
+]);
+assert.deepStrictEqual(open.map(item=>[item.supply.id,item.note]),[['nova','Falta vincular produtos'],['antiga','Registro antigo: estoque não atualizado']]);
