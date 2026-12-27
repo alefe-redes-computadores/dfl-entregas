@@ -15,6 +15,9 @@ Classificação por requisito. "Aguardando certificação" = verificado só por 
 | Cancelamento | BOT | mostra o motivo público; consequências (estorno etc.) não vêm no evento, por isso não são afirmadas |
 | Retentativa | BOT e Entregas | textos aprovados pertencem à frente de retentativas; sem mudança nesta rodada |
 | Site: confirmação no checkout | repositório do Site (outra sessão) | não alterado aqui; a sessão do Site não recebeu o mandato |
-| Compras/estoque e relatórios compartilhados | painéis de estoque, `PerformanceModals`, `route-performance.ts` | não revisado nesta rodada |
+| Lista de faltas | `lib/stock-purchase-export.ts` | enxuta; aguardando certificação |
+| Lista de mercado | `lib/stock-market-list.ts` | mantida em texto simples de propósito (marcação [x]/[ ] no Samsung Notes) |
+| Resumo de desempenho da rota | `lib/route-performance.ts` | rodapé removido; aguardando certificação |
+| Avisos rápidos pelo WhatsApp (entregador no portão) | `components/home/DeliveryCard.tsx` | curtos; sem mudança |
 
 Renderização real no WhatsApp não foi verificada (sem envio real); a conferência é do texto gerado pelos compositores.
