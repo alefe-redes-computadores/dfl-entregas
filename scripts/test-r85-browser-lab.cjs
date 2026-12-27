@@ -177,6 +177,14 @@ export function AuthGuard({children}:{children:React.ReactNode}){
    const common={items,receipt_document:doc,products_amount:31,transport_amount:0,total_amount:31,occurred_at:now,created_at:now,updated_at:now,supplier:'Mercado sintético'};
    useAppStore.setState({stockSupplies:[{...common,id:'fiscal-market',status:'em_compra'},{...common,id:'fiscal-close',status:'recebido'}] as any});
  }
+ if(window.sessionStorage.getItem('r85:price-history')==='1'){
+   const item={id:'ph-item',name:'Refrigerante Fixture Normal',stock_product_id:'fixture-ok',quantity:2,unit:'un',purchase_quantity:2,purchase_unit:'un',conversion_quantity:1,purchase_unit_price:10,unit_price:10,total_price:20};
+   useAppStore.setState({stockSupplies:[{id:'ph-supply',supplier:'Mercado sintético',status:'recebido',items:[item],products_amount:20,transport_amount:0,total_amount:20,occurred_at:now,created_at:now,updated_at:now}] as any});
+ }
+ const many=Number(window.sessionStorage.getItem('r85:stock-many')||0);
+ if(many>0){
+   useAppStore.setState({stockProducts:Array.from({length:many},(_,i)=>product('many-'+i,'Item de lote '+String(i+1).padStart(2,'0'),i+1)) as any});
+ }
  if(window.sessionStorage.getItem('r85:collection-fixture')==='1'){
    useAppStore.setState(state=>({
      stockSupplies:[{id:'fixture-collection',supplier_id:'fixture-bakery',supplier:'Padaria Laboratório',status:'solicitado',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:25,total_amount:25,freight_kind:'motoboy',freight_motoboy_id:'fixture-collector',freight_motoboy_name:'Coletor Laboratório'}],
@@ -2154,6 +2162,52 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await screen.getByRole('button',{name:'Revisar conferência',exact:true}).click();
       await screen.getByRole('dialog',{name:'Revisar conferência'}).getByRole('button',{name:'Confirmar ajustes de estoque'}).waitFor();
       await capture('st02-count-review',screen.getByRole('dialog',{name:'Revisar conferência'}),true);
+      // R15: conferência com 1, 5, 20 e 50 produtos; zero é contagem, vazio é não conferido; rascunho recuperado.
+      for(const total of [1,5,20,50]){
+        await screen.evaluate(n=>{localStorage.clear();sessionStorage.setItem('r85:stock-many',String(n));},total);
+        await visit('/estoque/contagem');
+        const inputs=screen.getByLabel(/Saldo conferido de/);
+        await screen.getByText('0 de '+total,{exact:true}).waitFor();
+        assert.equal(await inputs.count(),total,'all products listed, n='+total);
+        await inputs.first().fill('0');
+        await screen.getByText('1 de '+total,{exact:true}).waitFor();
+        const review=screen.getByRole('button',{name:'Revisar conferência',exact:true});
+        const box=await review.boundingBox();
+        assert(box && box.y+box.height<=screen.viewportSize().height+1,'review action reachable without scrolling, n='+total);
+        assert(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'count without horizontal overflow, n='+total);
+        await screen.waitForTimeout(900);
+        await screen.reload({waitUntil:'domcontentloaded'});
+        await screen.getByText('1 de '+total,{exact:true}).waitFor();
+        assert.equal(await inputs.first().inputValue(),'0','draft keeps counted zero, n='+total);
+        await review.click();
+        const sheet=screen.getByRole('dialog',{name:'Revisar conferência'});
+        await sheet.getByRole('textbox',{name:/Justificativa de/}).waitFor();
+        assert.equal(await sheet.getByRole('textbox',{name:/Justificativa de/}).count(),1,'only the divergent product, n='+total);
+        assert(await sheet.getByRole('button',{name:'Confirmar ajustes de estoque'}).isDisabled(),'reason required, n='+total);
+      }
+      await screen.evaluate(()=>{sessionStorage.removeItem('r85:stock-many');localStorage.clear();});
+      console.log('DFL_R15_COUNT_SCALE_PASS width='+width);
+      // R15 CP09–CP11: o Ligeiro resume o preço e a comparação só abre quando pedida.
+      await screen.evaluate(()=>{localStorage.clear();sessionStorage.setItem('r85:price-history','1');});
+      await visit('/abastecimentos/novo');
+      await screen.locator('button').filter({hasText:'Selecionar produto'}).first().click();
+      const chooser=screen.getByRole('dialog',{name:'Selecionar produto de estoque'});
+      await chooser.getByRole('button',{name:/Refrigerante Fixture Normal/}).click();
+      await chooser.waitFor({state:'hidden'});
+      await screen.getByRole('textbox',{name:/Preço por/}).first().fill('900');
+      const insight=screen.getByRole('region',{name:'Análise de preços do Ligeiro'});
+      await insight.getByText(/abaixo do preço de referência/).waitFor();
+      await screen.getByText('Rascunho salvo',{exact:true}).waitFor();
+      await screen.getByText('Responsável pela compra').waitFor();
+      await capture('r15-purchase-insight',insight,true);
+      await insight.getByRole('button',{name:'Ver comparação de preços'}).click();
+      const prices=screen.getByRole('dialog',{name:'Comparação de preços'});
+      await prices.getByText('Economia identificada nesta compra').waitFor();
+      await prices.getByRole('button',{name:/Refrigerante Fixture Normal/}).click();
+      await prices.getByText('Comparação por fornecedor').waitFor();
+      await capture('r15-price-comparison',prices,true);
+      await screen.evaluate(()=>{sessionStorage.removeItem('r85:price-history');localStorage.clear();});
+      console.log('DFL_R15_PRICE_INSIGHT_PASS width='+width);
       await visit('/confirmacoes');
       await screen.getByText('Modo sequencial',{exact:true}).waitFor();
       await capture('op17-workspace',screen.getByRole('heading',{name:'Central de Confirmações'}),true);

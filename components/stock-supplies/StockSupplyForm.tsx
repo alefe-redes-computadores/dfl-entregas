@@ -145,7 +145,7 @@ const fieldClass = (invalid = false) =>
       : 'border-zinc-800 focus:border-amber-500'
   }`;
 
-type StockSupplyFormProps={initial?:StockSupply;busy?:boolean;defaultFreightKind?:FreightKind;defaultFreightMotoboyId?:string;submitLabel:string;onSubmit:(value:StockSupplyFormValue,expectedRevision?:string|null)=>Promise<void>};
+type StockSupplyFormProps={initial?:StockSupply;busy?:boolean;defaultFreightKind?:FreightKind;defaultFreightMotoboyId?:string;submitLabel:string;onDraftSaved?:(saved:boolean)=>void;onSubmit:(value:StockSupplyFormValue,expectedRevision?:string|null)=>Promise<void>};
 export function StockSupplyForm(props:StockSupplyFormProps){
   const uid=useAppStore(s=>s.user?.uid);
   if(!uid)return null;
@@ -157,6 +157,7 @@ function AccountStockSupplyForm({
   busy,
   defaultFreightKind,
   defaultFreightMotoboyId,
+  onDraftSaved,
   submitLabel,
   onSubmit,
 }: StockSupplyFormProps&{uid:string}) {
@@ -410,8 +411,8 @@ function AccountStockSupplyForm({
     if ((!dirty && !submitting && !busy) || typeof window === 'undefined' || remotePurchaseSavedRef.current) return;
     const timer = window.setTimeout(() => {
       if(remotePurchaseSavedRef.current||useAppStore.getState().user?.uid!==uid)return;
-      try { writeStockSupplyDraft(draftKey, formDraft); setDraftStorageFailed(false); }
-      catch { setDraftStorageFailed(true); /* edição continua em memória */ }
+      try { writeStockSupplyDraft(draftKey, formDraft); setDraftStorageFailed(false); onDraftSaved?.(true); }
+      catch { setDraftStorageFailed(true); onDraftSaved?.(false); /* edição continua em memória */ }
     }, 600);
     return () => window.clearTimeout(timer);
   }, [dirty, draftKey, formDraft]);
@@ -1371,6 +1372,22 @@ function AccountStockSupplyForm({
         return [{ id: item.id, name: products.find((current) => current.id === item.stock_product_id)?.name || item.name, currentUnit, quantity, reference: historicalPrice(item)?.price ?? null, comparison }];
       })}/>
 
+      <div>
+        <p className="mb-2 text-xs font-bold text-zinc-400">
+          Responsável pela compra <span className="font-normal text-zinc-600">(opcional)</span>
+        </p>
+        <TeamMemberPicker
+          value={purchaserId}
+          explicitOnly
+          historicalName={purchaserName}
+          onClear={()=>{setPurchaserId('');setPurchaserName('');}}
+          onChange={(member) => {
+            setPurchaserId(member.id);
+            setPurchaserName(member.name);
+          }}
+        />
+      </div>
+
       {receiptDocument&&<section id="receipt-reconciliation" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3 space-y-2">
         <h2 className="text-sm font-black text-amber-200">Conciliação do cupom</h2>
         <div className="grid grid-cols-2 gap-2 text-xs text-zinc-400"><span>Reconhecido originalmente <b className="block text-zinc-200">{brl(receiptDocument.recognized_cents/100)}</b></span><span>Selecionado na importação <b className="block text-zinc-200">{brl(receiptDocument.selected_cents/100)}</b></span><span>Total declarado a pagar <b className="block text-zinc-200">{receiptDocument.declared_total_cents===null?'Não confirmado':brl(receiptDocument.declared_total_cents/100)}</b></span><span>Produtos no formulário <b className="block text-emerald-300">{brl(productsAmount)}</b></span></div>
@@ -1426,22 +1443,6 @@ function AccountStockSupplyForm({
             </button>
           ))}
         </div>
-      </div>
-
-      <div>
-        <p className="mb-2 text-xs font-bold text-zinc-400">
-          Comprado por <span className="font-normal text-zinc-600">(opcional)</span>
-        </p>
-        <TeamMemberPicker
-          value={purchaserId}
-          explicitOnly
-          historicalName={purchaserName}
-          onClear={()=>{setPurchaserId('');setPurchaserName('');}}
-          onChange={(member) => {
-            setPurchaserId(member.id);
-            setPurchaserName(member.name);
-          }}
-        />
       </div>
 
       <div>

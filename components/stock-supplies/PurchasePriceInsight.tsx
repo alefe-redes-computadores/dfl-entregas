@@ -2,50 +2,18 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, Lightbulb, MinusCircle, TrendingDown, Zap } from 'lucide-react';
 import { FilterSheet } from '@/components/ui/FilterSheet';
-import type { SupplierPurchaseComparison } from '@/lib/stock-supplier-insights';
+import { readPurchasePrice as read, summarizePurchasePrices, type PurchasePriceEntry } from '@/lib/purchase-price-insight';
+
+export type { PurchasePriceEntry };
 
 const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
-/** Um produto da compra atual frente ao que o histórico permite comparar (mesma embalagem e conversão). */
-export type PurchasePriceEntry = {
-  id: string;
-  name: string;
-  currentUnit: number;
-  quantity: number;
-  /** Último preço comparável neste fornecedor, quando há. */
-  reference: number | null;
-  comparison: SupplierPurchaseComparison | null;
-};
-
-const read = (entry: PurchasePriceEntry) => {
-  const others = entry.comparison?.rows.filter(row => !row.current) ?? [];
-  const reference = entry.reference ?? (others.length ? Math.min(...others.map(row => row.unit)) : null);
-  if (reference === null || !(entry.currentUnit > 0)) return { kind: 'sem-historico' as const, saved: 0, potential: 0, above: 0 };
-  const saved = Math.max(0, reference - entry.currentUnit) * entry.quantity;
-  const potential = entry.comparison?.potential ?? 0;
-  const above = Math.max(0, entry.currentUnit - reference) * entry.quantity;
-  return { kind: saved >= 0.005 ? 'abaixo' as const : potential >= 0.005 || above >= 0.005 ? 'acima' as const : 'igual' as const, saved, potential, above };
-};
 
 /** CP09–CP11: o Ligeiro interpreta os preços da compra; comparações e barras só sob demanda. */
 export function PurchasePriceInsight({ entries }: { entries: PurchasePriceEntry[] }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const priced = entries.filter(entry => entry.currentUnit > 0).map(entry => ({ entry, info: read(entry) }));
+  const { priced, comparable, below, potential, saved, summary } = summarizePurchasePrices(entries);
   if (!priced.length) return null;
-  const comparable = priced.filter(item => item.info.kind !== 'sem-historico');
-  const below = comparable.filter(item => item.info.kind === 'abaixo');
-  const potential = comparable.reduce((sum, item) => sum + item.info.potential, 0);
-  const above = comparable.filter(item => item.info.kind === 'acima');
-  const saved = below.reduce((sum, item) => sum + item.info.saved, 0);
-  const summary = !comparable.length
-    ? 'Ainda não há histórico comparável para estes preços, então não dá para dizer se há economia.'
-    : [
-        below.length ? `${below.length === 1 ? below[0].entry.name + ' está' : below.length + ' produtos estão'} abaixo do preço de referência.` : '',
-        above.length ? `${above.length === 1 ? above[0].entry.name + ' está' : above.length + ' produtos estão'} acima do que já foi pago.` : '',
-        !below.length && !above.length ? 'Os preços estão iguais aos do histórico comparável.' : '',
-        comparable.length < priced.length ? `${priced.length - comparable.length} sem histórico comparável.` : '',
-      ].filter(Boolean).join(' ');
 
   return <section aria-label="Análise de preços do Ligeiro" className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[.06] p-4">
     <p className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-1.5 font-semibold text-emerald-300"><Zap size={15} aria-hidden="true" />Ligeiro</span><span className="text-zinc-500">Análise da compra</span></p>

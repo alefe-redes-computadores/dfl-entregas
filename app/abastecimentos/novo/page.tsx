@@ -36,6 +36,7 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
     (state) => state.addStockSupply,
   );
   const [busy, setBusy] = useState(false);
+  const [draftSaved, setDraftSaved] = useState(false);
   const saveInFlight = useRef(false);
 
   const save = async (value: StockSupplyFormValue) => {
@@ -97,7 +98,7 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
     <div>
       <PageHeader
         title={collection?'Nova coleta':'Nova compra'}
-        subtitle={collection?'Abastecimento · Rota 0':'Reposição de produtos da loja'}
+        subtitle={draftSaved?'Rascunho salvo':collection?'Abastecimento · Rota 0':'Reposição de produtos da loja'}
         to={returnTo}
       />
 
@@ -108,6 +109,7 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
         defaultFreightKind={collection?'motoboy':undefined}
         defaultFreightMotoboyId={collection?params.get('motoboy')||undefined:undefined}
         onSubmit={save}
+        onDraftSaved={setDraftSaved}
       /></>}
     </div>
   );
