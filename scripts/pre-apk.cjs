@@ -144,6 +144,8 @@ const tests=[
   'scripts/test-one-receivables.cjs',
   'scripts/test-one-customer-recognition.cjs',
   'scripts/test-one-geographic-authority.cjs',
+  'scripts/test-one-notification-relevance.cjs',
+  'scripts/test-one-weather.cjs',
   'scripts/test-one-change-notes.cjs',
   'scripts/test-settlement-preview-never-settled.cjs',
   'scripts/test-route-neighborhood-authority.cjs',

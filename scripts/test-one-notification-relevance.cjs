@@ -1,0 +1,24 @@
+'use strict';
+// NT07–NT11: rotina nunca esconde pendência; atividade agrupada; sino só conta o que exige ação.
+const assert=require('assert'),fs=require('fs'),path=require('path'),ts=require('typescript');
+const root=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const m={exports:{}};new Function('module','exports',ts.transpileModule(read('lib/operation/activity-summary.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);
+const {todayActivity,noticeClass}=m.exports;
+const now=Date.parse('2026-12-27T23:00:00-03:00');
+const notice=(key,minutes,extra={})=>({id:key+minutes,key,title:key,body:'',category:'',at:now-minutes*60000,read:false,href:'/x',...extra});
+const rows=[...Array.from({length:20},(_,i)=>notice('route-finished:r'+i,i+1)),notice('stock-low:p1',50,{category:'stockLow'}),notice('sync-failure',2),notice('site-order:1',4),notice('site-order:2',3),notice('route-finished:ontem',60*30),notice('route-finished:arq',5,{archived:true})];
+const groups=todayActivity(rows,now);
+assert.equal(groups.length,2,'20 rotas e 2 pedidos viram duas linhas');
+const routes=groups.find(g=>g.count===20);
+assert.equal(routes.title,'20 rotas concluídas');assert.equal(routes.detail,'Última conclusão às 22h59');assert.equal(routes.ids.length,20,'registros preservados');assert.equal(routes.href,null);
+assert.equal(noticeClass(notice('stock-low:p1',1)),'attention');assert.equal(noticeClass(notice('sync-failure',1)),'attention');assert.equal(noticeClass(notice('route-finished:a',1)),'activity');
+assert.equal(todayActivity([notice('route-finished:um',1,{title:'Rota 3 concluída'})],now)[0].title,'Rota 3 concluída','um único registro mantém o próprio nome e destino');
+assert.equal(rows.length,26,'nada é apagado');
+const menu=read('components/operation/OperationalNotifications.tsx');
+assert(menu.includes('headerInboxSignal(actionCount,0,critical,attention)'),'atividade não soma no número do sino');
+const popover=menu.slice(menu.indexOf('export function OperationalNotifications('),menu.indexOf('export function OperationalAlertActions'));
+assert(popover.indexOf('<LocationAttentionRow')<popover.indexOf('<LigeiroIntelligence')&&popover.indexOf('<LigeiroIntelligence')<popover.indexOf('<TodayActivity'),'Atenção, Inteligência, Atividade');
+assert(!menu.includes('RecentRouteActivity')&&!popover.includes('<NotificationInbox'),'sem lista rotineira disputando o menu');
+const central=read('app/mais/notificacoes/page.tsx');
+for(const label of ["'Atenção'","'Inteligência'","'Atividade'",'<NotificationInbox/>','Preferências'])assert(central.includes(label),label);
+console.log('RELEVÂNCIA DAS NOTIFICAÇÕES: PASS');

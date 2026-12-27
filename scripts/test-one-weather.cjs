@@ -1,0 +1,24 @@
+'use strict';
+// LI02: contrato independente, plano gratuito, chave só no servidor e nada inventado.
+const assert=require('assert'),fs=require('fs'),path=require('path'),ts=require('typescript');
+const root=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const load=(file,req={})=>{const m={exports:{}};new Function('module','exports','require',ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports,id=>req[id]||{});return m.exports;};
+const contract=load('lib/weather/contract.ts'),adapter=load('lib/weather/weatherapi.ts');
+const now=Date.parse('2026-12-27T18:00:00-03:00'),sec=now/1000;
+// Cenário sintético, só para teste.
+const sample={location:{name:'Patos de Minas'},current:{temp_c:24,precip_mm:0,condition:{text:'Parcialmente nublado'}},forecast:{forecastday:[{day:{maxtemp_c:28,mintemp_c:19},hour:[{time_epoch:sec,chance_of_rain:30,temp_c:24},{time_epoch:sec+3600,chance_of_rain:80,temp_c:23},{time_epoch:sec-7200,chance_of_rain:99,temp_c:25}]}]}};
+const report=adapter.parseWeatherApi(sample,now);
+assert.equal(report.tempC,24);assert.equal(report.hours.length,3);
+assert.deepEqual(contract.nextHours(report,now).map(h=>h.rainChance),[30,80],'hora passada não entra');
+assert.equal(contract.rainOutlook(report,now).headline,'Prepare sua operação para a chuva');
+assert.equal(contract.rainOutlook({...report,hours:[{at:now,rainChance:20,tempC:20}]},now),null,'sem chuva relevante, silêncio');
+assert.equal(adapter.parseWeatherApi({location:{name:'X'},current:{}},now),null,'sem temperatura não vira zero');
+assert.equal(adapter.parseWeatherApi({error:{code:2007}},now),null);
+const adapterSource=read('lib/weather/weatherapi.ts'),route=read('app/api/weather/route.ts'),card=read('components/home/WeatherCard.tsx');
+assert(adapterSource.includes("days: '3'")&&adapterSource.includes("alerts: 'no'")&&!/history\.json|future\.json|marine/.test(adapterSource),'só recursos do plano gratuito');
+for(const client of [card,read('lib/weather/contract.ts')])assert(!/WEATHER_API_KEY|api\.weatherapi\.com/.test(client),'chave e fornecedor só no servidor');
+assert(!/NEXT_PUBLIC_WEATHER/.test(route+adapterSource+card));
+assert(route.includes('isSuperadminUid')&&route.includes('MONTHLY_CEILING')&&route.includes("status: 'not_configured'")&&route.includes("WEATHER_HISTORY_ENABLED === '1'"));
+assert(card.includes('report.source')&&card.includes('Previsão sujeita a alterações'),'atribuição e ressalva visíveis');
+assert(!/updateStoreSettings|updateRoute|updateDelivery/.test(card),'a previsão nunca altera a operação');
+console.log('METEOROLOGIA: PASS');

@@ -40,6 +40,7 @@ import { getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { firstValidTimestamp, saoPauloDateKey } from '@/lib/reports/time';
 import { groupCommercialOriginRows } from '@/lib/reports/commercial-origin-chart';
 import { OperationalDemandCard } from '@/components/home/OperationalDemandCard';
+import { WeatherCard } from '@/components/home/WeatherCard';
 import { OperationalCommandCenter } from '@/components/home/OperationalCommandCenter';
 import { HomeDayState, type HomeDayKind } from '@/components/home/HomeDayState';
 import { NativeApkUpdateBanner } from '@/components/updates/NativeApkUpdateBanner';
@@ -653,6 +654,7 @@ export default function HomePage() {
       {(liveContext||globalMotoboy)&&operationSummary}
 
       {todaySelected&&!globalMotoboy&&<OperationalDemandCard actionableOnly />}
+      {todaySelected&&!globalMotoboy&&<WeatherCard />}
 
       {completedStoreOrders.length > 0 && !globalMotoboy && (
         <section aria-label="Pedidos da loja concluídos" className="space-y-2 border-y border-zinc-800/70 px-1 py-2">

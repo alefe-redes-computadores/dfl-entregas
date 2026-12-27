@@ -10,6 +10,7 @@ export type GeoEvidence = { kind: 'exact' | 'approximate'; point: LatLngPoint } 
 type Stored = GeoEvidence & { at: number };
 
 const KEY = 'dfl-geo-evidence-v1';
+export const GEO_EVIDENCE_EVENT = 'dfl:geo-evidence';
 const TTL: Record<GeoEvidence['kind'], number> = { exact: 30 * 86_400_000, approximate: 30 * 86_400_000, not_found: 7 * 86_400_000 };
 
 export const geoKey = (address?: string | null) => {
@@ -29,6 +30,7 @@ export function rememberGeoEvidence(address: string, evidence: GeoEvidence, now 
     delete rows[key];
     rows[key] = { ...evidence, at: now };
     globalThis.localStorage?.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(rows).slice(-300))));
+    globalThis.window?.dispatchEvent(new Event(GEO_EVIDENCE_EVENT));
   } catch { /* armazenamento bloqueado: o diagnóstico vale só nesta tela */ }
 }
 

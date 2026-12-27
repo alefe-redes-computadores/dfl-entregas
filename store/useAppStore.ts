@@ -414,6 +414,8 @@ interface AppState {
     routeOrderingMode?: 'manual' | 'smart';
     /** L18: valor por km declarado pelo dono; 0 ou ausente = sem estimativa. */
     displacementCostPerKm?: number;
+    /** LI02: previsão do tempo no Início; ligada por padrão. */
+    weatherEnabled?: boolean;
     /** HF11: taxa inicial de pedido manual novo ('gratis', '' não informada, 'R:5,00'). Ausente = grátis. */
     manualDeliveryFeeDefault?: string;
     routeReminderEnabled?: boolean;
