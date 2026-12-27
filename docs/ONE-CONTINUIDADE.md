@@ -15,6 +15,10 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 | Suíte local antes do APK | `node scripts/pre-apk.cjs` (não roda `tsc`; rodar à parte) |
 | Laboratório de navegador | `scripts/test-r85-browser-lab.cjs` (variáveis no próprio arquivo; CI `chromium`) |
 
+## Estado em 27/12/2026 — candidata cumulativa enviada à HML
+- Código certificado: `07d02703` (CI completo verde; suíte local 506 sem erro). Este envio acrescenta só documentação. Conferir a identidade em `/api/system/release`. Autorização: o proprietário pediu a publicação ao terminar (27/12).
+- Falta conferir na HML publicada: previsão do tempo real (cache, franquia, indisponibilidade, chave só no servidor, Ligeiro); composição por lanche Site × Entregas de ponta a ponta; visual das telas que o laboratório não exercita (previsão, compras pendentes, endereço, ritmo de estoque). Sem APK novo, merge ou produção.
+
 ## Estado em 26/12/2026 — P0 da B762
 - Matriz: `docs/ONE-ENTREGAS-P0-B762-MATRIZ-20261226.md`. Próximo passo: conferir a identidade da HML em `/api/system/release` e o APK acima de 762.
 

@@ -10,7 +10,7 @@ Estado de cada item no código. **Certificado** só o Muse e o dono podem declar
 | P0-04 dinheiro | Pedido com parte paga na plataforma: card, rota, saída, conferência, mensagens, imagem | cards, rota e saída verificados; relatórios usam a mesma autoridade financeira, sem cenário novo próprio |
 | P0-05 HML | Nenhum caminho leva ao Admin ou Site oficial | verificado em laboratório; a APK principal é a variante de produção e não tem isolamento |
 | HF01/02 | Cards compactos; cliente como título no organizador | verificado em laboratório |
-| Composição do pedido | Combo com adicionais repetidos: destaque único no preparo, quantidade correta | verificado em laboratório; distribuição por lanche depende do Site |
+| Composição do pedido | Combo com adicionais repetidos: destaque único no preparo, quantidade correta | verificado em laboratório; distribuição por lanche lida do Site (`scripts/test-one-site-unit-composition.cjs`); ponta a ponta na HML pendente |
 | Taxa padrão (HF11) | Novo pedido manual abre com o padrão da loja | verificado em laboratório |
 | Endereços (HF12) | Estados honestos de localização | parcial: cidade fixa em Patos de Minas; a mensagem de parada única não usa o mapa confirmado pelo cliente |
 | Compras × Estoque | Lançar, repetir, estornar, unidade incompatível; custo médio visível ou "sem custo registrado" | verificado em laboratório |
