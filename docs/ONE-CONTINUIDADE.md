@@ -439,3 +439,6 @@ Verificação de 26/12/2026 sobre esses lotes (emuladores, navegador; não é ap
 - Fonte a 130% em 360 px: início, nova entrega, ficha do pedido, rota, acerto, estoque, despesas, nova compra e comunicação sem transbordo horizontal.
 - Teclado (altura reduzida, tratamento Android do app ativo): campos focados visíveis em nova entrega, despesas e nova compra.
 - Segue com o proprietário conferir teclado e escala de fonte no aparelho.
+
+## Candidata HML de 27/12/2026 — R15 (compras e conferência)
+Conteúdo certificado no CI: `e7edde8a`. Inclui conferência em lista com revisão das divergências, compra como cesta e Ligeiro de preços. Faltam homologação física, ensaios hospedados (previsão do tempo real, Site × Entregas) e APK. Sem merge nem produção.
