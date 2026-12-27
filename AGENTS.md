@@ -227,3 +227,9 @@ Cada item tem teste obrigatório no `scripts/pre-apk.cjs`.
 
 ### Impacto transversal (obrigatório em toda mudança)
 Mudança funcional, relacional, financeira ou visual lista as superfícies consumidoras e reconcilia na mesma entrega: autoridade dos dados, regra de negócio, persistência e sincronização, apresentação, mensagens e exportações, acessibilidade, desempenho e testes de comportamento. Teste que só procura trechos do código não certifica apresentação: conferir o resultado gerado (`scripts/helpers/driver-message.cjs`).
+
+## Composição, identidade, preferências e localização (dono, 27/12/2026 UTC — complemento B763, HF01–HF12)
+- **Composição do pedido**: uma leitura só (`lib/operation/order-composition.ts`). Componentes vêm da composição estruturada; adicionais só do que foi selecionado; descrição do cardápio fica recolhida e nunca vira componente, adicional, cobrança, preparo ou estoque. Preparo confirma o pedido (marcação só com 2+ produtos); marcações salvas continuam válidas. Gate: `scripts/tests/order-composition-geo.test.ts`.
+- **Identidade**: cards e sequências de rota mostram cliente, depois bairro e endereço; o bairro nunca ocupa o lugar do nome.
+- **Preferência da loja**: só dá valor inicial a registro novo elegível. Taxa padrão vale para pedido manual da loja; nunca para Site, plataforma, importação, edição ou escolha do operador; desconhecida não vira grátis. Sem aprendizado silencioso em preferência financeira.
+- **Localização**: destino confirmado pelo operador vale mais que estimativa; resultado de provedor passa por `lib/operation/geo-validation.ts` (cidade, rua, número; bairro/cidade não é ponto; ambíguo não se escolhe). Salvar pedido não espera o mapa nem grava estimativa como destino. Link de busca não é coordenada; estimativa aparece como aproximada; sem serviço pago novo.
