@@ -5,6 +5,19 @@ const ADMIN_PACKAGE = "br.com.dafamilialanches.admin";
 // Na homologação o Admin é o do Site de homologação; o Admin real nunca é aberto de lá.
 const ADMIN_ORIGIN = isIsolatedEnvironment ? HML_SITE_ORIGIN : "https://admin.dafamilialanches.com.br";
 
+/** O que a tela diz antes de sair: nunca chamar de oficial o que é teste, nem o contrário. */
+export const adminEnvironmentCopy = isIsolatedEnvironment ? {
+  action: "Abrir Admin de teste",
+  badge: "Teste",
+  summary: "Ambiente de teste · nada chega a clientes",
+  explanation: "Abre o Admin do Site de homologação. O que for feito lá é de teste e não chega a clientes.",
+} : {
+  action: "Abrir Admin do Site",
+  badge: "Oficial",
+  summary: "Admin real · o que publicar vale para clientes",
+  explanation: "Abre o Admin real do Site, com sessão própria. O que for publicado lá vale para clientes.",
+};
+
 export type AdminOpenResult = {
   opened: boolean;
   target: "app" | "browser" | "web" | "same-tab" | "none";

@@ -23,3 +23,17 @@ const walk=dir=>fs.readdirSync(path.join(root,dir),{withFileTypes:true}).flatMap
 const unguarded=['app','lib','components'].flatMap(walk).filter(f=>{const s=read(f);return /https:\/\/(admin\.|www\.)?dafamilialanches\.(com\.br|vercel\.app)|'dafamilialanches\.vercel\.app'/.test(s)&&!/environment-isolation/.test(s)&&f!=='lib/environment-isolation.ts';});
 assert.deepEqual(unguarded,[],'destino de produção sem guarda de ambiente: '+unguarded.join(', '));
 console.log('P0 Muse: homologação não abre nem chama a produção.');
+// B763: comportamento real do botão em cada variante — destino aberto e o que a tela diz antes.
+for (const [variant, host, expected] of [['hml', iso.HML_SITE_ORIGIN, 'Abrir Admin de teste'], ['production', 'https://admin.dafamilialanches.com.br', 'Abrir Admin do Site']]) {
+  process.env.NEXT_PUBLIC_DFL_APP_VARIANT = variant;
+  for (const key of Object.keys(require.cache)) if (key.startsWith(path.join(root, 'lib'))) delete require.cache[key];
+  const bridge = require(path.join(root, 'lib/native/admin-bridge.ts'));
+  const opened = []; global.window = { open: url => { opened.push(url); return {}; }, location: { assign: url => opened.push(url) } };
+  bridge.openDflAdmin().then(() => assert.deepEqual(opened, [host + '/admin'], variant));
+  assert.equal(bridge.adminEnvironmentCopy.action, expected);
+  if (variant === 'hml') assert.ok(!/oficial|real/i.test(JSON.stringify(bridge.adminEnvironmentCopy)), 'teste nunca se apresenta como oficial');
+  delete global.window;
+}
+delete process.env.NEXT_PUBLIC_DFL_APP_VARIANT;
+for (const file of ['app/site-admin/page.tsx', 'components/store/SiteAdminHub.tsx'])
+  assert.ok(!/Abrir Admin do Site|domínio oficial|comercial oficial/.test(read(file)), file + ': texto do Admin vem da autoridade do ambiente');

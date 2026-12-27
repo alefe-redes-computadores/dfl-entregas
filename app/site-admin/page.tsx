@@ -7,7 +7,8 @@ import { operationalBackTarget } from '@/lib/native/navigation';
 import { toast } from '@/lib/operational-toast';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { openDflAdmin } from '@/lib/native/admin-bridge';
+import { isIsolatedEnvironment } from '@/lib/environment-isolation';
+import { adminEnvironmentCopy, openDflAdmin } from '@/lib/native/admin-bridge';
 
 export default function SiteAdminPage() {
   const router = useRouter();
@@ -32,7 +33,7 @@ export default function SiteAdminPage() {
       const result = await openDflAdmin();
       if (!result.opened) {
         toast.error(result.message || 'Não foi possível abrir o DFL Admin.');
-      } else if (result.target === 'browser') {
+      } else if (result.target === 'browser' && !isIsolatedEnvironment) {
         toast.info('DFL Admin não instalado. Abrindo no navegador.');
       }
     } finally {
@@ -68,7 +69,7 @@ export default function SiteAdminPage() {
 
           <span className="hidden shrink-0 items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-black text-emerald-400 min-[390px]:flex">
             <ShieldCheck size={12} />
-            Oficial
+            {adminEnvironmentCopy.badge}
           </span>
         </div>
 
@@ -88,7 +89,7 @@ export default function SiteAdminPage() {
               onClick={openExternal}
               disabled={openingAdmin}
               className="flex items-center gap-1 rounded-lg bg-zinc-800 px-2.5 py-1.5 text-[10px] font-black text-zinc-300 active:scale-95"
-              title="Abrir o DFL Admin oficial"
+              title={adminEnvironmentCopy.action}
             >
               <ExternalLink size={12} />
               {openingAdmin ? 'Abrindo…' : 'Externo'}
@@ -112,10 +113,10 @@ export default function SiteAdminPage() {
           <p className="mt-4 text-[10px] font-black text-amber-400">Administração comercial</p>
           <h2 className="mt-1 font-heading text-xl font-black text-zinc-50">Abrir no DFL Site</h2>
           <p className="mx-auto mt-2 max-w-xs text-[11px] leading-relaxed text-zinc-500">
-            O Admin usa a sessão própria do DFL Site. Abra o DFL Admin oficial. No aplicativo, a ponte tenta abrir diretamente o APK Admin; no navegador, usa o domínio oficial.
+            {adminEnvironmentCopy.explanation}
           </p>
           <button type="button" onClick={openExternal} disabled={openingAdmin} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 font-black text-zinc-950 active:scale-[.99] disabled:cursor-wait disabled:opacity-70">
-            <ExternalLink size={17} /> {openingAdmin ? 'Abrindo DFL Admin…' : 'Abrir Admin do Site'}
+            <ExternalLink size={17} /> {openingAdmin ? 'Abrindo…' : adminEnvironmentCopy.action}
           </button>
           <button type="button" onClick={leave} className="mt-2 h-11 w-full rounded-2xl border border-zinc-800 bg-zinc-950/40 text-[11px] font-black text-zinc-400 active:scale-[.99]">
             Voltar para Minha Loja

@@ -18,7 +18,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
-import { openDflAdmin } from '@/lib/native/admin-bridge';
+import { adminEnvironmentCopy, openDflAdmin } from '@/lib/native/admin-bridge';
 import {
   isSiteOrderAwaitingConfirmation,
   isSiteOrderReleasedToLogistics,
@@ -250,10 +250,10 @@ export function SiteAdminHub({
           >
             <span>
               <strong className="block text-[11px] font-black">
-                {openingAdmin ? 'Abrindo DFL Admin…' : 'Abrir Admin do Site'}
+                {openingAdmin ? 'Abrindo…' : adminEnvironmentCopy.action}
               </strong>
               <small className="block text-[9px] text-zinc-600">
-                Administração comercial oficial · pedidos e confirmações
+                {adminEnvironmentCopy.summary}
               </small>
             </span>
             <ExternalLink size={15} />
