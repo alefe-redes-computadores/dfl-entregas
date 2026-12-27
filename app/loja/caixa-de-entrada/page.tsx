@@ -53,6 +53,7 @@ import {
   recoverInterruptedInboxDrafts,
   saveInboxDay,
   type DeliveryInboxDraft,
+  INBOX_HANDOFF_KEY,
 } from "@/lib/delivery-inbox";
 import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
@@ -157,6 +158,11 @@ export default function DeliveryInboxPage() {
     [filteredDrafts, visibleLimit],
   );
   const knownCustomerNames = useMemo(() => customers.map((customer) => customer.name), [customers]);
+
+  // Texto em lote trazido da tela de cadastro: entra no campo; a análise continua sendo um toque do operador.
+  useEffect(() => {
+    try { const handed = sessionStorage.getItem(INBOX_HANDOFF_KEY); if (handed) { setText(current => current.trim() ? current : handed); sessionStorage.removeItem(INBOX_HANDOFF_KEY); } } catch { /* sem armazenamento: o operador cola de novo */ }
+  }, []);
 
   const processText = async () => {
     // Lock synchronously: the native haptic awaits before React can disable the button.

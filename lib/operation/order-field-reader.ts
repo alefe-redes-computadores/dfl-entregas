@@ -22,7 +22,7 @@ const LABELS: Array<[Field, RegExp]> = [
   ['id', /^(?:(?:n[úu]mero|n[º°]|no\.|c[óo]digo)\s*(?:do\s+)?pedido|(?:novo\s+)?pedido(?:\s*n[º°o]\.?)?|order(?:\s*(?:id|number|no\.?))?|n[º°])(?![\p{L}])/iu],
   ['name', /^(?:nome(?:\s+d[oe]\s+cliente)?|cliente|destinat[áa]rio|recebedor)(?![\p{L}])/iu],
   ['phone', /^(?:telefone|tel\.?|celular|whatsapp|contato|fone)(?![\p{L}])/iu],
-  ['address', /^(?:endere[çc]o(?:\s+d[ea]\s+entrega)?|entregar\s+em|local\s+de\s+entrega|destino)(?![\p{L}])/iu],
+  ['address', /^(?:endere[çc]o(?:\s+(?:d[ea]\s+entrega|para\s+entrega|d[oe]\s+cliente))?|entregar\s+em|local\s+de\s+entrega|destino)(?![\p{L}])/iu],
   ['district', /^bairro(?![\p{L}])/iu],
   ['complement', /^(?:complemento|ponto\s+de\s+refer[êe]ncia|refer[êe]ncia)(?![\p{L}])/iu],
   ['drinks', /^bebidas?(?![\p{L}])/iu],
@@ -30,7 +30,10 @@ const LABELS: Array<[Field, RegExp]> = [
 ];
 
 const PLATFORM = /(?<![\p{L}\d])(?:keeta|99\s?food|food\s?99|ifood)(?![\p{L}\d])/giu;
-const STREET = /^(?:rua|r\.|avenida|av\.?|travessa|tv\.|alameda|pra[çc]a|rodovia|estrada)\s/iu;
+const STREET = /^(?:rua|r\.|r:|avenida|av\.?|travessa|tv\.|alameda|pra[çc]a|rodovia|estrada|beco|viela|largo)\s/iu;
+/** "Major Gote, 500 - Centro": logradouro sem o tipo, reconhecido pela vírgula seguida do número da casa. */
+const STREET_AND_NUMBER = /^(?!(?:total|valor|taxa|troco|pedido|sub)(?![\p{L}]))\p{Lu}[\p{L}'’. ]{2,60},\s*(?:n[º°o.]{0,2}\s*)?\d{1,5}(?![\d]|[.,]\d)/u;
+const isStreet = (line: string) => STREET.test(line) || STREET_AND_NUMBER.test(line);
 const PHONE = /^(?:\+?55\s*)?\(?[1-9]\d\)?\s*9?\d{4}[- ]?\d{4}$/;
 const ITEM = /^\d{1,3}\s*[x×]\s*\p{L}/iu;
 const DRINK = /^(?:\d{1,2}\s*[x×]\s*)?(?:coca(?:-cola)?|guaran[aá]|fanta|sprite|suco|refrigerante|refri|[aá]gua|schweppes|del valle|kuat|pepsi|soda|t[oô]nica)(?![\p{L}])[\p{L}\d .,-]{0,60}$/iu;
@@ -75,10 +78,10 @@ function pieces(raw: string): string[] {
   // "0535 50,00 Nome Sobrenome" numa linha só: número, valor e nome são três campos.
   const spread = raw.replace(/^(\s*#?\d{3,6})[ ]+(R\$\s*)?(\d+[.,]\d{2})[ ]+(\p{L}[\p{L}'’ .-]+)$/gimu, '$1\n$2$3\n$4');
   return spread.split(/\r?\n/).flatMap(line => {
-    const clean = line.trim().replace(/^[•*]+\s*/, '');
+    const clean = line.trim().replace(/^(?:[•*]|\p{Extended_Pictographic}|\uFE0F)+\s*/u, '');
     if (!clean || /^[-—–=_*]{2,}$/.test(clean)) return [];
     const parts = clean.split(/\s*[•·|;\t]\s*/u);
-    return parts.flatMap(part => (STREET.test(part) || LABELS.some(([f, re]) => (f === 'address' || f === 'note') && re.test(part))
+    return parts.flatMap(part => (isStreet(part) || LABELS.some(([f, re]) => (f === 'address' || f === 'note') && re.test(part))
       ? [part] : part.split(/\s+[-–—\/]\s+/u)));
   }).map(part => part.trim().replace(/[ ]{2,}/g, ' ')).filter(Boolean);
 }
@@ -153,7 +156,7 @@ export function readOrderFields(source: FieldReaderSource, raw: string): ParsedI
     if (amount === 'invalid') { invalidAmount = true; continue; }
     if (amount) { if (amount.cents > 0) loose.add(amount.cents); settle(amount.tail); continue; }
     if (PHONE.test(line)) { phones.add(line.replace(/\D/g, '')); continue; }
-    if (STREET.test(line)) { addresses.add(line); continue; }
+    if (isStreet(line)) { addresses.add(line); continue; }
     if (DRINK.test(line)) { order.drinks.push(line.slice(0, 150)); continue; }
     if (ITEM.test(line)) continue;
     if (/^https?:\/\/\S+$/i.test(line)) { if (/maps|goo\.gl/i.test(line)) order.mapsLink = line; continue; }

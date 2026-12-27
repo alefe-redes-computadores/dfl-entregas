@@ -38,4 +38,18 @@ const two=channel('food99','Pedido 654321\nTotal R$ 35,00\nTotal R$ 40,00')[0];
 assert.ok(two.financialReview&&!two.customerCharge,'dois totais diferentes pedem revisão');
 assert.equal(channel('food99','Pedido 654321\nSubtotal R$ 30,00\nTaxa de entrega R$ 5,00')[0].customerCharge,'','sem total não se soma nem se inventa');
 assert.equal(universal('Keeta\n???')[0].parsed.orderId,'','trecho ilegível permanece como entrada para revisão');
+// B763: endereço colado da Keeta em qualquer das formas usuais nunca se perde.
+for(const [lines,expected] of [
+ [['Major Gote, 500 - Centro'],'Major Gote, 500 - Centro'],[['R: Major Gote 500'],'R: Major Gote 500'],[['Beco São João, 12'],'Beco São João, 12'],
+ [['Endereço do cliente:','Alameda das Acácias 45'],'Alameda das Acácias 45'],[['📍 Rua A, 10 - Jardim Paulistano'],'Rua A, 10 - Jardim Paulistano'],
+ [['Endereço para entrega: Dona Luiza, nº 33'],'Dona Luiza, nº 33'],
+]){
+ const [got]=channel('keeta',['Keeta','Pedido nº 1043','Cliente: Bruno Lima',...lines,'Total R$ 60,00','Pago online'].join('\n'));
+ assert.deepEqual([got.address,got.customerName,got.customerCharge],[expected,'Bruno Lima','60,00'],lines.join('|'));
+}
+assert.equal(channel('keeta','Pedido nº 1043\nTotal, 50\nBruno Lima')[0].address,'','total nunca vira endereço');
 console.log('P0 Muse: lote misto, Keeta e 99Food sem perda, contaminação ou valor inventado.');
+// B763: tela de cadastro leva o lote à revisão com o texto inteiro, em vez de só recusar.
+const source=f=>fs.readFileSync(path.join(root,f),'utf8');
+assert.ok(source('app/entregas/nova/page.tsx').includes('sessionStorage.setItem(INBOX_HANDOFF_KEY, magicText)'));
+assert.ok(source('app/loja/caixa-de-entrada/page.tsx').includes('sessionStorage.getItem(INBOX_HANDOFF_KEY)'));

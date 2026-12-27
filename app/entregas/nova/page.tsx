@@ -55,7 +55,8 @@ import { DestinationCard } from '@/components/deliveries/DestinationCard';
 import { LocationEvidencePreview } from '@/components/deliveries/LocationEvidencePreview';
 import { extractCoordinatesFromUrl, normalizeAddressText } from '@/lib/maps';
 import { parseIfoodOrdersText } from '@/lib/ifood-order-parser';
-import { parseMarketplaceOrders } from '@/lib/operation/marketplace-text-parser';
+import { INBOX_HANDOFF_KEY } from '@/lib/delivery-inbox';
+import { parseMarketplaceOrders, parseUniversalOrders } from '@/lib/operation/marketplace-text-parser';
 import { normalizeBeverageList,reconcileBeverageCatalogLinks,type BeverageCatalogLink } from '@/lib/operation/beverage-normalization';
 import { OrderBeverageField } from '@/components/deliveries/OrderBeverageField';
 import { isKeetaCommercialId } from '@/lib/keeta-order';
@@ -564,6 +565,15 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       ? [inboxParsedRef.current]
       : parseMarketplaceOrders(origin,magicText,{knownNeighborhoods});
     inboxParsedRef.current = null; const parsed=parsedOrders[0]; const identified:string[]=[];
+    if (!parsed) {
+      // Lote ou canais misturados: nada é lido pela metade; cada pedido vai para a revisão.
+      const batch = parseUniversalOrders(magicText,'auto',{knownNeighborhoods});
+      if (batch.length > 1) {
+        toast.warning(`${batch.length} pedidos identificados neste texto.`, { description: 'Revise um por um na Caixa de Entrada. O texto foi preservado.', duration: 12000,
+          action: { label: 'Revisar', onClick: () => { try { sessionStorage.setItem(INBOX_HANDOFF_KEY, magicText); } catch { toast.error('Não foi possível levar o texto. Copie e cole na Caixa de Entrada.'); return; } router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada', true)); } } });
+        return;
+      }
+    }
     if (!parsed) {toast.error('Não foi possível separar o texto com segurança.',{description:'Confira a plataforma, o tamanho e os números dos pedidos. O texto foi preservado.'});return}
     if((orderId.trim()&&parsed.orderId&&orderId.trim()!==parsed.orderId)||(origin==='ifood'&&ifoodId.trim()&&parsed.ifoodId&&ifoodId.trim()!==parsed.ifoodId)){
       toast.warning('Este texto pertence a outro pedido.',{description:'Abra um novo cadastro ou limpe os números do pedido atual antes de substituir os dados.'});return;

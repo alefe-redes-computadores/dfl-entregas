@@ -83,6 +83,8 @@ export function inferInboxSource(
   return orderTextOrigin(raw);
 }
 
+export const INBOX_HANDOFF_KEY = 'dfl-inbox-handoff';
+
 export function inboxSeedText(
   parsed: ParsedIfoodOrder,
   fallback = '',
