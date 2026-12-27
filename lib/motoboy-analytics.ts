@@ -42,7 +42,7 @@ export function fixedQuotaCollectionIds(driver:Pick<Motoboy,'type'|'payment_rule
   return [...new Set(adjustments.filter(item=>item.stock_supply_id&&item.id==='purchase-freight-'+item.stock_supply_id&&item.kind==='extra_service'&&item.direction==='addition'&&Number.isFinite(item.amount)&&item.amount>=0).map(item=>item.id))].sort();
 }
 export function deliveryCashCollected(delivery:Delivery){
-  if(delivery.is_paid||isPlatformManagedPayment(delivery))return 0;
+  if((delivery.is_paid&&!delivery.completion_receipt_at)||delivery.deferred_payment||isPlatformManagedPayment(delivery))return 0;
   // Para pagamento dividido, o valor economico nao equivale ao dinheiro fisico.
   if(delivery.payment_splits?.length) return routeCashFlow([delivery]).customerCharges;
   if(delivery.payment_method!=='dinheiro')return 0;
@@ -98,7 +98,7 @@ export function getMotoboyDayData(
       groupedOrderCount:Math.max(0,routeDeliveries.length-routeStops.length),
     };
   }).filter(item=>item.orderCount>0 || item.attemptVisitCount>0);
-  const cashDeliveries=completedDeliveries.filter(delivery=>!delivery.is_paid && (delivery.payment_splits?.length ? routeCashFlow([delivery]).cashOrders.length > 0 : delivery.payment_method==='dinheiro'));
+  const cashDeliveries=completedDeliveries.filter(delivery=>(!delivery.is_paid||delivery.completion_receipt_at) && !delivery.deferred_payment && (delivery.payment_splits?.length ? routeCashFlow([delivery]).cashOrders.length > 0 : delivery.payment_method==='dinheiro'));
   // Taxa de nova tentativa recebida em dinheiro também está com o motoboy, mesmo em pedido já pago.
   const feeCash=completedDeliveries.reduce((sum,delivery)=>sum+(delivery.redelivery_fee_receipts?.length?redeliveryFeeCashCents(delivery):0),0)/100;
   const cashCollected=cashDeliveries.reduce((sum,delivery)=>sum+deliveryCashCollected(delivery),0)+feeCash;

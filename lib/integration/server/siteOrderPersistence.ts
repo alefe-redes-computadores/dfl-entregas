@@ -1,4 +1,5 @@
 import 'server-only';
+import { completionReceiptPatch } from '@/lib/delivery-finance';
 import { unresolvedReturn } from '@/lib/operation/returned-handover';
 import { createHash } from 'node:crypto';
 import { siteGuestIdentityEvidence, siteCustomerExistingEvidenceMatch } from '@/lib/integration/site-guest-identity';
@@ -785,7 +786,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       if(newRevision&&!incomingCancelled){
         if(currentTerminal)throw Error("Revisão comercial recebida após encerramento operacional.");
         if(delivery.route_id){const route=await tx.get(adminDb.collection("routes").doc(delivery.route_id));if(route.data()?.started_at||route.data()?.departure_time)throw Error("Revisão comercial recebida após saída da rota.");}
-        if(delivery.is_paid===true&&Math.round(Number(delivery.value)*100)!==Math.round(event.payload.total*100))throw Error("Revisão comercial exige conciliação do pagamento confirmado.");
+        if(delivery.is_paid===true&&!delivery.completion_receipt_at&&Math.round(Number(delivery.value)*100)!==Math.round(event.payload.total*100))throw Error("Revisão comercial exige conciliação do pagamento confirmado.");
       }
       const converted=delivery.site_cash_pix_conversion_v1;
       const commercial= commercialSnapshotFromSite(event.payload);
@@ -844,6 +845,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
             completed_at: event.payload.statusUpdatedAt || now,
             operational_completion_source: 'dfl_site',
             operational_completion_pending_route: false,
+            ...(completionReceiptPatch({...delivery,payment_method:normalizeSitePaymentMethod(event.payload.metodoPagamento)??delivery.payment_method}, event.payload.statusUpdatedAt || now) ?? {}),
           } : {}),
           site_order_status_updated_at: event.payload.statusUpdatedAt,
           scheduled_for: typeof event.payload.scheduledFor === 'string' ? event.payload.scheduledFor : null,

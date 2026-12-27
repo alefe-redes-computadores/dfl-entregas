@@ -1,5 +1,5 @@
 import type { Delivery } from '@/types';
-import { deliveryCustomerCharge, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import { deliveryCustomerCharge, courierCustodyState } from '@/lib/delivery-finance';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 
 /** R110 P5: apenas uma divisao integralmente validada pode determinar o dinheiro fisico. */
@@ -55,7 +55,7 @@ export function routeCashFlow(deliveries: Delivery[], initialCashInput = 0, chan
     .filter(
       (delivery) =>
         !isCancelledSiteDelivery(delivery) &&
-        deriveDeliveryPaymentState(delivery) === 'collect_on_delivery' &&
+        courierCustodyState(delivery) === 'collect_on_delivery' &&
         (delivery.payment_splits?.length ? (cashPaymentPart(delivery)?.charge ?? 0) > 0 : delivery.payment_method === 'dinheiro'),
     )
     .map((delivery) => {

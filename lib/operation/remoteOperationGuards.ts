@@ -43,6 +43,21 @@ export function isDeliveryRevisionOnlyAdvance(local: Delivery & {is_expanded?:bo
   return isRevisionOnlyAdvance(observed,persisted);
 }
 
+/** EF01: avisos que o Site grava no pedido (andamento, aceite, chave Pix copiada) e marcas de
+ * sincronização. Nenhum muda valor, pagamento, itens, endereço, rota ou cancelamento. */
+const SITE_NOTICE_FIELDS = ['site_order_status','site_order_timeline','site_order_accepted_at','site_order_status_updated_at',
+  'site_order_last_event_id','site_order_last_event_at','site_pix_key_copied_at','analytics_sync_pending','analytics_synced_at',
+  'analytics_sync_requested_at','analytics_ack_event_id','analytics_ack_source_revision'] as const;
+export function isSiteNoticeOnlyAdvance(local: Delivery & {is_expanded?:boolean},remote:Delivery & {is_expanded?:boolean}):boolean {
+  if (local.source_system !== 'dfl_site' || isCancelledSiteDelivery(remote)) return false;
+  const strip = (value: Delivery) => {
+    const copy = { ...value } as unknown as Record<string, unknown>;
+    for (const field of SITE_NOTICE_FIELDS) delete copy[field];
+    return copy as unknown as Delivery;
+  };
+  return isDeliveryRevisionOnlyAdvance(strip(local), strip(remote));
+}
+
 /** R95: chamadas críticas não podem sobrescrever o mesmo pedido alterado em outro aparelho.
  * Usado SOMENTE no commit de baixa, desfazer baixa ou mudança de rota.
  * A comparação não decide quem deve ganhar: se a versão divergiu, o operador sincroniza.

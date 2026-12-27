@@ -250,3 +250,14 @@ Mudança funcional, relacional, financeira ou visual lista as superfícies consu
 - Uma autoridade de destino: `lib/operation/destination-authority.ts`. Ordem: mapa do próprio pedido > mapa salvo no mesmo endereço do cliente > busca pelo endereço. Card, ficha, mensagens, rota, conferência e navegação usam essa regra.
 - Link de busca não é localização confirmada. Endereço diferente não herda o mapa do cliente. Dois mapas diferentes para o mesmo endereço não são escolhidos sozinhos. Coordenada nunca é inventada.
 - O município vem de Minha Loja (`lib/operation-region.ts`); Patos de Minas/MG é o padrão atual. Não escrever cidade fixa em código novo.
+
+## Pagamento na conclusão e recebimento posterior (determinação do proprietário, 27/12/2026 — EF01–EF18)
+Desenhos vinculantes (piso visual, claro e escuro): `docs/prototipos/gold-recebimento-posterior/`.
+- **Concluir pedido de pagamento direto registra o recebimento**, sem segunda ação, em toda via (ficha, cartão, retirada, finalização pelo Site). Modalidade conhecida é preservada; desconhecida não é inventada; plataforma continua responsável e repasse à loja nunca é inferido. `completionReceiptPatch` é a única regra; `courierCustodyState` mantém no acerto o dinheiro que o entregador recebeu. Reabrir desfaz só a baixa automática. Nunca baixar histórico em massa.
+- **Receber depois** é exceção: cliente autorizado (`receivable_authority`, desligado por padrão, pelo ID canônico, só o proprietário, conferido no servidor), escolhido em cada pedido, com o normal como padrão. Nunca inferir por nome, telefone, endereço ou origem; união de cadastros não herda. Revogar não apaga dívida. A dívida vive no próprio pedido (`deferred_payment`, centavos, recebimentos com chave idempotente); não há segundo livro.
+- **Limite** só restringe nova concessão; exceção vale para um pedido e não muda o limite. Venda paga na hora nunca é bloqueada.
+- **Datas** distintas: do pedido, prevista (opcional, não altera o pedido) e efetiva do recebimento.
+- **Lembretes** desligados por padrão; só configuração (`reminderPlan`). Nenhum envio sem autorização expressa.
+- **Privacidade:** Site, Bão, BOT, mensagens automáticas e superfícies públicas nunca recebem permissão, limite, previsão ou saldo devedor (gate: `scripts/test-one-receivables.cjs`). Resumo ao cliente só compartilhado à mão.
+- **Finanças (futuro):** contrato versionado `financeReceivableContract`, somente contexto **Empresa**, nunca Pessoal; sem integração produtiva, automação de cobrança, menu financeiro global ou relatório novo no Entregas.
+- **Pontuação de cliente:** só de fatos registrados, explicável; nunca penalizar valor não vencido, sem data, falha técnica, repasse ou informação não confirmada; nunca bloquear atendimento nem mudar limite sozinha.

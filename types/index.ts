@@ -433,6 +433,9 @@ export interface SiteOrderTimelineEntry {
 }
 
 export interface Delivery {
+  /** Recebimento registrado pela própria conclusão (padrão); distinto de confirmação explícita anterior. */
+  completion_receipt_at?: string;
+  deferred_payment?: DeferredPayment;
   /** Exceção justificada: entrega confirmada de um pedido que tinha voltado. */
   return_handover?: import('@/lib/operation/returned-handover').ReturnHandover;
   /** O Site informou finalização enquanto o pedido estava na loja; exige conferência. */
@@ -676,6 +679,17 @@ export interface CustomerOperationalReview {
   events: CustomerOperationalReviewEvent[];
 }
 
+/** Recebimento de um pedido combinado para depois. Valores em centavos; `id` é a chave de idempotência. */
+export interface DeferredReceipt { id: string; cents: number; at: string; actor_uid: string }
+/** Pedido concluído para receber depois, por autorização individual do cliente. Interno: nunca vai ao Site, Bão ou BOT. */
+export interface DeferredPayment { at: string; actor_uid: string; customer_id: string; receipts: DeferredReceipt[];
+  /** Previsão combinada (data civil AAAA-MM-DD). Não altera o pedido. */
+  due_date?: string | null;
+  /** Previsões anteriores, preservadas a cada renegociação. */
+  due_history?: { date: string; replaced_at: string }[];
+  /** Autorização excepcional só deste pedido, acima do limite. Não altera o limite do cliente. */
+  limit_override?: { at: string; actor_uid: string; limit_cents: number; balance_before_cents: number; order_cents: number } }
+
 export interface Customer {
   id: string;
   /** Alias preservado para auditoria e reversão; não é cadastro ativo. */
@@ -706,6 +720,14 @@ export interface Customer {
   updated_at?: string;
   orderCount?: number;
   totalSpent?: number;
+  /** Preferência financeira privada; ausente = não pode receber depois. Nunca herdada em união de cadastros. */
+  receivable_authority?: { allowed: boolean; updated_at: string; actor_uid: string;
+    /** Limite em centavos; ausente ou nulo = sem limite definido. */
+    limit_cents?: number | null;
+    /** Lembretes: preferência guardada para a integração futura. Nada é enviado hoje. */
+    reminders?: boolean; reminder_interval_days?: 0 | 2 | 3 | 7;
+    /** Serializa concessões feitas ao mesmo tempo em aparelhos diferentes. */
+    revision?: number };
 }
 
 export interface Motoboy {

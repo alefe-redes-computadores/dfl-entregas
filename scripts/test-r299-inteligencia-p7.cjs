@@ -68,8 +68,9 @@ ok(full.score!==null,'score existe com evidência de compra');
 const ui=read('components/customers/CustomerReviewPanel.tsx');
 ok(ui.includes('Somente o proprietário')&&ui.includes('recordCustomerReview')&&ui.includes('relatedDeliveryId'),'edição restrita e rastreável');
 ok(ui.includes('Histórico de revisões')&&ui.includes('Em observação'),'trilha e estado separados do score');
+// 27/12/2026: o desenho GOLD aprovado chama a explicação de "Entender a pontuação"; a garantia (explicar a nota) permanece.
 const relation=read('components/customers/CustomerRelationshipPanel.tsx');
-ok(relation.includes('value.completedOrders>0')&&relation.includes('Em formação')&&relation.includes('Como este score é calculado?'),'score vazio sem nota negativa e explicação acessível');
+ok(relation.includes('value.completedOrders>0')&&relation.includes('Em formação')&&relation.includes('Entender a pontuação'),'score vazio sem nota negativa e explicação acessível');
 const customers=read('app/clientes/page.tsx');
 ok(customers.includes("router.push(withCurrentOperationalReturnTo('/clientes/inteligencia',true))"),'inteligência acessível por Clientes');
 const details=read('app/clientes/details/page.tsx');

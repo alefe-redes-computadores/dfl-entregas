@@ -158,8 +158,8 @@ export function planManualPickup(input: {
   if (Number.isFinite(charge) && charge >= 0 && charge < 100_000)
     payload.total = Math.round(charge * 100) / 100;
   if (text(d.payment_method)) payload.payment_method = text(d.payment_method).slice(0, 28);
-  if (text(d.payment_state)) payload.payment_state = text(d.payment_state).slice(0, 32);
-  if (d.is_paid === true) payload.is_paid = true;
+  if (!d.deferred_payment && text(d.payment_state)) payload.payment_state = text(d.payment_state).slice(0, 32);
+  if (!d.deferred_payment && d.is_paid === true) payload.is_paid = true;
 
   return {
     eligible: true,

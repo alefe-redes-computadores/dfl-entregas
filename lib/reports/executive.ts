@@ -35,9 +35,9 @@ export function buildExecutiveReport(input: {
   if (sales.length) {
     sections.push({ title: 'Logística', rows: model.logisticsProviders.map(item => ({ label: item.label, value: `${item.count} · ${percent(item.count, sales.length)}`, ratio: share(item.count) })) });
 
-    const receipts = { platform: [] as Delivery[], store: [] as Delivery[], pending: [] as Delivery[] };
-    for (const item of sales) receipts[isPlatformManagedPayment(item) ? 'platform' : item.is_paid === true ? 'store' : 'pending'].push(item);
-    sections.push({ title: 'Recebimentos', rows: ([['Recebido pela loja', receipts.store], ['Sob responsabilidade da plataforma', receipts.platform], ['Ainda sem baixa', receipts.pending]] as const)
+    const receipts = { platform: [] as Delivery[], store: [] as Delivery[], pending: [] as Delivery[], later: [] as Delivery[] };
+    for (const item of sales) receipts[isPlatformManagedPayment(item) ? 'platform' : item.is_paid === true ? 'store' : item.deferred_payment ? 'later' : 'pending'].push(item);
+    sections.push({ title: 'Recebimentos', rows: ([['Recebido pela loja', receipts.store], ['Sob responsabilidade da plataforma', receipts.platform], ['Ainda sem baixa', receipts.pending], ['Combinado para receber depois', receipts.later]] as const)
       .filter(([, list]) => list.length).map(([label, list]) => ({ label, value: `${money(list.reduce((sum, item) => sum + deliveryEconomicValue(item), 0))} · ${list.length}`, ratio: share(list.length) })) });
     if (receipts.pending.length) findings.push({ fact: `${plural(receipts.pending.length, 'pedido ainda sem baixa', 'pedidos ainda sem baixa')} no período.`, action: 'Confira as cobranças em Pedidos.' });
     if (receipts.platform.length) limitations.push('Pagamento feito à plataforma não significa repasse já recebido pela loja.');

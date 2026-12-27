@@ -42,6 +42,7 @@ import { customerRecurrence } from '@/lib/customer-recurrence';
 import { isDeliveryExpanded } from '@/lib/delivery-expansion-index';
 import { recordActionLatency } from '@/lib/operation/action-latency';
 import { pendingOperationalStopDeliveries } from '@/lib/delivery-stop-pending';
+import { ReceiveLaterChoice, receiveLaterPatch, type ReceiveChoice } from '@/components/customers/ReceiveLaterChoice';
 import { deliveryPaymentStateLabel, deriveDeliveryPaymentState, platformPaymentLabel, isPlatformManagedPayment, deliveryCustomerCharge, deliveryEconomicValue, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import { summarizeStopFinance } from '@/lib/delivery-stop-finance';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
@@ -157,6 +158,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const [attemptReturnToStore,setAttemptReturnToStore] = useState(false);
   const [attemptBusy, setAttemptBusy] = useState(false);
   const [isIfoodModalOpen, setIsIfoodModalOpen] = useState(false);
+  const [receiveChoice, setReceiveChoice] = useState<ReceiveChoice>('now');
   const [inputCode, setInputCode] = useState('');
   const [groupedCodeDrafts, setGroupedCodeDrafts] = useState<Record<string, string>>({});
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -400,7 +402,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
           ? (item.id === delivery.id ? codeInput : '')
           : codeInput?.[item.id];
         const codeToSave = orderConfirmationCode(suppliedCode || storedConfirmationCode(item));
-        const updatePayload: Partial<Delivery> = { completed: true };
+        const updatePayload: Partial<Delivery> = { completed: true, ...(item.id === delivery.id ? receiveLaterPatch(item, receiveChoice) : {}) };
         if (codeToSave) updatePayload.confirmation_code = codeToSave;
 
         try {
@@ -1454,6 +1456,8 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   )}
                   </div>
                 </details>
+                {!isGroupedStop && <div className="empty:hidden"><ReceiveLaterChoice delivery={delivery} value={receiveChoice} onChange={setReceiveChoice} disabled={completionBusy}
+                  onAdjustLimit={() => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(delivery.customer_id)}&condicoes=1`, true))} /></div>}
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleTriggerAction('complete')}

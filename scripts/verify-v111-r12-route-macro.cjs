@@ -25,7 +25,7 @@ const card = read('components/home/DeliveryCard.tsx');
 const {withRouteOrderWriteLock,rollbackRouteOrderFields} = loadTS('lib/route-order-write-guard.ts');
 const cancel = item => item.source_system === 'dfl_site' && item.site_order_status === 'cancelado';
 const {routeCashFlow} = loadTS('lib/route-cash-flow.ts', {
-  '@/lib/delivery-finance':{deliveryCustomerCharge:delivery => delivery.customer_charge ?? delivery.value,deriveDeliveryPaymentState:delivery => delivery.is_paid || delivery.payment_state === 'paid' ? 'paid' : delivery.payment_state || (delivery.payment_method === 'dinheiro' ? 'collect_on_delivery' : 'pending')},
+  '@/lib/delivery-finance':{courierCustodyState:delivery => delivery.is_paid || delivery.payment_state === 'paid' ? 'paid' : delivery.payment_state || (delivery.payment_method === 'dinheiro' ? 'collect_on_delivery' : 'pending'),deliveryCustomerCharge:delivery => delivery.customer_charge ?? delivery.value,deriveDeliveryPaymentState:delivery => delivery.is_paid || delivery.payment_state === 'paid' ? 'paid' : delivery.payment_state || (delivery.payment_method === 'dinheiro' ? 'collect_on_delivery' : 'pending')},
   '@/lib/integration/site-order':{isCancelledSiteDelivery:cancel},
 });
 const {summarizeRoutePerformance} = loadTS('lib/route-performance.ts', {

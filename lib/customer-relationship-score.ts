@@ -12,8 +12,27 @@ export type CustomerRelationshipScore = Readonly<{
   completedOrders: number;
   activeMonths: number;
   daysSinceLastPurchase: number | null;
-  scoreParts: Readonly<{ completions: number; months: number; recency: number; frequency: number }>;
+  scoreParts: Readonly<{ completions: number; months: number; recency: number; frequency: number; payments: number }>;
+  /** Pagamentos combinados já decididos (vencidos ou quitados). Sem data ou ainda no prazo não contam. */
+  agreements: Readonly<{ onTime: number; late: number }>;
 }>;
+
+const civilDay = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(date);
+/** Só o acordo vigente e fatos registrados: quitou até a data, ou passou dela sem quitar. */
+function agreementHistory(deliveries: readonly Delivery[], now: Date): { onTime: number; late: number } {
+  const result = { onTime: 0, late: 0 };
+  const seen = new Set<string>();
+  for (const delivery of deliveries) {
+    const deferred = delivery.deferred_payment;
+    if (!deferred?.due_date || !delivery.id || seen.has(delivery.id) || delivery.developer_test === true) continue;
+    seen.add(delivery.id);
+    const receipts = deferred.receipts.filter(receipt => Date.parse(receipt.at) <= now.getTime());
+    const settled = delivery.is_paid === true && receipts.length === deferred.receipts.length && receipts.length > 0;
+    if (settled) result[civilDay(new Date(receipts.map(receipt => receipt.at).sort().at(-1)!)) <= deferred.due_date ? 'onTime' : 'late'] += 1;
+    else if (civilDay(now) > deferred.due_date) result.late += 1;
+  }
+  return result;
+}
 
 const MS_DAY = 86_400_000;
 const finiteDate = (raw: unknown): Date | null => {
@@ -53,12 +72,29 @@ export function customerRelationshipScore(deliveries: readonly Delivery[], now: 
   const ordersPerMonth = activeMonths ? completedOrders / activeMonths : 0;
   const frequency = ordersPerMonth >= 3 ? 10 : ordersPerMonth >= 2 ? 7 : ordersPerMonth >= 1 ? 4 : 0;
   const tier: CustomerRelationshipTier = completedOrders === 0 ? 'novo' : daysSinceLastPurchase !== null && daysSinceLastPurchase > 180 ? 'inativo' : completedOrders >= 10 ? 'vip' : completedOrders >= 5 ? 'frequente' : 'novo';
+  // Proporcional ao histórico: pontualidade soma até 5; atrasos comprovados tiram até 20.
+  const agreements = agreementHistory(deliveries, now);
+  const decided = agreements.onTime + agreements.late;
+  const payments = decided ? Math.min(5, agreements.onTime) - Math.round(20 * agreements.late / decided) : 0;
   return {
-    score: Math.min(100, Math.round(completions + monthScore + recency + frequency)),
+    agreements,
+    score: Math.max(0, Math.min(100, Math.round(completions + monthScore + recency + frequency) + payments)),
     tier,
     completedOrders,
     activeMonths,
     daysSinceLastPurchase,
-    scoreParts: { completions, months: monthScore, recency, frequency },
+    scoreParts: { completions, months: monthScore, recency, frequency, payments },
   };
+}
+
+/** Evolução reconstruída dos mesmos fatos: como a nota estaria em cada momento dos últimos 30 dias. */
+export function relationshipTrend(deliveries: readonly Delivery[], now: Date = new Date(), points = 7): number[] {
+  return Array.from({ length: points }, (_, index) => {
+    const at = new Date(now.getTime() - (points - 1 - index) * (30 / (points - 1)) * MS_DAY);
+    const known = deliveries.filter(delivery => {
+      const created = finiteDate(delivery.created_at || delivery.createdAt);
+      return !created || created.getTime() <= at.getTime();
+    });
+    return customerRelationshipScore(known, at).score;
+  });
 }

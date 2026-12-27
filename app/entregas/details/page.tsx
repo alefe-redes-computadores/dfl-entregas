@@ -90,6 +90,7 @@ import { kickR76KitchenStage, kickSiteKitchenStage, kickSitePickupStage } from '
 import { r76KitchenPlan } from '@/lib/integration/r76KitchenPolicy';
 import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy';
 import { detailActionState } from '@/lib/operation/detail-action-state';
+import { ReceiveLaterChoice, receiveLaterPatch, type ReceiveChoice } from '@/components/customers/ReceiveLaterChoice';
 import { isPlatformManagedPayment, deriveDeliveryPaymentState, platformPaymentLabel } from '@/lib/delivery-finance';
 import { receiptPaymentLabel } from '@/lib/settlement-receipt-presentation';
 import { OrderFinanceSummary } from '@/components/operation/OrderFinanceSummary';
@@ -161,6 +162,7 @@ function DeliveryDetailsContent() {
   const [pixRecoveryBusy,setPixRecoveryBusy]=useState(false);
   const [pixRecoveryOpen,setPixRecoveryOpen]=useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
+  const [receiveChoice, setReceiveChoice] = useState<ReceiveChoice>('now');
   const [isMarkingReady, setIsMarkingReady] = useState(false);
   const [isMarkingKitchen, setIsMarkingKitchen] = useState(false);
   const [confirmCardPaymentOpen, setConfirmCardPaymentOpen] = useState(false);
@@ -504,6 +506,7 @@ function DeliveryDetailsContent() {
     const payload = {
       completed: true,
       ...(codeToSave ? { confirmation_code: codeToSave } : {}),
+      ...receiveLaterPatch(delivery, receiveChoice),
     };
 
     try {
@@ -978,6 +981,10 @@ function DeliveryDetailsContent() {
           </button>
         )}
 
+        {(actionState === 'pickup_confirm' || actionState === 'delivery_complete' || actionState === 'service_complete') && (
+          <div className="mb-3 empty:hidden"><ReceiveLaterChoice delivery={delivery} value={receiveChoice} onChange={setReceiveChoice} disabled={isCompleting}
+            onAdjustLimit={()=>router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(delivery.customer_id)}&condicoes=1`,true))} /></div>
+        )}
         {actionState === 'pickup_confirm' && (
           <>
             <p role="status" className="mb-3 flex items-center gap-2 text-xs font-medium text-sky-300">

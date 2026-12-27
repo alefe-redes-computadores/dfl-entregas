@@ -28,7 +28,7 @@ export function cashCertainty(deliveries: readonly Delivery[], routes: readonly 
     if (delivery.developer_test === true || isCancelledSiteDelivery(delivery) || delivery.operational_dismissed_at != null) continue;
     if (deliveryOperationalDateKey(delivery) !== dateKey) continue;
     const state = deriveDeliveryPaymentState(delivery);
-    if (state === 'platform_managed') continue;
+    if (state === 'platform_managed' || (delivery.deferred_payment && state !== 'paid')) continue;
     const total = Math.round(deliveryCustomerCharge(delivery) * 100);
     const parts = delivery.payment_splits?.length
       ? delivery.payment_splits.map(part => ({ pix: part.method === 'pix', cents: part.amountCents }))

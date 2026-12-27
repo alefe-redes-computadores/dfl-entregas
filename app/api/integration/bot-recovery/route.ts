@@ -68,7 +68,7 @@ export async function POST(req:NextRequest){
       stage_occurred_at:stage.occurredAt,recovery_requested_at:requested,
       delivery_id:id,fulfillment_mode:d.fulfillment_mode,origin:d.origin,logistics_provider:d.logistics_provider||'dfl',
       manual_messaging_opt_in_v1:true,notify_whatsapp:true,completed:d.completed===true,
-      order_number:d.order_id||'',total:Number(d.customer_charge??d.value)||0,payment_method:d.payment_method,payment_state:d.payment_state||'',is_paid:d.is_paid===true,
+      order_number:d.order_id||'',total:Number(d.customer_charge??d.value)||0,payment_method:d.payment_method,...(d.deferred_payment?{}:{payment_state:d.payment_state||'',is_paid:d.is_paid===true}),
       ...(stage.eventType==='order.created'?{items:manualPickupItems(d.manual_order_items),observation:d.observation||'',address:d.address_string||'',change_for:d.change_for}:{}),
       ...(stage.previousStopCompletedAt?{previous_stop_completed:true,previous_stop_completed_at:stage.previousStopCompletedAt}:{}),
     }};

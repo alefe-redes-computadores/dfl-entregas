@@ -44,22 +44,25 @@ export function isCanonicalPlatformEncoding(previous: Delivery, next: Delivery):
  * correção expressa que guarda exatamente o que estava gravado. Confirmação bancária,
  * pedido do Site e parcelas nunca são apagados por aqui. */
 export function canMoveReceiptToPlatform(previous:Delivery,correction?:Delivery['receipt_correction']):boolean{
-  if(previous.payment_splits?.length||Number(previous.change_for)>0||previous.site_payment_confirmed_at||previous.manual_pix_confirmed_at||previous.source_system==='dfl_site')return false;
-  if(!previous.is_paid&&previous.payment_state!=='paid')return true;
+  if(previous.payment_splits?.length||Number(previous.change_for)>0||previous.site_payment_confirmed_at||previous.manual_pix_confirmed_at||previous.source_system==='dfl_site'||previous.deferred_payment)return false;
+  if(previous.completion_receipt_at||(!previous.is_paid&&previous.payment_state!=='paid'))return true;
   return Boolean(correction&&correction.actor_uid&&correction.previous_payment_method===(previous.payment_method??null)&&
     correction.previous_payment_state===(previous.payment_state??null)&&correction.previous_is_paid===(previous.is_paid===true));
 }
-export const hasDirectPaymentPending = (input: Pick<Delivery,'fulfillment_mode'|'receipt_authority'|'is_paid'|'payment_method'|'payment_state'>):boolean => {
+export const hasDirectPaymentPending = (input: Pick<Delivery,'fulfillment_mode'|'receipt_authority'|'is_paid'|'payment_method'|'payment_state'|'deferred_payment'>):boolean => {
+ // Combinado para depois não é cobrança na porta nem conferência pendente: aparece só na ficha do cliente.
+ if(input.deferred_payment)return false;
  const state=deriveDeliveryPaymentState(input);return state==='pending'||state==='collect_on_delivery';
 };
 export const deriveDeliveryPaymentState = (
-  input: Pick<Delivery, 'is_paid' | 'payment_method' | 'payment_state' | 'fulfillment_mode' | 'receipt_authority'>,
+  input: Pick<Delivery, 'is_paid' | 'payment_method' | 'payment_state' | 'fulfillment_mode' | 'receipt_authority' | 'deferred_payment'>,
 ): DeliveryPaymentState => {
   // O campo booleano também é gravado por fluxos e importadores legados.
   // Uma atualização parcial pode deixar payment_state antigo após a quitação.
   // Nunca solicitar uma segunda cobrança quando a baixa is_paid já foi registrada.
   if (isPlatformManagedPayment(input)) return 'platform_managed';
   if (input.is_paid === true) return 'paid';
+  if (input.deferred_payment) return 'pending';
   if (input.payment_state && input.payment_state !== 'platform_managed') return input.payment_state;
 
   // Dinheiro/cartão são cobrados fisicamente na entrega.
@@ -100,6 +103,7 @@ export const deliveryPaymentStateLabel = (delivery: Delivery) => {
   const state = deriveDeliveryPaymentState(delivery);
   if (state === 'platform_managed') return platformPaymentLabel(delivery);
   if (state === 'paid') return 'Pago';
+  if (delivery.deferred_payment) return 'Receber depois';
   if (delivery.completed) return 'Entregue · recebimento não confirmado';
   if (state === 'pending') return delivery.payment_method === 'pix' ? 'Pix pendente' : 'Pagamento pendente';
   if (delivery.payment_method === 'cartao' || delivery.payment_method === 'cartao_credito' || delivery.payment_method === 'cartao_debito') return 'Cartão a receber na entrega';
@@ -249,4 +253,19 @@ export function receiveRedeliveryFee(delivery: Holder, method: RedeliveryFeeMeth
   if (!due || delivery.completed !== true) throw new Error('Não há taxa de nova entrega a confirmar neste pedido.');
   if (!['dinheiro', 'pix', 'cartao'].includes(method) || !Number.isFinite(Date.parse(at))) throw new Error('Informe como a taxa foi recebida.');
   return [...(delivery.redelivery_fee_receipts || []), { attempt_id: delivery.redelivery_request!.attempt_id, amount_cents: due, method, received_at: at }];
+}
+
+/** EF02 — concluir um pedido de pagamento direto registra o recebimento, sem segunda ação.
+ * Plataforma, recebimento já registrado e "receber depois" ficam como estão; a modalidade nunca é inventada. */
+export function completionReceiptPatch(delivery: Delivery, at: string): Partial<Delivery> | null {
+  if (delivery.deferred_payment || isPlatformManagedPayment(delivery) || deriveDeliveryPaymentState(delivery) === 'paid') return null;
+  return { is_paid: true, payment_state: 'paid', completion_receipt_at: at };
+}
+
+/** O que ficou com o entregador na porta. A baixa automática da conclusão não apaga o dinheiro que ele
+ * precisa devolver; confirmação explícita anterior e "receber depois" não passam pela mão dele. */
+export function courierCustodyState(delivery: Delivery): DeliveryPaymentState {
+  if (!delivery.completion_receipt_at || delivery.is_paid !== true || isPlatformManagedPayment(delivery)) return deriveDeliveryPaymentState(delivery);
+  if (delivery.fulfillment_mode === 'external_delivery') return 'pending';
+  return deriveDeliveryPaymentState({ ...delivery, is_paid: false, payment_state: undefined });
 }

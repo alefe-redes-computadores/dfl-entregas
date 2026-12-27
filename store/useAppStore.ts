@@ -86,14 +86,15 @@ import { deliveryStopKey, expandStopOrder, groupDeliveriesByStop, keepPinnedStop
 import { rollbackRouteOrderFields, withRouteOrderWriteLock } from '@/lib/route-order-write-guard';
 import { validOriginPoint } from '@/lib/store-origin';
 import { assertClassificationPatch } from '@/lib/operation/classification-correction';
-import { canMoveReceiptToPlatform, isPlatformManagedPayment, deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof, isCanonicalPlatformEncoding } from '@/lib/delivery-finance';
+import { canMoveReceiptToPlatform, isPlatformManagedPayment, deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof, isCanonicalPlatformEncoding, completionReceiptPatch } from '@/lib/delivery-finance';
+import { applyReceipt, balanceCents, canReceiveLater, limitCheck, newDeferredPayment, receivedCents } from '@/lib/operation/receivables';
 import { isSiteOrderAwaitingConfirmation, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
 import { latestSyncDiagnostic, recordSyncDiagnostic } from '@/lib/sync-diagnostics';
 import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-attempt';
 import { assertRemoteSyncSnapshots } from '@/lib/operation/snapshot-sync-safety';
 import { keepSameContent, keepUnchanged, mergeCloudFirstById, mergeDeliveriesPreservingExpansion } from '@/lib/operation/snapshotMerge';
 import { deliveriesForRouteIndexed, findByIdIndexed } from '@/lib/operation/collection-lookup-index';
-import { assertPreparationReviewTransition, assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance } from '@/lib/operation/remoteOperationGuards';
+import { assertPreparationReviewTransition, assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance, isSiteNoticeOnlyAdvance } from '@/lib/operation/remoteOperationGuards';
 import { redispatchNeedsAcceptance } from '@/lib/operation/redelivery-request';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE } from '@/lib/operation/returned-handover';
@@ -488,6 +489,8 @@ interface AppState {
   toggleDeliveryExpansion: (id: string, isExpanded: boolean) => void;
   addCustomer: (customer: Customer) => Promise<void>;
   updateCustomer: (id: string, updatedData: Partial<Customer>, expectedUpdatedAt?: string|null) => Promise<void>;
+  registerReceivablePayment: (batchId: string, parts: { id: string; cents: number }[]) => Promise<void>;
+  setReceivableDueDate: (deliveryId: string, date: string | null) => Promise<void>;
   /** Histórico de relacionamento por escopo (cliente/endereço/pedido); transacional e idempotente por id. */
   addCustomerRelationshipNote: (customerId: string, input: RelationshipNoteInput, noteId?: string) => Promise<void>;
   /** Marca/desmarca um item do checklist de preparo sem reescrever a lista inteira (arrayUnion/arrayRemove). */
@@ -2965,8 +2968,9 @@ export const useAppStore = create<AppState>()(
            Math.round(Number(updatedData.value??deliveryToUpdate.value)*100)!==deliveryToUpdate.site_cash_pix_conversion_v1.amount_cents||
            (updatedData.fulfillment_mode??deliveryToUpdate.fulfillment_mode)!==deliveryToUpdate.fulfillment_mode))throw Error('O valor de um Pix convertido exige conciliação financeira.');
         const convertingCashToPix=deliveryToUpdate.payment_method==='dinheiro'&&updatedData.payment_method==='pix'&&updatedData.is_paid===true;
-        if(convertingCashToPix&&(deliveryToUpdate.is_paid===true||deliveryToUpdate.payment_state==='paid'||deliveryToUpdate.payment_splits?.length||deliveryToUpdate.manual_pix_confirmed_at||deliveryToUpdate.site_payment_confirmed_at))throw Error('Pagamento anterior registrado. Concilie antes de alterar a forma.');
-        // Explicit operator confirmation only. Never infer payment from completion.
+        // A baixa automática da conclusão não é confirmação explícita: a forma ainda pode ser corrigida.
+        if(convertingCashToPix&&((deliveryToUpdate.is_paid===true&&!deliveryToUpdate.completion_receipt_at)||(deliveryToUpdate.payment_state==='paid'&&!deliveryToUpdate.completion_receipt_at)||deliveryToUpdate.payment_splits?.length||deliveryToUpdate.manual_pix_confirmed_at||deliveryToUpdate.site_payment_confirmed_at))throw Error('Pagamento anterior registrado. Concilie antes de alterar a forma.');
+        // EF02: concluir registra o recebimento direto (abaixo); avisos de Pix continuam só por confirmação explícita.
         if(deliveryToUpdate.site_payment_confirmed_at&&(updatedData.is_paid===false||
           (updatedData.payment_method!==undefined&&updatedData.payment_method!=='pix')))
           throw new Error('Pix confirmado pelo contrato de integração. Reversão exige conciliação financeira.');
@@ -3051,8 +3055,39 @@ export const useAppStore = create<AppState>()(
             (updatedData.return_to_store === null || (routeChanged && isAwaitingRedelivery(deliveryToUpdate)))) {
           throw new Error('O cliente ainda não aceitou a taxa da nova tentativa. Aguarde o aceite ou dispense a taxa.');
         }
+        // Recebimento posterior: só na conclusão, para o cliente autorizado; depois, só recebimentos o alteram.
+        const agreeingLater=Boolean(updatedData.deferred_payment)&&!deliveryToUpdate.deferred_payment;
+        if(deliveryToUpdate.deferred_payment){
+          const open=balanceCents(deliveryToUpdate);
+          if(updatedData.customer_id!==undefined&&updatedData.customer_id!==deliveryToUpdate.customer_id&&updatedData.classification_correction===undefined)throw Error('Este pedido tem valor combinado com o cliente. Registre o recebimento antes de trocar o cadastro.');
+          const charge=updatedData.customer_charge??updatedData.value;
+          if(charge!==undefined&&Math.round(Number(charge)*100)<receivedCents(deliveryToUpdate))throw Error('O valor ficaria menor que o já recebido deste pedido.');
+          if(updatedData.is_paid===false&&!open)throw Error('Este pedido já teve o recebimento registrado na ficha do cliente.');
+          if(updatedData.deferred_payment&&updatedData.deferred_payment.receipts.length<deliveryToUpdate.deferred_payment.receipts.length)throw Error('Recebimentos registrados não podem ser apagados.');
+        }
+        const exceptionalLimit=agreeingLater&&Boolean(updatedData.deferred_payment?.limit_override);
+        if(agreeingLater){
+          const owner=state.customers.find(item=>item.id===deliveryToUpdate.customer_id);
+          if(!isSuperadminUid(state.user?.uid)||!(updatedData.completed===true&&deliveryToUpdate.completed!==true)||!canReceiveLater(owner,deliveryToUpdate))
+            throw Error('Receber depois não está liberado para este pedido.');
+          updatedData={...updatedData,is_paid:false,payment_state:'pending',deferred_payment:newDeferredPayment(owner!.id,state.user!.uid,now)};
+        }
+        const completingNow=updatedData.completed===true&&deliveryToUpdate.completed!==true;
+        const autoReceipt=completingNow?completionReceiptPatch({...deliveryToUpdate,...updatedData},now):null;
+        const undoingAutoReceipt=updatedData.completed===false&&deliveryToUpdate.completed===true&&Boolean(deliveryToUpdate.completion_receipt_at)&&
+          !deliveryToUpdate.manual_pix_confirmed_at&&!deliveryToUpdate.site_payment_confirmed_at;
+        const clearingAutoReceipt=undoingAutoReceipt||(updatedData.is_paid===false&&Boolean(deliveryToUpdate.completion_receipt_at));
         const dataWithTimestamp: Partial<Delivery> = {
           ...updatedData,
+          ...(autoReceipt??{}),
+          ...(undoingAutoReceipt?{is_paid:false,payment_state:paymentStateForInput(deliveryToUpdate.payment_method||'pix',false,deliveryToUpdate.fulfillment_mode==='external_delivery')}:{}),
+          ...(clearingAutoReceipt?{completion_receipt_at:undefined}:{}),
+          // Confirmar o recebimento por outro caminho quita o saldo com registro, nunca em silêncio.
+          ...(deliveryToUpdate.deferred_payment&&updatedData.is_paid===true&&updatedData.deferred_payment===undefined&&balanceCents(deliveryToUpdate)>0
+            ? applyReceipt(deliveryToUpdate,{id:'full-'+deliveryToUpdate.id+'-'+deliveryToUpdate.deferred_payment.receipts.length,cents:balanceCents(deliveryToUpdate),at:now,actor_uid:state.user?.uid||''})??{}
+            : {}),
+          // Reaberto sem nenhum recebimento: o combinado é desfeito junto com a conclusão.
+          ...(updatedData.completed===false&&deliveryToUpdate.deferred_payment&&!deliveryToUpdate.deferred_payment.receipts.length?{deferred_payment:undefined,is_paid:false}:{}),
           ...(confirmingSitePix?{site_payment_confirmed_at:now,payment_state:'paid' as const}:{}),
           ...(confirmingManualPix?{manual_pix_confirmed_at:now,payment_state:'paid' as const}:{}),
           ...(siteCashProof?{site_cash_pix_conversion_v1:siteCashProof}:{}),
@@ -3156,6 +3191,8 @@ export const useAppStore = create<AppState>()(
           const batch = writeBatch(db);
           const safeData: Record<string, unknown> = sanitizeForFirebase(dataWithTimestamp);
           if(convertingCashToPix)safeData.change_for=deleteField();
+          for(const field of ['completion_receipt_at','deferred_payment'] as const)
+            if(field in dataWithTimestamp&&dataWithTimestamp[field]===undefined)safeData[field]=deleteField();
           if (isReopening) {
             safeData.completed_at = deleteField();
             if(nextDelivery.source_system==='dfl_site')safeData.completion_operation_id=deleteField();
@@ -3208,14 +3245,36 @@ export const useAppStore = create<AppState>()(
               const previousRemote=previousSnap?.exists()?{...previousSnap.data(),id:previousSnap.id} as Route:null;
               if(routeChanged&&remoteRoute)assertAssociationStartState(state.routes.find(r=>r.id===nextRouteId),remoteRoute);
               if(previousRemote)assertAssociationStartState(state.routes.find(r=>r.id===previousRouteId),previousRemote);
+              // A autorização vale pelo que está no servidor, não pela tela.
+              let grantRevision:number|null=null;
+              if(agreeingLater){
+                const customerId=dataWithTimestamp.deferred_payment!.customer_id;
+                const snap=await transaction.get(doc(db,'customers',customerId));
+                const authority=snap.data() as Customer|undefined;
+                if(authority?.receivable_authority?.allowed!==true||authority?.merged_into)throw Error('Receber depois não está mais liberado para este cliente.');
+                // Saldo lido do servidor a cada tentativa; a revisão no cadastro faz duas concessões simultâneas se verem.
+                const owed=(await getDocsFromServer(query(collection(db,'deliveries'),where('customer_id','==',customerId)))).docs
+                  .map(item=>({...item.data(),id:item.id}) as Delivery);
+                const check=limitCheck({...authority,id:customerId},nextDelivery,owed);
+                dataWithTimestamp.deferred_payment={...dataWithTimestamp.deferred_payment!};
+                delete dataWithTimestamp.deferred_payment.limit_override;
+                if(check&&check.overCents>0){
+                  if(!exceptionalLimit)throw Error('O limite deste cliente foi ultrapassado. Autorize este pedido ou receba normalmente.');
+                  const override={at:dataWithTimestamp.deferred_payment!.at,actor_uid:dataWithTimestamp.deferred_payment!.actor_uid,limit_cents:check.limitCents,balance_before_cents:check.balanceCents,order_cents:check.orderCents};
+                  dataWithTimestamp.deferred_payment.limit_override=override;
+                }
+                nextDelivery.deferred_payment=dataWithTimestamp.deferred_payment;
+                safeData.deferred_payment=sanitizeForFirebase(dataWithTimestamp.deferred_payment);
+                grantRevision=(authority.receivable_authority.revision||0)+1;
+              }
               delete conflictSnapshot.delivery;
               try {
                  // No second write. Reconcile only a plain Site completion with
                  // identical remote content, not explicit edits or financial changes.
                  if(remoteDelivery && expectedUpdatedAt===undefined && !linkedContactPatch &&
                     isCompleting && deliveryToUpdate.source_system==='dfl_site' &&
-                    Object.keys(updatedData).length===1 && updatedData.completed===true &&
-                    isDeliveryRevisionOnlyAdvance(deliveryToUpdate,remoteDelivery) &&
+                    updatedData.completed===true && Object.keys(updatedData).every(key=>key==='completed'||key==='confirmation_code') &&
+                    (isDeliveryRevisionOnlyAdvance(deliveryToUpdate,remoteDelivery)||isSiteNoticeOnlyAdvance(deliveryToUpdate,remoteDelivery)) &&
                     Date.parse(remoteDelivery.updated_at||'')<Date.parse(now)){
                    assertRemoteDeliveryTransition({...deliveryToUpdate,updated_at:remoteDelivery.updated_at},remoteDelivery,dataWithTimestamp,remoteRoute,needsRoute);
                    assertEntityRevision(remoteDelivery,remoteDelivery.updated_at??null);
@@ -3244,6 +3303,7 @@ export const useAppStore = create<AppState>()(
                if(routeChanged&&remoteRoute)transaction.update(doc(db,'routes',remoteRoute.id),sanitizeForFirebase(membership.stage(remoteRoute,nextEntityRevision(remoteRoute.updated_at??null))));
               if(previousRef&&previousRemote)transaction.update(previousRef,sanitizeForFirebase(membership.stage(previousRemote,nextEntityRevision(previousRemote.updated_at??null))));
               transaction.update(deliveryRef, safeData);
+              if(grantRevision!==null)transaction.update(doc(db,'customers',dataWithTimestamp.deferred_payment!.customer_id),{'receivable_authority.revision':grantRevision});
               if(pixRef&&pixRecord)transaction.set(pixRef,pixRecord);
               const projectionCustomerActive = Boolean(contactSnap?.exists() && !contactSnap.data()?.merged_into && remoteDelivery?.customer_id === customer?.id);
               if (customerRef && updatedCustomerData && projectionCustomerActive) {
@@ -3574,6 +3634,7 @@ export const useAppStore = create<AppState>()(
         const state = get();
         const deliveryToDelete = state.deliveries.find((delivery) => delivery.id === id);
         if (!deliveryToDelete) throw new Error('Entrega não encontrada.');
+        if (deliveryToDelete.deferred_payment) throw new Error('Este pedido tem recebimento combinado com o cliente. Ele permanece no histórico.');
 
         if (isCancelledSiteDelivery(deliveryToDelete)) {
           throw new Error(
@@ -4645,6 +4706,7 @@ export const useAppStore = create<AppState>()(
         const previousCustomer = get().customers.find((item) => item.id === id);
         if (!previousCustomer) throw new Error('Cliente não encontrado.');
         assertEntityRevision(previousCustomer, expectedUpdatedAt);
+        if (updatedData.receivable_authority !== undefined && !isSuperadminUid(get().user?.uid)) throw new Error('Somente o responsável pela loja pode liberar o recebimento posterior.');
         const dataWithTimestamp: Partial<Customer> = { ...updatedData, updated_at: nextEntityRevision(expectedUpdatedAt) };
         const optimisticCustomer: Customer = { ...previousCustomer, ...dataWithTimestamp };
         set((state) => ({
@@ -4688,6 +4750,47 @@ export const useAppStore = create<AppState>()(
           console.error(error);
           throw error;
         }
+      },
+
+      registerReceivablePayment: async (batchId, parts) => {
+        const owner=get().user?.uid;
+        if(!owner||!isSuperadminUid(owner))throw Error('Somente o responsável pela loja registra recebimentos.');
+        if(!parts.length)return;
+        const at=new Date().toISOString();
+        // Todos os pedidos escolhidos na mesma transação: ou entram juntos, ou nenhum.
+        const results=await queueEntityWrite('deliveries',parts[0].id,()=>runTransaction(db,async tx=>{
+          if(!syncOwnerStillCurrent(owner,get().user?.uid))throw Error('A conta mudou. Reabra a ficha.');
+          const refs=parts.map(part=>doc(db,'deliveries',part.id));
+          const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
+          return parts.flatMap((part,index)=>{
+            const snap=snaps[index];
+            if(!snap.exists())throw Error('Um dos pedidos não foi encontrado. Sincronize e confira.');
+            const current={...snap.data(),id:snap.id} as Delivery;
+            const patch=applyReceipt(current,{id:batchId,cents:part.cents,at,actor_uid:owner});
+            if(!patch)return [{id:part.id,patch:{deferred_payment:current.deferred_payment,is_paid:current.is_paid,payment_state:current.payment_state} as Partial<Delivery>}];
+            const stamped={...patch,updated_at:nextEntityRevision(current.updated_at??null)};
+            tx.update(refs[index],sanitizeForFirebase(stamped));
+            return [{id:part.id,patch:stamped}];
+          });
+        }));
+        set(state=>({deliveries:state.deliveries.map(item=>{const found=results.find(result=>result.id===item.id);return found?{...item,...found.patch}:item;})}));
+      },
+
+      setReceivableDueDate: async (deliveryId, date) => {
+        const owner=get().user?.uid;
+        if(!owner||!isSuperadminUid(owner))throw Error('Somente o responsável pela loja define a previsão.');
+        if(date!==null&&!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Confira a data.');
+        const patch=await queueEntityWrite('deliveries',deliveryId,()=>runTransaction(db,async tx=>{
+          if(!syncOwnerStillCurrent(owner,get().user?.uid))throw Error('A conta mudou. Reabra a ficha.');
+          const ref=doc(db,'deliveries',deliveryId),snap=await tx.get(ref);
+          const current=snap.exists()?snap.data() as Delivery:undefined;
+          if(!current?.deferred_payment)throw Error('Este pedido não está combinado para receber depois.');
+          const previous=current.deferred_payment.due_date;
+          const next={deferred_payment:{...current.deferred_payment,due_date:date,...(previous&&previous!==date?{due_history:[...(current.deferred_payment.due_history??[]),{date:previous,replaced_at:new Date().toISOString()}]}:{})},updated_at:nextEntityRevision(current.updated_at??null)};
+          tx.update(ref,sanitizeForFirebase(next));
+          return next;
+        }));
+        set(state=>({deliveries:state.deliveries.map(item=>item.id===deliveryId?{...item,...patch}:item)}));
       },
 
       acknowledgePreparationReview: async (deliveryId,eventId,selected) => {

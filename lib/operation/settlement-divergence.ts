@@ -28,7 +28,7 @@ export function settlementDivergenceCauses(input: {
     if (cents !== divergenceCents) continue;
     const name = delivery.customer_name?.trim() || 'Cliente';
     const href = `/entregas/details?id=${encodeURIComponent(delivery.id)}`;
-    if (delivery.payment_method === 'pix' && ['pending', 'collect_on_delivery'].includes(deriveDeliveryPaymentState(delivery))) causes.push({ id: delivery.id, label: `Pix de ${name} aguardando conferência, mesmo valor`, cents, href });
+    if (delivery.payment_method === 'pix' && !delivery.deferred_payment && ['pending', 'collect_on_delivery'].includes(deriveDeliveryPaymentState(delivery))) causes.push({ id: delivery.id, label: `Pix de ${name} aguardando conferência, mesmo valor`, cents, href });
     else if (delivery.payment_method === 'dinheiro') causes.push({ id: delivery.id, label: `Pedido em dinheiro de ${name}, mesmo valor`, cents, href });
   }
   return causes;
