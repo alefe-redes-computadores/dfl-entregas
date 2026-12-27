@@ -28,9 +28,10 @@ import { paintDflBrand, paintFittedText, roundedCanvasPath } from '@/lib/share-c
 import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { settlementVisualLines, settlementAdjustmentText } from '@/lib/motoboy-settlement-visual';
+import { settlementMessageText, type SettlementEntry } from '@/lib/operation/settlement-message';
 import { settlementImagePolicy } from '@/lib/motoboy-settlement-export';
 import { formatOperationalDriverMessage } from '@/lib/operation/driver-message-policy';
-import { recordedSettlementRows, recordedSettlementText } from '@/lib/operation/recorded-settlement';
+import { recordedSettlementEntries,recordedSettlementRows, recordedSettlementText } from '@/lib/operation/recorded-settlement';
 import { receiptCounts, receiptRouteHeading, receiptImagePages, receiptDetailHeight, RECEIPT_DETAIL_SCALE, validatedReceiptPng, receiptPngByteLength,receiptPaymentLabel,receiptNeedsWrap,receiptWrapTwo,receiptRowHeight} from '@/lib/settlement-receipt-presentation';
 
 const fromKey=(key:string)=>new Date(`${key}T12:00:00-03:00`);
@@ -266,79 +267,32 @@ function Content(){
     finally{adjustmentSubmitting.current=false;setAdjustmentBusy(false);}
   };
 
+  /** Cada ajuste com o seu motivo; o total nunca substitui a explicação. */
+  const previewEntries=():SettlementEntry[]=>{
+    const entries=payableAdjustments.map(item=>({label:settlementAdjustmentText(adjustmentKindLabel(item),item.description),amount:item.amount,direction:item.direction==='addition'?'addition' as const:'deduction' as const}));
+    for(const [direction,total] of [['addition',data.totalAdditions],['deduction',data.totalVales]] as const)
+      if(total>0&&!entries.some(entry=>entry.direction===direction))entries.push({label:direction==='addition'?'Acréscimos (motivo não registrado)':'Abatimentos (motivo não registrado)',amount:total,direction});
+    return entries;
+  };
+
   const summary=()=>{
     if(existing)return recordedSettlementText(existing,motoboy.name,date);
-    const [year,monthValue,day]=date.split('-');
-    // Sem saldo anterior, ajuste nem excedente, a diária é um número só: uma linha basta.
-    const plainFee=!data.priorStoreCredit&&!data.priorMotoboyCredit&&!data.totalVales&&!data.totalAdditions&&!data.excessDeductions&&!data.includedCollectionIds.length&&data.fee.amount===data.liquidFee;
-    const lines=[
-      `🧾 *ACERTO · DFL ENTREGAS*`,
-      `*Motoboy:* ${motoboy.name}`,
-      `📅 ${day}/${monthValue}/${year} · ${existing?'ACERTO REGISTRADO':'AGUARDANDO CONFERÊNCIA'}`,
-      '',
-      `*${settlementTitle}: R$ ${money(data.balance)}*`,
-      '',
-      `📦 ${receiptCounts(data.orderCount,data.physicalDeliveryCount,data.completedRoutes)}`,
-      '',
-      `*Rotas e serviços*`,
-      // R88: ordem visual natural; o caixa e a diaria permanecem intactos.
-      ...collectionRows.map(item=>`• *Rota 0 · Coleta* — ${item.description.replace(/^Coleta Rota 0 ·\s*/i,'')} · ${collectionLabel(item)}`),
-      ...settlementRouteOrder(data.routeBreakdown).map((item,index)=>`• *${item.label}* — ${receiptCounts(item.orderCount,item.physicalDeliveryCount)}${item.groupedOrderCount>0?` · ${item.groupedOrderCount} ${item.groupedOrderCount===1?'agrupado':'agrupados'}`:''}`),
-      '',
-      ...(data.attemptVisitCount>0?[`🔁 *Tentativas de entrega remuneradas na diária: ${data.attemptVisitCount}* · sem baixa de venda`]:[]),
-      ...(redeliveryCompensationPreview.visits.length ? [
-        `↩️ *RETORNOS À LOJA · SUGESTÃO AINDA NÃO LANÇADA*`,
-        `${redeliveryCompensationPreview.visits.length} ${redeliveryCompensationPreview.visits.length===1?'retorno confirmado':'retornos confirmados'} · tarifa R$ ${money(redeliveryCompensationPreview.rate)}`,
-        `Valor sugerido: *R$ ${money(redeliveryCompensationPreview.amount)}* · fora do acerto até ajuste explícito`,
-      ] : []),
-      ...redeliveryCompensationPreview.visits.slice(0,12).map((visit,index)=>`↳ ${index+1}. Pedido #${visit.order} · ${new Date(visit.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`),
-      ...(redeliveryCompensationPreview.visits.length>12?[`↳ Mais ${redeliveryCompensationPreview.visits.length-12} ${(redeliveryCompensationPreview.visits.length-12)===1?'retorno':'retornos'} no histórico`]:[]),
-      '',
-      ...(plainFee?[`🟢 *Diária: R$ ${money(data.liquidFee)}* · ${data.fee.description}`]:[`*Composição da diária*`,
-      data.fee.description,
-      ...(data.includedCollectionIds.length?[`Serviços na regra: ${data.remunerableCount} (${data.physicalDeliveryCount} ${data.physicalDeliveryCount===1?'visita':'visitas'} + ${data.includedCollectionIds.length} ${data.includedCollectionIds.length===1?'coleta':'coletas'}); sem taxa duplicada.`]:[]),
-      `Diária bruta: *R$ ${money(data.fee.amount)}*`]),
-    ];
-    if(data.priorStoreCredit>0||data.priorMotoboyCredit>0){
-      const priorDate=priorSettlement?.occurred_at?new Date(priorSettlement.occurred_at).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'acerto anterior';
-      lines.push(
-        '',
-        `🔄 *SALDO ANTERIOR · ${priorDate}*`,
-        data.priorStoreCredit>0
-          ? `↳ R$ ${money(data.priorStoreCredit)} da loja estava com ${motoboy.name}`
-          : `↳ A loja devia R$ ${money(data.priorMotoboyCredit)} a ${motoboy.name}`
-      );
-    }
-    if(data.totalVales>0){
-      lines.push('',`🔴 *ABATIMENTOS: - R$ ${money(data.totalVales)}*`);
-      const deductions=displayAdjustments.filter(item=>item.direction!=='addition');
-      if (!deductions.length) lines.push('↳ Motivo indisponível no registro anterior.');
-      else deductions.forEach(item=>lines.push(`↳ ${settlementAdjustmentText(adjustmentKindLabel(item),item.description)} · - R$ ${money(item.amount)}`));
-    }
-    if(data.totalAdditions>0){
-      lines.push('',`🟢 *ACRÉSCIMOS: + R$ ${money(data.totalAdditions)}*`);
-      const additions=payableAdjustments.filter(item=>item.direction==='addition');
-      if (!additions.length) lines.push('↳ Motivo indisponível no registro anterior.');
-      else additions.forEach(item=>lines.push(`↳ ${settlementAdjustmentText(adjustmentKindLabel(item),item.description)} · + R$ ${money(item.amount)}`));
-    }
-    lines.push(
-      ...(plainFee?[]:['',`🟢 *Diária líquida: R$ ${money(data.liquidFee)}*`]),
-      ...(data.excessDeductions>0?[`Abatimentos excedentes: R$ ${money(data.excessDeductions)}`]:[]),
-      '',
-      `*Conferência de dinheiro*`,
-      `${CASH_TERMS.received}: *R$ ${money(data.cashInHand)}*`,
-      ...(data.cashChange>0?[`${CASH_TERMS.change}: R$ ${money(data.cashChange)}`]:[]),
-      `${CASH_TERMS.orders}: R$ ${money(data.cashCollected)}`,
-      `${CASH_TERMS.toReturn}: *R$ ${money(data.cashHandedOverAmount)}*`,
-      ...cashNotes,
-      `*Forma de acerto:* ${settlementStrategy==='separate'?'caixa separado':settlementStrategy==='offset'?'compensado na diária':'ajuste manual'}`,
-      ...(data.retainedCash>0?[`↳ ${CASH_TERMS.kept}: *R$ ${money(data.retainedCash)}*`]:[]),
-      // A conta só aparece quando há o que somar; senão ela repete a diária e o valor do topo.
-      ...(data.retainedCash>0||!plainFee?['','──────────────────',`🏪 *CONFERÊNCIA FINAL*`,settlementEquation]:[]),
-      // Mensagem enviada ao motoboy: sem instrução de tela para o operador.
-      ...(data.settlementDirection==='settled'||carryForward?[settlementExplanation]:[])
-    );
-    return formatOperationalDriverMessage(lines);
+    const returns=redeliveryCompensationPreview.visits.length;
+    return settlementMessageText({
+      name:motoboy.name,date,preview:true,
+      routes:data.completedRoutes,stops:data.physicalDeliveryCount,collections:collectionRows.length,
+      dailyFee:data.fee.amount,dailyFeeNote:data.includedCollectionIds.length?`${data.remunerableCount} serviços na regra, sem taxa duplicada`:undefined,
+      entries:previewEntries(),net:data.liquidFee,excessDeductions:data.excessDeductions,
+      priorStoreCredit:data.priorStoreCredit,priorRiderCredit:data.priorMotoboyCredit,
+      priorDate:priorSettlement?.occurred_at?new Date(priorSettlement.occurred_at).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):undefined,
+      cashReceived:data.cashInHand,cashChange:data.cashChange,cashReturned:data.cashHandedOverAmount,cashKept:data.retainedCash,
+      cashNotes,
+      due:data.settlementDirection==='store_credit'?{to:'store',amount:data.balance}:data.settlementDirection==='motoboy_credit'?{to:'rider',amount:data.balance}:undefined,
+      notes:[
+        data.attemptVisitCount>0?`🔁 ${data.attemptVisitCount} ${data.attemptVisitCount===1?'tentativa remunerada':'tentativas remuneradas'} na diária`:'',
+        returns?`↩️ ${returns} ${returns===1?'retorno ainda não lançado':'retornos ainda não lançados'} · fora deste valor`:'',
+      ].filter(Boolean),
+    });
   };
 
   const confirm=async()=>{
@@ -437,9 +391,9 @@ function Content(){
       const num=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
       const gross=num(existing.settlement_gross_amount)??num(existing.amount)??0,net=num(existing.settlement_net_payable);
       const tilesRec=[...(num(existing.settlement_route_count)!==null?[{head:existing.settlement_route_count===1?'Rota':'Rotas',value:String(existing.settlement_route_count)}]:[]),...(num(existing.settlement_delivery_count)!==null?[{head:existing.settlement_delivery_count===1?'Parada':'Paradas',value:String(existing.settlement_delivery_count)}]:[]),...(Array.isArray(existing.settlement_included_collection_ids)&&existing.settlement_included_collection_ids.length?[{head:existing.settlement_included_collection_ids.length===1?'Coleta':'Coletas',value:String(existing.settlement_included_collection_ids.length)}]:[])];
-      const comp=[{name:typeof existing.settlement_gross_amount==='number'?'Valor da diária':'Valor registrado',value:`R$ ${money(gross)}`,color:'#f8fafc'},...((num(existing.settlement_excess_deductions)||0)>0?[{name:'Abatimentos excedentes',value:`R$ ${money(existing.settlement_excess_deductions as number)}`,color:'#fbbf24'}]:[]),...((num(existing.settlement_prior_store_credit)||0)>0?[{name:'Saldo anterior da loja',value:`R$ ${money(existing.settlement_prior_store_credit as number)}`,color:'#fbbf24'}]:[]),...((num(existing.settlement_prior_motoboy_credit)||0)>0?[{name:'Saldo anterior do motoboy',value:`R$ ${money(existing.settlement_prior_motoboy_credit as number)}`,color:'#6ee7b7'}]:[])];
+      const comp=[{name:typeof existing.settlement_gross_amount==='number'?'Valor da diária':'Valor registrado',value:`R$ ${money(gross)}`,color:'#f8fafc'},...recordedSettlementEntries(existing).map(entry=>({name:entry.label,value:`${entry.direction==='addition'?'+':'−'} R$ ${money(entry.amount)}`,color:entry.direction==='addition'?'#34d399':'#fb7185'})),...((num(existing.settlement_excess_deductions)||0)>0?[{name:'Abatimentos excedentes',value:`R$ ${money(existing.settlement_excess_deductions as number)}`,color:'#fbbf24'}]:[]),...((num(existing.settlement_prior_store_credit)||0)>0?[{name:'Saldo anterior da loja',value:`R$ ${money(existing.settlement_prior_store_credit as number)}`,color:'#fbbf24'}]:[]),...((num(existing.settlement_prior_motoboy_credit)||0)>0?[{name:'Saldo anterior do motoboy',value:`R$ ${money(existing.settlement_prior_motoboy_credit as number)}`,color:'#6ee7b7'}]:[])];
       const cash=[['Recebido dos clientes',existing.settlement_cash_in_hand,'#7dd3fc'],['Troco registrado',existing.settlement_cash_change,'#fbbf24'],['Total dos pedidos em dinheiro',existing.settlement_cash_collected,'#f8fafc'],['Devolvido à loja',existing.settlement_cash_handed_over_amount,'#6ee7b7'],['Retido pelo motoboy',existing.settlement_cash_retained,'#fbbf24']].filter(([name,value])=>(num(value)||0)>0&&(exportPolicy.detailed||name!=='Total dos pedidos em dinheiro')).map(([name,value,color])=>({name:name as string,value:`R$ ${money(value as number)}`,color:color as string}));
-      const extra=exportPolicy.detailed?recordedSettlementRows(existing,true).filter(row=>/^(Acréscimo ·|Abatimento ·)/.test(row.label)||/1 serviço na diária/.test(row.value)):[];
+      const extra=exportPolicy.detailed?recordedSettlementRows(existing,true).filter(row=>/1 serviço na diária/.test(row.value)):[];
       const heroTop=321,heroHeight=190,tilesTop=heroTop+heroHeight+22,tilesBlock=tilesRec.length?104+22:0,compTop=tilesTop+tilesBlock,compHeight=84+comp.length*54+(net!==null?66:12),cashTop=compTop+compHeight+22,cashHeight=cash.length?78+cash.length*46+14+(exportPolicy.detailed&&existing.settlement_cash_conference_confirmed===true?40:0):0,extraTop=cashTop+(cashHeight?cashHeight+22:0),extraHeight=extra.length?80+extra.length*50+10:0;
       const noteLines=exportPolicy.detailed&&existing.settlement_balance_disposition==='settled'?['Quitação declarada pelo operador.','Sem confirmação bancária automática.']:[];
       const noteHeight=noteLines.length?noteLines.length*34+30:0;
@@ -511,7 +465,7 @@ function Content(){
     const imagePages=exportPolicy.detailed ? receiptImagePages(settlementImageRows) : [[]];
     // Layout dinâmico: só entra o que informa o motoboy (sem campos zerados nem avisos de auditoria).
     const tiles=[{head:data.completedRoutes===1?'Rota':'Rotas',value:String(data.completedRoutes)},{head:data.orderCount===1?'Pedido':'Pedidos',value:String(data.orderCount)},...(data.physicalDeliveryCount!==data.orderCount?[{head:data.physicalDeliveryCount===1?'Parada':'Paradas',value:String(data.physicalDeliveryCount)}]:[]),...(collectionRows.length?[{head:collectionRows.length===1?'Coleta':'Coletas',value:String(collectionRows.length)}]:[])];
-    const compositionRows=[{name:'Valor da diária',value:`R$ ${money(data.fee.amount)}`,color:'#f8fafc'},...(data.totalAdditions>0?[{name:'Acréscimos',value:`+ R$ ${money(data.totalAdditions)}`,color:'#34d399'}]:[]),...(data.totalVales>0?[{name:'Abatimentos',value:`− R$ ${money(data.totalVales)}`,color:'#fb7185'}]:[])];
+    const compositionRows=[{name:'Valor da diária',value:`R$ ${money(data.fee.amount)}`,color:'#f8fafc'},...previewEntries().map(entry=>({name:entry.label,value:`${entry.direction==='addition'?'+':'−'} R$ ${money(entry.amount)}`,color:entry.direction==='addition'?'#34d399':'#fb7185'}))];
     const cashRows=[...(data.cashInHand>0?[{label:CASH_TERMS.received,value:data.cashInHand,color:'#7dd3fc'}]:[]),...(data.cashChange>0?[{label:CASH_TERMS.change,value:data.cashChange,color:'#fbbf24'}]:[]),...(exportPolicy.detailed&&data.cashCollected>0?[{label:CASH_TERMS.orders,value:data.cashCollected,color:'#f8fafc'}]:[]),...(data.cashHandedOverAmount>0?[{label:CASH_TERMS.toReturn,value:data.cashHandedOverAmount,color:'#6ee7b7'}]:[]),...(data.retainedCash>0?[{label:CASH_TERMS.kept,value:data.retainedCash,color:'#fbbf24'}]:[])];
     const heroTop=321,heroHeight=190,tilesTop=heroTop+heroHeight+22,tilesHeight=104,compTop=tilesTop+tilesHeight+22,showTotal=compositionRows.length>1||data.excessDeductions>0||data.liquidFee!==data.fee.amount,compHeight=showTotal?84+compositionRows.length*54+66:0,fundNote=bagFund>0?(changeAboveFund>0?changeExcessNote(changeAboveFund,money):fundConference):'',fundHeight=cashScenario?302:fundNote.length>72?142:112,cashTop=compTop+(compHeight?compHeight+22:0),cashReturn=cashRows.find(row=>row.label===CASH_TERMS.toReturn),cashKept=cashRows.find(row=>row.label===CASH_TERMS.kept),cashPlain=cashRows.filter(row=>row!==cashReturn&&row!==cashKept),cashHeight=cashRows.length?78+cashPlain.length*46+(cashReturn?84:0)+(cashKept?46:0)+14+(changeRule?36:0)+(bagFund>0?fundHeight+18:0):0,detailTopBase=cashTop+(cashHeight?cashHeight+22:0);
     for(let pageIndex=0;pageIndex<imagePages.length;pageIndex++){

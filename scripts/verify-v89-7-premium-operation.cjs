@@ -3,5 +3,8 @@ const card=read('components/home/DeliveryCard.tsx'),queue=read('components/store
 assert(card.includes('deriveDeliveryPaymentState(item)'));assert(card.includes("paymentState === 'paid'"));assert(card.includes("paymentState === 'pending' ? 'Pix pendente'"));
 assert(!card.includes('Pago no App'));assert(!card.includes('Pago App'));assert(!card.includes('QR Code Maquininha'));
 assert(queue.includes('kindPriority'));assert(queue.includes('const counts=useMemo'));assert(queue.includes('new Set(tasks.map(task=>task.deliveryId)).size'));
-assert(settlement.includes('AGUARDANDO CONFERÊNCIA'));assert(settlement.includes('ACERTO REGISTRADO'));
+
+// Comunicação GOLD (27/12): prévia x registro é garantido pelo compositor compartilhado e por test-one-communication.
+const settlementText=require('node:fs').readFileSync('lib/operation/settlement-message.ts','utf8');assert(settlementText.includes('aguardando conferência')&&settlementText.includes('nada foi registrado nem quitado'));
+
 console.log('V89.7 — cards, financeiro canônico, prioridades e acerto: OK');

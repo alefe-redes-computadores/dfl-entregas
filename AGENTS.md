@@ -238,3 +238,9 @@ Mudança funcional, relacional, financeira ou visual lista as superfícies consu
 - Uma autoridade de composição (`lib/operation/order-composition.ts`): produto, quantidade, componentes, adicionais, retiradas, bebidas, observação e valores. Toda mudança de composição é conferida em todas as superfícies que a consomem, inclusive mensagens ao cliente.
 - Adicionais aparecem consolidados com a quantidade real (4× nunca vira 1) e em destaque antes do preparo; a distribuição por lanche só é afirmada quando o Site a registrou; pedido antigo não é reinterpretado.
 - Sem tarefa por ingrediente; texto promocional nunca vira instrução. Informação gravada mas invisível para quem prepara não é aprovação; composição certa apresentada de forma ambígua não é excelência.
+
+## Comunicação inteligente (determinação permanente do dono, 27/12/2026)
+- Compositores, imagens e mensagens (manuais e automáticas) partem do mesmo contrato semântico; cada destinatário recebe o necessário e a origem preserva tudo.
+- Campo zerado ou desconhecido não aparece; saldo, abatimento, acréscimo, divergência e pendência relevantes aparecem. O valor líquido vem sempre com a sua composição. Remuneração do motoboy e conferência de caixa ficam separadas.
+- "Quitação registrada" não é comprovante bancário; nunca afirmar transferência sem evidência.
+- WhatsApp: negrito nativo, seções curtas, sem tabela alinhada por espaços, sem linguagem de registro interno. Acerto: `lib/operation/settlement-message.ts`; gate `scripts/test-one-communication.cjs`.

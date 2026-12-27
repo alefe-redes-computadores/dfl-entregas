@@ -1,7 +1,7 @@
 import type { OperationalExpense, MotoboyAdjustment, Motoboy, StockSupply } from '@/types';
 import {collectionUsesFixedQuota,fixedQuotaCollectionIds,operationalDateKey} from '@/lib/motoboy-analytics';
 import { pendingAdjustmentsForSettlement, settlementSourceId } from '@/lib/motoboy-settlement-authority';
-import {formatOperationalDriverMessage} from "@/lib/operation/driver-message-policy";
+import {settlementMessageText,type SettlementEntry} from '@/lib/operation/settlement-message';
 export type RecordedSettlementRow={label:string;value:string};
 /** A receipt is not a calculation with today's rules. Missing fields remain unknown. */
 export function recordedSettlementRows(expense:OperationalExpense,detailed=false):RecordedSettlementRow[]{
@@ -44,9 +44,35 @@ export function recordedSettlementRows(expense:OperationalExpense,detailed=false
  }
  return rows;
 }
+/** Itens do recibo que mudam o líquido; coleta dentro da franquia não vira acréscimo. */
+export function recordedSettlementEntries(expense:OperationalExpense):SettlementEntry[]{
+ const included=new Set(expense.settlement_included_collection_ids||[]);
+ return (expense.settlement_adjustments||[]).filter(item=>!included.has(item.id))
+  .map(item=>({label:item.description?.trim()||item.category_label||(item.direction==='addition'?'Acréscimo':'Abatimento'),amount:item.amount,direction:item.direction==='addition'?'addition' as const:'deduction' as const}));
+}
 export function recordedSettlementText(expense:OperationalExpense,name:string,date:string):string{
- const label=expense.motoboy_name?.trim()||name;
- return formatOperationalDriverMessage(['🧾 *ACERTO REGISTRADO · DFL ENTREGAS*','*Motoboy:* '+label,'*Data:* '+date.split('-').reverse().join('/'),'','*Valores e informações do registro*',...recordedSettlementRows(expense,true).map(r=>'• '+r.label+': '+r.value),'','──────────────────','Valores do registro original. Não comprovam transferência posterior. Detalhes de rota e pedidos não foram congelados neste recibo.']);
+ const direction=expense.settlement_direction,carried=expense.settlement_carry_forward===true,settled=expense.settlement_balance_disposition==='settled';
+ const open=!carried&&!settled&&expense.settlement_balance_disposition!=='zero';
+ const carriedAmount=direction==='store_credit'?expense.settlement_store_credit:direction==='motoboy_credit'?expense.settlement_motoboy_credit:undefined;
+ const notes=[
+  Array.isArray(expense.settlement_adjustments)?'':'Acréscimos e abatimentos não foram detalhados neste registro.',
+  carried||expense.settlement_carry_forward===false?'':'Este registro não informa se ficou saldo para depois.',
+ ].filter(Boolean);
+ return settlementMessageText({
+  name:expense.motoboy_name?.trim()||name,date,
+  routes:expense.settlement_route_count,stops:expense.settlement_delivery_count,
+  collections:expense.settlement_included_collection_ids?.length,
+  dailyFee:expense.settlement_gross_amount,
+  entries:recordedSettlementEntries(expense),
+  net:expense.settlement_net_payable,recordedAmount:expense.settlement_gross_amount??expense.amount,
+  excessDeductions:expense.settlement_excess_deductions,
+  priorStoreCredit:expense.settlement_prior_store_credit,priorRiderCredit:expense.settlement_prior_motoboy_credit,
+  cashReceived:expense.settlement_cash_in_hand,cashChange:expense.settlement_cash_change,
+  cashReturned:expense.settlement_cash_handed_over_amount,cashKept:expense.settlement_cash_retained,
+  due:open&&(direction==='store_credit'||direction==='motoboy_credit')&&typeof expense.settlement_cash_balance==='number'?{to:direction==='store_credit'?'store':'rider',amount:expense.settlement_cash_balance}:undefined,
+  carried:carried&&carriedAmount!==undefined?{from:direction==='store_credit'?'store':'rider',amount:carriedAmount}:undefined,
+  settled,notes,
+ });
 }
 
 /** Read-only projection for CTX02. Never use the current tariff to reconstruct a receipt,
