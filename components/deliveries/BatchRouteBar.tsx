@@ -5,6 +5,8 @@ import type { Delivery, Route } from '@/types';
 import { FilterSheet } from '@/components/ui/FilterSheet';
 import { batchTargets } from '@/lib/operation/batch-route';
 import { useAppStore } from '@/store/useAppStore';
+import { RouteChoiceList } from '@/components/deliveries/RouteChoiceList';
+import { routeChoice } from '@/lib/operation/routeChoice';
 import { toast } from '@/lib/operational-toast';
 
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -12,6 +14,7 @@ const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currenc
 /** Envia vários pedidos sem rota para a mesma rota, um a um, com as proteções da troca individual. */
 export function BatchRouteBar({ eligible, routes, day, privacy }: { eligible: Delivery[]; routes: Route[]; day: string; privacy: boolean }) {
   const updateDelivery = useAppStore(state => state.updateDelivery);
+  const deliveries = useAppStore(state => state.deliveries);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [routeId, setRouteId] = useState('');
@@ -55,9 +58,7 @@ export function BatchRouteBar({ eligible, routes, day, privacy }: { eligible: De
           <span className="shrink-0 text-xs font-bold tabular-nums text-zinc-300">{money(Number(item.value || 0))}</span>
         </label></li>)}
       </ul>
-      {targets.length > 1 && <div role="radiogroup" aria-label="Rota de destino" className="flex flex-wrap gap-2">
-        {targets.map(route => <button key={route.id} type="button" role="radio" aria-checked={target?.id === route.id} disabled={busy} onClick={() => setRouteId(route.id)} className={'min-h-11 rounded-xl border px-3 text-xs font-bold ' + (target?.id === route.id ? 'border-sky-400/40 bg-sky-500/15 text-sky-100' : 'border-zinc-800 text-zinc-300')}>{route.name}</button>)}
-      </div>}
+      {targets.length > 0 && <RouteChoiceList routes={targets.map(route => routeChoice(route, deliveries))} selectedId={target?.id || ''} onPick={setRouteId} disabled={busy} destinationsToggle={false} />}
       <button type="button" disabled={busy || !selected.length || !target} aria-busy={busy} onClick={() => void send()} className="min-h-12 w-full rounded-xl bg-sky-400 px-3 text-sm font-black text-zinc-950 disabled:opacity-40">
         {busy ? 'Adicionando…' : target ? `Adicionar ${selected.length || ''} à ${target.name}`.replace('  ', ' ') : 'Escolha a rota'}
       </button>

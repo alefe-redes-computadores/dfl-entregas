@@ -35,3 +35,11 @@ export function headerInboxSignal(actionCount:number,unread:number,critical:bool
   const tone=actionCount>0?(critical?'critical':attention?'attention':'neutral'):'notice';
   return {total,label:total>99?'99+':String(total),tone};
 }
+
+export type InboxChannel = 'site' | 'manual';
+/** E11: aba de abertura. Pedido do Site pendente já é prova; a ausência só vale depois de sincronizar.
+ * `null` = ainda conferindo (carregamento não é "não há pedidos"). */
+export function openingInboxChannel(state: { sitePending: number; syncSettled: boolean; waitedOut: boolean }): InboxChannel | null {
+  if (state.sitePending > 0) return 'site';
+  return state.syncSettled || state.waitedOut ? 'manual' : null;
+}

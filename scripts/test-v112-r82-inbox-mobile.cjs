@@ -9,7 +9,7 @@ for(const f of ['app/loja/caixa-de-entrada/page.tsx','components/home/DeliveryCa
 }
 assert(!inbox.includes('<Stat')&&!inbox.includes('function Stat('),'resumo estatístico duplicado removido');
 assert(!inbox.includes('rascunhos pendentes`} className'),'contador repetido no cabeçalho removido');
-assert((() => { const ui = require('node:fs').readFileSync('app/loja/caixa-de-entrada/page.tsx','utf8'); return ui.includes('>Site</button>') && ui.includes('>Importar</button>') && ui.includes('aria-label="Filtrar rascunhos da Caixa de Entrada"') && ui.includes('active.length') && ui.includes('review.length') && ui.includes('ready.length') && !ui.includes('<Stat'); })(),'filtros e contadores operacionais preservados');
+assert((() => { const ui = require('node:fs').readFileSync('app/loja/caixa-de-entrada/page.tsx','utf8'); return ui.includes("['site','Site'") && ui.includes("['manual','Importar'") && ui.includes('aria-label="Filtrar rascunhos da Caixa de Entrada"') && ui.includes('active.length') && ui.includes('review.length') && ui.includes('ready.length') && !ui.includes('<Stat'); })(),'filtros e contadores operacionais preservados');
 assert(inbox.includes('launched.length > 0')&&inbox.includes('pedidos lançados'),'histórico de lançamentos continua visível discretamente');
 assert(inbox.includes('rows={4}'),'entrada compacta e legível');
 assert(!inbox.includes('· ainda não lançado')&&inbox.includes("'Valor identificado'")&&inbox.includes('Valor não identificado')&&inbox.includes('Valor a confirmar'),'um só estado de valor por pedido');

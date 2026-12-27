@@ -5,6 +5,7 @@ import { MoneyKeypadSheet } from '@/components/ui/MoneyKeypadSheet';
 import { MultiOrderStopCards } from '@/components/deliveries/MultiOrderStopCards';
 import { OrderIdentifierSheet } from '@/components/deliveries/OrderIdentifierSheet';
 import { RoutePickerSheet } from '@/components/deliveries/RoutePickerSheet';
+import { routeChoice } from '@/lib/operation/routeChoice';
 import { DuplicateOrderDialog } from '@/components/deliveries/DuplicateOrderDialog';
 import { joinObservation, splitAddressReference } from '@/lib/operation/address-reference';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
@@ -1407,7 +1408,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           <h2 className="sr-only">Rota de entrega</h2>
         <div className="relative flex flex-col gap-2">
           <RoutePickerSheet selectedId={routeId} auto={!routeSelectionTouched.current} invalid={formIssue?.field === 'route'} describedBy={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
-            routes={rankedOpenRoutes.map(r => ({ insertion: routeInsertionLines.get(r.id), id: r.id, name: r.name, motoboy: r.motoboy_name || 'Sem motoboy', started: Boolean(routeStartedAt(r)), destinations: deliveries.filter(item => item.route_id === r.id).map(item => [item.customer_name, item.address_string].filter(Boolean).join(' · ') || 'Destino sem descrição') }))}
+            routes={rankedOpenRoutes.map(r => ({ ...routeChoice(r, deliveries), insertion: routeInsertionLines.get(r.id) }))}
             onSelect={id => { routeSelectionTouched.current = true; setRouteId(id); rememberActiveOperationalRouteId(id); setFormIssue(null); }}
             onCreate={() => router.push(`/rotas/nova?date=${encodeURIComponent(historicalContext ? todayDateKey : returnDate || todayDateKey)}`)} />
           {!routeId && openRoutes.length > 0 && !openRoutes.some(r => !routeStartedAt(r)) && <p role="status" className="text-[11px] font-semibold text-amber-300">Todas as rotas abertas já saíram. Se desejar inserir uma entrega em uma delas, escolha manualmente.</p>}

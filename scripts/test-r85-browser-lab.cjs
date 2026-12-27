@@ -195,6 +195,12 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  if(many>0){
    useAppStore.setState({stockProducts:Array.from({length:many},(_,i)=>product('many-'+i,'Item de lote '+String(i+1).padStart(2,'0'),i+1)) as any});
  }
+ if(window.sessionStorage.getItem('r85:routes-fixture')){
+   const mode=window.sessionStorage.getItem('r85:routes-fixture');
+   useAppStore.setState(state=>{const base=state.routes.find(r=>r.id==='fixture-route')!;const open=(id:string,name:string,motoboy:string)=>({...base,id,name,motoboy_name:motoboy,status:'aberta' as const,created_at:now,operational_date:day,started_at:undefined,end_time:undefined});
+     return {routes:mode==='none'?[]:mode==='one'?[open('choice-a','Rota 03','Motoboy A')]:[open('choice-a','Rota 03','Motoboy A'),open('choice-b','Rota 04','Motoboy B')],
+       deliveries:mode==='none'?[]:[{...delivery('choice-stop','loja','delivery','Cliente Laboratório'),route_id:'choice-a',address_string:'Rua Laboratório, 3 - Guanabara'}] as any};});
+ }
  if(window.sessionStorage.getItem('r85:collection-fixture')==='1'){
    useAppStore.setState(state=>({
      stockSupplies:[{id:'fixture-collection',supplier_id:'fixture-bakery',supplier:'Padaria Laboratório',status:'solicitado',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:25,total_amount:25,freight_kind:'motoboy',freight_motoboy_id:'fixture-collector',freight_motoboy_name:'Coletor Laboratório'}],
@@ -1422,14 +1428,28 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.waitForURL(u=>u.pathname==='/estoque');
   await page.goto(base+'/loja',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('button',{name:/Preços e cotações/}).waitFor();
+  // E12: escolha de rota com nenhuma, uma e várias rotas abertas.
+  for(const mode of ['none','one','many']){
+    const form=await isolatedFormPage();
+    await form.fixture.addInitScript(value=>window.sessionStorage.setItem('r85:routes-fixture',value),mode);
+    await form.fixture.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+    await form.fixture.getByRole('button',{name:'Selecionar rota',exact:true}).click();
+    const picker=form.fixture.getByRole('dialog',{name:'Vincular à rota'});await picker.waitFor();
+    assert.equal(await picker.getByRole('radio').count(),mode==='none'?0:mode==='one'?1:2,'route choices for '+mode);
+    if(mode!=='none'){await picker.getByRole('radio').first().click();await picker.getByRole('button',{name:/^Vincular à Rota/}).waitFor();await picker.getByText('Guanabara',{exact:true}).waitFor();}
+    assert(await form.fixture.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'route picker without horizontal overflow');
+    await form.fixture.screenshot({path:path.join(artifacts,'route-choice-'+mode+'-'+width+'.png')});
+    await form.close();
+  }
   const inboxPage=await ctx.newPage();try{
     await inboxPage.goto(base+'/loja/caixa-de-entrada?aba=site',{waitUntil:'domcontentloaded',timeout:120000});
+    await inboxPage.screenshot({path:path.join(artifacts,'inbox-site-'+width+'.png'),fullPage:true});
     await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).click();
     const siteFilters=inboxPage.getByRole('dialog',{name:'Filtrar pedidos do Site'});await siteFilters.waitFor();
     await siteFilters.getByRole('button',{name:/Agendados ·/}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await siteFilters.waitFor({state:'hidden'});
     await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).click();await siteFilters.getByRole('button',{name:/Agendados ·/}).waitFor();assert.equal(await siteFilters.getByRole('button',{name:/Agendados ·/}).getAttribute('aria-pressed'),'true');
     await siteFilters.getByRole('button',{name:'Limpar',exact:true}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();
-    await inboxPage.getByRole('button',{name:'Importar',exact:true}).click();
+    await inboxPage.getByRole('button',{name:/^Importar/}).click();
     await inboxPage.getByRole('button',{name:'Filtros',exact:true}).waitFor();
     await inboxPage.screenshot({path:path.join(artifacts,'op05-import-'+width+'.png'),fullPage:true});
     await inboxPage.getByRole('button',{name:'Filtros',exact:true}).click();
@@ -2212,7 +2232,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await screen.getByText('PRINCIPAL',{exact:true}).first().waitFor();
       await capture('ci02-review',screen.getByRole('heading',{name:'Revisar cadastros'}),true);
       await visit('/loja/caixa-de-entrada?aba=site');
-      await screen.getByRole('button',{name:'Importar',exact:true}).click();
+      await screen.getByRole('button',{name:/^Importar/}).click();
       for(const state of ['Conferido','Possível duplicado','Revisar pedido'])await screen.getByText(state,{exact:true}).first().waitFor();
       await capture('master-lote',screen.getByText('Pedido teste 0',{exact:true}),true);
       await visit('/estoque/contagem');

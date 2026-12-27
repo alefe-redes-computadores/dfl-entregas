@@ -37,7 +37,9 @@ ok(page.includes('recommendRouteForNewDelivery(openRoutes, remembered)'),'formul
 ok(page.includes('routeSelectionTouched.current || !hasHydrated'),'seleção explícita preservada e hydration aguardada');
 ok(page.includes('rankedOpenRoutes.map(r =>'),'opções ordenadas pela fase da rota');
 const picker=require('node:fs').readFileSync('components/deliveries/RoutePickerSheet.tsx','utf8');
-ok(picker.includes("route.started ? 'Na rua' : 'Montando'")&&page.includes('started: Boolean(routeStartedAt(r))'),'estado visível em cada opção');
+// E12 (27/12/2026): as opções viraram a lista relacional compartilhada; o estado continua em cada uma.
+const list=require('node:fs').readFileSync('components/deliveries/RouteChoiceList.tsx','utf8');
+ok(picker.includes('<RouteChoiceList')&&list.includes("route.started ? 'Na rua' : 'Em montagem'")&&page.includes('...routeChoice(r, deliveries)')&&require('node:fs').readFileSync('lib/operation/routeChoice.ts','utf8').includes('started: Boolean(routeStartedAt(route))'),'estado visível em cada opção');
 ok(page.includes('Todas as rotas abertas já saíram'),'aviso ao selecionar rota despachada');
 ok(page.includes('Somente rotas abertas')===false || page.includes('Somente rotas abertas da operação de hoje')===false,'não promete escolha automática de rotas despachadas');
 const card=read('components/home/DeliveryCard.tsx');

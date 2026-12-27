@@ -11,7 +11,7 @@ import { ReservationAuditPanel } from "@/components/store/ReservationAuditPanel"
 import { FutureRoutePlanPanel } from "@/components/store/FutureRoutePlanPanel";
 import { SitePlanningPreview } from "@/components/store/SitePlanningPreview";
 import { OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
-import { classifyInboxDrafts, inboxViewDrafts, type InboxView } from '@/lib/operation/inboxPresentation';
+import { classifyInboxDrafts, inboxViewDrafts, openingInboxChannel, type InboxChannel, type InboxView } from '@/lib/operation/inboxPresentation';
 import { searchInboxDrafts, inboxAttentionCounts, orderInboxByRisk } from '@/lib/operation/inbox-command-search';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { inboxContextSignals } from '@/lib/operation/contextual-signals';
@@ -19,6 +19,8 @@ import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {
   ArrowLeft,
+  ClipboardPaste,
+  Globe,
   Inbox,
   AlertTriangle,
   ChevronRight,
@@ -77,13 +79,25 @@ const importTone = {
 export default function DeliveryInboxPage() {
   const router = useRouter();
   const params = useSearchParams();
-  const [channel,setChannel]=useState<'site'|'manual'>(params.get('aba')==='manual'?'manual':'site');
+  // Escolha do operador ou do link vale; sem ela, a aba abre onde há trabalho (E11).
+  const [channel,setChannel]=useState<InboxChannel|null>(()=>params.get('aba')==='manual'||params.get('q')?'manual':params.get('aba')==='site'||params.get('pedido')||params.get('historico')?'site':null);
   const focusedSiteOrder=params.get('pedido');
   useEffect(()=>{if(params.get('aba')==='site')setChannel('site');},[params]);
+  const hasHydrated=useAppStore(state=>state.hasHydrated);
+  const syncSettled=useAppStore(state=>state.syncSettled);
+  const isSyncing=useAppStore(state=>state.isSyncing);
+  const [waitedOut,setWaitedOut]=useState(false);
+  // Sem sincronização em andamento nem concluída (sem rede, por exemplo), não esperar para sempre.
+  useEffect(()=>{if(channel||isSyncing||!hasHydrated)return;const timer=window.setTimeout(()=>setWaitedOut(true),4000);return()=>window.clearTimeout(timer);},[channel,isSyncing,hasHydrated]);
 
   const customers = useAppStore((state) => state.customers);
   const deliveries = useAppStore((state) => state.deliveries);
   const siteBacklog = useMemo(()=>siteInboxProjection(deliveries),[deliveries]);
+  useEffect(()=>{
+    if(channel||!hasHydrated)return;
+    const opening=openingInboxChannel({sitePending:siteBacklog.total,syncSettled,waitedOut});
+    if(opening)setChannel(current=>current??opening);
+  },[channel,hasHydrated,siteBacklog.total,syncSettled,waitedOut]);
 
   const today = dateKey(new Date());
 
@@ -161,7 +175,7 @@ export default function DeliveryInboxPage() {
 
   // Texto em lote trazido da tela de cadastro: entra no campo; a análise continua sendo um toque do operador.
   useEffect(() => {
-    try { const handed = sessionStorage.getItem(INBOX_HANDOFF_KEY); if (handed) { setText(current => current.trim() ? current : handed); sessionStorage.removeItem(INBOX_HANDOFF_KEY); } } catch { /* sem armazenamento: o operador cola de novo */ }
+    try { const handed = sessionStorage.getItem(INBOX_HANDOFF_KEY); if (handed) { setChannel('manual'); setText(current => current.trim() ? current : handed); sessionStorage.removeItem(INBOX_HANDOFF_KEY); } } catch { /* sem armazenamento: o operador cola de novo */ }
   }, []);
 
   const processText = async () => {
@@ -362,24 +376,17 @@ export default function DeliveryInboxPage() {
       </header>
 
       <div className="mx-auto max-w-2xl space-y-3 pt-3">
-        {siteBacklog.total > 0 && channel !== 'site' && (
-          <button type="button" onClick={()=>setChannel('site')}
-            className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/[.09] px-3 py-2.5 text-left text-emerald-100"
-            aria-label={`${siteBacklog.total} ${siteBacklog.total===1?'pedido':'pedidos'} do Site aguardando organização. Abrir pedidos do Site.`}>
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15"><Inbox size={18}/></span>
-            <span className="min-w-0 flex-1"><strong className="block text-xs">{siteBacklog.total} pedido{siteBacklog.total===1?'':'s'} do Site aguardando</strong><span className="block text-[10px] text-emerald-100/75">Toque para conferir e organizar na Caixa</span></span>
-            <ChevronRight size={17}/>
-          </button>
-        )}
         <nav aria-label="Fontes da Caixa de Entrada" className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={()=>setChannel('site')} aria-pressed={channel==='site'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='site'?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400'}`}>Site</button>
-          <button type="button" onClick={()=>setChannel('manual')} aria-pressed={channel==='manual'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='manual'?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400'}`}>Importar</button>
+          {([['site','Site',Globe,siteBacklog.total,'bg-blue-600'],['manual','Importar',ClipboardPaste,active.length,'bg-teal-700']] as const).map(([key,label,Icon,count,tone])=><button key={key} type="button" onClick={()=>setChannel(key)} aria-pressed={channel===key} aria-label={count?`${label}, ${count} ${count===1?'pendente':'pendentes'}`:label}
+            className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl text-sm font-bold ${channel===key?tone+' text-white':'bg-white/[.05] text-zinc-400'}`}>
+            <Icon size={20} strokeWidth={1.75} aria-hidden="true"/>{label}<span className="tabular-nums text-xs">{count}</span></button>)}
         </nav>
+        {!channel&&<p role="status" className="px-1 text-xs text-zinc-400">Conferindo pedidos do Site…</p>}
 
-        <ContextualAssistantCard scope="caixa de entrada" signals={inboxContextSignals({siteReady:siteBacklog.ready,siteReview:siteBacklog.review,siteCommercial:siteBacklog.commercial,manualReview:channel==='manual'?0:attentionCounts.review,manualDuplicates:channel==='manual'?0:attentionCounts.duplicates,manualReady:channel==='manual'?0:attentionCounts.ready})}
+        <ContextualAssistantCard scope="caixa de entrada" signals={inboxContextSignals({siteReady:siteBacklog.ready,siteReview:siteBacklog.review,siteCommercial:siteBacklog.commercial,manualReview:channel!=='site'?0:attentionCounts.review,manualDuplicates:channel!=='site'?0:attentionCounts.duplicates,manualReady:channel!=='site'?0:attentionCounts.ready})}
           onAction={target=>{if(target==='site'){setChannel('site');}else if(target==='manual-review'){setChannel('manual');setView('revisar');}else if(target==='manual-ready'){setChannel('manual');setView('prontos');}}} />
 
-        {channel==='site'?<>
+        {!channel?null:channel==='site'?<>
           {/* O pedido que pede ação vem primeiro; prévia e reservas são consulta. */}
           <div className="space-y-3"><SiteInboxPanel focusedId={focusedSiteOrder} openHistoryOnLoad={params.get('historico')==='1'}/><SitePlanningPreview /><FutureRoutePlanPanel/><ReservationAuditPanel/></div></>:<div className="space-y-4">
         <PlatformImport origin={importSource==='auto'?'loja':importSource} text={text} onText={setText} onPaste={paste} onRead={processText} inputRef={textRef} rows={4}

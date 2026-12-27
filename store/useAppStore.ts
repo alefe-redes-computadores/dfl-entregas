@@ -393,6 +393,8 @@ interface AppState {
   selectedDate: Date;
   isSyncing: boolean;
   syncError: boolean;
+  /** Uma sincronização já terminou nesta sessão (com sucesso ou falha). Nunca persistido. */
+  syncSettled: boolean;
   isPrivacyMode: boolean;
   routeAlertsEnabled: boolean;
   theme: 'dark' | 'light' | 'system';
@@ -696,6 +698,7 @@ export const useAppStore = create<AppState>()(
       selectedDate: new Date(),
       isSyncing: false,
       syncError: false,
+      syncSettled: false,
       isPrivacyMode: false,
       routeAlertsEnabled: false,
       theme: 'system',
@@ -1191,7 +1194,8 @@ export const useAppStore = create<AppState>()(
               .sort((a, b) => b.created_at.localeCompare(a.created_at))),
             storeSettings: keepSameContent(get().storeSettings, finalStoreSettings as any),
             isSyncing: false,
-            syncError: false
+            syncError: false,
+            syncSettled: true
           });
           recordSyncDiagnostic({
             startedAt: syncStartedAt,
@@ -1224,7 +1228,7 @@ export const useAppStore = create<AppState>()(
             collections: {},
             message: diagnosticMessage,
           },syncOwnerUid??null);
-          try { set({ isSyncing: false, syncError: true }); }
+          try { set({ isSyncing: false, syncError: true, syncSettled: true }); }
           catch { console.error('Falha ao persistir o estado de sincronização.'); }
           if (repeatedFailure) void notifySyncFailure(
             get().storeSettings.notificationPreferences,

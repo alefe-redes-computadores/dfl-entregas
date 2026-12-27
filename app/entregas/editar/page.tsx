@@ -56,6 +56,7 @@ import { AddressScopeChoice } from '@/components/deliveries/AddressScopeChoice';
 import { addressKey, applyAddressCorrection, needsAddressScope, type AddressScope } from '@/lib/operation/address-correction';
 import { AddressParts } from '@/components/deliveries/AddressParts';
 import { RoutePickerSheet } from '@/components/deliveries/RoutePickerSheet';
+import { routeChoice } from '@/lib/operation/routeChoice';
 import { DestinationCard } from '@/components/deliveries/DestinationCard';
 import { LocationEvidencePreview } from '@/components/deliveries/LocationEvidencePreview';
 import { extractCoordinatesFromUrl } from '@/lib/maps';
@@ -1323,7 +1324,7 @@ const [routeId, setRouteId] = useState('');
           )}
 
           <RoutePickerSheet selectedId={routeId} invalid={formIssue?.field === 'route'} describedBy={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
-            routes={selectableRoutes.map(r => ({ insertion: routeInsertionLines.get(r.id), id: r.id, name: r.name, motoboy: r.motoboy_name || 'Sem motoboy', started: Boolean(routeStartedAt(r)), destinations: deliveries.filter(item => item.route_id === r.id).map(item => [item.customer_name, item.address_string].filter(Boolean).join(' · ') || 'Destino sem descrição') }))}
+            routes={selectableRoutes.map(r => ({ ...routeChoice(r, deliveries), insertion: routeInsertionLines.get(r.id) }))}
             linked={currentRoute ? { name: currentRoute.name, motoboy: currentRoute.motoboy_name || 'Sem motoboy' } : undefined}
             emptyText="Nenhuma rota aberta deste dia. Crie ou reabra uma rota compatível antes de reassociar a entrega."
             onSelect={id => { setRouteId(id); setFormIssue(null); }}
