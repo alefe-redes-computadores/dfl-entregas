@@ -46,7 +46,7 @@ import { FilterSheet } from '@/components/ui/FilterSheet';
 import { ReportDrilldownSheet } from '@/components/reports/ReportDrilldownSheet';
 import { ReportIntelligencePanel } from '@/components/reports/ReportIntelligencePanel';
 import { buildReportModel } from '@/lib/reports/buildReportModel';
-import { reportScopeNote } from '@/lib/reports/scope-note';
+import { reportScopeNote, reportRangeText } from '@/lib/reports/scope-note';
 import { buildOperationalIntelligence, selectOperationalHighlights } from '@/lib/delivery-intelligence';
 import { saoPauloDateKey, todayKey } from '@/lib/reports/time';
 import type {
@@ -232,7 +232,7 @@ export default function RelatoriosPage() {
       )}
 
       <main className="flex min-w-0 flex-col gap-4">
-        {reportScopeNote(model.metrics.scope) && <p data-report-scope className="-mb-1 text-xs leading-relaxed text-zinc-500">{reportScopeNote(model.metrics.scope)}</p>}
+        <p data-report-scope className="-mb-1 text-xs leading-relaxed text-zinc-500">{reportScopeNote(model.metrics.scope, reportRangeText(periodKey === 'all' ? null : saoPauloDateKey(model.period.start as Date), saoPauloDateKey(model.period.end)))}</p>
         <section className="grid grid-cols-2 gap-3">
           <SummaryCard
             title="Entregas DFL"

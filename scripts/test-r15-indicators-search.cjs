@@ -27,6 +27,11 @@ assert.equal(model.metrics.scope.orders+model.metrics.scope.outside,dayOrderIndi
 assert.equal(reportScopeNote(model.metrics.scope),'5 pedidos no período: 4 entregas da loja e 1 por plataforma, retirada ou rota interna. Fora da conta: 1 cancelado e 1 de teste ou interno.');
 assert.equal(reportScopeNote({orders:3,ownDelivery:3,otherDelivery:0,cancelled:0,outside:0}),'');
 assert.ok(read('app/relatorios/page.tsx').includes('data-report-scope'));
+// R17-E04: Início diz que é o dia; Relatórios sempre diz quais dias soma.
+const {reportRangeText}=lib('lib/reports/scope-note.ts');
+assert.equal(reportRangeText('2026-12-22','2026-12-28'),'de 22/12 a 28/12');assert.equal(reportRangeText('2026-12-28','2026-12-28'),'em 28/12');assert.equal(reportRangeText(null,'2026-12-28'),'em todo o histórico');
+assert.equal(reportScopeNote({orders:3,ownDelivery:3,otherDelivery:0,cancelled:0,outside:0},'em 28/12'),'3 pedidos em 28/12.');
+assert.ok(read('app/relatorios/page.tsx').includes('reportRangeText(')&&read('app/page.tsx').includes("'Pedidos do dia'"));
 // Ligeiro e conferência da rota dão o mesmo "a receber" para o mesmo universo.
 const sameSet=[orders[0],orders[1],orders[5]];
 const routes=[{id:'r',name:'Rota',motoboy_name:'M',status:'aberta',created_at:at}];

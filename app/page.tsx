@@ -461,7 +461,7 @@ export default function HomePage() {
           </div>
           <Link href={orderHref({status:summaryStatus})} className="min-h-11 shrink-0 text-right">
             <p className="font-heading text-2xl font-black leading-none tabular-nums text-zinc-50">{liveContext?totalPedidos:completedOrders}</p>
-            <p className="mt-1 text-[11px] font-semibold text-zinc-400">{liveContext?'Pedidos válidos':'Concluídos'}</p>
+            <p className="mt-1 text-[11px] font-semibold text-zinc-400">{liveContext?'Pedidos do dia':'Concluídos no dia'}</p>
           </Link>
         </div>
         {completedOrders+pendingOrders>0&&<div className="space-y-1 px-1">
