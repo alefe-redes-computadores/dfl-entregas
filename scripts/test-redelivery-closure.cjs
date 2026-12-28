@@ -40,4 +40,18 @@ const kept=closeRedelivery(paid,{reason:'desistiu',agreement:'fica como crédito
 assert.strictEqual(kept.redelivery_closure.settlement,'kept_by_agreement');
 assert.throws(()=>closeRedelivery(paid,{reason:'desistiu',agreement:'fica como crédito',pendingCents:10},at),/Pedido pago/);
 assert.strictEqual(paid.is_paid,true);
+// Pedido do cliente em aberto é respondido como recusa no encerramento, e o Site é informado.
+const {decisionToReport,acceptRedeliveryFee,applyRedeliveryRequest}=load(path.join(root,'lib/operation/redelivery-request.ts'));
+const ask={attempt_id:'a1',version:2,requested_at:at,status:'requested',fee_cents:null,fee_state:'none'},later_at='2026-12-23T16:00:00.000Z';
+for(const request of [ask,{...ask,status:'confirmed',fee_cents:700,fee_state:'proposed',decided_at:at},{...ask,status:'confirmed',fee_cents:700,fee_state:'accepted',decided_at:at}]){
+  const delivery={...base,source_system:'dfl_site',redelivery_request:request},closed={...delivery,...closeRedelivery(delivery,{reason:'desistiu'},later_at)};
+  const sent=decisionToReport(closed);
+  assert.deepStrictEqual([sent.status,sent.version,sent.fee_cents,sent.fee_state,sent.decided_at],['declined',2,null,'none',later_at]);
+  assert.throws(()=>acceptRedeliveryFee(closed,{attemptId:'a1',version:2,feeCents:700}),/REDELIVERY_FEE_CONFLICT/);
+  assert.throws(()=>applyRedeliveryRequest(closed,{attemptId:'a1',version:3},later_at),/REDELIVERY_ATTEMPT_CONFLICT/);
+}
+assert.ok(!('redelivery_request' in closeRedelivery(base,{reason:'desistiu'},at)),'sem pedido, nada a responder');
+assert.ok(!('redelivery_request' in closeRedelivery({...base,redelivery_request:{...ask,attempt_id:'velho'}},{reason:'desistiu'},at)),'tentativa antiga fica como está');
+assert.ok(!('redelivery_request' in closeRedelivery({...base,redelivery_request:{...ask,status:'confirmed',fee_cents:700,fee_state:'accepted',decided_at:at},
+  redelivery_fee_receipts:[{attempt_id:'a1',amount_cents:700,received_at:at}]},{reason:'desistiu'},later_at)),'taxa recebida não é alterada');
 console.log('D04 encerramento de retorno: OK');

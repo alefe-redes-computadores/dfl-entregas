@@ -2,6 +2,7 @@
 import type { Delivery } from '@/types';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { currentRedeliveryRequest } from '@/lib/operation/redelivery-request';
 
 export type RefundMethod = 'pix' | 'dinheiro' | 'cartao' | 'plataforma';
 /** Situação do dinheiro no encerramento. O pagamento original nunca é apagado. */
@@ -49,7 +50,13 @@ export function closeRedelivery(delivery: Delivery, input: ClosureInput, at: str
     ...(settlement === 'refund_pending' ? { pending_cents: pending as number } : {}),
     ...(settlement === 'kept_by_agreement' ? { agreement } : {}),
     ...(delivery.source_system === 'dfl_site' ? { commercial: 'open_on_site' as const } : {}) };
-  return { operational_dismissed_at: at, operational_dismissal_reason: reason, operational_dismissal_source: 'manual' as const, redelivery_closure: closure };
+  // Encerrar responde o pedido do cliente: sem isso ele ficaria aguardando a loja para sempre (ou aceitaria
+  // taxa de um retorno encerrado). Taxa já recebida não é alterada aqui: devolver é decisão humana.
+  const request = currentRedeliveryRequest(delivery);
+  const feePaid = (delivery.redelivery_fee_receipts || []).some(item => item.attempt_id === request?.attempt_id);
+  const answered = request && request.status !== 'declined' && !feePaid
+    ? { redelivery_request: { ...request, status: 'declined' as const, fee_cents: null, fee_state: 'none' as const, decided_at: at } } : {};
+  return { operational_dismissed_at: at, operational_dismissal_reason: reason, operational_dismissal_source: 'manual' as const, redelivery_closure: closure, ...answered };
 }
 
 /** Registra a devolução que ficou pendente; o motivo e a data do encerramento permanecem. */
