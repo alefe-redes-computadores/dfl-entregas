@@ -42,3 +42,16 @@ receber localização por WhatsApp e escolher o pedido (49–50) dependem do rob
 - Neste repositório o Site rodou `test-redelivery-{closure,fee,integrity,request,step1}`, `test-d05-reusable-link` e
   `test-r15-redelivery-closure-ui`: aprovados. Nenhum contrato mudou dos dois lados.
 - Isso não é o ensaio hospedado HML × HML, que continua pendente.
+
+## D05: ativação controlada só na homologação (28/12/2026)
+
+Pedido do proprietário: preparar a ativação da D05 exclusivamente em HML, sem mensagem real e sem efeito produtivo.
+
+- A opção é `link_policy` na capacidade do tenant fictício (`DFL_HML_A`). Ações `d05_on` e `d05_off` no Centro de
+  Homologação (`scripts/hml/muse-hml-tracking.cjs d05_on|d05_off`). Nasce desligada; `restore` volta a desligar.
+- Preparado não é ativado: ligar faz parte do ensaio conjunto, com o Site avisado e sem sessão de homologação em curso.
+- Em produção nada muda: a rota responde 404 fora da HML.
+
+Ensaio D05 (depois de publicada a candidata): 1) `restore`; 2) `d05_on`; 3) `issue saiu`; 4) abrir o link duas vezes;
+5) revogar em Mais › Acompanhamento e confirmar que não abre; 6) emitir de novo, `advance saiu` e conferir só consulta;
+7) `d05_off`. O prazo de 48 h e o de 30 dias são cobertos por teste automático (`test-d05-reusable-link`), não pelo ensaio.

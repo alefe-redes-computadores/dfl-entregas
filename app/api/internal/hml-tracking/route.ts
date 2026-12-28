@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
       return json({ ok: true, ready: true, version,
         flags: { code: trackingCodeEnabled(), customer: trackingCustomerEnabled(), s2s: Boolean(env().DFL_TRACKING_S2S_KEYS_JSON) },
         capabilities: c ? { mode: c.mode, kill_switch: c.kill_switch, public: c.public_tracking, issue: c.issue_tracking_link, origins: c.eligible_origins } : null,
+        reusableLink: c?.link_policy === 'reusable_v1',
         canIssue: canAccessCustomer(c), synthetic: docs.size, scenarios: SCENARIOS, siteHost: hmlSiteHost(env()),
         messaging: 'nenhuma mensagem real: avisos desligados nesta homologação' });
     }
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
       // Restauração segura: limpa só o que é sintético deste tenant (pedidos, grants, ledger) e recria os cenários no estado inicial.
       await wipeScenarios();
       const now = Date.now();
-      await adminDb.collection('tracking_capabilities_v1').doc(HML_TENANT).set(buildCapabilities(), { merge: true });
+      await adminDb.collection('tracking_capabilities_v1').doc(HML_TENANT).set({ ...buildCapabilities(), link_policy: null }, { merge: true });
       await adminDb.collection('routes').doc(HML_ROUTE_ID).set(buildRoute(now));
       for (const s of SCENARIOS) {
         const id = scenarioDeliveryId(s.id);
@@ -77,9 +78,17 @@ export async function POST(req: NextRequest) {
       const old = key ? await adminDb.collection('tracking_grants_v1').doc(scopeId(key)).get() : null;
       if (old?.exists && old.data()?.status === 'active')
         await revokeGrant({ tenant: HML_TENANT, grantId: old.id, actorUid: uid, reason: 'admin_action', idempotencyKey: `hml-rev-${Date.now()}`.slice(0, 96) });
-      const out = await issueGrant({ tenant: HML_TENANT, deliveryId: id, actorUid: uid, idempotencyKey: `hml-issue-${Date.now()}`.slice(0, 96), ttlMinutes: 120, c });
+      const out = await issueGrant({ tenant: HML_TENANT, deliveryId: id, actorUid: uid, idempotencyKey: `hml-issue-${Date.now()}`.slice(0, 96), ttlMinutes: 120, c,
+        reusable: c.link_policy === 'reusable_v1' });
       if (out.state !== 'issued') return json({ ok: false, code: 'NOT_ISSUED', state: out.state }, 409);
-      return json({ ok: true, link: hmlLink(hmlSiteHost(env()), out.token), expires_at: out.expires_at, note: 'Link fictício de uso único. Aparece só uma vez.' });
+      return json({ ok: true, link: hmlLink(hmlSiteHost(env()), out.token), expires_at: out.expires_at, note: c.link_policy === 'reusable_v1'
+        ? 'Link fictício reutilizável (ensaio D05). O endereço aparece só uma vez.' : 'Link fictício de uso único. Aparece só uma vez.' });
+    }
+    // D05: ativação controlada do link reutilizável, só na capacidade do tenant fictício. Nasce desligada e o restore desliga.
+    if (action === 'd05_on' || action === 'd05_off') {
+      const on = action === 'd05_on';
+      await adminDb.collection('tracking_capabilities_v1').doc(HML_TENANT).set({ link_policy: on ? 'reusable_v1' : null }, { merge: true });
+      return json({ ok: true, reusableLink: on });
     }
     if (action === 'advance') {
       if (!validScenario(body.scenario)) return json({ ok: false, code: 'BAD_SCENARIO' }, 422);

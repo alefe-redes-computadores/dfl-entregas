@@ -10,6 +10,7 @@ ok(throws(() => plan(['status'], { ...base, HML_BASE_URL: 'https://dfl-entregas.
 ok(throws(() => plan(['status'], { ...base, HML_BASE_URL: 'http://dfl-entregas-tracking-hml.vercel.app' })), 'http recusado');
 ok(throws(() => plan(['status'], { ...base, HML_BASE_URL: 'https://evil.example/dfl-entregas-tracking-hml.vercel.app' })), 'domínio estranho recusado');
 ok(throws(() => plan(['apagar-tudo'], base)), 'ação desconhecida recusada');
+ok(plan(['d05_on'], base).body.action === 'd05_on' && plan(['d05_off'], base).body.action === 'd05_off', 'liga e desliga D05 só na HML');
 ok(throws(() => plan(['advance'], base)) && throws(() => plan(['issue', 'inexistente'], base)), 'cenário obrigatório e validado');
 (async () => {
   const calls = [];

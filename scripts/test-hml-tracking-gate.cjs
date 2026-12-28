@@ -38,6 +38,8 @@ ok(rt.indexOf('!hmlBuildEnabled(env())') < rt.indexOf('await authorizedOwner(') 
 ok(!/supabase|whatsapp|fetch\(/i.test(rt.replace(/\/\*[\s\S]*?\*\//g, '').replace(/jamais envia[^\n]*/i, '')), 'rota sem rede/Supabase/WhatsApp');
 ok(/notFound\(\)/.test(fs.readFileSync('app/hml/page.tsx', 'utf8')), 'página 404 fora da HML');
 const sec = fs.readFileSync('lib/tracking/gate1/security.ts', 'utf8'); ok(/hmlOwnerAllowed/.test(sec) && /isSuperadminUid\(user\.uid\)/.test(sec), 'superadmin preservado');
+ok(!('link_policy' in c) && rt.includes('link_policy: null') && rt.includes("action === 'd05_on'"), 'D05 nasce desligada; só liga por ação explícita na HML');
+ok(rt.indexOf('!hmlBuildEnabled(env())') < rt.indexOf("'d05_on'") && rt.indexOf('await authorizedOwner(') < rt.indexOf("'d05_on'"), 'D05 atrás de 404 e autenticação');
 // Transições de estado: avançar é determinístico, idempotente e gera o status público esperado em cada passo.
 const walk = (scn, steps) => { let d = { id: p.scenarioDeliveryId(scn), ...p.buildDelivery(scn, now) }; const out = [];
   for (let i = 0; i < steps; i++) { const patch = p.advancePatch(d, now + (i + 1) * 60_000); if (!patch) { out.push(null); continue; } d = { ...d, ...patch }; out.push(d); }

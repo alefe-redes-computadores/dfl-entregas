@@ -9,16 +9,16 @@
  *   HML_API_KEY + HML_EMAIL + HML_PASSWORD   (conta de teste com e-mail/senha ativado no dfl-finance)
  *   HML_BYPASS_SECRET      (opcional) Protection Bypass for Automation da Vercel
  *
- *   node scripts/hml/muse-hml-tracking.cjs status|restore|reset
+ *   node scripts/hml/muse-hml-tracking.cjs status|restore|reset|d05_on|d05_off
  *   node scripts/hml/muse-hml-tracking.cjs advance|issue <recebido|preparando|pronto|saiu>
  */
-const ACTIONS = new Set(['status', 'restore', 'prepare', 'reset', 'advance', 'issue', 'seed_operation', 'reset_operation']);
+const ACTIONS = new Set(['status', 'restore', 'prepare', 'reset', 'advance', 'issue', 'seed_operation', 'reset_operation', 'd05_on', 'd05_off']);
 const SCENARIOS = new Set(['recebido', 'preparando', 'pronto', 'saiu']);
 const HML_HOST = /^https:\/\/[a-z0-9-]+-tracking-hml[a-z0-9-]*\.vercel\.app$/;
 
 function plan(argv, env) {
   const [action, scenario] = argv;
-  if (!ACTIONS.has(action)) throw new Error('Ação inválida: use status, restore, reset, advance ou issue.');
+  if (!ACTIONS.has(action)) throw new Error('Ação inválida: use status, restore, reset, advance, issue, d05_on ou d05_off.');
   if ((action === 'advance' || action === 'issue') && !SCENARIOS.has(scenario)) throw new Error('Informe o cenário: recebido, preparando, pronto ou saiu.');
   const base = String(env.HML_BASE_URL || '').replace(/\/$/, '');
   // Fail-closed: o cliente só fala com o domínio de homologação, nunca com produção.

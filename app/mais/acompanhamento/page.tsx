@@ -29,6 +29,8 @@ const BASE = '/api/integration/tracking/v1';
 const CUSTOMER_TRACKING_ORIGIN = isIsolatedEnvironment ? HML_SITE_ORIGIN : 'https://dafamilialanches.com.br';
 type Filter = 'todas'|'site'|'manual'|'ifood'|'food99'|'keeta';
 type ProtectedAction = 'issue'|'share'|'revoke'|'confirm'|'sync';
+// D05: com o link reutilizável ligado, o aviso não pode prometer uso único.
+const REUSABLE_ISSUE_COPY='Gerar um acesso que o cliente pode abrir novamente, válido por no máximo 30 dias e só para consulta por 48 horas após o encerramento. Envie somente ao cliente correto. Esta ação NÃO dispara WhatsApp.';
 const confirmCopy: Record<ProtectedAction, {title:string;description:string;confirmLabel:string;tone:'safe'|'caution'|'danger'}> = {
   issue:{title:'Emitir link privado',description:'Gerar um acesso de uso único, válido por até 90 minutos. Confira o pedido e envie somente ao cliente correto. Esta ação NÃO dispara WhatsApp.',confirmLabel:'Emitir link',tone:'caution'},
   share:{title:'Compartilhar acompanhamento',description:'O link será entregue pelo compartilhamento do aparelho. Confira o número e o destinatário antes de enviar. Nenhum envio é automático.',confirmLabel:'Escolher destinatário',tone:'caution'},
@@ -302,7 +304,7 @@ function ControlPanel(){
   };
   if(!allowed)return <div className="dfl-page"><LockKeyhole className="text-zinc-500"/><h1 className="mt-3 font-black text-zinc-100">Área administrativa restrita</h1><p className="mt-2 text-xs text-zinc-500">O acesso exige autenticação do proprietário.</p></div>;
   return <div className="dfl-page gap-4">
-    {pendingAction&&<StaffConfirmDialog {...confirmCopy[pendingAction]} busy={working}
+    {pendingAction&&<StaffConfirmDialog {...confirmCopy[pendingAction]} {...(pendingAction==='issue'&&inspection?.gate.reusable_link?{description:REUSABLE_ISSUE_COPY}:{})} busy={working}
       onCancel={()=>setPendingAction(null)}
       onConfirm={()=>{const action=pendingAction;setPendingAction(null);
         if(action==='issue')void issuePrivateLink(true);
@@ -341,7 +343,7 @@ function ControlPanel(){
     {failure&&<div ref={errorAreaRef} role="alert" className="rounded-2xl border border-red-500/40 bg-red-500/[.07] p-4 text-xs text-red-200 ring-1 ring-red-500/15"><div className="flex items-center gap-2 font-bold"><AlertTriangle size={17}/> Não foi possível conferir</div><p className="mt-2 leading-relaxed">{failure}</p><p className="mt-2 text-zinc-400">As operações do aplicativo continuam disponíveis.</p></div>}
     {inspection&&<section ref={actionAreaRef} className={`space-y-2 rounded-2xl border bg-amber-500/[.045] p-4 ${actionError?'border-red-500/50 ring-1 ring-red-500/20':'border-amber-500/25'}`}>
       <div className="flex items-center gap-2 text-sm font-black text-amber-100"><LockKeyhole size={16}/> Acesso privado do cliente</div>
-      <p className="text-[11px] leading-relaxed text-zinc-400">Exclusivo do proprietário. Link de uso único, sem WhatsApp automático. Só copie após conferir o pedido correto.</p>
+      <p className="text-[11px] leading-relaxed text-zinc-400">Exclusivo do proprietário. {inspection?.gate.reusable_link?'Link que o cliente pode reabrir':'Link de uso único'}, sem WhatsApp automático. Só copie após conferir o pedido correto.</p>
       {needsManualAcceptance&&<div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.055] p-3">
         <p className="mb-2 text-[11px] font-bold text-emerald-200">Aceite operacional ainda não confirmado no servidor.</p>
         <button type="button" disabled={working||loading} onClick={()=>void submit('confirm')}
