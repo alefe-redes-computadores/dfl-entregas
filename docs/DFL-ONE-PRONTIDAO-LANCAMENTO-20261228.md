@@ -24,6 +24,8 @@ Antecipado só sai confirmado; na entrega ou retirada sai com cobrança pendente
 
 Navegador, Site `95291397`: Pix antecipado bloqueou a saída com aviso e atalho para o pedido; confirmado pelo painel do Site, a rota saiu; Pix na entrega saiu direto como "Cobrar · Pix". Retirada: coberta pelo teste `test-site-pix-momento.cjs`, sem jornada no navegador. Bateria completa: 520 suítes sem erro.
 
+Troca do momento pelo gestor (Site `84664a0c`), tratada em `19c7778e`: antecipado passa a travar, entrega libera, Pix confirmado não volta, a troca não vira etapa e pedido que já saiu não passa a exigir antecipação (nesse caso o Site pode mostrar "antecipado" e o Entregas mantém "entrega"). Muda só o servidor: o APK 765 continua válido. Ainda **não publicado** na homologação do Entregas (está em `770896770021`).
+
 ## Contadores reconciliados (tela × banco do emulador)
 
 17 registros no banco, 4 deles de acompanhamento sintético (fora das contas) = **13 pedidos**.
