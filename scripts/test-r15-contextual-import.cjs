@@ -44,6 +44,8 @@ const third=inbox.enrichInboxDrafts([mk('Pedido: K-1234\nCliente: Pedro','keeta'
 ok(third.diverged===1&&third.drafts[0].parsed.customerName==='Maria'&&third.drafts[0].importConflicts.length===1&&third.drafts[0].status==='review','divergência espera decisão');
 const used=inbox.resolveInboxConflict(third.drafts[0],third.drafts[0].importConflicts[0],true);
 ok(used.parsed.customerName==='Pedro'&&!used.importConflicts.length,'o operador decide');
+const reread=inbox.reinterpretInboxDraft(third.drafts[0],mk('Pedido: K-1234\nCliente: Maria\nRua B, 20 - Centro','keeta'));
+ok(reread.importConflicts.length===1&&reread.status==='review','trocar a origem não apaga a divergência pendente');
 eq(inbox.enrichInboxDrafts([first],[first]).rest.length,1,'reimportação idêntica segue para a proteção de repetido');
 
 // Contrato para leitores e formulários atuais e futuros: quem lê pedido em formulário consolida.

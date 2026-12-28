@@ -343,8 +343,8 @@ export function reinterpretInboxDraft(previous: DeliveryInboxDraft, next: Delive
   if (!parsed.observations.length) parsed.observations = previous.parsed.observations;
   const missingFields = missingFieldsFor(next.source, parsed);
   return { ...next, parsed, missingFields, id: previous.id, createdAt: previous.createdAt, rawText: previous.rawText,
-    distinctFrom: previous.distinctFrom, confidence: missingFields.length ? 0 : 100,
-    status: next.duplicateDeliveryId || missingFields.length ? 'review' : 'ready' };
+    distinctFrom: previous.distinctFrom, importConflicts: previous.importConflicts, confidence: missingFields.length ? 0 : 100,
+    status: next.duplicateDeliveryId || missingFields.length || previous.importConflicts?.length ? 'review' : 'ready' };
 }
 
 /** Cada entrada lida tem um destino declarado: pronta, incompleta, repetida ou não interpretada. */

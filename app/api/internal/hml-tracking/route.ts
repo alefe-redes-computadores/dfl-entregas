@@ -87,7 +87,9 @@ export async function POST(req: NextRequest) {
     // D05: ativação controlada do link reutilizável, só na capacidade do tenant fictício. Nasce desligada e o restore desliga.
     if (action === 'd05_on' || action === 'd05_off') {
       const on = action === 'd05_on';
-      await adminDb.collection('tracking_capabilities_v1').doc(HML_TENANT).set({ link_policy: on ? 'reusable_v1' : null }, { merge: true });
+      await adminDb.collection('tracking_capabilities_v1').doc(HML_TENANT).set({ link_policy: on ? 'reusable_v1' : null,
+        // O ensaio conjunto usa pedido do Site; o modo segue MANUAL (nenhum envio automático).
+        eligible_origins: on ? [...buildCapabilities().eligible_origins, 'dfl_site'] : buildCapabilities().eligible_origins }, { merge: true });
       return json({ ok: true, reusableLink: on });
     }
     if (action === 'advance') {
