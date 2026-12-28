@@ -90,7 +90,17 @@ export async function POST(req: NextRequest) {
       await adminDb.collection('tracking_capabilities_v1').doc(HML_TENANT).set({ link_policy: on ? 'reusable_v1' : null,
         // O ensaio conjunto usa pedido do Site; o modo segue MANUAL (nenhum envio automático).
         eligible_origins: on ? [...buildCapabilities().eligible_origins, 'dfl_site'] : buildCapabilities().eligible_origins }, { merge: true });
-      return json({ ok: true, reusableLink: on });
+      // Desligar encerra também o que já foi emitido: a troca do link não consulta a capacidade.
+      let revoked = 0;
+      if (!on) {
+        const grants = await adminDb.collection('tracking_grants_v1').where('tenant_id', '==', HML_TENANT).get();
+        for (const grant of grants.docs) {
+          if (grant.data().exchange_policy !== 'reusable_v1' || grant.data().status !== 'active') continue;
+          await revokeGrant({ tenant: HML_TENANT, grantId: grant.id, actorUid: uid, reason: 'admin_action', idempotencyKey: `hml-d05off-${grant.id.slice(0, 40)}-${Date.now()}`.slice(0, 96) });
+          revoked++;
+        }
+      }
+      return json({ ok: true, reusableLink: on, revoked });
     }
     if (action === 'advance') {
       if (!validScenario(body.scenario)) return json({ ok: false, code: 'BAD_SCENARIO' }, 422);
