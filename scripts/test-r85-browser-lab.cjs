@@ -1460,6 +1460,11 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     assert.equal(await box.locator('[data-inbox-card]').count(),4,'four drafts listed');
     const height=await box.locator('[data-inbox-card]').first().evaluate(node=>node.getBoundingClientRect().height);
     assert(height<=170,'compact inbox card, got '+height);
+    await box.getByRole('button',{name:'Filtros',exact:true}).click();
+    const manualFilters=box.getByRole('dialog',{name:'Filtrar rascunhos da Caixa de Entrada'});await manualFilters.waitFor();await manualFilters.getByRole('button',{name:/Prontos/}).click();await manualFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await manualFilters.waitFor({state:'hidden'});
+    assert(await box.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'inbox fits viewport after filter migration');
+    await box.screenshot({path:path.join(artifacts,'gold-inbox-filters-'+width+'.png'),fullPage:true});
+    await box.getByRole('button',{name:'Filtros',exact:true}).click();await manualFilters.getByRole('button',{name:'Limpar',exact:true}).click();await manualFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await manualFilters.waitFor({state:'hidden'});
     await box.getByRole('checkbox',{name:'Selecionar Cliente Lote 4'}).click();
     await box.getByRole('button',{name:'Lançar selecionados (3)'}).waitFor();
     await box.screenshot({path:path.join(artifacts,'inbox-lot-'+width+'.png'),fullPage:true});
@@ -1486,13 +1491,12 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await siteFilters.getByRole('button',{name:/Agendados ·/}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await siteFilters.waitFor({state:'hidden'});
     await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).click();await siteFilters.getByRole('button',{name:/Agendados ·/}).waitFor();assert.equal(await siteFilters.getByRole('button',{name:/Agendados ·/}).getAttribute('aria-pressed'),'true');
     await siteFilters.getByRole('button',{name:'Limpar',exact:true}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();
-    await inboxPage.getByRole('button',{name:/^Importar/}).click();
-    await inboxPage.getByRole('button',{name:'Filtros',exact:true}).waitFor();
+    await inboxPage.getByRole('button',{name:/^Importar(,|$)/}).click();
+    // Caixa vazia: busca e filtro não aparecem (o filtro dos rascunhos é verificado no cenário com pedidos).
+    assert.equal(await inboxPage.getByRole('button',{name:/^Importar(,|$)/}).getAttribute('aria-pressed'),'true','import tab open');
+    assert.equal(await inboxPage.getByRole('button',{name:'Filtros',exact:true}).count(),0,'empty inbox shows no draft filter');
+    assert(await inboxPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'empty inbox fits viewport');
     await inboxPage.screenshot({path:path.join(artifacts,'op05-import-'+width+'.png'),fullPage:true});
-    await inboxPage.getByRole('button',{name:'Filtros',exact:true}).click();
-    const manualFilters=inboxPage.getByRole('dialog',{name:'Filtrar rascunhos da Caixa de Entrada'});await manualFilters.waitFor();await manualFilters.getByRole('button',{name:/Prontos/}).click();await manualFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await manualFilters.waitFor({state:'hidden'});
-    assert(await inboxPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'inbox fits viewport after filter migration');
-    await inboxPage.screenshot({path:path.join(artifacts,'gold-inbox-filters-'+width+'.png'),fullPage:true});
   }finally{await inboxPage.close();}
   await page.getByRole('button',{name:'Abrir busca do Ligeiro',exact:true}).click();
   await page.getByRole('dialog',{name:/Ligeiro: busca global/}).waitFor();
