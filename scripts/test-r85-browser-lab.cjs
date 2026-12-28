@@ -1455,7 +1455,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     });
     const box=lot.fixture;
     await box.goto(base+'/loja/caixa-de-entrada?q=',{waitUntil:'domcontentloaded',timeout:120000});
-    await box.getByRole('button',{name:/^Importar/}).click();
+    await box.getByRole('button',{name:/^Importar(,|$)/}).click();
     await box.locator('[data-inbox-card]').first().waitFor();
     assert.equal(await box.locator('[data-inbox-card]').count(),4,'four drafts listed');
     const height=await box.locator('[data-inbox-card]').first().evaluate(node=>node.getBoundingClientRect().height);
@@ -1473,7 +1473,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await box.waitForURL(u=>u.pathname==='/entregas/nova',{timeout:120000});
     await box.goBack({waitUntil:'domcontentloaded',timeout:120000});
     await box.getByRole('button',{name:'Lançar selecionados (3)'}).waitFor({timeout:120000});
-    assert.equal(await box.getByRole('button',{name:/^Importar/}).getAttribute('aria-pressed'),'true','returns to the same tab');
+    assert.equal(await box.getByRole('button',{name:/^Importar(,|$)/}).getAttribute('aria-pressed'),'true','returns to the same tab');
     assert.equal(await box.getByRole('checkbox',{name:'Selecionar Cliente Lote 4'}).getAttribute('aria-checked'),'false','selection preserved');
     await lot.close();
   }
