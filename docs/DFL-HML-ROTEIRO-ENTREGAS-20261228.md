@@ -2,7 +2,8 @@
 
 Só o que depende de uma pessoa. Tudo na homologação, com dados de teste, sem mensagem a cliente.
 
-**Versões:** Site `71d198ba1637`. Entregas: conferir em `/api/system/release` depois da publicação.
+**Versões:** Site `2f0f275ab0bd` (`dpl_G9uN5pWWMBnVrxDCi1KAyyhyGwEA`). Entregas `9aa9b09d` (`dpl_2JoXsYFrfTpQWrkJ9oXZyfrqw19e`),
+em https://dfl-entregas-tracking-hml.vercel.app (conferir em `/api/system/release`).
 Se o ensaio começar, ninguém publica por cima sem combinar.
 
 ## 1. Importar complementando (CI-R15-08)
