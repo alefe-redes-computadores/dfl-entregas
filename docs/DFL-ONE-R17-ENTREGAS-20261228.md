@@ -57,3 +57,32 @@ Aparelho físico, APK, botão de login do Google, envio real, ambiente hospedado
 - Nenhum merge, deploy produtivo, migração ou troca do BOT foi feito.
 
 **Publicação (28/12/2026):** o dono autorizou publicar a versão corrigida somente na homologação do Entregas. Sem mudança de variáveis; produção intacta.
+
+## Certificação bilateral final em laboratório (28/12/2026, noite)
+
+**Versões:** Entregas `bcc96c7e` (mesmo código de `08b9811e`; depois dele só documentos) × Site `2b3fcc51`. O Site HML já avançou para `98f4a968`; a diferença entre os dois não toca acompanhamento nem retentativas (contas de teste avançando pedidos) e não foi exercitada aqui. Substitui, onde divergir, o que a seção anterior diz sobre versões, homologação hospedada e variáveis.
+
+**Três testes conjuntos:** BOT (12 cenários), retentativas (13) e isolamento de link passaram de novo.
+
+**Jornada no navegador (dados fictícios):**
+| Item | Resultado |
+|---|---|
+| E01, E02, E03, D05 | Passaram |
+| D01 / D02 com taxa | R$ 29 preservados, taxa de R$ 5 aceita, cobrada e registrada uma vez; telefone errado recusado; toque duplo não duplica |
+| D02 sem cobrança (pela tela, antes não aferido) | Loja confirma, pedido reinserido em rota, valor igual, cliente vê "Saiu para entrega" |
+| Recusa pela loja | Cliente vê "A loja não conseguiu confirmar", com "Falar com a loja". "Pedir de novo" sem nada novo não reabre (proteção contra repetição); com recado novo, chega à loja |
+| D02 × D04 | Aceite na tela antiga recusado; sem "Pedido cancelado" |
+| Cancelamento pelo cliente (pedido agendado) | Um aviso só ao Entregas; repetir não duplica; sai da fila |
+| E04 contadores | Início e Relatórios abertos, com rótulos e sem erro de console; coerência dos números não reconferida (já aprovada pelo Muse) |
+
+**Observação para o Site (não impede):** depois da recusa, "Pedir de novo" sem mudar o recado responde como sucesso e a tela continua igual; o cliente pode achar que o botão não funcionou.
+
+**Configuração da homologação:** faltava `DFL_TRACKING_LEGACY_TENANT_ID` (pedidos, inclusive do Site, não têm etiqueta de loja, então não recebiam link). Criada com `DFL_HML_A` só no projeto Vercel de homologação do Entregas e aplicada por esta publicação. Proteções de acesso da Vercel inalteradas. Para pedido do Site lá ainda é preciso "Ligar ensaio" em `/hml` (libera a origem do Site). Desligar: remover a variável e republicar.
+
+**Gates:** CI de `bcc96c7e` verde (`build-hml` pulado por desenho). Código inalterado desde `08b9811e`, então testes, `tsc`, auditoria de dependências, desempenho, dados, migrações, backup e volta atrás acima seguem válidos. `main` não se moveu; PR #33 sem conflito.
+
+**Parecer terminal:**
+- Laboratório bilateral: **aprovado** para `bcc96c7e` × `2b3fcc51`.
+- Homologação hospedada: **pendente** (Muse/dono rodarem D01–D05 lá; não foi aferida por mim).
+- Produção: **não autorizada e sem GO**. Faltam homologação hospedada e física, backup e regras conferidos, decisão sobre o Site de produção (sem ele não há retentativa nem acompanhamento) e a sua autorização. BOT de produção, mensagens reais e banco: nada alterado.
+- BOT (avisos automáticos de retentativa): ligar em produção exige aplicar no banco do BOT a mudança proposta no repositório do Site (`reserve-redelivery.PROPOSAL.sql`); a volta atrás está pronta aqui. Não aplicada.
