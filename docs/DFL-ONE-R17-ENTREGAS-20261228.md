@@ -55,3 +55,5 @@ Aparelho físico, APK, botão de login do Google, envio real, ambiente hospedado
 - **Entregas sozinho:** tecnicamente apto a publicar **com as chaves de retentativa e de acompanhamento desligadas**, condicionado a CI verde, homologação física, backup/regras conferidos e autorização do dono. O Site de produção não precisa mudar para isso.
 - **Retentativas e acompanhamento em produção:** dependem de publicar o Site (`main` não tem esses caminhos) e da configuração acima. **Sem GO bilateral.**
 - Nenhum merge, deploy produtivo, migração ou troca do BOT foi feito.
+
+**Publicação (28/12/2026):** o dono autorizou publicar a versão corrigida somente na homologação do Entregas. Sem mudança de variáveis; produção intacta.
