@@ -53,7 +53,23 @@ Ensaio: aplicar, desfazer, reaplicar e desfazer. Depois de cada volta o md5 foi 
 
 ## Android
 
-`com.dfl.entregas`, identidade e assinatura de produção; **grava nos dados reais** e não é um ambiente isolado. Usar só pedidos de teste próprios, sem telefone de cliente. A variante isolada (`com.dfl.entregas.hml`, `apk-hml.yml`) nunca compilou: depende das variáveis `DFL_HML_FIREBASE_*` e do app registrado no Firebase.
+Arquivo `DFL-Entregas-764-f310417d.apk`, conferido depois de baixado:
+
+| Item | Valor |
+|---|---|
+| Pacote | `com.dfl.entregas` |
+| Versão | versionCode 764 (acima de 763), versionName 1.0 |
+| Assinatura | SHA-1 `D5601C8C2D17E73C00FB3989B91E183353EBD74B` · SHA-256 `23EC9C8D…6130CFB` (a mesma das anteriores) |
+| Revisão embutida | `f310417dc40617aafefafffb7a4353b2368c6a8d` |
+| Perfil | Epoch1 e FIN01 ligados; servidor `https://dfl-entregas.vercel.app` |
+| Ícone | R06 do Entregas |
+| SHA-256 do arquivo | `5172280504de8659d72ff557a9e9f3f4ad6db404dd2e0b48c00ec9d658c18495` |
+
+Dois limites da homologação física:
+- Usa identidade de produção e **grava nos dados reais**. Usar só pedidos de teste próprios, sem telefone de cliente.
+- O que depende do servidor chama a **produção atual, sem esta PR**. Link de acompanhamento, retentativa com o Site e previsão do tempo se homologam na Web HML, não no APK.
+
+A variante isolada (`com.dfl.entregas.hml`, `apk-hml.yml`) nunca compilou: depende das variáveis `DFL_HML_FIREBASE_*` e do app registrado no Firebase.
 
 ## Roteiro da homologação publicada D01–D05
 
