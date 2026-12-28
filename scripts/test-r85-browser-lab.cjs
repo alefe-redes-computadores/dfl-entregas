@@ -1455,9 +1455,14 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     });
     const box=lot.fixture;
     await box.goto(base+'/loja/caixa-de-entrada?q=',{waitUntil:'domcontentloaded',timeout:120000});
-    await box.getByRole('button',{name:/^Importar(,|$)/}).click();
+    // E11: sem pedido do Site esperando, a Caixa abre sozinha em Importar, sem toque.
     await box.locator('[data-inbox-card]').first().waitFor();
+    assert.equal(await box.getByRole('button',{name:/^Importar(,|$)/}).getAttribute('aria-pressed'),'true','opens on Importar');
     assert.equal(await box.locator('[data-inbox-card]').count(),4,'four drafts listed');
+    // Escolha manual permanece: ir ao Site não é desfeito pela abertura automática.
+    await box.getByRole('button',{name:/^Site(,|$)/}).click();await box.waitForTimeout(3000);
+    assert.equal(await box.getByRole('button',{name:/^Site(,|$)/}).getAttribute('aria-pressed'),'true','manual choice kept');
+    await box.getByRole('button',{name:/^Importar(,|$)/}).click();await box.locator('[data-inbox-card]').first().waitFor();
     const height=await box.locator('[data-inbox-card]').first().evaluate(node=>node.getBoundingClientRect().height);
     assert(height<=170,'compact inbox card, got '+height);
     await box.getByRole('button',{name:'Filtros',exact:true}).click();

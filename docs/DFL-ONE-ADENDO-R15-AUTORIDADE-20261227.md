@@ -96,3 +96,4 @@ Interpretação do executor:
   vira um item próprio, como antes. Para completar um pedido específico, abra-o e importe no formulário.
 - O cadastro manual "Loja" não tem caixa de importação; não foi criada uma.
 - Bebidas e observações se somam; não geram divergência.
+Atualização 28/12 (R16-E07): o laboratório passa a certificar a aba de abertura e a escolha manual; rascunhos salvos, ícone por plataforma, bairro, número e valor aparecem na captura do lote.
