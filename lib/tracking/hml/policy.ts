@@ -69,6 +69,17 @@ export function adminProjectIdFrom(raw: string | undefined): string | null {
   try { const id = (JSON.parse(raw || '{}') as { project_id?: unknown }).project_id; return typeof id === 'string' ? id : null; }
   catch { return null; }
 }
+export type IssueFacts = { code: boolean; customer: boolean; capabilities: { mode: string; kill_switch: boolean; public_tracking: boolean; issue_tracking_link: boolean } | null };
+/** Por que a emissão está travada, na primeira causa que o operador precisa resolver. `null` = liberada. */
+export function hmlIssueBlocker(f: IssueFacts): string | null {
+  if (!f.code) return 'O núcleo do acompanhamento está desligado na configuração deste ambiente. Ligue e publique a homologação de novo.';
+  if (!f.customer) return 'O acesso do cliente está desligado na configuração deste ambiente. Ligue e publique a homologação de novo.';
+  const c = f.capabilities;
+  if (!c || c.mode === 'OFF') return 'Os cenários ainda não foram preparados. Toque em Preparar / restaurar cenários.';
+  if (c.kill_switch) return 'O acompanhamento está travado por segurança neste ambiente. Restaure os cenários.';
+  if (!c.public_tracking || !c.issue_tracking_link) return 'A emissão de links está desligada neste ambiente. Restaure os cenários.';
+  return ['MANUAL', 'AUTOMATIC_CERTIFIED'].includes(c.mode) ? null : 'O modo atual não permite emitir links. Restaure os cenários.';
+}
 export const hmlSiteHost = (env: Env) =>
   /^[a-z0-9.-]{4,120}$/.test(env.DFL_HML_SITE_PUBLIC_HOST || '') ? env.DFL_HML_SITE_PUBLIC_HOST! : 'dfl-site-tracking-hml.vercel.app';
 export const hmlLink = (host: string, token: string) => `https://${host}/acompanhar#t=${token}`;

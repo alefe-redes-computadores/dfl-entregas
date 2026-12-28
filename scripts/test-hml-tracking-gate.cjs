@@ -57,6 +57,13 @@ ok(!JSON.stringify(pickup.d).includes('@'), 'transições não introduzem dado p
 const adv = rt.slice(rt.indexOf("action === 'advance'"), rt.indexOf("action === 'reset'"));
 ok(/HML_MARK/.test(adv) && /HML_TENANT/.test(adv) && /reconcileConfirmedEvents/.test(adv) && !/fetch\(/.test(adv), 'advance só toca pedido sintético do tenant e reconcilia o ledger');
 ok(/action === 'prepare' \|\| action === 'restore'/.test(rt) && rt.indexOf('await wipeScenarios()') < rt.indexOf('buildCapabilities()'), 'restauração limpa o sintético antes de recriar');
+// R16-E01/E02: a tela diz a causa real do bloqueio, na ordem em que se resolve, e o D05 não liga enquanto houver uma.
+const ready = { code: true, customer: true, capabilities: p.buildCapabilities() };
+ok(p.hmlIssueBlocker(ready) === null && p.hmlIssueBlocker({ ...ready, capabilities: { ...p.buildCapabilities(), mode: 'OFF' } }).includes('Preparar'), 'preparado libera; sem cenários pede preparo');
+ok(p.hmlIssueBlocker({ ...ready, code: false, capabilities: null }).includes('núcleo') && p.hmlIssueBlocker({ ...ready, customer: false }).includes('acesso do cliente'), 'interruptor desligado é dito pelo nome');
+ok(p.hmlIssueBlocker({ ...ready, capabilities: { ...p.buildCapabilities(), kill_switch: true } }) !== null, 'trava de segurança impede');
+const d05 = rt.slice(rt.indexOf("if (action === 'd05_on' ||"), rt.indexOf("action === 'advance'"));
+ok(d05.indexOf('TRACKING_NOT_READY') > 0 && d05.indexOf('TRACKING_NOT_READY') < d05.indexOf('.set({ link_policy'), 'D05 recusado não grava nada');
 console.log(`ok hml tracking gate (${n} checks)`);
 
 // ===== Autoridade HML permanente: allowlist, revogação, opt-in, paridade AuthGuard × API × dados =====

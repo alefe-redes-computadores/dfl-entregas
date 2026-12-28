@@ -5,7 +5,7 @@ import { authorizedOwner, hexSha256, trackingCodeEnabled, trackingCustomerEnable
 import { capabilities, confirmInternalDelivery, issueGrant, revokeGrant, reconcileConfirmedEvents, canAccessCustomer } from '@/lib/tracking/gate1/storage';
 import { canonicalOrderKey } from '@/lib/tracking/gate1/core';
 import { HML_MARK, HML_ROUTE_ID, HML_TENANT, SCENARIOS, adminProjectIdFrom, buildCapabilities, buildDelivery, buildRoute,
-  advancePatch, hmlBuildEnabled, hmlLink, hmlSiteHost, hmlTrackingGate, scenarioDeliveryId, validScenario } from '@/lib/tracking/hml/policy';
+  advancePatch, hmlBuildEnabled, hmlIssueBlocker, hmlLink, hmlSiteHost, hmlTrackingGate, scenarioDeliveryId, validScenario } from '@/lib/tracking/hml/policy';
 import { buildOperationSeed } from '@/lib/tracking/hml/operation-seed';
 
 export const runtime = 'nodejs';
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
         flags: { code: trackingCodeEnabled(), customer: trackingCustomerEnabled(), s2s: Boolean(env().DFL_TRACKING_S2S_KEYS_JSON) },
         capabilities: c ? { mode: c.mode, kill_switch: c.kill_switch, public: c.public_tracking, issue: c.issue_tracking_link, origins: c.eligible_origins } : null,
         reusableLink: c?.link_policy === 'reusable_v1',
-        canIssue: canAccessCustomer(c), synthetic: docs.size, scenarios: SCENARIOS, siteHost: hmlSiteHost(env()),
+        canIssue: canAccessCustomer(c), blocker: hmlIssueBlocker({ code: trackingCodeEnabled(), customer: trackingCustomerEnabled(), capabilities: c }), synthetic: docs.size, scenarios: SCENARIOS, siteHost: hmlSiteHost(env()),
         messaging: 'nenhuma mensagem real: avisos desligados nesta homologação' });
     }
     if (action === 'prepare' || action === 'restore') {
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     if (action === 'issue') {
       if (!validScenario(body.scenario)) return json({ ok: false, code: 'BAD_SCENARIO' }, 422);
       const c = await capabilities();
-      if (!c || !canAccessCustomer(c)) return json({ ok: false, code: 'TRACKING_NOT_READY', reason: 'Acompanhamento desligado ou não preparado neste ambiente.' }, 409);
+      if (!c || !canAccessCustomer(c)) return json({ ok: false, code: 'TRACKING_NOT_READY', reason: hmlIssueBlocker({ code: trackingCodeEnabled(), customer: trackingCustomerEnabled(), capabilities: c }) }, 409);
       const id = scenarioDeliveryId(body.scenario);
       const snap = await adminDb.collection('deliveries').doc(id).get();
       if (!snap.exists || snap.data()?.[HML_MARK] !== true) return json({ ok: false, code: 'NOT_PREPARED' }, 409);
@@ -87,6 +87,12 @@ export async function POST(req: NextRequest) {
     // D05: ativação controlada do link reutilizável, só na capacidade do tenant fictício. Nasce desligada e o restore desliga.
     if (action === 'd05_on' || action === 'd05_off') {
       const on = action === 'd05_on';
+      // Só liga quando um link pode mesmo ser emitido; na recusa nada é gravado e o ensaio continua desligado.
+      if (on) {
+        const c = await capabilities();
+        const reason = hmlIssueBlocker({ code: trackingCodeEnabled(), customer: trackingCustomerEnabled(), capabilities: c });
+        if (reason) return json({ ok: false, code: 'TRACKING_NOT_READY', reason }, 409);
+      }
       await adminDb.collection('tracking_capabilities_v1').doc(HML_TENANT).set({ link_policy: on ? 'reusable_v1' : null,
         // O ensaio conjunto usa pedido do Site; o modo segue MANUAL (nenhum envio automático).
         eligible_origins: on ? [...buildCapabilities().eligible_origins, 'dfl_site'] : buildCapabilities().eligible_origins }, { merge: true });

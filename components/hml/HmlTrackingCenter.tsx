@@ -7,7 +7,7 @@ import { confirmOperationalAction } from '@/lib/operation/operational-confirmati
 
 type Status = { ok: boolean; reusableLink?: boolean; ready?: boolean; reason?: string; version?: { sha: string; adminProject: string | null; clientProject: string | null };
   flags?: { code: boolean; customer: boolean; s2s: boolean }; capabilities?: { mode: string; kill_switch: boolean; public: boolean; issue: boolean } | null;
-  canIssue?: boolean; synthetic?: number; scenarios?: { id: string; label: string; note: string }[]; siteHost?: string; messaging?: string };
+  canIssue?: boolean; blocker?: string | null; synthetic?: number; scenarios?: { id: string; label: string; note: string }[]; siteHost?: string; messaging?: string };
 const yes = (v?: boolean) => (v ? 'Sim' : 'Não');
 export function HmlTrackingCenter() {
   const [user, setUser] = useState<User | null>(null);
@@ -57,6 +57,7 @@ export function HmlTrackingCenter() {
                 <li>Versão: {st.version?.sha} · Firebase do servidor: {st.version?.adminProject} · do navegador: {st.version?.clientProject}</li>
                 <li>Núcleo ligado: {yes(st.flags?.code)} · Acesso do cliente certificado: {yes(st.flags?.customer)} · Chaves Site↔Entregas: {yes(st.flags?.s2s)}</li>
                 <li>Modo: {st.capabilities?.mode ?? 'não preparado'} · Emissão liberada: {yes(st.canIssue)} · Pedidos fictícios: {st.synthetic}</li>
+                {st.blocker && <li className="text-amber-200">{st.blocker}</li>}
                 <li>{st.messaging}</li>
               </ul>)}
           </div>
@@ -77,7 +78,7 @@ export function HmlTrackingCenter() {
                     </div>
                   </div>))}
               </div>
-              {!st.canIssue && <p className="mt-2 text-xs text-zinc-400">A emissão só libera depois de preparar os cenários e do acompanhamento estar certificado neste ambiente.</p>}
+              {!st.canIssue && <p className="mt-2 text-xs text-zinc-400">{st.blocker}</p>}
             </div>)}
           {st?.ready && (
             <div className={card}>
