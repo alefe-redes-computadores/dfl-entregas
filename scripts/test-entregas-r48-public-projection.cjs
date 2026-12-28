@@ -25,6 +25,11 @@ eq(manual.order.origin_label,'Loja','manual source original');
 const unknown=project({...delivery,order_id:'site_1234'});
 eq(unknown.order.label,'#site_1234','no 8 digit inference without 40 hex id');
 eq('scheduled_for' in p.order,false,'unscheduled order keeps the old shape');
+// R17: encerrar/retirar a entrega de um pedido do Site não cancela a venda; só o cancelamento comercial aparece como cancelado.
+const dismissed=project({...delivery,operational_dismissed_at:when,redelivery_closure:{reason:'x'}});
+assert.equal(dismissed.status,'delivery_issue');assert.equal(dismissed.terminal,false);
+assert.equal(project({...delivery,operational_dismissed_at:when,site_order_status:'Cancelado'}).status,'cancelled');
+assert.equal(project({...delivery,source_system:'dfl_entregas',order_id:'manual-test',operational_dismissed_at:when}).status,'cancelled');
 const later=new Date(now+3600_000).toISOString();
 const scheduled=project({...delivery,scheduled_for:later});
 eq(scheduled.order.scheduled_for,later,'scheduled order informs the time');

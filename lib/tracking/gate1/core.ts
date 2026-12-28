@@ -149,6 +149,10 @@ export function hasCurrentAttempt(d: Raw): boolean {
 }
 function statusFromSnapshot(s: ConfirmedSnapshot, events: TrackingEvent[]): TrackingStatus {
   const d = s.delivery;
+  // Encerrar ou retirar a ENTREGA de um pedido do Site não cancela a venda (o cancelamento é no Admin do Site):
+  // o cliente vê a ocorrência, nunca "Pedido cancelado".
+  if (d.source_system === 'dfl_site' && d.operational_dismissed_at != null && d.completed !== true &&
+    commercialState(d.site_order_status) !== 'cancelled') return 'delivery_issue';
   if (isCancelled(d)) return 'cancelled';
   if (d.completed === true && iso(d.completed_at)) return 'delivered';
   if (hasCurrentAttempt(d)) return 'delivery_issue';

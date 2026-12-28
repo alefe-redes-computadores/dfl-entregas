@@ -418,4 +418,5 @@ let servers=[];
  }else throw Error('ONE_FINANCE_ROOT is required for full three-app gate');
  console.log('ONE REAL FIRESTORE + HTTP: Site producer/relay -> Entregas persisted; A/B/A -> Site persisted; outage/retry, duplicate, conflict, signature, stale, legacy, unassignment, cancellation and physical terminal ACK PASS');
  console.log(JSON.stringify({firestore:'loopback emulator, two demo projects',transport:'real local HTTP',positionRevisions:[e1,e2,e3].map(e=>e.payload.trackingPositionRevision),positionEvents:[first,second,third],http:traces}));
-})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{for(const server of servers)await new Promise(r=>server.close(r));await Promise.all([deleteApp(aApp),deleteApp(bApp)]);});
+// Uma biblioteca carregada no teste (PGlite) pode redefinir o código de saída: a falha é reafirmada ao sair.
+})().catch(e=>{console.error(e);process.on('exit',()=>{process.exitCode=1})}).finally(async()=>{for(const server of servers)await new Promise(r=>server.close(r));await Promise.all([deleteApp(aApp),deleteApp(bApp)]);});
