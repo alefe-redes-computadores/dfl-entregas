@@ -53,6 +53,11 @@ const H=3600_000,iso=ms=>new Date(ms).toISOString();
   Date.now=()=>clock()+30*24*H-60_000;
   assert(Date.parse((await storage.exchangeToken('t',first.token)).expires_at)<=clock()+30*24*H+1000,'sessão não passa da credencial');
   Date.now=clock;
+  // R17: quem saiu da tela da emissão ainda revoga, porque o servidor devolve o identificador do acesso ativo ao dono.
+  const key=core.canonicalOrderKey({...docs.get('deliveries/delivery1'),id:'delivery1'});
+  assert.strictEqual((await storage.linkHealth('t',key)).grant_id,first.grant_id,'acesso ativo identificável para revogar');
+  const page=fs.readFileSync(path.join(root,'app/mais/acompanhamento/page.tsx'),'utf8');
+  assert(/link\?\.state==='active'\?inspection\.link\.grant_id/.test(page)&&page.includes('{activeGrantId&&<button'),'a tela oferece revogar o link ativo');
   assert.strictEqual((await storage.revokeGrant({tenant:'t',grantId:first.grant_id,actorUid:'o',reason:'admin_action',idempotencyKey:'v'.repeat(16)})).state,'revoked');
   assert.deepStrictEqual(await storage.exchangeToken('t',first.token),{closed:'revoked'});
   assert.deepStrictEqual(await storage.exchangeToken('t',again.token),{closed:'revoked'},'revogar derruba todos');

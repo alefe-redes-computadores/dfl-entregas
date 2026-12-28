@@ -112,6 +112,9 @@ function ControlPanel(){
     }).sort((a,b)=>Date.parse(b.created_at||b.createdAt||'')-Date.parse(a.created_at||a.createdAt||'')).slice(0,80);
   },[deliveries,filter,query,dayScope,selectedDay]);
   const selected=deliveries.find(d=>d.id===selectedId);
+  // Acesso que ainda pode ser revogado: o emitido agora ou o que o servidor informa como ativo neste pedido.
+  const serverGrantId=inspection?.link?.state==='active'?inspection.link.grant_id||'':'';
+  const activeGrantId=(lastGrant&&lastGrant.deliveryId===selectedId?lastGrant.grantId:'')||serverGrantId;
   const api=useCallback(async(path:string,body?:Record<string,unknown>)=>{
     const active=auth.currentUser;
     if(!active||!isSuperadminUid(active.uid))throw new Error('Acesso restrito ao proprietário.');
@@ -273,9 +276,9 @@ function ControlPanel(){
     }
   };
   const revokePrivateLink=async(confirmed=false)=>{
-    if(!lastGrant||working||!allowed||lastGrant.deliveryId!==selectedId)return;
+    if(!activeGrantId||working||!allowed)return;
     if(!confirmed){setPendingAction('revoke');return;}
-    const {grantId}=lastGrant;
+    const grantId=activeGrantId;
     setActionError('');setWorking(true);
     try{
       const response=await api('/revoke',{
@@ -285,6 +288,7 @@ function ControlPanel(){
       if(!('revoked' in response)||response.revoked!==true)throw new Error('Revogação não confirmada; confira o servidor.');
       setIssuedLink(null);setLastGrant(null);
       toast.success('Acesso revogado no servidor.');
+      await inspect(selectedId);
     }catch(e){setActionError(e instanceof Error?e.message:'Não foi possível confirmar a revogação.');}
     finally{setWorking(false);}
   };
@@ -360,8 +364,8 @@ function ControlPanel(){
         <button type="button" onClick={copyPrivateLink} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500/15 px-3 text-xs font-black text-emerald-100"><Copy size={15}/> Copiar link para o cliente</button>
         <button type="button" onClick={()=>void sharePrivateLink()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[.08] px-3 text-xs font-black text-emerald-100"><Share2 size={15}/> Compartilhar link (escolher WhatsApp)</button>
       </div>}
-      {lastGrant&&lastGrant.deliveryId===selectedId&&<button type="button" disabled={working} onClick={()=>void revokePrivateLink()}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-500/25 px-3 text-xs font-bold text-red-200 disabled:opacity-40"><XCircle size={16}/> Revogar último acesso emitido</button>}
+      {activeGrantId&&<button type="button" disabled={working} onClick={()=>void revokePrivateLink()}
+        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-500/25 px-3 text-xs font-bold text-red-200 disabled:opacity-40"><XCircle size={16}/> Revogar link ativo</button>}
       {!canIssueLink&&<div className="rounded-xl border border-amber-500/20 bg-amber-500/[.055] p-3" role="status"><strong className="block text-xs text-amber-200">Por que não posso emitir?</strong><ul className="mt-2 list-inside list-disc space-y-1 text-[11px] leading-relaxed text-zinc-300">{issueBlockReasons.map(reason=><li key={reason}>{reason}</li>)}</ul><p className="mt-2 text-[10px] text-zinc-500">Telefone cadastrado não libera acesso por si só. Nenhuma mensagem é enviada automaticamente.</p></div>}
     </section>}
     {inspection&&<details className="group overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/35"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3.5 text-xs font-black text-zinc-200"><span className="flex items-center gap-2"><ClipboardCheck size={16} className="text-cyan-300"/> Diagnóstico e evidências do pedido</span><ChevronDown size={16} className="text-zinc-500 transition group-open:rotate-180"/></summary><div className="border-t border-zinc-800 p-2"><OwnerTrackingInspection value={inspection} busy={working} onCopy={copy} onConfirm={()=>void submit('confirm')} onSync={()=>void submit('sync')}/></div></details>}
