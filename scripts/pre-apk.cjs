@@ -25,6 +25,8 @@ const tests=[
   'scripts/test-r15-reallocation.cjs',
   'scripts/test-r15-retry-money.cjs',
   'scripts/test-r15-indicators-search.cjs',
+  'scripts/test-r16-counter-authority.cjs',
+  'scripts/test-r16-search.cjs',
   'scripts/test-r15-inbox-routes.cjs',
   'scripts/test-r15-inbox-batch.cjs', 'scripts/test-r15-contextual-import.cjs',
   'scripts/test-r15-hml-fetch.cjs',

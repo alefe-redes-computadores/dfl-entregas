@@ -95,6 +95,8 @@ function matchesClock(value: number, wanted: Search360TimeIntent): boolean {
   return wanted.around ? Math.min(diff, 1440 - diff) <= 15 : diff === 0;
 }
 
+const PLATFORM_TERMS:Readonly<Record<string,string>>={ifood:'ifood','99food':'food99','99 food':'food99',food99:'food99',keeta:'keeta'};
+
 type PreparedField={normalized:string;digits?:string;words?:string[]};
 type FieldCache=Map<string,PreparedField>;
 // Cache only derived strings, scoped to the live collection reference. No
@@ -127,7 +129,13 @@ function fieldMatcher(terms:string){
    if(norm.startsWith(terms))return id?1450:790;
    if(norm.includes(terms))return id?1100:530;
    const matches=numeric?(prepared.digits??=(text(value).replace(/\D/g,''))).includes(digits):requested.every(term=>norm.includes(term));
-   return matches?290:-1;
+   if(matches)return 290;
+   // "cocacola" acha "Coca-Cola": mesma grafia sem os espaços, só em termos longos.
+   return !numeric&&terms.length>=5&&norm.replace(/ /g,'').includes(terms.replace(/ /g,''))?280:-1;
+  },
+  // Telefone digitado com traço, espaço ou DDD: compara só os algarismos, a partir de sete.
+  phone(value:unknown){
+   return numeric&&digits.length>=7&&text(value).replace(/\D/g,'').includes(digits)?1000:-1;
   },
   // Address words/prefixes only; never match incidental substrings.
   address(value:unknown,cache:FieldCache){
@@ -160,6 +168,7 @@ export function searchAssistantSnapshotPremium(
   const allowed = (kind: Search360Kind) => (!scope || scope === kind) && (!kindFilter || kindFilter === kind);
   const add = (item: Search360Result) => results.push(item);
   const matcher=fieldMatcher(terms);
+  const platform=PLATFORM_TERMS[terms];
   const deliveryFields=collectionFields(snapshot.deliveries),customerFields=collectionFields(snapshot.customers),routeFields=collectionFields(snapshot.routes),productFields=collectionFields(snapshot.products);
   const driverFields=snapshot.motoboys?collectionFields(snapshot.motoboys):new Map<string,PreparedField>();
   let clocks=clockCollections.get(snapshot.deliveries);
@@ -183,7 +192,9 @@ export function searchAssistantSnapshotPremium(
         delivery.customer_name, customerById.get(delivery.customer_id),
       ], [delivery.id, delivery.order_id, delivery.ifood_id, delivery.external_order_id]);
       const addressScore = matcher.address(delivery.address_string,deliveryFields);
-      const score = Math.max(identityScore, addressScore);
+      // Nome da plataforma lista os pedidos dela, abaixo de qualquer nome ou código que combine.
+      const originScore = platform && delivery.origin === platform ? 300 : -1;
+      const score = Math.max(identityScore, addressScore, matcher.phone(delivery.phone), originScore);
       if (score < 0) continue;
       const code = delivery.order_id || delivery.ifood_id || delivery.external_order_id || delivery.id.slice(0,8);
       // Horário do card é solicitado apenas para resultados candidatos,
@@ -202,7 +213,7 @@ export function searchAssistantSnapshotPremium(
     }
   }
   if (!time && allowed('customer')) for (const customer of snapshot.customers) {
-    const identityScore = best(customerFields,[customer.name, customer.phone], [customer.id]);
+    const identityScore = Math.max(best(customerFields,[customer.name, customer.phone], [customer.id]), matcher.phone(customer.phone));
     const addressScore = Math.max(matcher.address(customer.address,customerFields), matcher.address(customer.neighborhood,customerFields), matcher.address(neighborhoodForReport(customer.neighborhood)??undefined,customerFields));
     const score = Math.max(identityScore, addressScore);
     if (score < 0) continue;
