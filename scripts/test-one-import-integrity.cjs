@@ -67,5 +67,7 @@ assert.match(inbox.describeInboxImport(repeat.unique,repeat.skipped),/1 já esta
 const create=fs.readFileSync(path.join(root,'app/entregas/nova/page.tsx'),'utf8');
 assert.ok(/if \(!kept\) \{\s*setOrderId\(orderId\); setMagicText\(magicText\);/.test(create));
 assert.ok(create.includes("importedPayment.current.prepaid && !paymentByOperator.current"),'"Pago pela plataforma" não atravessa para outra origem');
-assert.ok(create.includes('if(paymentByOperator.current){'));
+// CI-R15-08: a escolha do operador entra como informação existente; o texto só pode divergir, nunca substituir.
+assert.ok(create.includes("payment: paymentByOperator.current||isPaid||platformPrepaid===true||importedFields.current.payment"));
+assert.ok(create.includes('consolidateImport({current:formImportState()'));
 console.log('ONE import integrity PASS');

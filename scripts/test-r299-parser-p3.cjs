@@ -66,16 +66,17 @@ equal('editor ignora vazio',m.parseMarketplaceText('ifood','   '),null);
 const novo=read('app/entregas/nova/page.tsx'),edita=read('app/entregas/editar/page.tsx');
 for(const marker of [
  "origin !== 'loja' && (",'parseMarketplaceText(origin, magicText)',
- "if (origin === 'ifood' && parsed.ifoodId)", "if (origin === 'ifood' && parsed.confirmationCode)",
  '<PlatformImport',
- 'parsed={marketplacePreview}','useDeferredValue(magicText)',
+ 'incomingFromOrder(origin,marketplacePreview','useDeferredValue(magicText)',
  'normalizeBeverageList(parsed.drinks)', '<DeliveryExtras', 'urgent={isUrgent}', 'testRecord={excludeFromReports}',
 ])check('editar preserva '+marker,edita.includes(marker));
 for(const marker of [
  'normalizeBeverageList(item.drinks)','<PlatformImport','<DeliveryExtras','operationalRecord={excludeCustomerMetrics}',
 'ownerIdentityAmongDrafts && <section',
- 'if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true)',
+ 'if(isKeeta)setKeetaMethodKnown(true)',
 ])check('novo preserva '+marker,novo.includes(marker));
+// CI-R15-08: ID e código só entram em pedido iFood, agora pela autoridade única de importação.
+check('ID e código iFood restritos ao iFood',read('lib/operation/contextualImport.ts').includes("ifoodId: marketplaceId ? parsed.ifoodId : '', confirmationCode: marketplaceId ? parsed.confirmationCode : ''"));
 const extras=read('components/deliveries/form/DeliveryExtras.tsx');
 for(const marker of ['Opções adicionais','Registro de teste','Registro operacional',"urgent ? 'Urgente' : ''","operationalRecord ? 'Registro operacional' : ''"])check('opções compartilhadas '+marker,extras.includes(marker));
 const importer=read('components/deliveries/form/PlatformImport.tsx');

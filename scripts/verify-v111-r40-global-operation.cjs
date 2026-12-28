@@ -25,7 +25,7 @@ check(customer.includes('if (delivery.customer_id)') && customer.includes('known
 check(customer.includes('delivery.exclude_customer_metrics')&&customer.includes('delivery.developer_test'), 'Contagem deve excluir dados de teste');
 const inbox=read('app/loja/caixa-de-entrada/page.tsx');
 const dedupe=read('lib/delivery-inbox.ts');
-check(inbox.includes('dedupeInboxImport(incoming, drafts)'), 'Caixa não deduplica lote');
+check(inbox.includes('dedupeInboxImport(merged.rest, merged.drafts)'), 'Caixa não deduplica lote');
 check(dedupe.includes('if (seen.has(key))') && dedupe.includes('textKeys.has(weak)'), 'Deduplicação forte e legado devem existir');
 check(inbox.includes('saveInboxDay(') && inbox.includes('recoverInterruptedInboxDrafts('), 'Persistência offline da caixa ausente');
 const details=read('app/rotas/details/page.tsx');

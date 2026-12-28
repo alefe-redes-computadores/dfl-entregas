@@ -85,6 +85,8 @@ import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
 import { useOriginMemory, carryOver } from '@/components/deliveries/form/useOriginMemory';
 import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
 import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields, PlatformPaidNotice, PlatformPaidSwitch } from '@/components/deliveries/form/DeliveryPayment';
+import { ImportOutcome, importActionLabel } from '@/components/deliveries/form/ImportOutcome';
+import { consolidateImport, consolidatedPending, incomingFromOrder, isTextRevision, paymentState, IMPORT_LABELS, type ImportKey, type ImportState } from '@/lib/operation/contextualImport';
 import { ImportPreview, PlatformImport } from '@/components/deliveries/form/PlatformImport';
 import { DeliveryValueFields } from '@/components/deliveries/form/DeliveryValueFields';
 import { OrderIdentification } from '@/components/deliveries/form/OrderIdentification';
@@ -169,8 +171,11 @@ function NovaEntregaForm() {
   const paymentByOperator = useRef(false);
   const importedExtras = useRef('[]');
   // O que a última leitura escreveu: só isso pode ser trocado ou retirado por uma releitura.
-  const importedFields = useRef({name:'',phone:'',address:'',maps:'',value:''});
-  const importedPayment = useRef({paid:false,changeFor:'',prepaid:false});
+  // CI-R15-08: o que a última leitura gravou (para corrigir a própria leitura) e o texto lido.
+  const importedFields = useRef<ImportState>({});
+  const importedText = useRef('');
+  const importedPayment = useRef({prepaid:false});
+  const [keptImport,setKeptImport] = useState<string[]>([]);
   const isFood99 = origin === 'food99';
   const isKeeta = origin === 'keeta';
   const [magicText, setMagicText] = useState('');
@@ -580,6 +585,61 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     };
   };
 
+  const formImportState = ():ImportState => ({
+    orderId, ifoodId: origin==='ifood'?ifoodId:'', confirmationCode: origin==='ifood'?confirmationCode:'',
+    customerName, phone, address: streetAddress, mapsLink, value, changeFor,
+    deliveryFee: selectedFee ?? '', subsidy: hasIfoodSubsidy?ifoodSubsidy:'',
+    // A forma inicial do formulário não é uma escolha; só conta o que alguém informou.
+    payment: paymentByOperator.current||isPaid||platformPrepaid===true||importedFields.current.payment ? paymentState(paymentMethod,isPaid,platformPrepaid===true) : '',
+  });
+
+  const applyImportValue = (key:ImportKey,next:string,parsed:ReturnType<typeof parseIfoodOrdersText>[number],written:ImportState) => {
+    if(key==='orderId')setOrderId(next);
+    else if(key==='ifoodId')setIfoodId(next);
+    else if(key==='confirmationCode')setConfirmationCode(next);
+    else if(key==='phone')setPhone(next);
+    else if(key==='address')setStreetAddress(next);
+    else if(key==='mapsLink')setMapsLink(next);
+    else if(key==='value')setValue(next);
+    else if(key==='changeFor')setChangeFor(next);
+    else if(key==='deliveryFee')setDeliveryFee(next||null);
+    else if(key==='subsidy'){setHasIfoodSubsidy(Boolean(next));setIfoodSubsidy(next);}
+    else if(key==='payment'){
+      const prepaid=next==='pago pela plataforma';
+      if(prepaid){setPlatformPrepaid(true);setInformedMethod(parsed.paymentMethod??null);}
+      else{if(importedPayment.current.prepaid)setPlatformPrepaid(null);setInformedMethod(null);}
+      importedPayment.current={prepaid};
+      const method=(['pix','cartao','dinheiro'] as const).find(item=>next.startsWith(item));
+      if(method){setPaymentMethod(method);if(isKeeta)setKeetaMethodKnown(true);if(method!=='dinheiro')setChangeFor('');}
+      setIsPaid(!prepaid&&next.includes('pago'));
+      setImportedMethodUnknown(!method);
+    }
+    else if(key==='customerName'){
+      setCustomerName(next);
+      if(!next){setSelectedCustomerId('');setSelectedCustomerLabel('');return;}
+      const fold=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim();
+      const matches=customers.filter(customer=>fold(customer.name)===fold(next));
+      const proven=matches.length===1&&customerIdentityEvidence(matches[0],next,{address:parsed.address||streetAddress,phone:parsed.phone||phone}).reusable?matches[0]:undefined;
+      setSelectedCustomerId(proven?.id||'');setSelectedCustomerLabel(proven?.name||'');
+      // O cadastro do cliente só completa o que o formulário e o texto não trouxeram.
+      if(proven){
+        if(!phone&&!written.phone&&proven.phone)setPhone(formatPhoneInput(proven.phone));
+        if(!mapsLink&&!written.mapsLink&&proven.maps_link)setMapsLink(proven.maps_link);
+        if(!streetAddress&&!written.address&&proven.address)setStreetAddress(proven.address);
+      }
+    }
+  };
+
+  // Leitura ao vivo confrontada com o formulário: prévia do que entra, do que fica e do que diverge.
+  const liveImport = (()=>{
+    const parsed=liveParsedOrders[0];
+    if(!parsed)return null;
+    const current=formImportState();
+    const plan=consolidateImport({current,incoming:incomingFromOrder(origin,parsed,parsedFeeInput),previous:importedFields.current,revision:isTextRevision(importedText.current,magicText)});
+    plan.conflicts=plan.conflicts.filter(item=>!keptImport.includes(`${item.key}|${item.incoming}`));
+    return {plan,filled:Object.values(current).some(Boolean),pending:consolidatedPending(parsed,{...current,...plan.write},origin,fulfillmentMode)};
+  })();
+
   const handleExecuteMagicParse = async () => {
     setActiveDraftId('primary');
     if (!magicText.trim()) { toast.error('Cole o texto do pedido antes de processar.'); return; }
@@ -602,74 +662,34 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       toast.warning('Este texto pertence a outro pedido.',{description:'Abra um novo cadastro ou limpe os números do pedido atual antes de substituir os dados.'});return;
     }
     if(parsed.identityReview){toast.warning('Mais de uma identidade no texto. Os dados existentes foram preservados.');return;}
-    const read=importedFields.current;
-    const fromImport=(current:string,key:keyof typeof read)=>current!==''&&current===read[key];
-    const written={name:'',phone:'',address:'',maps:'',value:''};
-    if(([[customerName,parsed.customerName,'name'],[phone,parsed.phone,'phone'],[streetAddress,parsed.address,'address'],[mapsLink,parsed.mapsLink,'maps']] as const).filter(([a,,key])=>!fromImport(a,key)).some(([a,b])=>a?.trim()&&b?.trim()&&a.trim().toLocaleLowerCase('pt-BR')!==b.trim().toLocaleLowerCase('pt-BR'))){toast.warning('O texto diverge de dados preenchidos.',{description:'Revise os campos existentes antes de aplicar a leitura. Nenhum dado foi substituído.'});return;}
-    if(parsed.orderId){setOrderId(parsed.orderId);identified.push(`Nº #${parsed.orderId}`)}
-    if(!isFood99 && !isKeeta && parsed.ifoodId){setIfoodId(parsed.ifoodId);identified.push(`ID ${parsed.ifoodId}`)}
-    if(!isFood99 && !isKeeta && parsed.confirmationCode){setConfirmationCode(parsed.confirmationCode);identified.push(`Cód. ${parsed.confirmationCode}`)}
-    if(parsed.customerName){
-      setCustomerName(parsed.customerName);written.name=parsed.customerName;
-      const normalizedParsedName=parsed.customerName.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim();
-      const matchedCustomers=customers.filter(customer=>customer.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim()===normalizedParsedName);
-      const matchedCustomer=matchedCustomers.length===1?matchedCustomers[0]:undefined;
-      const provenCustomer = matchedCustomer && customerIdentityEvidence(matchedCustomer, parsed.customerName, { address: parsed.address, phone: parsed.phone }).reusable ? matchedCustomer : undefined;
-      setSelectedCustomerId(provenCustomer?.id || '');setSelectedCustomerLabel(provenCustomer?.name||'');
-      if(provenCustomer){
-        if(!parsed.phone&&provenCustomer.phone){written.phone=formatPhoneInput(provenCustomer.phone);setPhone(written.phone);}
-        if(!parsed.mapsLink&&provenCustomer.maps_link){written.maps=provenCustomer.maps_link;setMapsLink(written.maps);}
-        if(!parsed.address&&provenCustomer.address){written.address=provenCustomer.address;setStreetAddress(written.address);}
-        identified.push('Cliente vinculado');
-      }else{
-        identified.push('Cliente');
-      }
-    }
-    if(parsed.phone){written.phone=formatPhoneInput(parsed.phone);setPhone(written.phone);identified.push('Zap')}
-    if(parsed.address){written.address=parsed.address;setStreetAddress(parsed.address);identified.push('Endereço')}
-    if(parsed.mapsLink){written.maps=parsed.mapsLink;setMapsLink(parsed.mapsLink);identified.push('Link Maps')}
+    const revision=isTextRevision(importedText.current,magicText);
+    const plan=consolidateImport({current:formImportState(),incoming:incomingFromOrder(origin,parsed,parsedFeeInput),previous:importedFields.current,revision});
+    for(const [key,next] of Object.entries(plan.write) as [ImportKey,string][]){applyImportValue(key,next,parsed,plan.write);identified.push(IMPORT_LABELS[key]);}
+    for(const key of plan.clear)applyImportValue(key,'',parsed,plan.write);
+    importedFields.current={...(revision?importedFields.current:{}),...plan.write};
+    for(const key of plan.clear)delete importedFields.current[key];
+    importedText.current=magicText;
     if(parsed.paymentReview){if(isKeeta)setKeetaMethodKnown(false);toast.warning('Pagamento contraditório. Confira o estado antes de salvar.');}
-    if(paymentByOperator.current){if(parsed.paymentMethod||parsed.isPaid)toast.info('O pagamento que você escolheu foi mantido.');}
-    else {
-    // Releitura: situação e troco vindos da leitura anterior não sobrevivem a um texto que não os confirma.
-    if(importedPayment.current.paid&&(!parsed.isPaid||parsed.paymentReview))setIsPaid(false);
-    if(platformPrepaidEvidence(origin,parsed)){setPlatformPrepaid(true);setInformedMethod(parsed.paymentMethod??null);identified.push('Pago pela plataforma');}
-    else{if(importedPayment.current.prepaid)setPlatformPrepaid(null);setInformedMethod(null);}
-    if(importedPayment.current.changeFor&&!parsed.changeFor){const stale=importedPayment.current.changeFor;setChangeFor(current=>current===stale?'':current);}
-    importedPayment.current={paid:parsed.isPaid&&!parsed.paymentReview,prepaid:platformPrepaidEvidence(origin,parsed),changeFor:parsed.changeFor?formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')):''};
-    if(parsed.paymentMethod&&!parsed.paymentReview){setPaymentMethod(parsed.paymentMethod);setIsPaid(parsed.isPaid&&!parsed.paymentReview);if(parsed.paymentMethod!=='dinheiro'||parsed.isPaid)setChangeFor('');if(!platformPrepaidEvidence(origin,parsed))identified.push(parsed.isPaid&&!parsed.paymentReview?'Pago':'Pagamento')}
-    else if (!parsed.paymentReview&&parsed.isPaid) {setIsPaid(true);setChangeFor('');if(!platformPrepaidEvidence(origin,parsed))identified.push('Pago · forma não informada');}
-    setImportedMethodUnknown(!parsed.paymentMethod||Boolean(parsed.paymentReview));
-    if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true);
-    }
-    const charge=parsed.customerCharge||parsed.value;
-    if(charge&&!parsed.financialReview){
-      if(value!==''&&!fromImport(value,'value'))toast.info('O valor que você informou foi mantido.');
-      else{written.value=formatCurrencyInput(charge.replace(/\D/g,''));setValue(written.value);identified.push(`Cobrança R$ ${charge}`)}
-    }
     if(parsed.financialReview){toast.warning('Confira a composição financeira.',{description:'Valores ambíguos; a cobrança já preenchida foi preservada.'});}
-    setDeliveryFee(parsedFeeInput(parsed.deliveryFee));
-    if(parsed.deliveryFee)identified.push(parsed.deliveryFee==='0,00'?'Entrega grátis':`Taxa de entrega R$ ${parsed.deliveryFee}`);
-    if(parsed.subsidy){setHasIfoodSubsidy(true);setIfoodSubsidy(formatCurrencyInput(parsed.subsidy.replace(/\D/g,'')));identified.push(`Cupom R$ ${parsed.subsidy}`)}else{setHasIfoodSubsidy(false);setIfoodSubsidy('')}
-    if ('cashChangeReview' in parsed && parsed.cashChangeReview) {toast.warning('Confira o troco: valor entregue menor que a cobrança.');}
-    else if(parsed.changeFor&&!paymentByOperator.current){setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')));identified.push(`Troco p/ ${parsed.changeFor}`)}
-    if(parsed.drinks.length){setDrinks(normalizeBeverageList(parsed.drinks).join(', '));setBeverageLinks([]);identified.push('Bebidas')}
+    if(parsed.cashChangeReview){toast.warning('Confira o troco: valor entregue menor que a cobrança.');}
+    if(parsed.drinks.length){const incoming=normalizeBeverageList(parsed.drinks);setDrinks(current=>revision||!current.trim()?incoming.join(', '):normalizeBeverageList([...current.split(',').map(item=>item.trim()).filter(Boolean),...incoming.filter(item=>!current.includes(item))]).join(', '));setBeverageLinks([]);identified.push('Bebidas')}
     if(parsed.observations.length){setObservation(current=>{const incoming=parsed.observations.join(' - ');return current&&!current.includes(incoming)?`${current} - ${incoming}`:current||incoming});identified.push('Obs')}
-    if(!written.name&&fromImport(customerName,'name')){setCustomerName('');setSelectedCustomerId('');setSelectedCustomerLabel('');}
-    if(!written.phone&&fromImport(phone,'phone'))setPhone('');
-    if(!written.address&&fromImport(streetAddress,'address'))setStreetAddress('');
-    if(!written.maps&&fromImport(mapsLink,'maps'))setMapsLink('');
-    if(!written.value&&!parsed.financialReview&&fromImport(value,'value'))setValue('');
-    importedFields.current=written;
     const routeResolution=resolveParsedRoute(parsed.routeNumber,parsed.motoboyHint);if(routeResolution.routeId&&!routeSelectionTouched.current){setRouteId(routeResolution.routeId);identified.push(`Rota ${routeResolution.candidates[0].name}`)}
     {const nextExtras:ExtraIfoodOrderDraft[]=parsedOrders.slice(1).map((item,index)=>({id:`extra-${Date.now()}-${index}-${Math.random().toString(36).slice(2,6)}`,orderId:item.orderId,ifoodId:item.ifoodId,confirmationCode:item.confirmationCode,customerName:item.customerName,platformPaid:platformPrepaidEvidence('ifood',item)?true:null,informedMethod:platformPrepaidEvidence('ifood',item)?item.paymentMethod:null,customerCharge:item.financialReview?'':item.customerCharge||item.value||'',subsidy:item.subsidy,deliveryFee:parsedFeeInput(item.deliveryFee),paymentMethod:item.paymentMethod||'dinheiro',methodUnknown:!item.paymentMethod||Boolean(item.paymentReview),isPaid:item.isPaid,changeFor:item.changeFor?formatCurrencyInput(item.changeFor.replace(/\D/g,'')):'',address:item.address,phone:item.phone||'',mapsLink:item.mapsLink||'',drinks:normalizeBeverageList(item.drinks).join(', '),observation:item.observations.join(' - '),notifyWhatsapp:false}));
     // Adicionais intocados acompanham a releitura; se o operador mexeu, nada dele se perde.
-    if(JSON.stringify(extraIfoodOrders)===importedExtras.current){importedExtras.current=JSON.stringify(nextExtras);setExtraIfoodOrders(nextExtras);}
+    if(!nextExtras.length&&!revision){/* leitura complementar não apaga pedidos adicionais */}
+    else if(JSON.stringify(extraIfoodOrders)===importedExtras.current){importedExtras.current=JSON.stringify(nextExtras);setExtraIfoodOrders(nextExtras);}
     else{const key=(o:ExtraIfoodOrderDraft)=>o.orderId||o.ifoodId||`${o.customerName}|${o.customerCharge}`;const kept=new Set(extraIfoodOrders.map(key));setExtraIfoodOrders([...extraIfoodOrders,...nextExtras.filter(o=>!kept.has(key(o)))]);toast.info('Os pedidos adicionais que você ajustou foram mantidos.');}}
     if(parsedOrders.length>1)identified.push(`${parsedOrders.length} pedidos reconhecidos`);
-    if(!identified.length){toast.error('Nenhum dado reconhecido no texto.');return}
+    if(!identified.length&&!plan.preserved.length&&!plan.conflicts.length){toast.error('Nenhum dado reconhecido no texto.');return}
+    if(plan.conflicts.length){setIsParserOpen(true);toast.warning('O texto diverge do pedido.',{description:'Nada preenchido foi trocado. Escolha o que manter.'});return}
     if(Capacitor.isNativePlatform())void Haptics.impact({style:ImpactStyle.Heavy}).catch(()=>undefined);
-    const parseQuality=assessContextualParseQuality(parsedOrders,origin,fulfillmentMode);
+    // Pendências do pedido consolidado: o que já estava preenchido conta.
+    const after={...formImportState(),...plan.write};
+    const firstPending=consolidatedPending(parsed,after,origin,fulfillmentMode);
+    const restQuality=assessContextualParseQuality(parsedOrders.slice(1),origin,fulfillmentMode);
+    const review=restQuality.review+(firstPending.length?1:0);
+    const parseQuality={review,complete:parsedOrders.length-review};
     const qualitySummary=parseQuality.review>0
       ? `${parseQuality.complete} prontos · ${parseQuality.review} para revisar`
       : `${parseQuality.complete} ${parseQuality.complete===1?'pedido reconhecido':'pedidos reconhecidos'} · tudo certo`;
@@ -704,7 +724,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (read.state === 'unavailable') { toast.error('Não consegui ler a área de transferência.', { description: CLIPBOARD_MANUAL_HINT }); return; }
     const previous = magicText;
     if (previous.trim() === read.text.trim()) { toast.info('Este texto já está na caixa.'); return; }
-    if (!previous.trim()) readAfterPaste.current = true;
+    if (!previous.trim() && !Object.values(formImportState()).some(Boolean)) readAfterPaste.current = true;
     setMagicText(read.text);
     if (previous.trim()) toast.info('Texto anterior substituído.', { action: { label: 'Desfazer', onClick: () => setMagicText(previous) } });
   };
@@ -1185,12 +1205,15 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       )}
 
       {isMarketplace && isParserOpen && (
-        <PlatformImport origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onPasteIntoEmpty={()=>{readAfterPaste.current=true;}} onRead={handleExecuteMagicParse} inputRef={parserInputRef} note="Revise os dados encontrados antes de cadastrar.">
-          {(isFood99||isKeeta) && magicText.trim() && <ImportPreview origin={origin} updating={parserUpdating} parsed={liveParsedOrders[0]}
+        <PlatformImport origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onPasteIntoEmpty={()=>{if(!Object.values(formImportState()).some(Boolean))readAfterPaste.current=true;}} onRead={handleExecuteMagicParse} actionLabel={importActionLabel(liveImport?.filled?liveImport.plan:null)} inputRef={parserInputRef} note="Revise os dados encontrados antes de cadastrar. O que você preencheu permanece.">
+          {liveImport?.filled && !parserUpdating && <ImportOutcome plan={liveImport.plan} pending={liveImport.pending}
+            onKeep={conflict=>setKeptImport(list=>[...list,`${conflict.key}|${conflict.incoming}`])}
+            onUse={(key,next)=>{const parsed=liveParsedOrders[0];if(!parsed)return;if(key==='payment')paymentByOperator.current=true;applyImportValue(key,next,parsed,{});importedFields.current={...importedFields.current,[key]:next};}} />}
+          {!liveImport?.filled && (isFood99||isKeeta) && magicText.trim() && <ImportPreview origin={origin} updating={parserUpdating} parsed={liveParsedOrders[0]}
             paymentLabel={liveParsedOrders[0]&&!liveParsedOrders[0].paymentReview?(platformPrepaidEvidence(origin,liveParsedOrders[0])?'Pago pela plataforma':platformManaged?'Pela plataforma':liveParsedOrders[0].paymentMethod||''):''}
             drinks={liveParsedOrders[0]?.drinks.join(', ')||''}
             warning={liveParseQuality.issues.some(item=>item.fields.includes('endereço'))?'Informe o endereço da entrega.':undefined} />}
-          {!isFood99 && !isKeeta && magicText.trim().length > 0 && (
+          {!liveImport?.filled && !isFood99 && !isKeeta && magicText.trim().length > 0 && (
             <div ref={parserGuideRef} aria-busy={parserUpdating} className="dfl-parser-guide sticky top-[calc(var(--dfl-safe-top)+8px)] z-20 rounded-2xl border border-zinc-700/80 bg-zinc-950/95 p-3 shadow-2xl backdrop-blur-xl">
               <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-black text-zinc-400">Guia de preenchimento</p><span className="text-[9px] font-bold text-zinc-600">revisão dos dados</span></div>
               <div className="mt-2 flex items-center justify-between gap-2">

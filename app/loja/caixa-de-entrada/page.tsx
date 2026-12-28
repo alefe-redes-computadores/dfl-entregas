@@ -16,6 +16,9 @@ import { searchInboxDrafts, inboxAttentionCounts, orderInboxByRisk } from '@/lib
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { inboxContextSignals } from '@/lib/operation/contextual-signals';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
+import { enrichInboxDrafts, resolveInboxConflict } from '@/lib/operation/inboxEnrichment';
+import { ImportOutcome } from '@/components/deliveries/form/ImportOutcome';
+import type { ImportConflict } from '@/lib/operation/contextualImport';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {
   ArrowLeft,
@@ -253,8 +256,16 @@ export default function DeliveryInboxPage() {
         ),
       );
 
-      const { unique, skipped } = dedupeInboxImport(incoming, drafts);
+      // CI-R15-08: complemento de um pedido que já está na Caixa completa o rascunho.
+      const merged = enrichInboxDrafts(incoming, drafts);
+      const { unique, skipped } = dedupeInboxImport(merged.rest, merged.drafts);
       setBlockedRepeats(current=>current+skipped);
+
+      if (merged.enriched || merged.diverged) {
+        if (merged.enriched) toast.success(`${merged.enriched} ${merged.enriched === 1 ? 'pedido completado' : 'pedidos completados'} sem trocar o que já estava.`);
+        if (merged.diverged) toast.warning(`${merged.diverged} ${merged.diverged === 1 ? 'pedido tem informação diferente' : 'pedidos têm informação diferente'}. Toque em Revisar.`);
+        if (!unique.length) { persist(merged.drafts); setText(""); return; }
+      }
 
       if (!unique.length) {
         toast.warning(
@@ -263,7 +274,7 @@ export default function DeliveryInboxPage() {
         return;
       }
 
-      persist([...unique, ...drafts]);
+      persist([...unique, ...merged.drafts]);
       setText("");
 
       if (Capacitor.isNativePlatform()) {
@@ -421,6 +432,7 @@ export default function DeliveryInboxPage() {
               ...item,
               status:
                 item.missingFields.length > 0 ||
+                Boolean(item.importConflicts?.length) ||
                 item.duplicateDeliveryId
                   ? ("review" as const)
                   : ("ready" as const),
@@ -555,6 +567,10 @@ export default function DeliveryInboxPage() {
                    catch{toast.error('Não foi possível guardar a revisão. O rascunho anterior foi preservado.');}
                  }}
                 onDiscard={() => discard(draft.id)}
+                onResolve={(conflict,use)=>{
+                  try{persist(drafts.map(item=>item.id===draft.id?resolveInboxConflict(item,conflict,use):item));}
+                  catch{toast.error('Não foi possível guardar a escolha. O rascunho anterior foi preservado.');}
+                }}
                 onDistinct={() => {
                   try{persist(drafts.map(item=>item.id===draft.id?confirmDistinctInboxDraft(item):item));}
                   catch{toast.error('Não foi possível guardar a revisão. O rascunho anterior foi preservado.');}
@@ -617,7 +633,7 @@ function SelectionMark({checked}:{checked:boolean}){
 function DraftCard({
   draft,plan,uncertain,selected,onToggle,
   onLaunch,
-  onDiscard,onSource,onDistinct,
+  onDiscard,onSource,onDistinct,onResolve,
 }: {
   draft: DeliveryInboxDraft;
   plan?: InboxLaunchPlan;
@@ -628,6 +644,7 @@ function DraftCard({
   onDiscard: () => void;
   onSource:(source:DeliveryInboxDraft['source'])=>void;
   onDistinct:()=>void;
+  onResolve:(conflict:ImportConflict,use:boolean)=>void;
 }) {
   const [open,setOpen]=useState(false);
   const meta = sourceMeta[draft.source];
@@ -635,8 +652,9 @@ function DraftCard({
   const duplicate = Boolean(
     draft.duplicateDeliveryId,
   );
+  const conflicts = draft.importConflicts || [];
   const needsReview =
-    draft.missingFields.length > 0;
+    draft.missingFields.length > 0 || conflicts.length > 0;
   const launching = draft.status === 'launching';
   const batchable = plan?.kind === 'batch' && !uncertain;
   const name = draft.parsed.customerName || "Cliente não identificado";
@@ -671,9 +689,11 @@ function DraftCard({
       {(duplicate || needsReview) && (
         <p className={`mt-1 flex gap-1.5 text-[11px] ${duplicate?'text-red-300':'text-amber-300'}`}>
           {duplicate ? <ShieldCheck size={13} className="mt-px shrink-0"/> : <AlertTriangle size={13} className="mt-px shrink-0"/>}
-          <span>{duplicate ? draft.duplicateReason : `Falta revisar: ${draft.missingFields.join(", ")}.`}</span>
+          <span>{duplicate ? draft.duplicateReason : draft.missingFields.length ? `Falta revisar: ${draft.missingFields.join(", ")}.` : 'Um texto complementar trouxe informação diferente.'}</span>
         </p>
       )}
+      {conflicts.length>0&&<div className="mt-1"><ImportOutcome plan={{write:{},clear:[],added:[],preserved:[],conflicts}} pending={[]} summary={false}
+        onKeep={conflict=>onResolve(conflict,false)} onUse={(key,value)=>{const conflict=conflicts.find(item=>item.key===key&&item.incoming===value);if(conflict)onResolve(conflict,true);}}/></div>}
       {good&&plan?.kind==='individual'&&<p className="mt-1 text-[11px] text-zinc-400">{plan.reason}: lance individualmente.</p>}
 
       {draft.source==='texto'&&<div className="mt-2 space-y-2"><p className="text-xs text-zinc-400">Confirme a origem comercial antes de lançar.</p><div className="grid grid-cols-3 gap-2">{(['ifood','food99','keeta','whatsapp','loja'] as const).map(source=><button key={source} type="button" onClick={()=>onSource(source)} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">{sourceMeta[source].label}</button>)}</div></div>}

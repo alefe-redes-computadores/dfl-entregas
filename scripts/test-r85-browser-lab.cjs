@@ -1482,6 +1482,30 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     assert.equal(await box.getByRole('checkbox',{name:'Selecionar Cliente Lote 4'}).getAttribute('aria-checked'),'false','selection preserved');
     await lot.close();
   }
+  // CI-R15-08: 99Food preenchido à mão; importar só o endereço completa sem falsa pendência nem troca.
+  {
+    const form=await isolatedFormPage(),f=form.fixture;
+    try{
+      await f.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+      await f.locator('[data-customer-search]').waitFor();
+      await f.locator('[data-origin-choice="food99"]').click();
+      await f.locator('[data-customer-search]').fill('João Laboratório');
+      await f.getByPlaceholder('Ex: 123456').fill('829100');
+      const text=f.locator('[data-dfl-parser-input]');
+      await text.fill('Rua das Flores, 125 - Centro');
+      const outcome=f.locator('[data-import-outcome]');await outcome.waitFor();
+      assert.equal(await outcome.locator('[data-import-conflict]').count(),0,'address only import has no conflict');
+      assert(!/Falta:[^.]*(cliente|pedido|endereço)/.test(await outcome.textContent()),'no false pending for filled fields');
+      assert(await f.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'import outcome without horizontal overflow');
+      await outcome.scrollIntoViewIfNeeded();
+      await f.screenshot({path:path.join(artifacts,'import-context-preview-'+width+'.png')});
+      await f.getByRole('button',{name:'Aplicar endereço',exact:true}).click();
+      assert.equal(await f.getByPlaceholder('Ex: 123456').inputValue(),'829100','typed order number preserved');
+      assert.equal(await f.locator('[data-customer-search]').inputValue(),'João Laboratório','typed customer preserved');
+      assert.match(await f.getByPlaceholder(/Rua Zeca Mota/).first().inputValue(),/Rua das Flores/,'address applied');
+      await f.screenshot({path:path.join(artifacts,'import-context-applied-'+width+'.png'),fullPage:true});
+    }finally{await form.close();}
+  }
   const inboxPage=await ctx.newPage();try{
     await inboxPage.goto(base+'/loja/caixa-de-entrada?aba=site',{waitUntil:'domcontentloaded',timeout:120000});
     await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).waitFor();

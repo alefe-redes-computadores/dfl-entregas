@@ -1,6 +1,5 @@
 // app/entregas/editar/page.tsx
 'use client';
-import { regionSuffixPattern } from '@/lib/operation-region';
 import { CLIPBOARD_MANUAL_HINT, readClipboard } from '@/lib/native/clipboard';
 import { MoneyKeypadSheet } from '@/components/ui/MoneyKeypadSheet';
 import { SwitchTrack } from '@/components/ui/SwitchTrack';
@@ -47,7 +46,9 @@ import { platformName } from '@/components/deliveries/form/platform';
 import { useOriginMemory, carryOver } from '@/components/deliveries/form/useOriginMemory';
 import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
 import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields, PlatformPaidNotice, PlatformPaidSwitch } from '@/components/deliveries/form/DeliveryPayment';
-import { ImportPreview, PlatformImport } from '@/components/deliveries/form/PlatformImport';
+import { PlatformImport } from '@/components/deliveries/form/PlatformImport';
+import { ImportOutcome, importActionLabel } from '@/components/deliveries/form/ImportOutcome';
+import { consolidateImport, consolidatedPending, incomingFromOrder, paymentState, IMPORT_LABELS, type ImportKey, type ImportState } from '@/lib/operation/contextualImport';
 import { DeliveryValueFields } from '@/components/deliveries/form/DeliveryValueFields';
 import { OrderIdentification } from '@/components/deliveries/form/OrderIdentification';
 import type { CustomerPhone, CustomerAddress } from '@/types';
@@ -109,6 +110,7 @@ function AccountDeliveryDetailsForm() {
 
   // Parser Mágico de Texto para Edição
   const [magicText, setMagicText] = useState('');
+  const [keptImport,setKeptImport] = useState<string[]>([]);
   const deferredMarketplaceText = useDeferredValue(magicText);
 
   // Bloco 1: Origem e Rota
@@ -291,211 +293,6 @@ const [routeId, setRouteId] = useState('');
 
   const formatPhoneInput = (val: string) => formatBrazilPhone(val);
 
-  // PARSER MÁGICO DE ALTA PRECISÃO NA EDIÇÃO
-  const handleExecuteMagicParse = async () => {
-    if (!magicText.trim()) {
-      toast.error('Cole o texto do pedido antes de processar.');
-      return;
-    }
-
-    if (Capacitor.isNativePlatform()) void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => undefined);
-
-    let foundOrderId = '';
-    let foundIfoodId = '';
-    let foundConfirmationCode = '';
-    let foundCustomerName = '';
-    let foundPhone = '';
-    let foundAddress = '';
-    let foundMapsLink = '';
-    let foundPaid = false;
-    let foundMethod: Delivery['payment_method'] | null = null;
-    let foundValue = '';
-    let foundChangeFor = '';
-    let foundDrinks: string[] = [];
-    let foundObs: string[] = [];
-
-    const rawLines = magicText.split('\n').map(l => l.trim()).filter(Boolean);
-    let idLineIndex = -1;
-
-    // 1ª PASSADA: IDENTIFICADORES, MAPS E LINKS
-    rawLines.forEach((line, idx) => {
-      const lower = line.toLowerCase();
-
-      // Maps
-      const urlMatch = line.match(/https?:\/\/[^\s]+/i);
-      if (urlMatch && (urlMatch[0].includes('maps') || urlMatch[0].includes('goo.gl'))) {
-        foundMapsLink = urlMatch[0];
-        return;
-      }
-
-      // Linha de Números/IDs
-      const tokens = line.replace(/\D+/g, ' ').trim().split(' ').filter(Boolean);
-      const isHeaderLine = tokens.length > 0 && !lower.includes('r.') && !lower.includes('rua') && !lower.includes('av') && !lower.includes('pago') && !lower.includes('total');
-
-      if (isHeaderLine && tokens.some(t => t.length === 8)) {
-        idLineIndex = idx;
-        tokens.forEach(tok => {
-          if ((tok.length === 4 || tok.length === 5) && !foundOrderId) {
-            foundOrderId = tok;
-          } else if (tok.length === 8 && !foundIfoodId) {
-            foundIfoodId = tok;
-          } else if (tok.length === 4 && foundIfoodId && !foundConfirmationCode) {
-            foundConfirmationCode = tok;
-          }
-        });
-      }
-    });
-
-    // 2ª PASSADA: ANÁLISE LINHA A LINHA
-    rawLines.forEach((line, idx) => {
-      const lower = line.toLowerCase();
-
-      // Pula a linha que já foi processada como IDs ou Link
-      if (idx === idLineIndex || line.startsWith('http')) return;
-
-      // Nome do Cliente explícito
-      if (lower.startsWith('cliente:') || lower.startsWith('nome:')) {
-        foundCustomerName = line.replace(/^(cliente|nome):\s*/i, '').trim();
-        return;
-      }
-
-      // Nome posicional (linha de texto logo após a linha de ID)
-      if (!foundCustomerName && idLineIndex !== -1 && idx > idLineIndex && idx <= idLineIndex + 2) {
-        const isNotAddress = !lower.includes('r.') && !lower.includes('rua') && !lower.includes('av') && !lower.includes('cep');
-        const isNotMoney = !lower.includes('pago') && !lower.includes('cart') && !lower.includes('dinheiro') && !/\d+[.,]\d{2}/.test(line);
-        if (isNotAddress && isNotMoney && line.length > 2) {
-          foundCustomerName = line.replace(/[-•*]/g, '').trim();
-          return;
-        }
-      }
-
-      // Telefone
-      const phoneMatch = line.match(/(?:\(?\d{2}\)?\s*)?(?:9\s*)?\d{4,5}[-\s]?\d{4}/);
-      if (phoneMatch && !foundPhone && !lower.includes('cep')) {
-        const digits = phoneMatch[0].replace(/\D/g, '');
-        if (digits.length >= 10 && digits.length <= 11) foundPhone = digits;
-      }
-
-      // Bebidas com volumes
-      const isDrink = /(coca|guaraná|guarana|fanta|sprite|suco|refrigerante|cerveja|heineken|água|agua|schweppes|del valle)/i.test(lower);
-      const hasVolume = /(\d+\s*(?:l|ml|litro|litros)|lata|garrafa|600ml|2l|1\.5l|350ml)/i.test(lower);
-      if (isDrink || (hasVolume && !lower.includes('r.') && !lower.includes('ap'))) {
-        foundDrinks.push(line.replace(/^[-•*x\d\s]+\s*/i, '').trim());
-        return;
-      }
-
-      // Financeiro e Formas de Pagamento
-      if (lower.includes('pago') || lower.includes('pago no app') || lower.includes('pago online')) {
-        foundPaid = true;
-        foundMethod = 'pix';
-      }
-
-      if (lower.includes('cartão') || lower.includes('cartao') || lower.includes('crédito') || lower.includes('debito')) {
-        foundMethod = 'cartao';
-        foundPaid = false;
-      }
-
-      if (lower.includes('dinheiro') || lower.includes('troco') || lower.includes('voltar')) {
-        foundMethod = 'dinheiro';
-        foundPaid = false;
-      }
-
-      // Valores
-      const valMatch = line.match(/(?:r\$\s*)?(\d+[.,]\d{2})/i);
-      if (valMatch && !foundValue && !lower.includes('troco') && !lower.includes('voltar')) {
-        foundValue = valMatch[1].replace('.', ',');
-      }
-
-      const trocoMatch = line.match(/troco\s*(?:para|p\/)?\s*(?:r\$\s*)?(\d+[.,]?\d*)/i);
-      const voltarMatch = line.match(/voltar\s*(?:r\$\s*)?(\d+[.,]?\d*)/i);
-      if (trocoMatch) {
-        foundChangeFor = trocoMatch[1].replace('.', ',');
-      } else if (voltarMatch && valMatch) {
-        const vBase = parseFloat(valMatch[1].replace(',', '.'));
-        const vVolta = parseFloat(voltarMatch[1].replace(',', '.'));
-        if (!isNaN(vBase) && !isNaN(vVolta)) {
-          foundChangeFor = (vBase + vVolta).toFixed(2).replace('.', ',');
-        }
-      }
-
-      // Endereço e Observações
-      if (lower.includes('r.') || lower.includes('rua') || lower.includes('av.') || lower.includes('avenida') || lower.includes('alameda') || lower.includes('travessa') || lower.includes('cep')) {
-        let clean = line
-          .replace(regionSuffixPattern(), '')
-          .replace(/-\s*CEP\s*[\d-]+/gi, '')
-          .replace(/CEP\s*[\d-]+/gi, '')
-          .trim();
-
-        // Une número e bloco/letra (ex: 41 - C vira 41C)
-        clean = clean.replace(/(\b\d+)\s*-\s*([a-zA-Z]\b)/g, '$1$2');
-
-        // Extrai dados de apartamento ou bloco para a observação
-        const aptoMatch = clean.match(/(?:ap|apto|apartamento|bloco)\s*[\w\d]+/i);
-        if (aptoMatch) {
-          foundObs.push(aptoMatch[0].trim());
-          clean = clean.replace(aptoMatch[0], '').trim();
-        }
-
-        // Extrai observações adicionais no final da linha (ex: - Casa Azul, - Rua Do Posto)
-        const parts = clean.split(/\s*-\s*/);
-        if (parts.length > 2) {
-          const possibleObs = parts[parts.length - 1].trim();
-          const lowerObs = possibleObs.toLowerCase();
-
-          if (!lowerObs.includes('bairro') && !lowerObs.includes('vila') && !lowerObs.includes('jardim')) {
-            if (lowerObs === 'casa') {
-              parts.pop();
-            } else {
-              foundObs.push(possibleObs);
-              parts.pop();
-            }
-            clean = parts.join(' - ');
-          }
-        }
-
-        // Limpeza de 'Casa' no meio da linha
-        clean = clean.replace(/\s*-\s*casa\s*-\s*/gi, ' - ').replace(/,\s*casa\s*,/gi, ', ');
-
-        foundAddress = clean.replace(/\s*-\s*$/, '').replace(/,\s*,/g, ',').trim();
-        return;
-      }
-
-      // Observações explícitas
-      if (lower.includes('obs:') || lower.includes('observação:') || lower.includes('observacao:')) {
-        foundObs.push(line.replace(/^(?:obs|observação|observacao):\s*/i, '').trim());
-      }
-    });
-
-    const identified: string[] = [];
-    if (foundOrderId) { setOrderId(foundOrderId); identified.push(`Nº #${foundOrderId}`); }
-    if (foundIfoodId) { setIfoodId(foundIfoodId); identified.push(`ID ${foundIfoodId}`); }
-    if (foundConfirmationCode) { setConfirmationCode(foundConfirmationCode); identified.push(`Cód. ${foundConfirmationCode}`); }
-    if (foundCustomerName) { setCustomerName(foundCustomerName); identified.push('Cliente'); }
-    if (foundPhone) { setPhone(formatPhoneInput(foundPhone)); identified.push('Zap'); }
-    if (foundAddress) { setStreetAddress(foundAddress); identified.push('Endereço'); }
-    if (foundMapsLink) { setMapsLink(foundMapsLink); identified.push('Link Maps'); }
-    if (foundPaid) { setIsPaid(true); identified.push('Pago (Pix)'); }
-    if (foundMethod) { setPaymentMethod(foundMethod); }
-    if (foundValue) { setValue(formatCurrencyInput(foundValue.replace(/\D/g, ''))); identified.push(`Valor R$ ${foundValue}`); }
-    if (foundChangeFor) { setChangeFor(formatCurrencyInput(foundChangeFor.replace(/\D/g, ''))); identified.push(`Troco p/ ${foundChangeFor}`); }
-    if (foundDrinks.length > 0) { setDrinks(foundDrinks.join(', '));setBeverageLinks([]); identified.push('Bebidas'); }
-    if (foundObs.length > 0) {
-      setObservation(prev => prev ? `${prev}, ${foundObs.join(' - ')}` : foundObs.join(' - '));
-      identified.push('Obs');
-    }
-
-    if (identified.length > 0) {
-      if (Capacitor.isNativePlatform()) void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => undefined);
-      toast.success('Campos atualizados pelo parser.', {
-        description: `Detectados: ${identified.join(' • ')}`,
-        duration: 4000
-      });
-      setMagicText('');
-    } else {
-      toast.error('Nenhum dado reconhecido no texto.');
-    }
-  };
-
   const handlePasteFromClipboard = async () => {
     const read = await readClipboard();
     if (read.state === 'empty') { toast.info('A área de transferência está vazia.'); return; }
@@ -514,49 +311,69 @@ const [routeId, setRouteId] = useState('');
     if (Capacitor.isNativePlatform()) void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => undefined);
     const parsed = parseMarketplaceText(origin, magicText);
     if (!parsed) {toast.warning('Não foi possível identificar este texto com segurança. Confira a origem e cole um pedido por vez.');return;}
-    const identified: string[] = [];
     if((orderId.trim()&&parsed.orderId&&orderId.trim()!==parsed.orderId)||(origin==='ifood'&&ifoodId.trim()&&parsed.ifoodId&&ifoodId.trim()!==parsed.ifoodId)){toast.warning('O texto pertence a outro pedido. Confira os números antes de editar.');return;}
     if(parsed.identityReview){toast.warning('Mais de um cliente no texto. Os dados existentes foram preservados.');return;}
-    if([[customerName,parsed.customerName],[phone,parsed.phone],[streetAddress,parsed.address],[mapsLink,parsed.mapsLink]].some(([a,b])=>a?.trim()&&b?.trim()&&a.trim().toLocaleLowerCase('pt-BR')!==b.trim().toLocaleLowerCase('pt-BR'))){toast.warning('O texto diverge de dados existentes. Revise os campos manualmente.');return;}
     if(parsed.paymentReview){toast.warning('Pagamento contraditório. Revise o estado manualmente.');}
-    if (parsed.orderId) { setOrderId(parsed.orderId); identified.push(`Nº #${parsed.orderId}`); }
-    if (origin === 'ifood' && parsed.ifoodId) { setIfoodId(parsed.ifoodId); identified.push(`ID ${parsed.ifoodId}`); }
-    if (origin === 'ifood' && parsed.confirmationCode) { setConfirmationCode(parsed.confirmationCode); identified.push(`Cód. ${parsed.confirmationCode}`); }
-    if (parsed.customerName) { setCustomerName(parsed.customerName); identified.push('Cliente'); }
-    if (parsed.phone) { setPhone(formatPhoneInput(parsed.phone)); identified.push('Zap'); }
-    if (parsed.address) { setStreetAddress(parsed.address); identified.push('Endereço'); }
-    if (parsed.mapsLink) { setMapsLink(parsed.mapsLink); identified.push('Link Maps'); }
-    if (platformPrepaidEvidence(origin,parsed)) {
-      // Pagamento da loja já registrado não é reclassificado por uma releitura.
-      if(platformManaged||!(isPaid||currentDelivery?.is_paid)){setPlatformPrepaid(true);setInformedMethod(parsed.paymentMethod??null);setChangeFor('');identified.push('Pago pela plataforma');}
-      else toast.info('O pagamento registrado na loja foi mantido. Para mudar quem recebeu, use a opção de pagamento.');
-    } else if (parsed.paymentMethod&&!parsed.paymentReview) {
-      // Forma presumida não troca a que já estava registrada como paga.
-      setPaymentMethod(parsed.paymentMethod);
-      if(parsed.isPaid)setIsPaid(true);
-      if (parsed.paymentMethod !== 'dinheiro') setChangeFor('');
-      identified.push(parsed.isPaid&&parsed.paymentMethod==='pix' ? 'Pago no app' : 'Pagamento');
-    }
-    if(parsed.deliveryFee)setDeliveryFee(feeInputFrom(Number(parsed.deliveryFee.replace(/\./g,'').replace(',','.'))));
-    if(parsed.subsidy&&!parsed.financialReview&&origin!=='loja'){setHasIfoodSubsidy(true);setIfoodSubsidy(formatCurrencyInput(parsed.subsidy.replace(/\D/g,'')));identified.push('Cupom');}
-    if (!parsed.financialReview&&(parsed.customerCharge || parsed.value)) { const charge=parsed.customerCharge||parsed.value;setValue(formatCurrencyInput(charge.replace(/\D/g, ''))); identified.push(`Valor R$ ${charge}`); }
     if(parsed.financialReview)toast.warning('Valores contraditórios. A cobrança existente foi preservada para revisão.');
-    if (parsed.cashChangeReview) { toast.warning('Confira o troco: valor entregue menor que a cobrança.'); }
-    else if (parsed.changeFor) { setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g, ''))); identified.push(`Troco para ${parsed.changeFor}`); }
-    if (parsed.drinks.length) { setDrinks(normalizeBeverageList(parsed.drinks).join(', '));setBeverageLinks([]); identified.push('Bebidas'); }
+    if(parsed.cashChangeReview){toast.warning('Confira o troco: valor entregue menor que a cobrança.');}
+    // CI-R15-08: o pedido salvo é informação confirmada; o texto só completa o que falta.
+    const plan=consolidateImport({current:formImportState(),incoming:incomingFromOrder(origin,parsed,feeFromText)});
+    const identified:string[]=[];
+    for(const [key,next] of Object.entries(plan.write) as [ImportKey,string][]){applyImportValue(key,next,parsed);identified.push(IMPORT_LABELS[key]);}
+    if(parsed.drinks.length){const known=drinks.split(',').map(item=>item.trim()).filter(Boolean);const extra=normalizeBeverageList(parsed.drinks).filter(item=>!drinks.includes(item));if(extra.length){setDrinks(normalizeBeverageList([...known,...extra]).join(', '));if(!known.length)setBeverageLinks([]);identified.push('Bebidas');}}
     if (parsed.observations.length) {
       setObservation(current => Array.from(new Set([...current.split(' - '),...parsed.observations].map(x=>x.trim()).filter(Boolean))).join(' - '));
       identified.push('Observações');
     }
+    if(plan.conflicts.length){toast.warning('O texto diverge do pedido.',{description:'Nada preenchido foi trocado. Escolha o que manter.'});return;}
     if (!identified.length) {
+      if(plan.preserved.length){toast.info('O texto não trouxe nada novo. O pedido foi preservado.');setMagicText('');return;}
       toast.error('Nenhum dado reconhecido no texto.');
       return;
     }
     if (Capacitor.isNativePlatform()) void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => undefined);
-    if(parsed.financialReview||parsed.paymentReview||parsed.cashChangeReview)toast.warning('Dados preenchidos parcialmente. Confira as pendências.',{description:`Detectados: ${identified.join(' • ')}`});
-    else toast.success('Campos atualizados pelo parser.', { description: `Detectados: ${identified.join(' • ')}`, duration: 4000 });
-    if(!parsed.financialReview&&!parsed.paymentReview&&!parsed.cashChangeReview)setMagicText('');
+    if(parsed.financialReview||parsed.paymentReview||parsed.cashChangeReview)toast.warning('Dados completados em parte. Confira as pendências.',{description:`Completados: ${identified.join(' • ')}`});
+    else{toast.success('Pedido completado.', { description: identified.join(' • '), duration: 4000 });setMagicText('');}
   };
+
+  const feeFromText = (fee:string) => feeInputFrom(Number(fee.replace(/\./g,'').replace(',','.')));
+  const formImportState = ():ImportState => ({
+    orderId, ifoodId: origin==='ifood'?ifoodId:'', confirmationCode: origin==='ifood'?confirmationCode:'',
+    customerName, phone, address: streetAddress, mapsLink, value, changeFor,
+    deliveryFee, subsidy: hasIfoodSubsidy?ifoodSubsidy:'',
+    payment: currentDelivery?.payment_method||isPaid||platformPrepaid===true ? paymentState(paymentMethod,isPaid,platformPrepaid===true) : '',
+  });
+  const applyImportValue = (key:ImportKey,next:string,parsed:NonNullable<ReturnType<typeof parseMarketplaceText>>) => {
+    if(key==='orderId')setOrderId(next);
+    else if(key==='ifoodId')setIfoodId(next);
+    else if(key==='confirmationCode')setConfirmationCode(next);
+    else if(key==='customerName')setCustomerName(next);
+    else if(key==='phone')setPhone(next);
+    else if(key==='address')setStreetAddress(next);
+    else if(key==='mapsLink')setMapsLink(next);
+    else if(key==='value')setValue(next);
+    else if(key==='changeFor')setChangeFor(next);
+    else if(key==='deliveryFee')setDeliveryFee(next);
+    else if(key==='subsidy'){if(origin!=='loja'){setHasIfoodSubsidy(true);setIfoodSubsidy(next);}}
+    else if(key==='payment'){
+      if(next==='pago pela plataforma'){
+        // Pagamento da loja já registrado não é reclassificado por uma releitura.
+        if(platformManaged||!(isPaid||currentDelivery?.is_paid)){setPlatformPrepaid(true);setInformedMethod(parsed.paymentMethod??null);setChangeFor('');}
+        else toast.info('O pagamento registrado na loja foi mantido. Para mudar quem recebeu, use a opção de pagamento.');
+        return;
+      }
+      const method=(['pix','cartao','dinheiro'] as const).find(item=>next.startsWith(item));
+      if(method){setPaymentMethod(method);if(method!=='dinheiro')setChangeFor('');}
+      if(next.includes('pago'))setIsPaid(true);
+    }
+  };
+  const liveImport = (()=>{
+    if(!marketplacePreview)return null;
+    const current=formImportState();
+    const plan=consolidateImport({current,incoming:incomingFromOrder(origin,marketplacePreview,feeFromText)});
+    plan.conflicts=plan.conflicts.filter(item=>!keptImport.includes(`${item.key}|${item.incoming}`));
+    return {plan,pending:consolidatedPending(marketplacePreview,{...current,...plan.write},origin,fulfillmentMode)};
+  })();
 
   const addressAudit = useMemo(() => {
     const coords = extractCoordinatesFromUrl(mapsLink);
@@ -1179,10 +996,10 @@ const [routeId, setRouteId] = useState('');
 
       {/* R299: leitor unico por canal, tambem na edicao */}
       {origin !== 'loja' && (
-        <PlatformImport origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onRead={handleExecuteSmartParse} note="Só preenche os campos; nada muda no pedido até você salvar.">
-          {!!magicText.trim() && <ImportPreview origin={origin} updating={false} parsed={marketplacePreview}
-            paymentLabel={marketplacePreview&&!marketplacePreview.paymentReview?(platformManaged?'Pela plataforma':marketplacePreview.paymentMethod||''):''}
-            drinks={marketplacePreview?.drinks.length?normalizeBeverageList(marketplacePreview.drinks).join(', '):''} />}
+        <PlatformImport origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onRead={handleExecuteSmartParse} actionLabel={importActionLabel(liveImport?.plan??null)} note="Só completa o que falta; nada muda no pedido até você salvar.">
+          {!!magicText.trim() && liveImport && <ImportOutcome plan={liveImport.plan} pending={liveImport.pending}
+            onKeep={conflict=>setKeptImport(list=>[...list,`${conflict.key}|${conflict.incoming}`])}
+            onUse={(key,next)=>{if(marketplacePreview)applyImportValue(key,next,marketplacePreview);}} />}
         </PlatformImport>
       )}
 

@@ -77,3 +77,22 @@ Decisão expressa do proprietário: cada plataforma usa a cor semântica que já
 | CI-R15-07 | Um pedido por vez, com o recibo durável do cadastro individual; só sai da Caixa após a confirmação; falhas listadas; nunca "sucesso" com falha; tentativa sem confirmação bloqueia repetição. | `test-r15-inbox-batch` (contrato); gravação real e falha parcial aguardam HML |
 
 Interpretação do executor (conservadora): fica no individual o pedido que ainda exige uma escolha (forma de pagamento não informada, valor, telefone ou número a conferir, endereço ausente, iFood entregue pela plataforma, pedido no nome do proprietário). O lote não envia mensagem ao cliente.
+
+## CI-R15-08: importação contextual (28/12/2026)
+
+Causa: as pendências eram calculadas só sobre o texto colado; importar um complemento podia apagar cupom e taxa
+digitados e desmarcar pagamento vindo de importação anterior; a edição recusava tudo ao primeiro nome diferente e
+trocava valor e pagamento sem avisar.
+
+| Entrada | Como consolida | Estado |
+| --- | --- | --- |
+| Nova entrega (iFood, 99Food, Keeta), com pedidos adicionais | `consolidateImport`; prévia com "Aplicar …" quando já há dados | implementado, aguardando homologação |
+| Edição de entrega | `consolidateImport`; o pedido salvo é informação confirmada | implementado, aguardando homologação |
+| Caixa de Entrada (todas as origens, inclusive Site copiado, WhatsApp e loja) | `enrichInboxDrafts` pelo número do pedido ou ID | implementado, aguardando homologação |
+| Rascunho da Caixa aberto no cadastro | formulário vazio recebe tudo; complementos seguintes consolidam | implementado, aguardando homologação |
+
+Interpretação do executor:
+- Na Caixa, texto sem número de pedido nem ID (só um endereço) não tem a qual rascunho se juntar com segurança e
+  vira um item próprio, como antes. Para completar um pedido específico, abra-o e importe no formulário.
+- O cadastro manual "Loja" não tem caixa de importação; não foi criada uma.
+- Bebidas e observações se somam; não geram divergência.

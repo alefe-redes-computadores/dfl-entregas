@@ -302,3 +302,10 @@ WeatherAPI.com (https://www.weatherapi.com/docs/), plano gratuito (100 mil consu
 - Meteorologia: uma consulta por vez entre aparelhos (reserva em transação); validade pelo tempo decorrido (atual, desatualizada, expirada, indisponível). Alternativa de endereço só quando inequívoca; link informado no pedido nunca é substituído em silêncio.
 - Aviso de atenção consta como resolvido só quando a causa sumiu nos dados (`lib/operation/notice-resolution.ts`); visualizar não resolve e o histórico não é apagado.
 - Ritmo de saída (`lib/stock-consumption-trend.ts`): só com quatro semanas de histórico carregado e três com saída; sugestão não compra nem lança nada.
+
+## Importação contextual (determinação permanente do dono, 28/12/2026 — CI-R15-08)
+- Importar **complementa** o pedido; nunca é uma operação isolada. Vale para todo leitor e todo formulário, atual ou futuro: novo pedido, nova entrega, edição, Caixa de Entrada, importação individual, múltipla e sucessiva, todas as plataformas.
+- Autoridade única: `lib/operation/contextualImport.ts`. O leitor interpreta; quem aplica chama `consolidateImport` (ou `enrichInboxDrafts`). Proibido gravar o resultado de um parser direto nos campos.
+- Preencher só o vazio; preservar o que existe; nunca substituir em silêncio; divergência real é mostrada para o operador decidir; pendências são calculadas sobre o pedido consolidado, conforme a modalidade; campo ausente no texto não significa campo ausente no pedido.
+- Apresentação compacta: identificado, preservado, divergências e pendências (`ImportOutcome`), com o preservado recolhido.
+- Gate: `scripts/test-r15-contextual-import.cjs` falha se uma tela de `app/` ou `components/` ler pedido sem consolidar. Certificar cada entrada; um parser aprovado não encerra o requisito.

@@ -1,3 +1,4 @@
+import type { ImportConflict } from '@/lib/operation/contextualImport';
 import type { Delivery } from '@/types';
 import type { DeliveryInboxLink } from '@/lib/operation/delivery-creation-recovery';
 import type { ParsedIfoodOrder } from '@/lib/ifood-order-parser';
@@ -29,6 +30,8 @@ export interface DeliveryInboxDraft {
   duplicateWeak?: boolean;
   distinctFrom?: string[];
   launchedDeliveryIds?: string[];
+  /** CI-R15-08: o que um texto complementar trouxe de diferente; o operador decide. */
+  importConflicts?: ImportConflict[];
 }
 
 export interface DeliveryInboxDay {
@@ -564,18 +567,20 @@ export function finishLinkedInboxDraft(storage:Pick<Storage,'getItem'|'setItem'>
   if(storage.getItem(key)!==encoded)throw Error('O vínculo local não foi conferido.');
 }
 
+export const strongDraftKey = (draft: DeliveryInboxDraft) => {
+  const ifoodId = (draft.parsed.ifoodId || '').replace(/\D/g, '');
+  if (ifoodId) return `ifood:${ifoodId}`;
+  const order = (draft.parsed.orderId || '').trim().toLocaleLowerCase('pt-BR');
+  return order && ['ifood','food99','keeta'].includes(draft.source) ? `order:${draft.source}:${order}` : null;
+};
+
 /** Nada some dentro do mesmo lote: o repetido entra e é alertado por flagRepeatedInboxDrafts.
  * Só a reimportação do que já está na Caixa é ignorada. */
 export function dedupeInboxImport(
   incoming: DeliveryInboxDraft[], existing: DeliveryInboxDraft[],
 ): { unique: DeliveryInboxDraft[]; skipped: number } {
-  const strongKey = (draft: DeliveryInboxDraft) => {
-    const ifoodId = (draft.parsed.ifoodId || '').replace(/\D/g, '');
-    if (ifoodId) return `ifood:${ifoodId}`;
-    const order = (draft.parsed.orderId || '').trim().toLocaleLowerCase('pt-BR');
-    // Numeros comerciais podem coincidir entre iFood e 99Food.
-    return order && ['ifood','food99','keeta'].includes(draft.source) ? `order:${draft.source}:${order}` : null;
-  };
+  // Numeros comerciais podem coincidir entre iFood e 99Food: a chave leva a plataforma.
+  const strongKey = strongDraftKey;
   const seen = new Set(existing.map(strongKey).filter((key): key is string => Boolean(key)));
   const textKeys = new Set(existing.filter(draft => !strongKey(draft))
     .map(draft => `${draft.rawText}|${normalizeInboxText(draft.parsed.customerName)}|${normalizeInboxText(draft.parsed.address)}`));
