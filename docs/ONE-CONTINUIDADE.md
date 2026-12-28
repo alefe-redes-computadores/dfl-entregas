@@ -15,6 +15,10 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 | Suíte local antes do APK | `node scripts/pre-apk.cjs` (não roda `tsc`; rodar à parte) |
 | Laboratório de navegador | `scripts/test-r85-browser-lab.cjs` (variáveis no próprio arquivo; CI `chromium`) |
 
+## Estado em 28/12/2026 — candidata na HML, certificação bilateral pendente
+- Publicados e conferidos (10:19 UTC): Entregas `9aa9b09d1f2eff534e1f1a3273260686c5ff8f31` (`dpl_2JoXsYFrfTpQWrkJ9oXZyfrqw19e`); Site `2f0f275ab0bdff99cfcc48b5b62e7fc6997ddbea` (`dpl_G9uN5pWWMBnVrxDCi1KAyyhyGwEA`). Commits posteriores no ramo não estão na HML.
+- Roteiro humano: `docs/DFL-HML-ROTEIRO-ENTREGAS-20261228.md`. D05 desligado; produção, BOT e mensagens reais inalterados. Não republicar sem necessidade.
+
 ## Estado em 27/12/2026 — R15 compras, retentativas e realocação (enviado à HML)
 - Conteúdo do app: `fe5cad60` (CI completo verde em `a9dd71a7`, inclusive `chromium`; suíte local 509 sem erro). Este envio acrescenta só evidência e uma espera maior no laboratório. Conferir a identidade em `/api/system/release`.
 - Evidências: `docs/DFL-ONE-ADENDO-R15-RETENTATIVAS-20261227.md` e `docs/DFL-ONE-ADENDO-R15-COMPRAS-CONFERENCIA-20261227.md`.

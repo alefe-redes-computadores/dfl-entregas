@@ -56,3 +56,9 @@ Pedido do proprietário: preparar a ativação da D05 exclusivamente em HML, sem
 Ensaio D05 (depois de publicada a candidata): 1) `restore`; 2) `d05_on`; 3) `issue saiu`; 4) abrir o link duas vezes;
 5) revogar em Mais › Acompanhamento e confirmar que não abre; 6) emitir de novo, `advance saiu` e conferir só consulta;
 7) `d05_off`. O prazo de 48 h e o de 30 dias são cobertos por teste automático (`test-d05-reusable-link`), não pelo ensaio.
+
+## Publicação para o ensaio conjunto (28/12/2026, 10:19 UTC)
+
+- Entregas `9aa9b09d1f2eff534e1f1a3273260686c5ff8f31` (`dpl_2JoXsYFrfTpQWrkJ9oXZyfrqw19e`), com `DFL_DELIVERY_FAILED_EMIT` ativo só na HML.
+- Site `2f0f275ab0bdff99cfcc48b5b62e7fc6997ddbea` (`dpl_G9uN5pWWMBnVrxDCi1KAyyhyGwEA`).
+- Neste SHA do Entregas, 12 testes locais de retentativa, acompanhamento e D05 aprovados. O ensaio hospedado HML × HML continua pendente; D05 desligado.

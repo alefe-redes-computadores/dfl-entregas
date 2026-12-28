@@ -2,8 +2,12 @@
 
 Só o que depende de uma pessoa. Tudo na homologação, com dados de teste, sem mensagem a cliente.
 
-**Versões:** Site `2f0f275ab0bd` (`dpl_G9uN5pWWMBnVrxDCi1KAyyhyGwEA`). Entregas `9aa9b09d` (`dpl_2JoXsYFrfTpQWrkJ9oXZyfrqw19e`),
-em https://dfl-entregas-tracking-hml.vercel.app (conferir em `/api/system/release`).
+**Versões publicadas (conferidas em 28/12, 10:19 UTC):**
+- Site: `2f0f275ab0bdff99cfcc48b5b62e7fc6997ddbea` (`dpl_G9uN5pWWMBnVrxDCi1KAyyhyGwEA`).
+- Entregas: `9aa9b09d1f2eff534e1f1a3273260686c5ff8f31` (`dpl_2JoXsYFrfTpQWrkJ9oXZyfrqw19e`), em
+  https://dfl-entregas-tracking-hml.vercel.app (conferir em `/api/system/release`).
+
+D05 começa desligado. Produção, BOT e mensagens reais não mudam.
 Se o ensaio começar, ninguém publica por cima sem combinar.
 
 ## 1. Importar complementando (CI-R15-08)
