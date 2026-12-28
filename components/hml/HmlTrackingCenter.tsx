@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, type User } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
 import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
+import { STAGE_LABEL, type Stage } from '@/lib/tracking/hml/policy';
 
 type Status = { ok: boolean; reusableLink?: boolean; ready?: boolean; reason?: string; version?: { sha: string; adminProject: string | null; clientProject: string | null };
   flags?: { code: boolean; customer: boolean; s2s: boolean }; capabilities?: { mode: string; kill_switch: boolean; public: boolean; issue: boolean } | null;
-  canIssue?: boolean; blocker?: string | null; synthetic?: number; scenarios?: { id: string; label: string; note: string }[]; siteHost?: string; messaging?: string };
+  canIssue?: boolean; stages?: Record<string, Stage>; blocker?: string | null; synthetic?: number; scenarios?: { id: string; label: string; note: string }[]; siteHost?: string; messaging?: string };
 const yes = (v?: boolean) => (v ? 'Sim' : 'Não');
 export function HmlTrackingCenter() {
   const [user, setUser] = useState<User | null>(null);
@@ -69,14 +70,15 @@ export function HmlTrackingCenter() {
             <div className={card}>
               <p className="text-sm font-bold">Gerar link de acompanhamento fictício</p>
               <div className="mt-3 space-y-2">
-                {st.scenarios?.map(s => (
+                {st.scenarios?.map(s => { const stage = st.stages?.[s.id]; const closed = stage === 'entregue'; return (
                   <div key={s.id} className="flex items-center justify-between gap-3">
-                    <div><p className="text-sm font-semibold">{s.label}</p><p className="text-xs text-zinc-400">{s.note}</p></div>
+                    <div><p className="text-sm font-semibold">{s.label}</p><p className="text-xs text-zinc-400">{s.note}</p>
+                      {stage && <p className={`text-xs ${closed ? 'text-amber-200' : 'text-zinc-300'}`}>Agora: {STAGE_LABEL[stage]}{closed ? '. Não recebe link novo; restaure os cenários.' : ''}</p>}</div>
                     <div className="flex gap-2">
-                      <button className={btn} disabled={busy || !st.canIssue} onClick={() => void run('advance', s.id)}>Avançar estado</button>
-                      <button className={btn} disabled={busy || !st.canIssue} onClick={() => void run('issue', s.id)}>Gerar link</button>
+                      <button className={btn} disabled={busy || !st.canIssue || closed} onClick={() => void run('advance', s.id)}>Avançar estado</button>
+                      <button className={btn} disabled={busy || !st.canIssue || closed} onClick={() => void run('issue', s.id)}>Gerar link</button>
                     </div>
-                  </div>))}
+                  </div>); })}
               </div>
               {!st.canIssue && <p className="mt-2 text-xs text-zinc-400">{st.blocker}</p>}
             </div>)}

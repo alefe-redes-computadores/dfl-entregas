@@ -3,9 +3,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminApp, adminDb } from '@/lib/integration/server/admin';
 import { authorizedOwner, hexSha256, trackingCodeEnabled, trackingCustomerEnabled } from '@/lib/tracking/gate1/security';
 import { capabilities, confirmInternalDelivery, issueGrant, revokeGrant, reconcileConfirmedEvents, canAccessCustomer } from '@/lib/tracking/gate1/storage';
-import { canonicalOrderKey } from '@/lib/tracking/gate1/core';
+import { canonicalOrderKey, mayIssueNewTrackingGrant } from '@/lib/tracking/gate1/core';
 import { HML_MARK, HML_ROUTE_ID, HML_TENANT, SCENARIOS, adminProjectIdFrom, buildCapabilities, buildDelivery, buildRoute,
-  advancePatch, hmlBuildEnabled, hmlIssueBlocker, hmlLink, hmlSiteHost, hmlTrackingGate, scenarioDeliveryId, validScenario } from '@/lib/tracking/hml/policy';
+  advancePatch, stageOf, CLOSED_ORDER_REASON, NOT_ISSUED_REASON, hmlBuildEnabled, hmlIssueBlocker, hmlLink, hmlSiteHost, hmlTrackingGate, scenarioDeliveryId, validScenario } from '@/lib/tracking/hml/policy';
 import { buildOperationSeed } from '@/lib/tracking/hml/operation-seed';
 
 export const runtime = 'nodejs';
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
         flags: { code: trackingCodeEnabled(), customer: trackingCustomerEnabled(), s2s: Boolean(env().DFL_TRACKING_S2S_KEYS_JSON) },
         capabilities: c ? { mode: c.mode, kill_switch: c.kill_switch, public: c.public_tracking, issue: c.issue_tracking_link, origins: c.eligible_origins } : null,
         reusableLink: c?.link_policy === 'reusable_v1',
-        canIssue: canAccessCustomer(c), blocker: hmlIssueBlocker({ code: trackingCodeEnabled(), customer: trackingCustomerEnabled(), capabilities: c }), synthetic: docs.size, scenarios: SCENARIOS, siteHost: hmlSiteHost(env()),
+        canIssue: canAccessCustomer(c), stages: Object.fromEntries(docs.docs.flatMap(d => { const s = SCENARIOS.find(x => scenarioDeliveryId(x.id) === d.id); return s ? [[s.id, stageOf(d.data() as Record<string, unknown>)]] : []; })), blocker: hmlIssueBlocker({ code: trackingCodeEnabled(), customer: trackingCustomerEnabled(), capabilities: c }), synthetic: docs.size, scenarios: SCENARIOS, siteHost: hmlSiteHost(env()),
         messaging: 'nenhuma mensagem real: avisos desligados nesta homologação' });
     }
     if (action === 'prepare' || action === 'restore') {
@@ -74,13 +74,14 @@ export async function POST(req: NextRequest) {
       const id = scenarioDeliveryId(body.scenario);
       const snap = await adminDb.collection('deliveries').doc(id).get();
       if (!snap.exists || snap.data()?.[HML_MARK] !== true) return json({ ok: false, code: 'NOT_PREPARED' }, 409);
+      if (!mayIssueNewTrackingGrant(snap.data() as Record<string, unknown>)) return json({ ok: false, code: 'ORDER_CLOSED', reason: CLOSED_ORDER_REASON }, 409);
       const key = canonicalOrderKey({ ...(snap.data() as Record<string, unknown>), id });
       const old = key ? await adminDb.collection('tracking_grants_v1').doc(scopeId(key)).get() : null;
       if (old?.exists && old.data()?.status === 'active')
         await revokeGrant({ tenant: HML_TENANT, grantId: old.id, actorUid: uid, reason: 'admin_action', idempotencyKey: `hml-rev-${Date.now()}`.slice(0, 96) });
       const out = await issueGrant({ tenant: HML_TENANT, deliveryId: id, actorUid: uid, idempotencyKey: `hml-issue-${Date.now()}`.slice(0, 96), ttlMinutes: 120, c,
         reusable: c.link_policy === 'reusable_v1' });
-      if (out.state !== 'issued') return json({ ok: false, code: 'NOT_ISSUED', state: out.state }, 409);
+      if (out.state !== 'issued') return json({ ok: false, code: 'NOT_ISSUED', state: out.state, reason: NOT_ISSUED_REASON }, 409);
       return json({ ok: true, link: hmlLink(hmlSiteHost(env()), out.token), expires_at: out.expires_at, note: c.link_policy === 'reusable_v1'
         ? 'Link fictício reutilizável (ensaio D05). O endereço aparece só uma vez.' : 'Link fictício de uso único. Aparece só uma vez.' });
     }

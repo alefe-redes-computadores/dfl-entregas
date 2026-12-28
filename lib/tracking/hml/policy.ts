@@ -142,3 +142,8 @@ export function advancePatch(d: Record<string, unknown>, nowMs: number): Record<
     default: return null;
   }
 }
+
+export const STAGE_LABEL: Record<Stage, string> = { recebido: 'Recebido', preparando: 'Em preparo', pronto: 'Pronto para retirar', saiu: 'Saiu para entrega', entregue: 'Encerrado' };
+/** Pedido encerrado não recebe link novo (D05): explica o que fazer em vez de devolver um código. */
+export const CLOSED_ORDER_REASON = 'Este pedido fictício já foi encerrado, então não recebe link novo. Um link reutilizável gerado antes continua abrindo para consulta por 48 h. Para gerar outro, toque em Preparar / restaurar cenários.';
+export const NOT_ISSUED_REASON = 'O link não foi emitido para o estado atual deste pedido fictício. Restaure os cenários e tente de novo.';

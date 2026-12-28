@@ -34,6 +34,8 @@ for (const s of p.SCENARIOS) {
 }
 const c = p.buildCapabilities(); ok(c.mode === 'MANUAL' && Object.keys(c.event_modes).length === 0 && c.eligible_origins.join() === 'manual', 'sem avisos WhatsApp');
 const rt = fs.readFileSync('app/api/internal/hml-tracking/route.ts', 'utf8');
+ok(core.mayIssueNewTrackingGrant(p.buildDelivery('saiu', now)) && !core.mayIssueNewTrackingGrant({ ...p.buildDelivery('saiu', now), ...p.advancePatch(p.buildDelivery('saiu', now), now) }), 'só o encerrado perde a emissão');
+ok(/ORDER_CLOSED', reason: CLOSED_ORDER_REASON/.test(rt) && /restaurar cenários/i.test(p.CLOSED_ORDER_REASON) && p.STAGE_LABEL.entregue === 'Encerrado', 'R17-E02: recusa explicada pelo estado real');
 ok(rt.indexOf('!hmlBuildEnabled(env())') < rt.indexOf('await authorizedOwner(') && rt.indexOf('await authorizedOwner(') < rt.indexOf('hmlTrackingGate(env()'), 'ordem 404 → auth → gate');
 ok(!/supabase|whatsapp|fetch\(/i.test(rt.replace(/\/\*[\s\S]*?\*\//g, '').replace(/jamais envia[^\n]*/i, '')), 'rota sem rede/Supabase/WhatsApp');
 ok(/notFound\(\)/.test(fs.readFileSync('app/hml/page.tsx', 'utf8')), 'página 404 fora da HML');
