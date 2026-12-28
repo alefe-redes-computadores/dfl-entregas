@@ -5,7 +5,7 @@ import { onAuthStateChanged, signInWithPopup, type User } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
 import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
 
-type Status = { ok: boolean; ready?: boolean; reason?: string; version?: { sha: string; adminProject: string | null; clientProject: string | null };
+type Status = { ok: boolean; reusableLink?: boolean; ready?: boolean; reason?: string; version?: { sha: string; adminProject: string | null; clientProject: string | null };
   flags?: { code: boolean; customer: boolean; s2s: boolean }; capabilities?: { mode: string; kill_switch: boolean; public: boolean; issue: boolean } | null;
   canIssue?: boolean; synthetic?: number; scenarios?: { id: string; label: string; note: string }[]; siteHost?: string; messaging?: string };
 const yes = (v?: boolean) => (v ? 'Sim' : 'Não');
@@ -33,11 +33,13 @@ export function HmlTrackingCenter() {
   useEffect(() => { if (user) void refresh(); }, [user, refresh]);
   const run = async (action: string, scenario?: string) => {
     if (action === 'reset' && !(await confirmOperationalAction({title:'Apagar pedidos fictícios?',description:'Remove somente os pedidos de teste do acompanhamento.',confirmLabel:'Apagar'}))) return;
+    if (action === 'd05_on' && !(await confirmOperationalAction({title:'Ligar o ensaio do link reutilizável?',description:'Só nesta homologação, com pedidos de teste e sem mensagem real. Avise o Site antes e desligue ao terminar.',confirmLabel:'Ligar ensaio'}))) return;
     const r = await call(action, scenario);
     if (!r) return;
+    if (action === 'd05_off') setLink('');
     const d = r.data as { ok?: boolean; link?: string; reason?: string; code?: string; prepared?: number; removed?: number };
     if (d.link) setLink(d.link);
-    setMsg(d.ok ? (action === 'prepare' || action === 'restore' ? `Cenários restaurados: ${d.prepared}.` : action === 'reset' ? `Removidos: ${d.removed}.` : action === 'advance' ? 'Estado avançado (eventos novos registrados).' : 'Link gerado abaixo (aparece só uma vez).') : `Não foi possível: ${d.reason || d.code || r.status}`);
+    setMsg(d.ok ? (action === 'prepare' || action === 'restore' ? `Cenários restaurados: ${d.prepared}.` : action === 'reset' ? `Removidos: ${d.removed}.` : action === 'advance' ? 'Estado avançado (eventos novos registrados).' : action === 'd05_on' ? 'Ensaio ligado. O próximo link abre mais de uma vez.' : action === 'd05_off' ? 'Ensaio desligado. Os links reutilizáveis foram revogados.' : 'Link gerado abaixo (aparece só uma vez).') : `Não foi possível: ${d.reason || d.code || r.status}`);
     void refresh();
   };
   const card = 'rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4';
@@ -77,7 +79,13 @@ export function HmlTrackingCenter() {
               </div>
               {!st.canIssue && <p className="mt-2 text-xs text-zinc-400">A emissão só libera depois de preparar os cenários e do acompanhamento estar certificado neste ambiente.</p>}
             </div>)}
-          {link && <div className={card}><p className="text-sm font-bold">Link (uso único, expira em 2 horas)</p><p className="mt-2 break-all text-xs text-zinc-300">{link}</p>
+          {st?.ready && (
+            <div className={card}>
+              <p className="text-sm font-bold">Link que abre mais de uma vez</p>
+              <p className="mt-1 text-xs text-zinc-400">{st.reusableLink ? 'Ensaio ligado. Ao desligar, os links emitidos param de abrir.' : 'Desligado: cada link abre uma única vez.'}</p>
+              <button className={`${btn} mt-2`} disabled={busy || !st.canIssue} onClick={() => void run(st.reusableLink ? 'd05_off' : 'd05_on')}>{st.reusableLink ? 'Desligar ensaio' : 'Ligar ensaio'}</button>
+            </div>)}
+          {link && <div className={card}><p className="text-sm font-bold">{st?.reusableLink ? 'Link de teste reutilizável' : 'Link (uso único, expira em 2 horas)'}</p><p className="mt-2 break-all text-xs text-zinc-300">{link}</p>
             <button className={`${btn} mt-2`} onClick={() => void writeClipboardText(link)}>Copiar</button></div>}
           {msg && <p role="status" className="text-sm text-zinc-200">{msg}</p>}
         </>)}

@@ -48,7 +48,7 @@ receber localização por WhatsApp e escolher o pedido (49–50) dependem do rob
 Pedido do proprietário: preparar a ativação da D05 exclusivamente em HML, sem mensagem real e sem efeito produtivo.
 
 - A opção é `link_policy` na capacidade do tenant fictício (`DFL_HML_A`). Ações `d05_on` e `d05_off` no Centro de
-  Homologação (`scripts/hml/muse-hml-tracking.cjs d05_on|d05_off`). Nasce desligada; `restore` volta a desligar.
+  Homologação: botão "Ligar ensaio" em `/hml` (ou `scripts/hml/muse-hml-tracking.cjs d05_on|d05_off`). Nasce desligada; `restore` volta a desligar.
   `d05_on` também libera a origem `dfl_site` enquanto durar o ensaio; `d05_off` devolve só `manual` e revoga os links reutilizáveis já emitidos. O modo segue manual.
 - Preparado não é ativado: ligar faz parte do ensaio conjunto, com o Site avisado e sem sessão de homologação em curso.
 - Em produção nada muda: a rota responde 404 fora da HML.
