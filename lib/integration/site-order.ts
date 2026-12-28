@@ -57,6 +57,8 @@ export interface DflSiteOrderEventPayloadV1 {
   metodoPagamento: string;
   /** Pix: o cliente escolheu pagar antes da saída ou ao receber. Ausente em pedidos sem a escolha. */
   pixMoment?: 'antecipado' | 'entrega';
+  /** Atualização que só troca o momento do Pix: não é etapa do pedido. */
+  paymentMomentOnly?: true;
   trocoPara: string | number | null;
   status: string;
   isAgendamento: boolean;

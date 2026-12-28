@@ -18,4 +18,8 @@ assert.equal(hold({...base,completed:true}),false);
 assert.equal(sitePixMoment('entrega'),'entrega');assert.equal(sitePixMoment('qualquer'),undefined);
 // Todas as portas de saída usam a mesma regra: conferência, saída, entrada em rota iniciada, transferência e retirada.
 assert((store.match(/isSitePixAwaitingAdvance/g)||[]).length>=8,'alguma porta de saída ficou sem a regra');
+// Troca do momento pelo gestor: não é etapa do pedido e não trava o que já saiu.
+const persistence=fs.readFileSync('lib/integration/server/siteOrderPersistence.ts','utf8');
+assert(persistence.includes("paymentMomentOnly===true ? delivery.site_order_timeline"),'troca de momento virou etapa');
+assert(persistence.includes("incomingPixMoment=undefined"),'pedido na rua passou a exigir antecipação');
 console.log('OK Pix antecipado x Pix na entrega: saída e retirada protegidas');

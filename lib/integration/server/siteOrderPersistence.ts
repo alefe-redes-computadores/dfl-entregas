@@ -809,7 +809,14 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       const siteFinalized =
         normalizedIncomingStatus.includes('final') ||
         normalizedIncomingStatus.includes('conclu');
-      const siteOrderTimeline = [
+      // Pedido que já saiu não passa a exigir Pix antecipado: o Site pode ainda não saber da saída.
+      let incomingPixMoment=sitePixMoment(event.payload.pixMoment);
+      if(incomingPixMoment==='antecipado'&&delivery.site_pix_moment!=='antecipado'&&delivery.route_id){
+        const route=await tx.get(adminDb.collection('routes').doc(delivery.route_id));
+        if(route.data()?.started_at||route.data()?.departure_time)incomingPixMoment=undefined;
+      }
+      // Troca só do momento do Pix não é etapa nova: não entra na linha do tempo.
+      const siteOrderTimeline = event.payload.paymentMomentOnly===true ? delivery.site_order_timeline || [] : [
         ...(delivery.site_order_timeline || []).filter(
           (item) => item.event_id !== event.event_id,
         ),
@@ -866,7 +873,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           site_order_coupon: typeof event.payload.cupom === 'string' && event.payload.cupom.trim() ? event.payload.cupom.trim() : null,
           site_order_reward_id: typeof event.payload.rewardId === 'string' && event.payload.rewardId.trim() ? event.payload.rewardId.trim() : null,
           site_order_commercial: commercial,
-          ...(sitePixMoment(event.payload.pixMoment) ? { site_pix_moment: sitePixMoment(event.payload.pixMoment) } : {}),
+          ...(incomingPixMoment ? { site_pix_moment: incomingPixMoment } : {}),
           ...(newRevision&&!siteCancelled?{site_commercial_revision_ref:revision}:{}),
           ...(!siteCancelled&&!siteFinalized&&!delivery.completed ? preparationReviewForChange(delivery,commercial,newRevision&&revision?revision.eventId:event.event_id,incoming.timestamp,newRevision) ?? {} : {}),
           value: event.payload.total,
