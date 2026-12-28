@@ -62,3 +62,18 @@ A contagem por canal do Ligeiro ("iFood caiu?") abre o Relatório, mas ainda con
 CI verde, incluindo o laboratório de navegador. Capturas conferidas: escolha de rota com nenhuma, uma e várias rotas (pedido em vinculação visível); Caixa em Site (azul) e Importar (verde-petróleo).
 
 Sem captura: Caixa com rascunhos salvos (lista antes da importação) e cartão do pedido com bairro, número e valor preenchidos. Diferença conhecida do desenho E11: os rascunhos mantêm o cartão atual, com as ações, sem o ícone colorido por plataforma. Previsão do tempo real, link de acompanhamento (E04) e D01–D05 dependem de acesso à homologação.
+
+## Caixa de Entrada GOLD (CI-R15-01..07, 28/12/2026)
+
+Decisão expressa do proprietário: cada plataforma usa a cor semântica que já tem no app (a cor da Keeta nos desenhos é ilustrativa) e os cartões podem ficar menores.
+
+| Item | Implementação | Comprovação |
+|---|---|---|
+| CI-R15-01 | A escolha automática da aba vale na entrada; a volta de um lançamento restaura o contexto. | laboratório `inbox-lot` |
+| CI-R15-02/04 | Cartão compacto com selo e filete na cor do canal (`originAccent`), detalhe em "Revisar". | capturas `inbox-lot-*` |
+| CI-R15-03 | Mesma lista relacional de rotas (`RouteChoiceList`) na conferência do lote. | `inbox-batch-sheet-*` |
+| CI-R15-05 | Seleção, "Selecionar todos", total, conferência, rota comum ou por pedido, lançamento do conjunto. | `test-r15-inbox-batch`, laboratório |
+| CI-R15-06 | Aba, filtro, busca, seleção e rolagem preservados. | laboratório (ida e volta) |
+| CI-R15-07 | Um pedido por vez, com o recibo durável do cadastro individual; só sai da Caixa após a confirmação; falhas listadas; nunca "sucesso" com falha; tentativa sem confirmação bloqueia repetição. | `test-r15-inbox-batch` (contrato); gravação real e falha parcial aguardam HML |
+
+Interpretação do executor (conservadora): fica no individual o pedido que ainda exige uma escolha (forma de pagamento não informada, valor, telefone ou número a conferir, endereço ausente, iFood entregue pela plataforma, pedido no nome do proprietário). O lote não envia mensagem ao cliente.

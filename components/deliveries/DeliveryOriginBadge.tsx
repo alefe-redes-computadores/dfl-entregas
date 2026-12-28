@@ -28,6 +28,8 @@ export type DeliveryOriginSize=keyof typeof scales;
 
 /** Same local commercial identity across surfaces. DFL is selection-only. */
 const muted:Record<VisualChannel,string>={ifood:'#fb7185',food99:'#fcd34d',keeta:'#ffe566',site:'#7dd3fc',store:'#6ee7b7',whatsapp:'#86efac',unknown:'#d4d4d8',dfl:'#6ee7b7'};
+/** Cor semântica do canal, para detalhes (filete, contorno) fora do selo. */
+export const originAccent=(channel:VisualChannel)=>brand[channel].background;
 export function DeliveryOriginBadge({channel,size='card',selected=false}:{channel:VisualChannel;size?:DeliveryOriginSize;square?:boolean;selected?:boolean}){
   const token=brand[channel],scale=scales[size],strong=size==='selection';
   const OwnIcon=channel==='store'||channel==='dfl'?Store:channel==='whatsapp'?MessageCircle:channel==='site'?Globe:channel==='unknown'?CircleHelp:null;

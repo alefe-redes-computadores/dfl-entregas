@@ -29,8 +29,16 @@ import {
   ShoppingBag,
   FileText,
   ShieldCheck,
-  X,
+  Check,
   } from "lucide-react";
+import { DeliveryOriginBadge, originAccent } from '@/components/deliveries/DeliveryOriginBadge';
+import { DeliveryCreationRecovery } from '@/components/deliveries/DeliveryCreationRecovery';
+import { InboxBatchSheet } from '@/components/deliveries/inbox/InboxBatchSheet';
+import { useInboxBatchLaunch, draftLabel } from '@/hooks/useInboxBatchLaunch';
+import { draftValue, inboxBatchSummary, planInboxLaunch, type InboxBatchResult, type InboxLaunchPlan } from '@/lib/operation/inboxBatch';
+import { routeChoice } from '@/lib/operation/routeChoice';
+import { dateKey, routeOperationalDateKey } from '@/lib/operational-time';
+import { currentOpenShift } from '@/lib/operation/shift-context';
 import { toast } from '@/lib/operational-toast';
 import {withCurrentOperationalReturnTo,operationalBackTarget} from '@/lib/native/navigation';
 import { Capacitor } from "@capacitor/core";
@@ -39,7 +47,6 @@ import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { useAppStore } from "@/store/useAppStore";
 import { parseUniversalOrders } from '@/lib/operation/marketplace-text-parser';
 import { knownOperationalNeighborhoods } from "@/lib/address-quality";
-import { dateKey } from "@/lib/operational-time";
 import {
   cleanupDeliveryInbox,
   createInboxDraft,
@@ -68,6 +75,12 @@ const sourceMeta = {
   texto: { label: "Origem a confirmar", icon: FileText },
 };
 
+const sourceChannel = { ifood: 'ifood', food99: 'food99', keeta: 'keeta', whatsapp: 'whatsapp', loja: 'store', texto: 'unknown' } as const;
+const modeLabel = { delivery: 'Entrega DFL', pickup: 'Retirada', counter: 'Balcão', external_delivery: 'Entrega da plataforma' } as const;
+/** CI-R15-06: o que volta igual depois de um lançamento. Só a sessão do aparelho. */
+const RESUME_KEY = 'dfl-inbox-resume';
+const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
 /** Cor semântica da origem escolhida (C11): reconhecer a plataforma sem ler. */
 const importTone = {
   auto: 'bg-violet-500/20 text-violet-100',
@@ -90,6 +103,24 @@ export default function DeliveryInboxPage() {
   // Sem sincronização em andamento nem concluída (sem rede, por exemplo), não esperar para sempre.
   useEffect(()=>{if(channel||isSyncing||!hasHydrated)return;const timer=window.setTimeout(()=>setWaitedOut(true),4000);return()=>window.clearTimeout(timer);},[channel,isSyncing,hasHydrated]);
 
+  // CI-R15-06: voltar de um lançamento não é uma nova entrada; a escolha automática não se repete.
+  const resume = useRef<{limit:number;scroll:number}>({limit:0,scroll:0});
+  const [unselected,setUnselected] = useState<string[]>([]);
+  useEffect(()=>{
+    try{
+      const raw=sessionStorage.getItem(RESUME_KEY); if(!raw)return;
+      sessionStorage.removeItem(RESUME_KEY);
+      const saved=JSON.parse(raw);
+      if(saved.day!==dateKey(new Date())||Date.now()-saved.at>2*60*60*1000||params.get('aba')||params.get('q'))return;
+      resume.current={limit:Number(saved.limit)||0,scroll:Number(saved.scroll)||0};
+      if(saved.channel==='manual'||saved.channel==='site')setChannel(saved.channel);
+      if(saved.view==='revisar'||saved.view==='prontos')setView(saved.view);
+      setInboxSearch(String(saved.search||''));
+      if(Array.isArray(saved.unselected))setUnselected(saved.unselected);
+    }catch{ /* sem contexto salvo: abre como entrada nova */ }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
+
   const customers = useAppStore((state) => state.customers);
   const deliveries = useAppStore((state) => state.deliveries);
   const siteBacklog = useMemo(()=>siteInboxProjection(deliveries),[deliveries]);
@@ -111,7 +142,7 @@ export default function DeliveryInboxPage() {
   const filterDraft=useFilterDraft({view});
   const [inboxSearch,setInboxSearch] = useState(() => params.get('q')?.slice(0,110) || '');
   const [visibleLimit, setVisibleLimit] = useState(OPERATION_FIRST_BATCH);
-  useEffect(() => setVisibleLimit(OPERATION_FIRST_BATCH), [view, today]);
+  useEffect(() => setVisibleLimit(Math.max(OPERATION_FIRST_BATCH, resume.current.limit)), [view, today]);
 
   const neighborhoods = useMemo(
     () =>
@@ -149,8 +180,10 @@ export default function DeliveryInboxPage() {
   // de rascunhos locais depois da importacao. Nao gera consultas extras.
   useEffect(() => {
     if (!deliveries.length || !drafts.length) return;
-    const next = reconcileInboxDraftsWithDeliveries(drafts, deliveries);
-    if (next === drafts) return;
+    // Lê o armazenamento atual: um lançamento pode ter encerrado rascunhos desde o último render.
+    const current = loadInboxDay(today).drafts;
+    const next = reconcileInboxDraftsWithDeliveries(current, deliveries);
+    if (next === current) return;
     setDrafts(next);
     saveInboxDay({ version: 1, dayKey: today, drafts: next });
   }, [deliveries, drafts, today]);
@@ -166,7 +199,7 @@ export default function DeliveryInboxPage() {
   const filteredDrafts = useMemo(() => orderInboxByRisk(searchInboxDrafts(viewFilteredDrafts,deferredInboxSearch)), [viewFilteredDrafts,deferredInboxSearch]);
   const attentionCounts = useMemo(() => inboxAttentionCounts(active), [active]);
   const [blockedRepeats,setBlockedRepeats] = useState(0);
-  useEffect(()=>setVisibleLimit(OPERATION_FIRST_BATCH),[inboxSearch]);
+  useEffect(()=>setVisibleLimit(Math.max(OPERATION_FIRST_BATCH,resume.current.limit)),[inboxSearch]);
   const renderedDrafts = useMemo(
     () => filteredDrafts.slice(0, progressiveCount(filteredDrafts.length, visibleLimit)),
     [filteredDrafts, visibleLimit],
@@ -272,8 +305,50 @@ export default function DeliveryInboxPage() {
     toast.success(text.trim() ? 'Texto acrescentado abaixo. Agora toque em Analisar.' : 'Texto colado. Agora toque em Analisar.');
   };
 
+  const reload = () => setDrafts(loadInboxDay(today).drafts);
+  const batch = useInboxBatchLaunch(reload);
+  const storeSettings = useAppStore((state) => state.storeSettings);
+  const routes = useAppStore((state) => state.routes);
+  const [reviewing,setReviewing] = useState(false);
+  const [failures,setFailures] = useState<InboxBatchResult[]>([]);
+  // Conferir uma tentativa antiga encerra o rascunho no armazenamento: reler.
+  useEffect(()=>{if(!batch.progress)setDrafts(loadInboxDay(today).drafts);},[batch.recovery.entries.length,batch.progress,today]);
+  const plans = useMemo(()=>new Map(active.map(draft=>[draft.id,planInboxLaunch(draft,storeSettings.marketplaceDeliveryModes)])),[active,storeSettings.marketplaceDeliveryModes]);
+  const eligible = active.filter(draft=>plans.get(draft.id)?.kind==='batch'&&!batch.uncertain.has(draft.id));
+  const selected = eligible.filter(draft=>!unselected.includes(draft.id));
+  const selectedValue = selected.reduce((sum,draft)=>sum+draftValue(draft),0);
+  const visibleEligible = filteredDrafts.filter(draft=>eligible.includes(draft));
+  const allVisibleSelected = visibleEligible.length>0&&visibleEligible.every(draft=>!unselected.includes(draft.id));
+  const toggle = (id:string) => setUnselected(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id]);
+  const toggleAll = () => setUnselected(current=>{const ids=visibleEligible.map(draft=>draft.id);return allVisibleSelected?[...new Set([...current,...ids])]:current.filter(id=>!ids.includes(id));});
+  const shiftDay = currentOpenShift(storeSettings,new Date())?.date||today;
+  const openRoutes = useMemo(()=>routes.filter(route=>route.status==='aberta'&&routeOperationalDateKey(route)===shiftDay).map(route=>routeChoice(route,deliveries)),[routes,deliveries,shiftDay]);
+  const keepContext = () => {
+    try{sessionStorage.setItem(RESUME_KEY,JSON.stringify({day:today,at:Date.now(),channel,view,search:inboxSearch,unselected,limit:visibleLimit,scroll:window.scrollY}));}
+    catch{ /* sem armazenamento: volta como entrada nova */ }
+  };
+  useEffect(()=>{
+    const target=resume.current.scroll;
+    if(!target||channel!=='manual'||!drafts.length)return;
+    resume.current.scroll=0;
+    window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>window.scrollTo({top:target})));
+  },[channel,drafts.length]);
+
+  const launchSelected = async (orders:{id:string;routeId:string}[]) => {
+    setFailures([]);
+    const results = await batch.launch(today,orders);
+    if(!results.length)return;
+    reload();
+    setReviewing(false);
+    const failed=results.filter(item=>!item.ok);
+    setFailures(failed);
+    const summary=inboxBatchSummary(results);
+    toast[summary.tone](summary.title,failed.length?{description:'Os que falharam continuam na Caixa.'}:undefined);
+  };
+
   const launch = (draft: DeliveryInboxDraft) => {
     if (draft.source==='texto'||draft.status === 'launching' || draft.status === 'launched' || draft.status === 'discarded') return;
+    if (batch.uncertain.has(draft.id)) { toast.warning('Há uma tentativa sem confirmação.', {description:'Confira o quadro no topo antes de repetir.'}); return; }
     // Ultima verificacao local: o efeito de reconciliacao pode nao ter
     // renderizado ainda quando a entrega chegou da nuvem.
     const freshDuplicate = findInboxDuplicate(draft.parsed, useAppStore.getState().deliveries, draft.source, draft.distinctFrom);
@@ -309,6 +384,7 @@ export default function DeliveryInboxPage() {
       }).catch(() => undefined);
     }
 
+    keepContext();
     router.push(
       withCurrentOperationalReturnTo(`/entregas/nova?inboxDraft=${encodeURIComponent(draft.id)}&inboxDay=${encodeURIComponent(today)}`,true),
     );
@@ -369,7 +445,7 @@ export default function DeliveryInboxPage() {
             <h1 className="font-heading text-lg font-black">
               Caixa de Entrada
             </h1>
-            <p className="text-xs text-zinc-400">Gerencie os pedidos recebidos e importados.</p>
+            <p className="text-xs text-zinc-400">Organize, confira e lance seus pedidos.</p>
           </div>
 
 
@@ -398,28 +474,29 @@ export default function DeliveryInboxPage() {
           selector={<div role="group" aria-label="Plataforma de origem do texto" className="grid grid-cols-4 gap-1 rounded-2xl bg-zinc-950/60 p-1">
             {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,name])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl text-[11px] font-black ${importSource===key?importTone[key]:'text-zinc-400'}`}>{name}</button>)}
           </div>} />:<div className="flex items-baseline justify-between gap-2 px-1"><h2 className="text-sm font-bold text-zinc-50">Pedidos salvos</h2><span className="text-xs tabular-nums text-zinc-400">{active.length} {active.length===1?'pendente':'pendentes'}</span></div>}
-        {/* R133_TRIAGEM_CAIXA: UI nao altera rascunhos nem importacao. */}
-        {(active.length>0||blockedRepeats>0)&&<section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-zinc-100">{active.length}</p><p className="text-[11px] text-zinc-400">Identificados</p></div>
-            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-emerald-300">{attentionCounts.ready}</p><p className="text-[11px] text-zinc-400">Prontos</p></div>
-            <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-amber-300">{attentionCounts.review}</p><p className="text-[11px] text-zinc-400">Revisar</p></div>
-          </div>
-          {attentionCounts.duplicates+blockedRepeats>0&&<p className="mt-2 text-[11px] font-bold text-red-300">{attentionCounts.duplicates+blockedRepeats} {attentionCounts.duplicates+blockedRepeats===1?'repetido':'repetidos'}{blockedRepeats>0?` · ${blockedRepeats} barrado${blockedRepeats===1?'':'s'} na análise`:''}</p>}
-          <p className="mt-2 text-[11px] text-zinc-400">Nenhum pedido é descartado: o que faltar fica aqui para revisão.</p>
-          {(ready.length>0||review.length>0)&&<div className="mt-3 space-y-2">
-            {ready.length>0&&<button type="button" data-launch-ready onClick={()=>launch(ready[0])} className="min-h-12 w-full rounded-xl bg-emerald-500 text-sm font-black text-zinc-950">{ready.length===1?'Cadastrar o pedido conferido':`Cadastrar conferidos (${ready.length}), um por vez`}</button>}
-            {review.length>0&&<button type="button" onClick={()=>setView('revisar')} className="min-h-11 w-full rounded-xl text-xs font-bold text-amber-300">{ready.length?`Revisar ${review.length===1?'o outro pedido':`os outros ${review.length}`}`:`Revisar ${review.length===1?'o pedido':`os ${review.length} pedidos`}`}</button>}
-          </div>}
-          <div className="mt-3 flex gap-2">
-            <input type="search" aria-label="Buscar rascunhos por cliente pedido ou endereco" value={inboxSearch}
-              onChange={event=>setInboxSearch(event.target.value)}
-              placeholder="Cliente, pedido, telefone, endereço..."
-              className="min-h-12 min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950/70 px-3 text-sm text-zinc-100 outline-none focus:border-sky-500/50"/>
-            {inboxSearch&&<button type="button" onClick={()=>setInboxSearch('')} className="min-h-12 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-zinc-300">Limpar</button>}
-          </div>
-          <p className="mt-2 text-[10px] text-zinc-500">Busca local nesta seleção. Nenhum pedido é alterado.</p>
+        {!batch.progress&&<DeliveryCreationRecovery recovery={batch.recovery} busy={false}/>}
+        {failures.length>0&&<section role="alert" aria-label="Pedidos não lançados" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.06] p-3 text-xs">
+          <p className="font-bold text-amber-200">Não lançados · continuam na Caixa</p>
+          <ul className="mt-1 space-y-1 text-zinc-300">{failures.map(item=><li key={item.id} className="break-words"><b>{item.label}</b>: {item.reason}</li>)}</ul>
         </section>}
+        {/* R133_TRIAGEM_CAIXA: UI nao altera rascunhos nem importacao. */}
+        {(active.length>0||blockedRepeats>0)&&<section aria-label="Triagem de pedidos importados" className="rounded-2xl bg-white/[.04] px-3 py-2.5">
+          <p className="text-sm font-bold text-zinc-50">Pedidos conferidos · {ready.length} {ready.length===1?'pronto':'prontos'}</p>
+          <dl className="mt-1 flex items-baseline justify-between gap-3 text-xs text-zinc-400">
+            <div className="flex items-baseline gap-1.5"><dt>Selecionados</dt><dd className="text-base font-black tabular-nums text-zinc-50">{selected.length}</dd></div>
+            <div className="flex items-baseline gap-1.5"><dt>Valor selecionado</dt><dd className="text-base font-black tabular-nums text-zinc-50">{money(selectedValue)}</dd></div>
+          </dl>
+          {review.length>0&&view!=='revisar'&&<button type="button" onClick={()=>setView('revisar')} className="flex min-h-11 items-center gap-1 text-xs font-bold text-amber-300">{review.length} a revisar<ChevronRight size={14} aria-hidden="true"/></button>}
+          {attentionCounts.duplicates+blockedRepeats>0&&<p className="text-[11px] font-bold text-red-300">{attentionCounts.duplicates+blockedRepeats} {attentionCounts.duplicates+blockedRepeats===1?'repetido':'repetidos'}{blockedRepeats>0?` · ${blockedRepeats} barrado${blockedRepeats===1?'':'s'} na análise`:''}</p>}
+        </section>}
+
+        {active.length>0&&<div className="flex gap-2">
+          <input type="search" aria-label="Buscar rascunhos por cliente pedido ou endereco" value={inboxSearch}
+            onChange={event=>setInboxSearch(event.target.value)}
+            placeholder="Buscar cliente ou pedido"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 text-sm text-zinc-100 outline-none focus:border-teal-500/50"/>
+          <FilterTrigger count={Number(view!=='todos')} onClick={filterDraft.begin}/>
+        </div>}
 
         {launched.length > 0 && (
           <p role="status" className="px-1 text-[11px] font-semibold text-zinc-400">
@@ -427,7 +504,11 @@ export default function DeliveryInboxPage() {
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-2"><span className="text-xs text-zinc-400">{view==='todos'?'Todos os rascunhos':view==='revisar'?'A revisar':'Prontos'}</span><FilterTrigger count={Number(view!=='todos')} onClick={filterDraft.begin}/></div>
+        {(visibleEligible.length>1||view!=='todos')&&<div className="flex min-h-11 items-center justify-between gap-2 px-1">
+          {visibleEligible.length>1?<button type="button" role="checkbox" aria-checked={allVisibleSelected} onClick={toggleAll} className="flex min-h-11 items-center gap-2 text-xs font-bold text-zinc-200">
+            <SelectionMark checked={allVisibleSelected}/>Selecionar todos ({visibleEligible.length})</button>:<span/>}
+          {view!=='todos'&&<button type="button" onClick={()=>setView('todos')} className="min-h-11 text-xs font-bold text-sky-300">{view==='revisar'?'A revisar':'Prontos'} · ver todos</button>}
+        </div>}
         {filterDraft.open&&<FilterSheet title="Filtrar rascunhos da Caixa de Entrada" onClose={filterDraft.cancel}>        <nav aria-label="Filtrar rascunhos da Caixa de Entrada" className="grid grid-cols-3 gap-2">
           {([
             ['todos', 'Todos', active.length],
@@ -446,21 +527,25 @@ export default function DeliveryInboxPage() {
         {filteredDrafts.length === 0 ? (
           <PremiumEmptyState
             icon={<Inbox size={20} />}
-            title={active.length === 0 ? 'Tudo em dia' : 'Nada nesta seleção'}
+            title={active.length === 0 ? (launched.length ? 'Importação concluída' : 'Tudo em dia') : 'Nada nesta seleção'}
             action={active.length === 0 ? <button type="button" onClick={() => { const field = textRef.current; field?.scrollIntoView({ behavior: 'smooth', block: 'center' }); field?.focus(); }} className="min-h-11 rounded-xl bg-violet-500/15 px-4 text-xs font-bold text-violet-200">Colar pedidos</button> : undefined}
             description={active.length === 0
               ? 'Cole os pedidos acima; os rascunhos aparecerão aqui após a análise.'
               : 'Use Pendentes para consultar os demais pedidos.'}
           />
         ) : (
-          <section className="space-y-2.5">
-            <p role="status" className="px-1 text-[10px] text-zinc-500">
+          <section className="space-y-2">
+            {filteredDrafts.length>renderedDrafts.length&&<p role="status" className="px-1 text-[10px] text-zinc-500">
               Exibindo {renderedDrafts.length} de {filteredDrafts.length} rascunhos nesta seleção
-            </p>
+            </p>}
             {renderedDrafts.map((draft) => (
               <DraftCard
                 key={draft.id}
                 draft={draft}
+                plan={plans.get(draft.id)}
+                uncertain={batch.uncertain.has(draft.id)}
+                selected={!unselected.includes(draft.id)}
+                onToggle={() => toggle(draft.id)}
                 onLaunch={() => launch(draft)}
                 onSource={(source)=>{
                    const interpreted=parseUniversalOrders(draft.rawText,source,{knownNeighborhoods:neighborhoods,knownCustomerNames});
@@ -511,164 +596,112 @@ export default function DeliveryInboxPage() {
             </div>
           </details>
         )}
+        {selected.length>0&&<div data-batch-bar className="sticky bottom-[82px] z-30 space-y-1 bg-zinc-950/95 pt-2 backdrop-blur">
+          <button type="button" onClick={()=>setReviewing(true)} className="min-h-12 w-full rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 active:scale-[.98]">Lançar selecionados ({selected.length})</button>
+          <p className="pb-1 text-center text-[11px] text-zinc-500">Lançar individualmente continua disponível</p>
+        </div>}
+        {reviewing&&<InboxBatchSheet progress={batch.progress} routes={openRoutes} onClose={()=>setReviewing(false)} onConfirm={orders=>void launchSelected(orders)}
+          onCreateRoute={()=>{keepContext();router.push(withCurrentOperationalReturnTo('/rotas/nova',true));}}
+          items={selected.map(draft=>({id:draft.id,label:draftLabel(draft),channel:sourceChannel[draft.source],mode:plans.get(draft.id)!.mode,value:draftValue(draft),destination:draft.parsed.address||''}))}/>}
         </div>}
       </div>
     </main>
   );
 }
 
+function SelectionMark({checked}:{checked:boolean}){
+  return <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border ${checked?'border-emerald-400 bg-emerald-500 text-zinc-950':'border-zinc-600'}`}>{checked&&<Check size={14} strokeWidth={3}/>}</span>;
+}
+
+/** CI-R15-04: cartão compacto; o detalhe completo abre em "Revisar". */
 function DraftCard({
-  draft,
+  draft,plan,uncertain,selected,onToggle,
   onLaunch,
   onDiscard,onSource,onDistinct,
 }: {
   draft: DeliveryInboxDraft;
+  plan?: InboxLaunchPlan;
+  uncertain: boolean;
+  selected: boolean;
+  onToggle: () => void;
   onLaunch: () => void;
   onDiscard: () => void;
   onSource:(source:DeliveryInboxDraft['source'])=>void;
   onDistinct:()=>void;
 }) {
+  const [open,setOpen]=useState(false);
   const meta = sourceMeta[draft.source];
-  const Icon = meta.icon;
+  const channel = sourceChannel[draft.source];
   const duplicate = Boolean(
     draft.duplicateDeliveryId,
   );
   const needsReview =
     draft.missingFields.length > 0;
+  const launching = draft.status === 'launching';
+  const batchable = plan?.kind === 'batch' && !uncertain;
+  const name = draft.parsed.customerName || "Cliente não identificado";
+  const price = draft.parsed.customerCharge || draft.parsed.value;
+  const number = draft.parsed.orderId ? `#${draft.parsed.orderId}` : meta.label;
+  const change = parseInboxMoney(draft.parsed.changeFor) - parseInboxMoney(draft.parsed.customerCharge);
+  const state = launching ? 'Aguardando retorno' : uncertain ? 'Sem confirmação' : duplicate ? 'Possível duplicado'
+    : draft.source === 'texto' ? 'Origem a confirmar' : needsReview ? 'Revisar pedido' : 'Conferido';
+  const good = state === 'Conferido';
 
   return (
-    <article
-      className={`rounded-[24px] border p-3.5 ${
-        duplicate
-          ? "border-red-500/20 bg-red-500/[.035]"
-          : needsReview
-            ? "border-amber-500/20 bg-amber-500/[.035]"
-            : "border-zinc-800 bg-zinc-900/50"
-      }`}
-    >
-      <div className="flex items-start gap-3">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-zinc-950 text-zinc-400">
-          <Icon size={17} />
-        </div>
-
+    <article data-inbox-card={draft.id} className={`rounded-2xl border-l-[3px] py-2 pl-3 pr-2 ${duplicate?'bg-red-500/[.06]':good?'bg-white/[.04]':'bg-amber-500/[.06]'}`} style={{borderLeftColor:originAccent(channel)}}>
+      <div className="flex items-start gap-2.5">
+        <DeliveryOriginBadge channel={channel} size="compact"/>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-black uppercase text-zinc-300">
-              {meta.label}
-            </span>
-
-            {needsReview && !duplicate && (
-              <span className="rounded-full bg-zinc-950 px-2 py-0.5 text-[10px] font-bold text-amber-300">{draft.source==='texto'?'Origem a confirmar':'Revisar pedido'}</span>
-            )}
-
-            {draft.status === 'launching' ? (
-              <span className="rounded-full bg-violet-500/10 px-2 py-0.5 text-[8px] font-black text-violet-300">Aguardando retorno</span>
-            ) : duplicate ? (
-              <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[8px] font-black text-red-400">
-                Possível duplicado
-              </span>
-            ) : needsReview ? null : (
-              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[8px] font-black text-emerald-400">
-                Conferido
-              </span>
-            )}
-          </div>
-
-          <h3 className="mt-1.5 break-words text-sm font-black">
-            {draft.parsed.customerName ||
-              "Cliente não identificado"}
-          </h3>
-
-          <p className="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-zinc-500">
-            {draft.parsed.address ||
-              'Destino não informado · conforme modalidade'}
+          <h3 className="truncate text-sm font-bold text-zinc-50">{name}</h3>
+          <p className="truncate text-xs text-zinc-400">{number} · {draft.parsed.address || (plan&&plan.mode!=='delivery'?modeLabel[plan.mode]:'Destino não informado')}</p>
+          <p className="mt-0.5 flex items-center gap-1 text-[11px]">
+            {good&&<Check size={12} strokeWidth={3} className="shrink-0 text-emerald-400" aria-hidden="true"/>}
+            <span className={good?'text-emerald-300':duplicate?'text-red-300':'text-amber-300'}>{state}</span>
+            {plan&&<span className="truncate text-zinc-500">· {modeLabel[plan.mode]}</span>}
           </p>
-
-          {(draft.parsed.orderId ||
-            draft.parsed.ifoodId) && (
-            <p className="mt-1 text-[9px] font-bold text-zinc-600">
-              {draft.parsed.orderId &&
-                `#${draft.parsed.orderId}`}
-              {draft.parsed.orderId && draft.source === 'ifood' && draft.parsed.ifoodId
-                ? " · "
-                : ""}
-              {draft.source === 'ifood' && draft.parsed.ifoodId &&
-                `ID ${draft.parsed.ifoodId}`}
-            </p>
-          )}
-
-          {draft.parsed.customerCharge || draft.parsed.value ? (
-            <p className="mt-1 text-[11px] font-semibold text-zinc-300">
-              {draft.parsed.financialReview ? 'Valor a confirmar' : 'Valor identificado'}: R$ {draft.parsed.customerCharge || draft.parsed.value}
-            </p>
-          ) : (
-            <p className="mt-1 text-[11px] font-semibold text-amber-300">{draft.parsed.financialReview ? 'Valor a confirmar' : 'Valor não identificado'}</p>
-          )}
-          {draft.parsed.changeFor && (
-            <p className="mt-0.5 text-[11px] text-amber-200">
-              Troco para R$ {draft.parsed.changeFor}
-              {parseInboxMoney(draft.parsed.changeFor) > parseInboxMoney(draft.parsed.customerCharge) && parseInboxMoney(draft.parsed.customerCharge) > 0 &&
-                ` · devolver R$ ${amountBR(parseInboxMoney(draft.parsed.changeFor) - parseInboxMoney(draft.parsed.customerCharge))}`}
-            </p>
-          )}
         </div>
-
-        <button
-          onClick={onDiscard}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-700 active:bg-red-500/10 active:text-red-400"
-        >
-          <X size={14} />
-        </button>
+        <div className="shrink-0 text-right">
+          {price && !draft.parsed.financialReview
+            ? <p className="text-sm font-black tabular-nums text-zinc-50"><span className="sr-only">{'Valor identificado'}: </span>R$ {price}</p>
+            : <p className="text-[11px] font-semibold text-amber-300">{draft.parsed.financialReview ? 'Valor a confirmar' : 'Valor não identificado'}</p>}
+          {batchable&&<button type="button" role="checkbox" aria-checked={selected} aria-label={`Selecionar ${name}`} onClick={onToggle} className="-mr-1 ml-auto grid h-11 w-11 place-items-center"><SelectionMark checked={selected}/></button>}
+        </div>
       </div>
 
       {(duplicate || needsReview) && (
-        <div
-          className={`mt-3 flex gap-2 rounded-xl p-2.5 text-[9px] leading-relaxed ${
-            duplicate
-              ? "bg-red-500/[.06] text-red-300"
-              : "bg-amber-500/[.06] text-amber-300"
-          }`}
-        >
-          {duplicate ? (
-            <ShieldCheck
-              size={13}
-              className="shrink-0"
-            />
-          ) : (
-            <AlertTriangle
-              size={13}
-              className="shrink-0"
-            />
-          )}
-
-          <span>
-            {duplicate
-              ? draft.duplicateReason
-              : `Falta revisar: ${draft.missingFields.join(
-                  ", ",
-                )}.`}
-          </span>
-        </div>
+        <p className={`mt-1 flex gap-1.5 text-[11px] ${duplicate?'text-red-300':'text-amber-300'}`}>
+          {duplicate ? <ShieldCheck size={13} className="mt-px shrink-0"/> : <AlertTriangle size={13} className="mt-px shrink-0"/>}
+          <span>{duplicate ? draft.duplicateReason : `Falta revisar: ${draft.missingFields.join(", ")}.`}</span>
+        </p>
       )}
+      {good&&plan?.kind==='individual'&&<p className="mt-1 text-[11px] text-zinc-400">{plan.reason}: lance individualmente.</p>}
 
-      {draft.source==='texto'&&<div className="mt-3 space-y-2"><p className="text-xs text-zinc-400">Confirme a origem comercial antes de lançar.</p><div className="grid grid-cols-2 gap-2">{(['ifood','food99','keeta','whatsapp','loja'] as const).map(source=><button key={source} type="button" onClick={()=>onSource(source)} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">{sourceMeta[source].label}</button>)}</div><details className="rounded-xl border border-zinc-800 p-2"><summary className="min-h-8 text-xs text-zinc-300">Texto original</summary><p className="whitespace-pre-wrap break-words text-xs text-zinc-400">{draft.rawText}</p></details></div>}
+      {draft.source==='texto'&&<div className="mt-2 space-y-2"><p className="text-xs text-zinc-400">Confirme a origem comercial antes de lançar.</p><div className="grid grid-cols-3 gap-2">{(['ifood','food99','keeta','whatsapp','loja'] as const).map(source=><button key={source} type="button" onClick={()=>onSource(source)} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">{sourceMeta[source].label}</button>)}</div></div>}
       {duplicate && draft.duplicateWeak && (
-        <button type="button" onClick={onDistinct} className="mt-3 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200">
+        <button type="button" onClick={onDistinct} className="mt-2 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200">
           É outro pedido
         </button>
       )}
-      <button
-        onClick={onLaunch}
-        disabled={duplicate || draft.status === 'launching' || draft.source==='texto'}
-        className="mt-3 flex h-10 w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-[10px] font-black text-zinc-300 disabled:opacity-35 active:scale-[.99]"
-      >
-        <span>
-          {draft.status === 'launching' ? 'Aguardando retorno' : needsReview
-            ? "Abrir e revisar"
-            : "Lançar entrega"}
-        </span>
-        <ChevronRight size={14} />
-      </button>
+
+      {open&&<div data-draft-detail className="mt-2 space-y-1 border-t border-white/[.07] pt-2 text-xs text-zinc-300">
+        {draft.parsed.address&&<p className="break-words">{draft.parsed.address}</p>}
+        {draft.source==='ifood'&&draft.parsed.ifoodId&&<p>ID {draft.parsed.ifoodId}</p>}
+        {draft.parsed.changeFor&&<p className="text-amber-200">Troco para R$ {draft.parsed.changeFor}{change>0&&parseInboxMoney(draft.parsed.customerCharge)>0?` · devolver R$ ${amountBR(change)}`:''}</p>}
+        <p className="whitespace-pre-wrap break-words text-zinc-400"><span className="block font-bold text-zinc-300">Texto original</span>{draft.rawText}</p>
+        <button type="button" onClick={onDiscard} className="min-h-11 text-xs font-bold text-red-300">Descartar rascunho</button>
+      </div>}
+
+      <div className="mt-1 flex items-center justify-between gap-2 border-t border-white/[.07] pt-1">
+        <button type="button" aria-expanded={open} onClick={()=>setOpen(value=>!value)} className="min-h-11 px-1 text-xs font-bold text-zinc-400">{open?'Fechar':'Revisar'}</button>
+        <button type="button"
+          onClick={onLaunch}
+          disabled={duplicate || launching || uncertain || draft.source==='texto'}
+          className="flex min-h-11 items-center gap-1 px-1 text-xs font-bold text-emerald-300 disabled:text-zinc-600"
+        >
+          {launching ? 'Aguardando retorno' : needsReview ? "Abrir e revisar" : "Lançar entrega"}
+          <ChevronRight size={14} aria-hidden="true"/>
+        </button>
+      </div>
     </article>
   );
 }

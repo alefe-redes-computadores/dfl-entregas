@@ -1442,6 +1442,41 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await form.fixture.screenshot({path:path.join(artifacts,'route-choice-'+mode+'-'+width+'.png')});
     await form.close();
   }
+  // CI-R15: cartões compactos, seleção, conferência do lote e volta ao mesmo contexto após o individual.
+  {
+    const lot=await isolatedFormPage();
+    await lot.fixture.addInitScript(()=>{
+      window.sessionStorage.setItem('r85:routes-fixture','many');
+      if(window.sessionStorage.getItem('r85:inbox-lot'))return;window.sessionStorage.setItem('r85:inbox-lot','1');
+      const day=new Date().toLocaleDateString('sv-SE'),at=new Date().toISOString();
+      const drafts=['keeta','keeta','food99','loja'].map((source,index)=>({id:'inbox-lab-'+index,dayKey:day,createdAt:at,updatedAt:at,source,sourceEvidence:true,status:'ready',rawText:'Pedido de laboratório '+index,confidence:100,missingFields:[],
+        parsed:{customerName:'Cliente Lote '+(index+1),address:'Rua Laboratório, '+(index+10)+' - Guanabara',orderId:source==='food99'?'991234':'80'+(index+10),ifoodId:'',phone:'',mapsLink:'',value:'4'+index+',00',customerCharge:'4'+index+',00',subsidy:'',deliveryFee:'',paymentMethod:'pix',isPaid:false,changeFor:'',confirmationCode:'',drinks:[],observations:[]}}));
+      for(const prefix of ['dfl-delivery-inbox-v1:','dfl-epoch1:dfl-delivery-inbox-v1:'])window.localStorage.setItem(prefix+day,JSON.stringify({version:1,dayKey:day,drafts}));
+    });
+    const box=lot.fixture;
+    await box.goto(base+'/loja/caixa-de-entrada?q=',{waitUntil:'domcontentloaded',timeout:120000});
+    await box.getByRole('button',{name:/^Importar/}).click();
+    await box.locator('[data-inbox-card]').first().waitFor();
+    assert.equal(await box.locator('[data-inbox-card]').count(),4,'four drafts listed');
+    const height=await box.locator('[data-inbox-card]').first().evaluate(node=>node.getBoundingClientRect().height);
+    assert(height<=170,'compact inbox card, got '+height);
+    await box.getByRole('checkbox',{name:'Selecionar Cliente Lote 4'}).click();
+    await box.getByRole('button',{name:'Lançar selecionados (3)'}).waitFor();
+    await box.screenshot({path:path.join(artifacts,'inbox-lot-'+width+'.png'),fullPage:true});
+    await box.screenshot({path:path.join(artifacts,'inbox-lot-view-'+width+'.png')});
+    await box.getByRole('button',{name:'Lançar selecionados (3)'}).click();
+    const sheet=box.getByRole('dialog',{name:'Lançar 3 entregas'});await sheet.waitFor();
+    assert(await box.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'batch sheet without horizontal overflow');
+    await box.screenshot({path:path.join(artifacts,'inbox-batch-sheet-'+width+'.png')});
+    await sheet.getByRole('button',{name:'Voltar à seleção'}).click();await sheet.waitFor({state:'hidden'});
+    await box.locator('[data-inbox-card]').first().getByRole('button',{name:'Lançar entrega'}).click();
+    await box.waitForURL(u=>u.pathname==='/entregas/nova',{timeout:120000});
+    await box.goBack({waitUntil:'domcontentloaded',timeout:120000});
+    await box.getByRole('button',{name:'Lançar selecionados (3)'}).waitFor({timeout:120000});
+    assert.equal(await box.getByRole('button',{name:/^Importar/}).getAttribute('aria-pressed'),'true','returns to the same tab');
+    assert.equal(await box.getByRole('checkbox',{name:'Selecionar Cliente Lote 4'}).getAttribute('aria-checked'),'false','selection preserved');
+    await lot.close();
+  }
   const inboxPage=await ctx.newPage();try{
     await inboxPage.goto(base+'/loja/caixa-de-entrada?aba=site',{waitUntil:'domcontentloaded',timeout:120000});
     await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).waitFor();
