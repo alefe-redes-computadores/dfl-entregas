@@ -2699,7 +2699,6 @@ export const useAppStore = create<AppState>()(
               ...remoteDelivery,
               address_string: target.operational?.address_string?.trim() || remoteDelivery.address_string,
             }, route, now.getTime(),operationDay);
-            if (routeStartedAt(route) && isSitePixAwaitingAdvance(remoteDelivery)) throw new Error(SITE_PIX_HOLD_MESSAGE);
             // Uma única transação conserva o ID, status e autoridade comercial.
             // Alterações operacionais explícitas não criam outro pedido.
             const draft = target.operational;

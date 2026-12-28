@@ -6,10 +6,10 @@ Sem merge, publicação produtiva, migração ou ativação do BOT. Complementa 
 
 | Peça | Versão |
 |---|---|
-| Entregas · código | `f310417d` (depois dele, só documentos) |
-| Entregas · homologação Web | `f310417dc406`, conferida em `/api/system/release` |
+| Entregas · código | a revisão deste documento (`f310417d` + regra do Pix) |
+| Entregas · homologação Web | publicação desta revisão (conferir em `/api/system/release`); antes, `f310417dc406` |
 | Entregas · APK de homologação | execução 764 do `main.yml`, a partir de `f310417d` |
-| Site · candidata reconciliada | `8b73c1e1` (PR #188), verificações automáticas verdes |
+| Site · candidata reconciliada | `95291397` (PR #188), verificações automáticas verdes; ensaios de retentativa feitos na `8b73c1e1` |
 
 ## O que foi certificado nesta rodada (laboratório local, envios simulados)
 
@@ -17,6 +17,12 @@ Sem merge, publicação produtiva, migração ou ativação do BOT. Complementa 
 - Navegador, Site `7db470d0`: pedido do Site até a rota, falha, pedido de nova tentativa com telefone errado (recusado) e certo, taxa de R$ 5,00, aceite, reinserção, baixa e recebimento. Pedido de R$ 29,00 preservado.
 - Navegador, Site `8b73c1e1`: loja recusa; repetir o mesmo recado agora avisa o cliente e não envia; recado novo reabre o pedido.
 - O `7db470d0` tinha verificações vermelhas; corrigidas pelo executor do Site antes da `8b73c1e1`.
+
+## Regra do Pix (dono, 28/12)
+
+Antecipado só sai confirmado; na entrega ou retirada sai com cobrança pendente. O Entregas passa a receber a escolha do Site (`pixMoment`) e aplica a mesma regra na conferência de saída, no início da rota, na transferência de parada para rota que já saiu e na baixa de retirada. Pedido sem a escolha gravada não muda; trocar a forma de cobrança libera.
+
+Navegador, Site `95291397`: Pix antecipado bloqueou a saída com aviso e atalho para o pedido; confirmado pelo painel do Site, a rota saiu; Pix na entrega saiu direto como "Cobrar · Pix". Retirada: coberta pelo teste `test-site-pix-momento.cjs`, sem jornada no navegador. Bateria completa: 520 suítes sem erro.
 
 ## Contadores reconciliados (tela × banco do emulador)
 
@@ -53,23 +59,7 @@ Ensaio: aplicar, desfazer, reaplicar e desfazer. Depois de cada volta o md5 foi 
 
 ## Android
 
-Arquivo `DFL-Entregas-764-f310417d.apk`, conferido depois de baixado:
-
-| Item | Valor |
-|---|---|
-| Pacote | `com.dfl.entregas` |
-| Versão | versionCode 764 (acima de 763), versionName 1.0 |
-| Assinatura | SHA-1 `D5601C8C2D17E73C00FB3989B91E183353EBD74B` · SHA-256 `23EC9C8D…6130CFB` (a mesma das anteriores) |
-| Revisão embutida | `f310417dc40617aafefafffb7a4353b2368c6a8d` |
-| Perfil | Epoch1 e FIN01 ligados; servidor `https://dfl-entregas.vercel.app` |
-| Ícone | R06 do Entregas |
-| SHA-256 do arquivo | `5172280504de8659d72ff557a9e9f3f4ad6db404dd2e0b48c00ec9d658c18495` |
-
-Dois limites da homologação física:
-- Usa identidade de produção e **grava nos dados reais**. Usar só pedidos de teste próprios, sem telefone de cliente.
-- O que depende do servidor chama a **produção atual, sem esta PR**. Link de acompanhamento, retentativa com o Site e previsão do tempo se homologam na Web HML, não no APK.
-
-A variante isolada (`com.dfl.entregas.hml`, `apk-hml.yml`) nunca compilou: depende das variáveis `DFL_HML_FIREBASE_*` e do app registrado no Firebase.
+O APK 764 (`f310417d`) **não tem a regra do Pix** e fica substituído. O APK novo, gerado desta revisão, é registrado abaixo depois de conferido.
 
 ## Roteiro da homologação publicada D01–D05
 
@@ -93,6 +83,8 @@ Pedido:
 | D02 recusa | Loja: "Recusar"; cliente repete o mesmo recado, depois um novo | Primeiro avisa e não envia; o segundo reabre |
 | D02 × D04 | Com taxa proposta e tela do cliente aberta, loja: "Encerrar sem entregar" → "Confirmar encerramento"; cliente tenta aceitar | Aceite não passa; nunca aparece "Pedido cancelado" |
 | D03 mensagens | Conferir a prévia em Retornos | Textos preparados; **nenhuma mensagem sai** |
+| Pix antecipado | No Site, pedido com Pix antecipado; no Entregas, vincular e tentar iniciar a rota; confirmar o Pix no Admin do Site; iniciar de novo | Antes: saída bloqueada com aviso. Depois: sai |
+| Pix na entrega | Pedido com Pix na entrega, mesma rota | Sai direto, com cobrança pendente |
 | D05 link | Reemitir o link; "Revogar link" | O link antigo para de abrir |
 
 ## Parecer
@@ -102,7 +94,7 @@ Pedido:
 ## Gates que exigem intervenção externa
 
 1. Muse: homologação publicada D01–D05 pelo roteiro acima.
-2. Dono: homologação física do APK 764 no S24 Ultra.
+2. Dono: homologação física do APK novo no S24 Ultra.
 3. Dono: confirmar no console do Firebase que há backup (recuperação pontual ou exportação agendada) do banco de produção, antes do merge.
 4. Dono: autorizar merge e publicação produtiva (Site e Entregas).
 5. Dono: autorizar migração e ativação do BOT, e o canário com o número dele.
