@@ -56,3 +56,9 @@ A contagem por canal do Ligeiro ("iFood caiu?") abre o Relatório, mas ainda con
 |---|---|---|
 | E11 Caixa contextual | sem link ou escolha do operador, abre em Site se houver pedido pendente, senão em Importar, só depois de sincronizar (sem rede, após espera curta); escolha e importação não são trocadas; Site azul, Importar verde-petróleo, inativa neutra, contadores reais; aviso repetido do topo removido | automática (`test-r15-inbox-routes`); falta ver as capturas e a homologação |
 | E12 escolha de rota | uma lista (`RouteChoiceList`) no cadastro, na edição, no pedido do Site e no envio em lote: rota, motoboy, estado, bairros dos endereços já vinculados (sem bairro, não aparece), quantidade, pedido em vinculação, "Vincular à Rota X", nova rota. Elegibilidade, preflight e concorrência inalterados | automática; capturas com nenhuma, uma e várias rotas no laboratório |
+
+### Certificação de laboratório (685b3e29, 28/12/2026 UTC)
+
+CI verde, incluindo o laboratório de navegador. Capturas conferidas: escolha de rota com nenhuma, uma e várias rotas (pedido em vinculação visível); Caixa em Site (azul) e Importar (verde-petróleo).
+
+Sem captura: Caixa com rascunhos salvos (lista antes da importação) e cartão do pedido com bairro, número e valor preenchidos. Diferença conhecida do desenho E11: os rascunhos mantêm o cartão atual, com as ações, sem o ícone colorido por plataforma. Previsão do tempo real, link de acompanhamento (E04) e D01–D05 dependem de acesso à homologação.
