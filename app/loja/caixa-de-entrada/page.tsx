@@ -672,10 +672,10 @@ function DraftCard({
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-bold text-zinc-50">{name}</h3>
           <p className="truncate text-xs text-zinc-400">{number} · {draft.parsed.address || (plan&&plan.mode!=='delivery'?modeLabel[plan.mode]:'Destino não informado')}</p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[11px]">
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px]">
             {good&&<Check size={12} strokeWidth={3} className="shrink-0 text-emerald-400" aria-hidden="true"/>}
             <span className={good?'text-emerald-300':duplicate?'text-red-300':'text-amber-300'}>{state}</span>
-            {plan&&<span className="whitespace-nowrap text-zinc-500">· {modeLabel[plan.mode]}</span>}
+            {plan&&<span className="whitespace-nowrap text-zinc-500">{modeLabel[plan.mode]}</span>}
           </p>
         </div>
         <div className="shrink-0 text-right">
