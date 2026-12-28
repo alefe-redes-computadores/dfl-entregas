@@ -513,6 +513,7 @@ export interface Delivery {
   site_contact_corrected_at?: string;
   site_contact_consent?: boolean;
   site_order_status?: string;
+  site_pix_moment?: 'antecipado' | 'entrega';
   site_order_status_updated_at?: string | null;
   site_order_accepted_at?: string;
   site_order_last_event_at?: string;

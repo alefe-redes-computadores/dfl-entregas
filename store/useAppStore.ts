@@ -88,7 +88,7 @@ import { validOriginPoint } from '@/lib/store-origin';
 import { assertClassificationPatch } from '@/lib/operation/classification-correction';
 import { canMoveReceiptToPlatform, isPlatformManagedPayment, deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof, isCanonicalPlatformEncoding, completionReceiptPatch } from '@/lib/delivery-finance';
 import { applyReceipt, balanceCents, canReceiveLater, limitCheck, newDeferredPayment, receivedCents } from '@/lib/operation/receivables';
-import { isSiteOrderAwaitingConfirmation, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
+import { isSiteOrderAwaitingConfirmation, isSitePixAwaitingAdvance, SITE_PIX_HOLD_MESSAGE, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
 import { latestSyncDiagnostic, recordSyncDiagnostic } from '@/lib/sync-diagnostics';
 import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-attempt';
 import { assertRemoteSyncSnapshots } from '@/lib/operation/snapshot-sync-safety';
@@ -1396,6 +1396,7 @@ export const useAppStore = create<AppState>()(
         if (!actorUid) throw new Error('Faça login antes de confirmar a rota.');
         const items = get().deliveries.filter(d => d.route_id === routeId && !isCancelledSiteDelivery(d));
         const active = routeDepartureActiveDeliveries(current, items);
+        if (ready && active.some(isSitePixAwaitingAdvance)) throw new Error(SITE_PIX_HOLD_MESSAGE);
         if (ready && (!active.length || active.some(d => isSiteOrderAwaitingConfirmation(d) || isFutureScheduledDelivery(d)))) {
           throw new Error('A rota precisa ter entregas liberadas e confirmadas para sair.');
         }
@@ -1421,7 +1422,7 @@ export const useAppStore = create<AppState>()(
           if(ready){
             const remoteItems=remoteRows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
             confirmedSignature=reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance);
-            if(!confirmedSignature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isFutureScheduledDelivery(d))))throw new RouteDepartureConflict();
+            if(!confirmedSignature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isSitePixAwaitingAdvance(d)||isFutureScheduledDelivery(d))))throw new RouteDepartureConflict();
             confirmedTaskReceipts=departureTaskFingerprints(remote,remoteItems);
             confirmedMemberRevisions=confirmedSignature===signature?[]:remoteItems.filter(row=>{const before=items.find(d=>d.id===row.id);return before&&isDeliveryRevisionOnlyAdvance(before,row);});
           }
@@ -1469,6 +1470,7 @@ export const useAppStore = create<AppState>()(
         const routeDeliveries = get().deliveries.filter((delivery) => delivery.route_id === routeId && !isCancelledSiteDelivery(delivery));
         if (routeDeliveries.length === 0) throw new Error('Adicione pelo menos uma entrega antes de iniciar a rota.');
         if (routeDeliveries.some(isSiteOrderAwaitingConfirmation)) throw new Error('Há pedido do Site aguardando confirmação da loja. Confirme no Admin antes de iniciar a rota.');
+        if (!routeStartedAt(current) && routeDeliveries.some(isSitePixAwaitingAdvance)) throw new Error(SITE_PIX_HOLD_MESSAGE);
         if (routeDeliveries.some((delivery) => isFutureScheduledDelivery(delivery))) {
           throw new Error('Há pedido agendado nesta rota que ainda não foi liberado para operação.');
         }
@@ -1526,7 +1528,7 @@ export const useAppStore = create<AppState>()(
               }
               const remoteItems=rows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
               const confirmedSignature=reconcileDepartureSignature(remote,routeDeliveries,remoteItems,signature,isDeliveryRevisionOnlyAdvance);
-              if(!confirmedSignature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isFutureScheduledDelivery(d))))throw new RouteDepartureConflict();
+              if(!confirmedSignature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isSitePixAwaitingAdvance(d)||isFutureScheduledDelivery(d))))throw new RouteDepartureConflict();
               committedDepartureSignature=confirmedSignature;
               if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
               const now=new Date().toISOString();
@@ -2697,6 +2699,7 @@ export const useAppStore = create<AppState>()(
               ...remoteDelivery,
               address_string: target.operational?.address_string?.trim() || remoteDelivery.address_string,
             }, route, now.getTime(),operationDay);
+            if (routeStartedAt(route) && isSitePixAwaitingAdvance(remoteDelivery)) throw new Error(SITE_PIX_HOLD_MESSAGE);
             // Uma única transação conserva o ID, status e autoridade comercial.
             // Alterações operacionais explícitas não criam outro pedido.
             const draft = target.operational;
@@ -2758,6 +2761,7 @@ export const useAppStore = create<AppState>()(
           allSource: state.deliveries.filter(d => d.route_id === sourceId),
           from, to: to || null, destinationId, selectedPatch,
         });
+        if (to && routeStartedAt(to) && (locals as Delivery[]).some(isSitePixAwaitingAdvance)) throw new Error(SITE_PIX_HOLD_MESSAGE);
         const lockKey = `p12:stop:${sourceId}:${deliveryStopKey(selected)}`;
         if (deliveryMutationLocks.has(lockKey)) throw new Error('Essa parada já está sendo transferida.');
         deliveryMutationLocks.add(lockKey);
@@ -2937,6 +2941,9 @@ export const useAppStore = create<AppState>()(
           if (!targetRoute) {
             throw new Error('A rota de destino não existe.');
           }
+          if (routeStartedAt(targetRoute) && !correcting && isSitePixAwaitingAdvance({ ...deliveryToUpdate, ...updatedData })) {
+            throw new Error(SITE_PIX_HOLD_MESSAGE);
+          }
           if (targetRoute.status !== 'aberta' && !correcting) {
             throw new Error('A rota de destino precisa estar aberta.');
           }
@@ -2954,6 +2961,13 @@ export const useAppStore = create<AppState>()(
         }
 
         const previousRouteId = deliveryToUpdate.route_id;
+
+        // Retirada e balcão: entregar ao cliente é a saída; Pix antecipado precisa estar confirmado.
+        if (updatedData.completed === true && deliveryToUpdate.completed !== true && updatedData.is_paid !== true &&
+            (deliveryToUpdate.fulfillment_mode === 'pickup' || deliveryToUpdate.fulfillment_mode === 'counter') &&
+            isSitePixAwaitingAdvance({ ...deliveryToUpdate, ...updatedData, completed: false })) {
+          throw new Error(SITE_PIX_HOLD_MESSAGE);
+        }
 
         const now = new Date().toISOString();
         const confirmingSitePix=deliveryToUpdate.source_system==='dfl_site'&&updatedData.is_paid===true&&

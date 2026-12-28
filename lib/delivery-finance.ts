@@ -105,6 +105,11 @@ export const deliveryPaymentStateLabel = (delivery: Delivery) => {
   if (state === 'paid') return 'Pago';
   if (delivery.deferred_payment) return 'Receber depois';
   if (delivery.completed) return 'Entregue · recebimento não confirmado';
+  // Escolha do cliente no Site: antes da saída (aguarda confirmação) ou ao receber.
+  if (delivery.source_system === 'dfl_site' && delivery.payment_method === 'pix' && delivery.site_pix_moment) {
+    if (delivery.site_pix_moment === 'antecipado') return 'Pix antecipado · aguardando confirmação';
+    return delivery.fulfillment_mode === 'pickup' ? 'Pix a receber na retirada' : 'Pix a receber na entrega';
+  }
   if (state === 'pending') return delivery.payment_method === 'pix' ? 'Pix pendente' : 'Pagamento pendente';
   if (delivery.payment_method === 'cartao' || delivery.payment_method === 'cartao_credito' || delivery.payment_method === 'cartao_debito') return 'Cartão a receber na entrega';
   if (delivery.payment_method === 'dinheiro') return 'Dinheiro a receber na entrega';

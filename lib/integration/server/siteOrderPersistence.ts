@@ -16,7 +16,7 @@ import type {
   ExternalIdentityLink,
   IntegrationInboxReceipt,
 } from '../contracts';
-import {
+import { sitePixMoment,
   assertDflSiteOrderCreatedEvent,
   assertDflSiteOrderUpdatedEvent,
   customerDraftFromSite,
@@ -866,6 +866,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           site_order_coupon: typeof event.payload.cupom === 'string' && event.payload.cupom.trim() ? event.payload.cupom.trim() : null,
           site_order_reward_id: typeof event.payload.rewardId === 'string' && event.payload.rewardId.trim() ? event.payload.rewardId.trim() : null,
           site_order_commercial: commercial,
+          ...(sitePixMoment(event.payload.pixMoment) ? { site_pix_moment: sitePixMoment(event.payload.pixMoment) } : {}),
           ...(newRevision&&!siteCancelled?{site_commercial_revision_ref:revision}:{}),
           ...(!siteCancelled&&!siteFinalized&&!delivery.completed ? preparationReviewForChange(delivery,commercial,newRevision&&revision?revision.eventId:event.event_id,incoming.timestamp,newRevision) ?? {} : {}),
           value: event.payload.total,

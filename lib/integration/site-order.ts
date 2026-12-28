@@ -55,6 +55,8 @@ export interface DflSiteOrderEventPayloadV1 {
   rewardId: unknown;
   total: number;
   metodoPagamento: string;
+  /** Pix: o cliente escolheu pagar antes da saída ou ao receber. Ausente em pedidos sem a escolha. */
+  pixMoment?: 'antecipado' | 'entrega';
   trocoPara: string | number | null;
   status: string;
   isAgendamento: boolean;
@@ -552,6 +554,20 @@ export function isCancelledSiteDelivery(delivery: Pick<Delivery, 'source_system'
     ['cancelado', 'cancelada', 'cancelled', 'canceled'].includes(normalizeSiteOrderStatus(delivery.site_order_status));
 }
 
+export const sitePixMoment = (value: unknown): 'antecipado' | 'entrega' | undefined =>
+  value === 'antecipado' || value === 'entrega' ? value : undefined;
+
+export const SITE_PIX_HOLD_MESSAGE = 'Há Pix antecipado do Site ainda sem confirmação. Confirme o recebimento antes da saída ou da retirada.';
+
+/** Regra do dono (28/12/2026): Pix antecipado só sai confirmado; Pix na entrega sai com cobrança pendente.
+ * Pedido sem a escolha gravada não é bloqueado nem presumido pago; trocar a forma de cobrança libera. */
+export function isSitePixAwaitingAdvance(
+  delivery: Pick<Delivery, 'source_system' | 'site_pix_moment' | 'payment_method' | 'is_paid' | 'payment_state' | 'completed'>,
+): boolean {
+  return delivery.source_system === 'dfl_site' && delivery.completed !== true && delivery.site_pix_moment === 'antecipado' &&
+    delivery.payment_method === 'pix' && delivery.is_paid !== true && delivery.payment_state !== 'paid';
+}
+
 export function isSiteOrderAwaitingConfirmation(
   delivery: Pick<Delivery, 'source_system' | 'site_order_status' | 'completed'>,
 ): boolean {
@@ -640,6 +656,7 @@ export function deliveryDraftFromSite(
     is_paid: payload.paymentConfirmed===true&&normalizeSitePaymentMethod(payload.metodoPagamento)==='pix',
     ...(payload.paymentConfirmed===true&&normalizeSitePaymentMethod(payload.metodoPagamento)==='pix'?{payment_state:'paid' as const}:{}) ,
     payment_method: normalizeSitePaymentMethod(payload.metodoPagamento),
+    ...(sitePixMoment(payload.pixMoment) ? { site_pix_moment: sitePixMoment(payload.pixMoment) } : {}),
     change_for: normalizeSiteChangeFor(payload.trocoPara),
 
     address_string: address,

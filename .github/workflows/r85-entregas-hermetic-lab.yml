@@ -43,6 +43,7 @@ jobs:
           node scripts/test-r301-pickup-server.cjs
           node scripts/test-ent-r70-manual-tracking.cjs
           node scripts/test-r76-p2-kitchen.cjs
+          node scripts/test-site-pix-momento.cjs
       - name: Regressao operacional, estoque e acerto
         run: |
           node scripts/test-r299-core-p1.cjs
