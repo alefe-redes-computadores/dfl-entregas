@@ -1,7 +1,8 @@
 # Guardian R17 — Entregas (28/12/2026)
 
 Parecer preliminar do Muse sobre `d1b297bb`: HOLD residual. Sem merge, produção, BOT ou mensagens reais.
-Candidata R17 ainda **não publicada** na homologação (aguarda o documento completo do Muse e a cota diária da Vercel).
+Em 28/12 o dono mandou publicar a candidata R17 na homologação do Entregas assim que a Vercel liberar.
+A publicação substitui a `d1b297bb`; o documento completo do Muse, se chegar depois, entra em nova rodada.
 
 | Item | Causa encontrada | O que mudou | Evidência | Falta |
 |---|---|---|---|---|
