@@ -71,7 +71,7 @@ eq(h.departureTaskKeys({orders:2,hasBeverages:false,hasCash:false,needsCard:fals
 eq(h.departureTaskKeys({orders:2,hasBeverages:true,hasCash:true,needsCard:true}),['packages','beverages','card','cash','instructions'],'complete checklist applicability');
 eq(h.departureTaskKeys({orders:0,hasBeverages:false,hasCash:false,needsCard:false}),[],'empty route cannot be confirmed');
 const departureUi=read('components/routes/RouteDepartureChecklist.tsx');
-ok(departureUi.includes('matchingDepartureTasks(taskFingerprints,draft??savedTaskReceipts,taskKeys)')&&departureUi.includes('disabled={busy||!complete}')&&departureUi.includes('onConfirm(signature)'),'local draft is bound to task facts and incomplete actions disabled');
+ok(departureUi.includes('matchingDepartureTasks(taskFingerprints,draft??savedTaskReceipts,taskKeys)')&&departureUi.includes('disabled={busy||!complete||pixHold.length>0}')&&departureUi.includes('onConfirm(signature)'),'local draft is bound to task facts and incomplete actions disabled');
 eq(h.isRouteDepartureReady({...ready,departure_ready_count:1},members),false,'count mismatch invalidates');
 eq(h.isRouteDepartureReady({...ready,started_at:'2026-11-05T11:03:00Z'},members),false,'dispatch supersedes ready');
 eq(h.isRouteDepartureReady({...ready,status:'fechada'},members),false,'closed route not ready');

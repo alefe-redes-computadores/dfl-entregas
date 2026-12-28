@@ -5,7 +5,7 @@ import { deliverySplitStatus } from '@/lib/delivery-payment-split';
 import { routeOutstandingPayment } from '@/lib/operation/routeCollection';
 import { retryAttemptLabel } from '@/lib/delivery-attempts';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
-import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { isCancelledSiteDelivery, isSitePixAwaitingAdvance } from '@/lib/integration/site-order';
 
 export type RouteMoneyMethod = 'cash' | 'pix' | 'card' | 'unknown' | 'fee';
 export interface RouteMoneyRow { id: string; name: string; origin: string; label: string; cents: number; tone: 'prepaid' | 'collect' }
@@ -42,7 +42,7 @@ export function routeMoneySummary(deliveries: readonly Delivery[]): RouteMoneySu
     } else {
       const split = deliverySplitStatus(d);
       if (split?.valid) { add('cash', split.cashCents); add('card', split.cardCents); add('pix', split.pixCents); label = 'Cobrar · pagamento dividido'; }
-      else { const kind = methodOf(d.payment_method); add(kind, orderDue); label = kind === 'unknown' ? 'Cobrar · forma a confirmar' : `Cobrar · ${METHOD_LABEL[kind]}`; }
+      else { const kind = methodOf(d.payment_method); add(kind, orderDue); label = isSitePixAwaitingAdvance(d) ? 'Pix antecipado · aguardando confirmação' : kind === 'unknown' ? 'Cobrar · forma a confirmar' : `Cobrar · ${METHOD_LABEL[kind]}`; }
     }
     const retry = retryAttemptLabel(d);
     if (fee && orderDue) label = `${label} · taxa de nova entrega`;

@@ -16,6 +16,7 @@ import type { Customer, Delivery, Route } from '@/types';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { retryAttemptLabel } from '@/lib/delivery-attempts';
 import { routeMoneySummary } from '@/lib/operation/route-money-summary';
+import { isSitePixAwaitingAdvance } from '@/lib/integration/site-order';
 import { RouteMoneyTotals } from '@/components/routes/RouteMoneyPanel';
 import { routeCashFlow } from '@/lib/route-cash-flow';
 import { RouteSequenceLine } from '@/components/routes/RouteSequenceLine';
@@ -148,6 +149,7 @@ export function RouteDepartureChecklist({
   // AD12: destinos efetivos da rota, confirmados × a conferir (mesma autoridade das mensagens).
   const destinations=useMemo(()=>{const rows=groupDeliveriesByStop(deliveries).map(stop=>stop.deliveries[0]).map(d=>({d,state:resolveDestination(d,d.customer_id?getCustomerById(d.customer_id):undefined).state}));return {confirmed:rows.filter(row=>!destinationNeedsCheck(row.state)).length,pending:rows.filter(row=>destinationNeedsCheck(row.state))};},[deliveries,getCustomerById]);
   const unresolved=destinations.pending.length;
+  const pixHold=deliveries.filter(isSitePixAwaitingAdvance);
   // O risco de endereço sem número já aparece na lista de destinos: não repetir o mesmo aviso.
   const stopRisks=allStopRisks.map(risk=>destinations.pending.some(row=>row.d.id===risk.id)?{...risk,reasons:risk.reasons.filter(reason=>reason!=='sem número nem ponto no mapa')}:risk).filter(risk=>risk.reasons.length);
   const openOrder=(id:string)=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(id)));};
@@ -447,10 +449,12 @@ export function RouteDepartureChecklist({
 
         </div>
         <div data-dfl-checklist-footer="true" className="shrink-0 border-t border-zinc-800 bg-[#151515] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+        {pixHold.length>0&&<div role="alert" className="mb-2 text-xs text-amber-300"><p>Pix antecipado aguardando confirmação. A rota só sai depois de confirmar o recebimento.</p>
+          {pixHold.map(order=><button key={order.id} type="button" disabled={busy} onClick={()=>openOrder(order.id)} className="min-h-11 pr-3 font-bold underline">Conferir {order.customer_name||'pedido'}</button>)}</div>}
         {!complete&&!busy&&taskKeys.length-done>0&&<p role="status" className="mb-2 text-xs text-zinc-300">{(taskKeys.length-done===1?'Falta 1 item':`Faltam ${taskKeys.length-done} ${(taskKeys.length-done)===1?'item':'itens'}`)+' · marque cada item conferido'}</p>}
           <button
           type="button"
-          disabled={busy||!complete}
+          disabled={busy||!complete||pixHold.length>0}
           onClick={() => void submit(false)}
           className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 active:scale-[0.98] disabled:bg-zinc-800 disabled:text-zinc-500"
         >
@@ -461,7 +465,7 @@ export function RouteDepartureChecklist({
               : 'Registrando saída...'
             : complete?unresolved?`Iniciar rota sem confirmar ${unresolved} ${unresolved===1?'destino':'destinos'}`:'Tudo conferido · Iniciar rota':'Iniciar rota'}
         </button>
-        {onPrepare&&(!onSavePartial||complete)&&<button type="button" disabled={busy||!complete} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
+        {onPrepare&&(!onSavePartial||complete)&&<button type="button" disabled={busy||!complete||pixHold.length>0} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
         {!complete&&onSavePartial&&<>
           {contextualInstructions&&checked.includes('instructions')&&<p className="mt-1 text-xs text-zinc-300">Destinos com dados externos serão conferidos novamente ao reabrir.</p>}
           {draftStale&&<p role="status" className="mt-1 text-xs text-amber-300">A rota foi atualizada. Reabra a conferência para salvar o progresso.</p>}
