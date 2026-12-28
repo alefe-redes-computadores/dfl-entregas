@@ -148,12 +148,16 @@ function splitBlocks(raw:string):string[]{
  return out;
 }
 const CHANNEL_LINE=/^[ \t•*]*(?:(?:novo[ \t]+)?pedido[ \t]+(?:(?:via|do|da|no|na)[ \t]+)?|novo[ \t]+)?(ifood|99[ \t]*food|food[ \t]*99|keeta|whatsapp)(?:[ \t]*[:|·•\-–—]?[ \t]*(?:novo[ \t]+)?(?:pedido)?[ \t]*(?:n[º°o]\.?)?[ \t]*[:#\-]?[ \t]*#?(\d{3,6}(?:[ \t·|\-]+\d{8})?))?[ \t]*[:!]?[ \t]*$/i;
+/** "Pedido #4821 - iFood": o canal escrito depois do número. */
+const CHANNEL_SUFFIX=/^[ \t•*]*(?:(?:novo[ \t]+)?pedido[ \t]*(?:n[º°o]\.?)?[ \t]*)?#?(\d{3,6})[ \t]*[-–—|·•][ \t]*(ifood|99[ \t]*food|food[ \t]*99|keeta|whatsapp)[ \t]*$/i;
 /** Toda forma de anunciar o canal ("Pedido Keeta #1043", "Novo pedido 99Food") vira cabeçalho + número;
  * canal escrito no rodapé do próprio bloco volta para o começo dele. Nenhum pedido se funde a outro. */
 function markOrderStarts(raw:string):string{
  return raw.split(/(\r?\n(?:[ \t]*\r?\n)+)/).map((block,index)=>{
   if(index%2)return block;
   const lines=block.split(/\r?\n/).flatMap(line=>{
+   const suffix=line.match(CHANNEL_SUFFIX);
+   if(suffix)return [suffix[2],'#'+suffix[1]];
    const m=line.match(CHANNEL_LINE);
    return m?(m[2]?[m[1],'#'+m[2]]:[m[1]]):[line];
   });
@@ -162,6 +166,7 @@ function markOrderStarts(raw:string):string{
   return lines.join('\n');
  }).join('');
 }
+const PREAMBLE=/^(?:(?:localizador|c[oó]digo(?: de confirma[cç][aã]o)?)\s*:?\s*[\d ]{4,12}|#?\d{3,6}(?:[\s·|\-]+\d{8})?)$/i;
 export type UniversalOrderDraft={source:TextOrderSource;raw:string;parsed:ParsedIfoodOrder};
 function emptyOrder():ParsedIfoodOrder{return {orderId:'',ifoodId:'',confirmationCode:'',customerName:'',phone:'',address:'',mapsLink:'',isPaid:false,paymentMethod:null,value:'',customerCharge:'',subsidy:'',changeFor:'',drinks:[],observations:[],routeNumber:'',motoboyHint:''};}
 /** Preserve every segment, including conflicting or unreadable text. No persistence here. */
@@ -188,6 +193,9 @@ export function parseUniversalOrders(raw:string,selected:'auto'|TextOrderSource=
   else list.push(segment);
   return list;
  },[]);
+ // Número ou localizador escrito acima do nome do canal é o começo do mesmo pedido, não outro pedido.
+ if(whole.length>1&&!collectOrderOriginEvidence(whole[0]).size&&whole[0].split(/\r?\n/).every(line=>!line.trim()||PREAMBLE.test(line.trim())))
+  whole.splice(0,2,whole[0]+'\n'+whole[1]);
  return whole.flatMap(splitBlocks).flatMap((segment):UniversalOrderDraft[]=>{
   const detected=orderTextOrigin(segment),source=selected==='auto'?detected:selected;
   // O cabeçalho informa a origem; nunca é nome de cliente.

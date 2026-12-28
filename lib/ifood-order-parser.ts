@@ -247,7 +247,7 @@ function explicitOrderNumber(line: string) {
   if (POSTAL.test(line)) return '';
 
   const patterns = [
-    /\b(?:n[º°o.]?\s*(?:do\s+)?pedido|pedido|order)\s*[:#-]?\s*#?\s*(\d{3,6})\b/i,
+    /\b(?:n[º°o.]?\s*(?:do\s+)?pedido|pedido(?:\s*n[º°o]\.?)?|order)\s*[:#-]?\s*#?\s*(\d{3,6})\b/i,
     /(?:^|\s)#(\d{3,6})\b/,
   ];
 

@@ -19,7 +19,7 @@ const LABELS: Array<[Field, RegExp]> = [
   ['change', /^(?:troco(?:\s+(?:para|pra|p\/|de))?|precisa\s+de\s+troco(?:\s+para)?)(?![\p{L}])/iu],
   ['total', /^(?:total(?:\s+(?:do\s+pedido|geral|a\s+(?:pagar|receber|cobrar)|pago))?|valor(?:\s+(?:total|do\s+pedido|a\s+(?:pagar|receber|cobrar)|pago))?|cliente\s+(?:paga|pagar[áa]|vai\s+pagar)|a\s+(?:receber|cobrar)|cobrar(?:\s+(?:do\s+cliente|na\s+entrega))*|receber(?:\s+na\s+entrega)?)(?![\p{L}])/iu],
   ['payment', /^(?:(?:forma|m[ée]todo|tipo)(?:\s+de)?\s+pagamento|forma|pagamento)(?![\p{L}])/iu],
-  ['id', /^(?:(?:n[úu]mero|n[º°]|no\.|c[óo]digo)\s*(?:do\s+)?pedido|(?:novo\s+)?pedido(?:\s*n[º°o]\.?)?|order(?:\s*(?:id|number|no\.?))?|n[º°])(?![\p{L}])/iu],
+  ['id', /^(?:(?:n[úu]mero|n[º°]|no\.|c[óo]digo)\s*(?:do\s+)?pedido|(?:novo\s+)?pedido(?:\s*n[º°o]\.?)?|id(?:\s+do\s+pedido)?|order(?:\s*(?:id|number|no\.?))?|n[º°])(?![\p{L}])/iu],
   ['name', /^(?:nome(?:\s+d[oe]\s+cliente)?|cliente|destinat[áa]rio|recebedor)(?![\p{L}])/iu],
   ['phone', /^(?:telefone|tel\.?|celular|whatsapp|contato|fone)(?![\p{L}])/iu],
   ['address', /^(?:endere[çc]o(?:\s+(?:d[ea]\s+entrega|para\s+entrega|d[oe]\s+cliente))?|entregar\s+em|local\s+de\s+entrega|destino)(?![\p{L}])/iu],
