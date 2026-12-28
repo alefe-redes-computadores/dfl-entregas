@@ -15,7 +15,12 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 | Suíte local antes do APK | `node scripts/pre-apk.cjs` (não roda `tsc`; rodar à parte) |
 | Laboratório de navegador | `scripts/test-r85-browser-lab.cjs` (variáveis no próprio arquivo; CI `chromium`) |
 
-## Estado em 28/12/2026 — candidata na HML, certificação bilateral pendente
+## Estado em 28/12/2026, 11:30 UTC — candidata R16 na HML
+- Entregas `d1b297bb` (`dpl_8mzZNbPtwLVnnWTiaHr7X8Ef67po`); Site `1500aded6564`. Estado por item: `docs/DFL-ONE-R16-ENTREGAS-20261228.md`.
+- Falta com pessoa logada: gerar e abrir link, ensaio D05, D01–D05 entre os ambientes, capturas do Muse.
+- Para voltar a desligar os links na HML: `DFL_TRACKING_GATE1_ACTIVE` e `DFL_TRACKING_CUSTOMER_ACCESS_CERTIFIED` = 0 e publicar.
+
+## Estado anterior em 28/12/2026 — candidata na HML, certificação bilateral pendente
 - Publicados e conferidos (10:19 UTC): Entregas `9aa9b09d1f2eff534e1f1a3273260686c5ff8f31` (`dpl_2JoXsYFrfTpQWrkJ9oXZyfrqw19e`); Site `2f0f275ab0bdff99cfcc48b5b62e7fc6997ddbea` (`dpl_G9uN5pWWMBnVrxDCi1KAyyhyGwEA`). Commits posteriores no ramo não estão na HML.
 - Roteiro humano: `docs/DFL-HML-ROTEIRO-ENTREGAS-20261228.md`. D05 desligado; produção, BOT e mensagens reais inalterados. Não republicar sem necessidade.
 

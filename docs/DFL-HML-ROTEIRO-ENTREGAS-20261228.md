@@ -2,13 +2,17 @@
 
 Só o que depende de uma pessoa. Tudo na homologação, com dados de teste, sem mensagem a cliente.
 
-**Versões publicadas (conferidas em 28/12, 10:19 UTC):**
-- Site: `2f0f275ab0bdff99cfcc48b5b62e7fc6997ddbea` (`dpl_G9uN5pWWMBnVrxDCi1KAyyhyGwEA`).
-- Entregas: `9aa9b09d1f2eff534e1f1a3273260686c5ff8f31` (`dpl_2JoXsYFrfTpQWrkJ9oXZyfrqw19e`), em
+**Versões publicadas (conferidas em 28/12, 11:30 UTC):**
+- Site: versão `1500aded6564` em `/api/health` (`dpl_6p5nb7N8dag9gvziJGQqTVZuHk1X`).
+- Entregas: `d1b297bb83e5c4cb2090c9a8e4430736e26045c6` (`dpl_8mzZNbPtwLVnnWTiaHr7X8Ef67po`), em
   https://dfl-entregas-tracking-hml.vercel.app (conferir em `/api/system/release`).
 
 D05 começa desligado. Produção, BOT e mensagens reais não mudam.
 Se o ensaio começar, ninguém publica por cima sem combinar.
+
+## 0. Liberação de links (R16)
+Em `/hml`, com a conta de teste: o modo não pode aparecer como "não preparado". Se algo ainda bloquear,
+a própria tela diz a causa. Anote a frase.
 
 ## 1. Importar complementando (CI-R15-08)
 1. Nova entrega › 99Food › Entrega DFL. Digite cliente e número do pedido.
