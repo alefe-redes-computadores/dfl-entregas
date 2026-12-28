@@ -1,0 +1,94 @@
+# Entregas · prontidão de lançamento (PR #33) — 28/12/2026
+
+Sem merge, publicação produtiva, migração ou ativação do BOT. Complementa o parecer de `DFL-ONE-R17-ENTREGAS-20261228.md`.
+
+## Versões
+
+| Peça | Versão |
+|---|---|
+| Entregas · código | `f310417d` (depois dele, só documentos) |
+| Entregas · homologação Web | `f310417dc406`, conferida em `/api/system/release` |
+| Entregas · APK de homologação | execução 764 do `main.yml`, a partir de `f310417d` |
+| Site · candidata reconciliada | `8b73c1e1` (PR #188), verificações automáticas verdes |
+
+## O que foi certificado nesta rodada (laboratório local, envios simulados)
+
+- Três ensaios conjuntos contra o Site `8b73c1e1`: BOT integrado (12 cenários), mensagens da retentativa (13), isolamento do link. Passaram.
+- Navegador, Site `7db470d0`: pedido do Site até a rota, falha, pedido de nova tentativa com telefone errado (recusado) e certo, taxa de R$ 5,00, aceite, reinserção, baixa e recebimento. Pedido de R$ 29,00 preservado.
+- Navegador, Site `8b73c1e1`: loja recusa; repetir o mesmo recado agora avisa o cliente e não envia; recado novo reabre o pedido.
+- O `7db470d0` tinha verificações vermelhas; corrigidas pelo executor do Site antes da `8b73c1e1`.
+
+## Contadores reconciliados (tela × banco do emulador)
+
+17 registros no banco, 4 deles de acompanhamento sintético (fora das contas) = **13 pedidos**.
+
+| Tela | Valor | Conferência |
+|---|---|---|
+| Relatórios · pedidos | 13 | 9 entrega da loja/Site + 4 plataforma, retirada ou balcão |
+| Relatórios · valor | R$ 572,40 | soma dos 13 |
+| Relatórios e Pedidos · concluídos / pendentes | 4 / 9 | 3 entregas + 1 Keeta retirada |
+| Origem | Loja 7, Site 3, Keeta 1, 99Food 1, iFood 1 | = 13 |
+| Início · rotas abertas / em rota | 3 / 5 | paradas não concluídas das rotas abertas |
+| Início · a cobrar em rota | 4 · R$ 188,40 | 42,50 + 87,90 + 29 + 29 |
+| Início · retorno previsto | R$ 250,00 | 150 + 50 + 50 |
+| Início · troco em espécie / via Pix | R$ 50,00 / R$ 70,50 | fundo de R$ 50 cobre o primeiro troco; o resto é Pix |
+
+Observação sem correção: a rota que perde o único pedido por reinserção aparece como "Finalizada · 0/0 pedidos". O histórico da tentativa fica no pedido; nada se perde.
+
+## Dados, regras e configuração
+
+- A PR não altera regras nem índices do Firestore em produção; acrescenta só `security/firestore.hml-entregas.candidate.rules` (homologação, não publicada).
+- Homologação Web: `DFL_TRACKING_LEGACY_TENANT_ID=DFL_HML_A` criada só no projeto HML e incluída na publicação `f310417d`.
+- Backup do banco de produção: **não conferido** (sem acesso ao console do Firebase). Ver gates externos.
+
+## BOT: migração e volta (ensaiadas em banco descartável, nada aplicado)
+
+Produção lida em 28/12 (somente leitura): corpo de `dfl_bot_reserve_send_v1(uuid,text)` com md5 `669939301c3a479d096b83fb6ffb0004`, `dfl-messaging-ingest` v78, `dfl-messaging-worker` v97, nenhuma linha de retentativa e nenhuma mensagem em fila.
+
+Ligar (ordem): 1) Site publicado com tudo desligado; 2) `reserve-redelivery.PROPOSAL.sql`; 3) `worker`, depois `ingest`; 4) chaves no robô e no Site; 5) canário no número do dono.
+
+Voltar (ordem): 1) desligar `DFL_REDELIVERY_NOTICES` e `DFL_BOT_REDELIVERY_ENABLED`; 2) republicar `ingest` v78 e `worker` v97 a partir de `redelivery-bot/baseline/` (Site); 3) `reserve-redelivery.ROLLBACK.sql`. Não apagar trava, fila nem recibos.
+
+Ensaio: aplicar, desfazer, reaplicar e desfazer. Depois de cada volta o md5 foi exatamente o de produção, com os mesmos privilégios; uma linha de retentativa ficou `STAGE_NOT_SENDABLE` e a saída normal seguiu `RESERVED`. Não ensaiado: republicação das funções no Supabase.
+
+## Android
+
+`com.dfl.entregas`, identidade e assinatura de produção; **grava nos dados reais** e não é um ambiente isolado. Usar só pedidos de teste próprios, sem telefone de cliente. A variante isolada (`com.dfl.entregas.hml`, `apk-hml.yml`) nunca compilou: depende das variáveis `DFL_HML_FIREBASE_*` e do app registrado no Firebase.
+
+## Roteiro da homologação publicada D01–D05
+
+Endereços: Entregas `dfl-entregas-tracking-hml.vercel.app/hml` e Site `dfl-site-tracking-hml.vercel.app`, com as contas de teste. Dados fictícios.
+
+Preparo, uma vez no início da sessão (apaga os cenários anteriores):
+1. Entregas `/hml`: "Entrar com a conta de administrador de teste".
+2. "Preparar / restaurar cenários".
+3. "Ligar ensaio". A ordem importa: sem o passo 2 o ensaio não liga.
+
+Pedido:
+4. No Site, fazer um pedido de entrega em dinheiro; aceitar e avançar até "Em Produção".
+5. No Entregas, Caixa de Entrada (Site): "Vincular rota" → "Criar nova rota" → motoboy → "Criar rota e vincular". Na rota, "Conferir e iniciar rota".
+6. No pedido, "Histórico e acompanhamento" → "Emitir link privado" → "Copiar link para o cliente". Abrir o link no celular.
+7. Na rota, "Não consegui entregar". Em Retornos, "Homologação: enviar atualizações ao Site" (repetir após cada ação da loja).
+
+| Item | Passos | Esperado |
+|---|---|---|
+| D01 sem taxa | Cliente: "Pedir nova tentativa" + 4 últimos do telefone. Loja: em Retornos, escolher a rota e "Reinserir na rota selecionada" | Cliente volta a ver "Saiu para entrega"; total igual |
+| D02 com taxa | Repetir a falha; loja: "Cobrar nova taxa de entrega", R$ 5,00, "Propor taxa ao cliente"; cliente aceita | Telefone errado não muda nada; duplo toque conta uma vez; total do pedido preservado |
+| D02 recusa | Loja: "Recusar"; cliente repete o mesmo recado, depois um novo | Primeiro avisa e não envia; o segundo reabre |
+| D02 × D04 | Com taxa proposta e tela do cliente aberta, loja: "Encerrar sem entregar" → "Confirmar encerramento"; cliente tenta aceitar | Aceite não passa; nunca aparece "Pedido cancelado" |
+| D03 mensagens | Conferir a prévia em Retornos | Textos preparados; **nenhuma mensagem sai** |
+| D05 link | Reemitir o link; "Revogar link" | O link antigo para de abrir |
+
+## Parecer
+
+**Candidata pronta para a homologação independente e física. Produção: sem GO** até os gates abaixo.
+
+## Gates que exigem intervenção externa
+
+1. Muse: homologação publicada D01–D05 pelo roteiro acima.
+2. Dono: homologação física do APK 764 no S24 Ultra.
+3. Dono: confirmar no console do Firebase que há backup (recuperação pontual ou exportação agendada) do banco de produção, antes do merge.
+4. Dono: autorizar merge e publicação produtiva (Site e Entregas).
+5. Dono: autorizar migração e ativação do BOT, e o canário com o número dele.
+6. Dono, opcional: registrar o app `com.dfl.entregas.hml` no Firebase e criar as variáveis, se quiser APK isolado.
+7. Dono: avisar o fim da homologação para revogar o link temporário do Site HML.
