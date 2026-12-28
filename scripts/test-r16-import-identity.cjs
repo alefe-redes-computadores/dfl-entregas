@@ -20,4 +20,18 @@ const [long]=u('99Food\nPedido 5764607523034'+body);
 assert.equal(long.parsed.orderId,'');assert.ok(long.raw.includes('5764607523034'));
 // Dois pedidos continuam dois.
 assert.deepEqual(u('Keeta\nID do pedido: 1043'+body+'\n\n99Food\nID: 654321'+body).map(d=>[d.source,d.parsed.orderId]),[['keeta','1043'],['food99','654321']]);
+// R17-E03: a linha do Site não é absorvida pelo rascunho 99Food e nunca vira nome de cliente.
+const vizinho='\nJoão Lima\nRua do Sol, 20 - Centro\nTotal R$ 30,00\nDinheiro';
+const inteiro=list=>list.map(d=>[d.source,d.parsed.customerName,d.parsed.customerCharge,d.parsed.address]);
+const esperado=[['food99','Maria Souza','42,00','Rua das Flores, 100 - Centro'],['texto','João Lima','30,00','Rua do Sol, 20 - Centro']];
+for(const head of ['Site','Pedido Site','Pedido do site','Pedido pelo Site #1043','Origem: Site','Pedido #1043 - Site'])
+ for(const gap of ['\n','\n\n'])for(const escolhida of ['auto','food99']){
+  const list=u('99Food'+body+gap+head+vizinho,escolhida);
+  if(escolhida==='auto')assert.deepEqual(inteiro(list),esperado,head+JSON.stringify(gap));
+  else assert.deepEqual([list.length,list[1].source],[2,'texto'],head);
+ }
+const linhas=u('99Food #654321 Maria Souza Rua das Flores 100 pago R$ 42,00\nSite #1043 João Lima Rua do Sol 20 dinheiro R$ 30,00');
+assert.deepEqual(linhas.map(d=>[d.source,d.parsed.orderId,d.parsed.customerCharge]),[['food99','654321','42,00'],['texto','1043','30,00']]);
+// "Site" no meio de uma observação não parte o pedido.
+assert.equal(u('99Food'+body+'\nObs: viu no site que entrega rápido').length,1);
 console.log('r16 número e origem na importação — OK');

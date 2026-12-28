@@ -4,6 +4,11 @@ import { parseKeetaOrdersText } from '@/lib/keeta-order';
 import { readOrderFields } from '@/lib/operation/order-field-reader';
 
 export type TextOrderSource='ifood'|'food99'|'keeta'|'whatsapp'|'loja'|'texto';
+/** Linha que anuncia um pedido do Site. Pedidos do Site chegam pela integração; colado aqui, ele fica
+ * separado e com a origem a confirmar, sem ser absorvido pelo pedido vizinho. */
+const SITE_HEADING=/^(?:(?:origem|canal|plataforma)\s*[:\-]\s*)?(?:(?:novo\s+)?pedido\s+(?:(?:do|no|via|pelo)\s+)?)?site\s*[:\-!]?\s*$/i;
+const isSiteHeading=(line:string)=>SITE_HEADING.test(line.trim().replace(/^[•*]+\s*/,''));
+const isSiteSegment=(segment:string)=>segment.split(/\r?\n/).some(isSiteHeading)||/^[ \t•*]*(?:pedido\s+(?:(?:do|no|via|pelo)\s+)?)?site\b[\s:\-–|]*(?:pedido\s*)?#?\d/i.test(segment);
 function collectOrderOriginEvidence(raw:string){
  const evidence=new Set<TextOrderSource>();
  for(const line of raw.split(/\r?\n/)){
@@ -11,6 +16,7 @@ function collectOrderOriginEvidence(raw:string){
   const heading=clean.match(/^(?:(?:origem|canal|plataforma)\s*[:\-]\s*)?(ifood|99\s*food|food\s*99|keeta|whatsapp|loja)\s*[:\-]?\s*$/i)?.[1]?.toLowerCase().replace(/\s/g,'');
   if(heading)evidence.add(heading==='99food'||heading==='food99'?'food99':heading as TextOrderSource);
   // Explicit legacy order heading only; a phone, note or number alone is not provenance.
+  if(isSiteHeading(clean))evidence.add('texto');
   const namedOrder=clean.match(/^pedido\s+(?:via\s+)?(ifood|99\s*food|food\s*99|keeta|whatsapp|loja)(?:\s*[:#-]?\s*[a-z0-9][a-z0-9-]{2,39})?$/i)?.[1]?.toLowerCase().replace(/\s/g,'');
   if(namedOrder)evidence.add(namedOrder==='99food'||namedOrder==='food99'?'food99':namedOrder as TextOrderSource);
   if(/^\s*(?:id\s*ifood|ifood\s*id)\s*[:#-]?\s*\d{8}\s*$/i.test(clean))evidence.add('ifood');
@@ -25,11 +31,11 @@ export function orderTextOrigin(raw:string):TextOrderSource{
  return 'texto';
 }
 function explicitHeader(line:string){
- return /^(?:(?:origem|canal|plataforma)\s*[:\-]\s*)?(?:ifood|99\s*food|food\s*99|keeta|whatsapp|loja)\s*[:\-]?\s*$/i.test(line.trim().replace(/^[•*]+\s*/,''));
+ return isSiteHeading(line)||/^(?:(?:origem|canal|plataforma)\s*[:\-]\s*)?(?:ifood|99\s*food|food\s*99|keeta|whatsapp|loja)\s*[:\-]?\s*$/i.test(line.trim().replace(/^[•*]+\s*/,''));
 }
 
 /** Um pedido por linha: canal/número no início e endereço, cliente e cobrança na mesma linha. */
-const INLINE_START=/^(?:(ifood|99\s*food|food\s*99|keeta|whatsapp|loja)\b\s*[:\-–|]?\s*(?:pedido\s*)?#?((?=[a-z0-9]{0,11}\d)[a-z0-9]{3,12})?|(?:pedido\s*)?#(\d{3,6})|pedido\s+(\d{3,6})|(\d{3,6})(?=\s+\p{L}))(?![\d\p{L}])/iu;
+const INLINE_START=/^(?:((?:pedido\s+(?:(?:do|no|via|pelo)\s+)?)?site|ifood|99\s*food|food\s*99|keeta|whatsapp|loja)\b\s*[:\-–|]?\s*(?:pedido\s*)?#?((?=[a-z0-9]{0,11}\d)[a-z0-9]{3,12})?|(?:pedido\s*)?#(\d{3,6})|pedido\s+(\d{3,6})|(\d{3,6})(?=\s+\p{L}))(?![\d\p{L}])/iu;
 const INLINE_STREET=/(?<![\p{L}])(?:rua|r\.|avenida|av\.?|travessa|alameda|pra[çc]a|rodovia|estrada)\s+/iu;
 const INLINE_TAIL=/(?<![\p{L}])(?:pix|dinheiro|cart[aã]o|cr[eé]dito|d[eé]bito|pago|paga|a pagar|troco|total|valor)(?![\p{L}])|R\$/iu;
 const brl=(v:string)=>Number(v.replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));
@@ -38,7 +44,7 @@ function inlineStart(line:string){
  const m=line.trim().replace(/^[•*]+\s*/,'').match(INLINE_START);
  if(!m)return null;
  const name=m[1]?.toLowerCase().replace(/\s/g,'');
- const source=name?(name==='99food'||name==='food99'?'food99':name) as TextOrderSource:null;
+ const source=name?(name.endsWith('site')?'texto':name==='99food'||name==='food99'?'food99':name) as TextOrderSource:null;
  const orderId=m[2]||m[3]||m[4]||m[5]||'';
  if(!orderId&&!source)return null;
  return {source,orderId,rest:line.trim().replace(/^[•*]+\s*/,'').slice(m[0].length)};
@@ -147,9 +153,9 @@ function splitBlocks(raw:string):string[]{
  }
  return out;
 }
-const CHANNEL_LINE=/^[ \t•*]*(?:(?:novo[ \t]+)?pedido[ \t]+(?:(?:via|do|da|no|na)[ \t]+)?|novo[ \t]+)?(ifood|99[ \t]*food|food[ \t]*99|keeta|whatsapp)(?:[ \t]*[:|·•\-–—]?[ \t]*(?:novo[ \t]+)?(?:pedido)?[ \t]*(?:n[º°o]\.?)?[ \t]*[:#\-]?[ \t]*#?(\d{3,6}(?:[ \t·|\-]+\d{8})?))?[ \t]*[:!]?[ \t]*$/i;
+const CHANNEL_LINE=/^[ \t•*]*(?:(?:novo[ \t]+)?pedido[ \t]+(?:(?:via|do|da|no|na|pelo)[ \t]+)?|novo[ \t]+)?(site|ifood|99[ \t]*food|food[ \t]*99|keeta|whatsapp)(?:[ \t]*[:|·•\-–—]?[ \t]*(?:novo[ \t]+)?(?:pedido)?[ \t]*(?:n[º°o]\.?)?[ \t]*[:#\-]?[ \t]*#?(\d{3,6}(?:[ \t·|\-]+\d{8})?))?[ \t]*[:!]?[ \t]*$/i;
 /** "Pedido #4821 - iFood": o canal escrito depois do número. */
-const CHANNEL_SUFFIX=/^[ \t•*]*(?:(?:novo[ \t]+)?pedido[ \t]*(?:n[º°o]\.?)?[ \t]*)?#?(\d{3,6})[ \t]*[-–—|·•][ \t]*(ifood|99[ \t]*food|food[ \t]*99|keeta|whatsapp)[ \t]*$/i;
+const CHANNEL_SUFFIX=/^[ \t•*]*(?:(?:novo[ \t]+)?pedido[ \t]*(?:n[º°o]\.?)?[ \t]*)?#?(\d{3,6})[ \t]*[-–—|·•][ \t]*(site|ifood|99[ \t]*food|food[ \t]*99|keeta|whatsapp)[ \t]*$/i;
 /** Toda forma de anunciar o canal ("Pedido Keeta #1043", "Novo pedido 99Food") vira cabeçalho + número;
  * canal escrito no rodapé do próprio bloco volta para o começo dele. Nenhum pedido se funde a outro. */
 function markOrderStarts(raw:string):string{
@@ -176,6 +182,7 @@ export function parseUniversalOrders(raw:string,selected:'auto'|TextOrderSource=
  raw=markOrderStarts(raw);
  const inline=inlineBatch(raw.trim());
  if(inline)return inline.map(({source:detected,parsed})=>{
+  if(detected==='texto')return {source:selected==='loja'?'loja' as const:'texto' as const,raw:parsed.sourceText!,parsed};
   if(selected!=='auto'&&detected&&detected!==selected)return {source:'texto' as const,raw:parsed.sourceText!,parsed:{...emptyOrder(),sourceText:parsed.sourceText}};
   const source=selected==='auto'?detected||(parsed.ifoodId?'ifood':'texto'):selected;
   return {source,raw:parsed.sourceText!,parsed};
@@ -197,10 +204,11 @@ export function parseUniversalOrders(raw:string,selected:'auto'|TextOrderSource=
  if(whole.length>1&&!collectOrderOriginEvidence(whole[0]).size&&whole[0].split(/\r?\n/).every(line=>!line.trim()||PREAMBLE.test(line.trim())))
   whole.splice(0,2,whole[0]+'\n'+whole[1]);
  return whole.flatMap(splitBlocks).flatMap((segment):UniversalOrderDraft[]=>{
-  const detected=orderTextOrigin(segment),source=selected==='auto'?detected:selected;
+  const site=isSiteSegment(segment),detected=orderTextOrigin(segment);
+  const source:TextOrderSource=site&&selected!=='loja'?'texto':selected==='auto'?detected:selected;
   // O cabeçalho informa a origem; nunca é nome de cliente.
   const body=segment.split(/\r?\n/).filter(l=>!explicitHeader(l)).join('\n');
-  if(selected!=='auto'&&detected!=='texto'&&detected!==selected)return [{source:'texto' as const,raw:segment,parsed:emptyOrder()}];
+  if(!site&&selected!=='auto'&&detected!=='texto'&&detected!==selected)return [{source:'texto' as const,raw:segment,parsed:emptyOrder()}];
   if(source==='ifood'||source==='keeta'||source==='food99'){
    const orders=parseMarketplaceOrders(source,segment,context);
    return orders.length?orders.map(parsed=>({source,raw:parsed.sourceText||segment,parsed})): [{source,raw:segment,parsed:emptyOrder()}];
