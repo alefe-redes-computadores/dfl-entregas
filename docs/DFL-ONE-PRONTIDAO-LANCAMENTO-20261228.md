@@ -6,9 +6,9 @@ Sem merge, publicação produtiva, migração ou ativação do BOT. Complementa 
 
 | Peça | Versão |
 |---|---|
-| Entregas · código | a revisão deste documento (`f310417d` + regra do Pix) |
-| Entregas · homologação Web | publicação desta revisão (conferir em `/api/system/release`); antes, `f310417dc406` |
-| Entregas · APK de homologação | execução 764 do `main.yml`, a partir de `f310417d` |
+| Entregas · código | `77089677` (`f310417d` + regra do Pix); depois dele, só documentos |
+| Entregas · homologação Web | `770896770021`, conferida em `/api/system/release` |
+| Entregas · APK de homologação | execução 765 do `main.yml`, a partir de `77089677` |
 | Site · candidata reconciliada | `95291397` (PR #188), verificações automáticas verdes; ensaios de retentativa feitos na `8b73c1e1` |
 
 ## O que foi certificado nesta rodada (laboratório local, envios simulados)
@@ -59,7 +59,22 @@ Ensaio: aplicar, desfazer, reaplicar e desfazer. Depois de cada volta o md5 foi 
 
 ## Android
 
-O APK 764 (`f310417d`) **não tem a regra do Pix** e fica substituído. O APK novo, gerado desta revisão, é registrado abaixo depois de conferido.
+O APK 764 (`f310417d`) **não tem a regra do Pix** e fica substituído. Arquivo `DFL-Entregas-765-77089677.apk`, conferido depois de baixado:
+
+| Item | Valor |
+|---|---|
+| Pacote | `com.dfl.entregas` |
+| Versão | versionCode 765, versionName 1.0 |
+| Assinatura | SHA-1 `D5601C8C2D17E73C00FB3989B91E183353EBD74B` · SHA-256 `23EC9C8D…6130CFB` (a mesma das anteriores) |
+| Revisão embutida | `770896770021f4b6745de9548ce30ca5dff85957` |
+| Perfil | Epoch1 e FIN01 ligados; servidor `https://dfl-entregas.vercel.app` |
+| SHA-256 do arquivo | `661ed92e4a9fde9599ba39abb063308ce6cfc691c6a11688737742c697cd25e2` |
+
+Dois limites da homologação física:
+- Usa identidade de produção e **grava nos dados reais**. Usar só pedidos de teste próprios, sem telefone de cliente.
+- O que depende do servidor chama a **produção atual, sem esta PR**. Link de acompanhamento, retentativa e regra do Pix com o Site se homologam na Web HML, não no APK.
+
+A variante isolada (`com.dfl.entregas.hml`, `apk-hml.yml`) nunca compilou: depende das variáveis `DFL_HML_FIREBASE_*` e do app registrado no Firebase.
 
 ## Roteiro da homologação publicada D01–D05
 
