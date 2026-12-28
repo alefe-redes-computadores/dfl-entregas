@@ -49,7 +49,7 @@ export function PlatformImport({ origin, text, onText, onPaste, onPasteIntoEmpty
         onPaste={() => { if (!text.trim()) onPasteIntoEmpty?.(); }}
         className="w-full resize-none rounded-2xl border border-zinc-700 bg-transparent p-4 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-sky-400" />
       {children}
-      <div className="px-1 text-[11px] leading-relaxed text-zinc-500">{hint ?? (examples[origin] || examples.ifood)}</div>
+      {hint !== '' && <div className="px-1 text-[11px] leading-relaxed text-zinc-500">{hint ?? (examples[origin] || examples.ifood)}</div>}
       <p className="px-1 text-xs text-zinc-400">{note}</p>
       <button type="button" onClick={onRead} disabled={actionDisabled} className={`min-h-14 w-full rounded-2xl text-sm font-bold active:scale-[.98] disabled:bg-zinc-800/70 disabled:text-zinc-400 ${actionTone}`}>{actionLabel}</button>
     </div>

@@ -996,8 +996,8 @@ const [routeId, setRouteId] = useState('');
 
       {/* R299: leitor unico por canal, tambem na edicao */}
       {origin !== 'loja' && (
-        <PlatformImport origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onRead={handleExecuteSmartParse} actionLabel={importActionLabel(liveImport?.plan??null)} note="Só completa o que falta; nada muda no pedido até você salvar.">
-          {!!magicText.trim() && liveImport && <ImportOutcome plan={liveImport.plan} pending={liveImport.pending}
+        <PlatformImport hint="" origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onRead={handleExecuteSmartParse} actionLabel={importActionLabel(liveImport?.plan??null)} note="Só completa o que falta; nada muda no pedido até você salvar.">
+          {!!magicText.trim() && liveImport && <ImportOutcome plan={liveImport.plan} pending={liveImport.pending} storeDelivery={fulfillmentMode==='delivery'}
             onKeep={conflict=>setKeptImport(list=>[...list,`${conflict.key}|${conflict.incoming}`])}
             onUse={(key,next)=>{if(marketplacePreview)applyImportValue(key,next,marketplacePreview);}} />}
         </PlatformImport>

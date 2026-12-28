@@ -1205,8 +1205,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       )}
 
       {isMarketplace && isParserOpen && (
-        <PlatformImport origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onPasteIntoEmpty={()=>{if(!Object.values(formImportState()).some(Boolean))readAfterPaste.current=true;}} onRead={handleExecuteMagicParse} actionLabel={importActionLabel(liveImport?.filled?liveImport.plan:null)} inputRef={parserInputRef} note="Revise os dados encontrados antes de cadastrar. O que você preencheu permanece.">
-          {liveImport?.filled && !parserUpdating && <ImportOutcome plan={liveImport.plan} pending={liveImport.pending}
+        <PlatformImport origin={origin} hint={liveImport?.filled ? '' : undefined} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onPasteIntoEmpty={()=>{if(!Object.values(formImportState()).some(Boolean))readAfterPaste.current=true;}} onRead={handleExecuteMagicParse} actionLabel={importActionLabel(liveImport?.filled?liveImport.plan:null)} inputRef={parserInputRef} note="Revise os dados encontrados antes de cadastrar. O que você preencheu permanece.">
+          {liveImport?.filled && !parserUpdating && <ImportOutcome plan={liveImport.plan} pending={liveImport.pending} storeDelivery={fulfillmentMode==='delivery'}
             onKeep={conflict=>setKeptImport(list=>[...list,`${conflict.key}|${conflict.incoming}`])}
             onUse={(key,next)=>{const parsed=liveParsedOrders[0];if(!parsed)return;if(key==='payment')paymentByOperator.current=true;applyImportValue(key,next,parsed,{});importedFields.current={...importedFields.current,[key]:next};}} />}
           {!liveImport?.filled && (isFood99||isKeeta) && magicText.trim() && <ImportPreview origin={origin} updating={parserUpdating} parsed={liveParsedOrders[0]}

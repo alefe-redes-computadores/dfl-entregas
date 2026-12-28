@@ -1489,6 +1489,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await f.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
       await f.locator('[data-customer-search]').waitFor();
       await f.locator('[data-origin-choice="food99"]').click();
+      await f.locator('[data-modality-choice="delivery"]').click();
       await f.locator('[data-customer-search]').fill('João Laboratório');
       await f.getByPlaceholder('Ex: 123456').fill('829100');
       const text=f.locator('[data-dfl-parser-input]');
