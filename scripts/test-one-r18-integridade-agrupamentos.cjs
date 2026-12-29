@@ -34,3 +34,14 @@ assert.equal(groupSuppliers([supplier('1', 'Atacadão'), supplier('2', 'atacadao
 assert.equal(groupSuppliers([supplier('1', 'Atacadão', 'Rua A'), supplier('2', 'Atacadão', 'Rua B')], []).length, 2, 'filiais separadas');
 assert.match(fs.readFileSync('lib/delivery-intelligence/buildOperationalIntelligence.ts', 'utf8'), /preferredNeighborhoodLabels/, 'Ligeiro usa a mesma junção');
 console.log('OK: 13+2 = 15 de 25 (60%), pessoas e fornecedores sem duplicidade falsa nem fusão falsa');
+
+// Idempotência, determinismo e volume grande (5 mil pedidos, centenas de grafias).
+const { preferredNeighborhoodLabels } = load('lib/operation/neighborhood-intelligence.ts');
+const many = Array.from({ length: 5000 }, (_, i) => hoods[i % 25] + (i % 7 === 0 ? ' •' : '') + (i % 11 === 0 ? ' ' + (i % 300) : ''));
+const started = Date.now();
+const first = preferredNeighborhoodLabels(many), once = many.map(first);
+const again = preferredNeighborhoodLabels(once), twice = once.map(again);
+assert.deepEqual(twice, once, 'normalizar de novo não muda nada');
+assert.deepEqual(many.map(preferredNeighborhoodLabels([...many].reverse())), once, 'ordem de entrada não muda o resultado');
+assert.ok(Date.now() - started < 5000, 'volume grande sem travar: ' + (Date.now() - started) + 'ms');
+console.log('OK: idempotente, determinístico, ' + (Date.now() - started) + 'ms para 5 mil pedidos');
