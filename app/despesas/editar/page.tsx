@@ -29,7 +29,7 @@ function Content() {
   const motoboys = useAppStore((state) => state.motoboys);
   const update = useAppStore((state) => state.updateOperationalExpense);
 
-  if (!expense) return <div className="dfl-page"><p className="py-20 text-center text-sm font-bold text-zinc-500">Despesa não encontrada.</p></div>;
+  if (!expense) return <ExpenseMissing/>;
   if (expense.source_id?.startsWith('purchase-freight:')) return <LinkedUberExpenseEditor key={expense.id} expense={expense}/>;
   return <ManualExpenseEditor key={expense.id} expense={expense}/>;
 }
@@ -44,13 +44,7 @@ function ManualExpenseEditor({expense}:{expense:OperationalExpense}) {
   const session=useEntityFormSession({fallback:'/despesas',busy:saving,label:'Despesa não salva',record:expense,values:[draft.type,draft.description,draft.amount,draft.occurredAt,draft.motoboyId,draft.observation]});
 
   if (!expense) {
-    return (
-      <div className="dfl-page">
-        <p className="py-20 text-center text-sm font-bold text-zinc-500">
-          Despesa não encontrada.
-        </p>
-      </div>
-    );
+    return <ExpenseMissing/>;
   }
 
   if (expense.source_id?.startsWith('purchase-freight:')) {
@@ -187,3 +181,5 @@ export default function EditExpensePage() {
     </Suspense>
   );
 }
+
+function ExpenseMissing(){return <div className="dfl-page"><PageHeader title="Despesa" to="/despesas" globalSearch={false}/><p className="py-20 text-center text-sm font-bold text-zinc-500">Despesa não encontrada.</p></div>;}

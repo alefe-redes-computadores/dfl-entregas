@@ -21,14 +21,16 @@ interface PageHeaderProps {
   rootDescription?:string;
   /** Telas com busca própria não repetem a busca global no cabeçalho. */
   globalSearch?:boolean;
+  /** Dentro de uma barra que já separa e espaça o topo. */
+  bare?:boolean;
 }
 
-export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar',root=false,rootDescription,globalSearch=true,backAttrs }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar',root=false,rootDescription,globalSearch=true,backAttrs,bare=false }: PageHeaderProps) {
   const router = useRouter();
 
   if(root)return action?<div className={`flex items-center gap-2 ${rootDescription?'min-h-11 flex-wrap justify-between':'justify-end'}`}>{rootDescription&&<span className="text-xs font-bold text-zinc-400">{rootDescription}</span>}{action}</div>:null;
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-3 border-b border-zinc-800/80 pb-3 pt-1 [.dfl-page>&]:mb-0">
+    <div className={`flex flex-wrap items-center gap-3 ${bare?'':'mb-3 border-b border-zinc-800/80 pb-3 pt-1 [.dfl-page>&]:mb-0'}`}>
       {!root&&<button
         type="button"
         {...backAttrs}

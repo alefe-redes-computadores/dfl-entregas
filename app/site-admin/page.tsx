@@ -1,8 +1,9 @@
 'use client';
 
-import { ArrowLeft, ExternalLink, ShieldCheck, Store } from 'lucide-react';
+import { ExternalLink, ShieldCheck, Store } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { operationalBackTarget } from '@/lib/native/navigation';
 import { toast } from '@/lib/operational-toast';
 import { Capacitor } from '@capacitor/core';
@@ -44,34 +45,11 @@ export default function SiteAdminPage() {
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950">
       <header className="border-b border-zinc-800 bg-zinc-950/95 px-4 pb-3 pt-[calc(max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback))+12px)] backdrop-blur-xl">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={leave}
-            aria-label="Voltar para Minha Loja"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-300 active:scale-95"
-          >
-            <ArrowLeft size={20} />
-          </button>
-
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/15 bg-amber-400/10 text-amber-300">
-            <Store size={18} />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-black text-amber-400">
-              DFL Site · Administração
-            </p>
-            <h1 className="truncate font-heading text-base font-black text-zinc-50">
-              Admin do Site
-            </h1>
-          </div>
-
-          <span className="hidden shrink-0 items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-black text-emerald-400 min-[390px]:flex">
+        <PageHeader bare title="Admin do Site" eyebrow="DFL Site · Administração" tone="amber" backLabel="Voltar para Minha Loja" to="/loja" onBack={leave} globalSearch={false}
+          action={<span className="hidden shrink-0 items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-black text-emerald-400 min-[390px]:flex">
             <ShieldCheck size={12} />
             {adminEnvironmentCopy.badge}
-          </span>
-        </div>
+          </span>}/>
 
         <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/55 px-3 py-2.5">
           <div className="min-w-0">

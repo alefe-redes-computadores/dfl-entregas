@@ -1,11 +1,12 @@
 // app/confirmar/page.tsx
 'use client';
 
+import { PageHeader } from '@/components/layout/PageHeader';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  ArrowLeft,
+
   CheckCircle2,
   Copy,
   AlertTriangle,
@@ -287,31 +288,15 @@ function ConfirmarContent() {
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950">
       <div className="border-b border-zinc-800 bg-zinc-950/95 px-4 pb-3 pt-[calc(max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback))+12px)] backdrop-blur-xl">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={leaveConfirmation}
-            aria-label="Voltar"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-300 active:scale-95"
-          >
-            <ArrowLeft size={20} />
-          </button>
-
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-black text-red-400">
-              Confirmação iFood
-            </p>
-            <h1 className="truncate font-heading text-base font-black text-zinc-50">
-              Portal do entregador
-            </h1>
-          </div>
-
+        <PageHeader bare title="Portal do entregador" eyebrow="Confirmação iFood" tone="rose" to="/entregas" onBack={leaveConfirmation} globalSearch={false}
+          action={<>
           {(orderId || code) && (
             <span className="flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-black text-emerald-400">
               <ShieldCheck size={12} />
               Dados carregados
             </span>
           )}
-        </div>
+          </>}/>
 
         {(orderId || code) && (
           <div className="mt-3 grid grid-cols-2 gap-2">

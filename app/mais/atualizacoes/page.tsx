@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { operationalBackTarget } from '@/lib/native/navigation';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
-import { ArrowLeft, CheckCircle2, Download, ExternalLink, Info, LoaderCircle, RefreshCw, ShieldCheck, Smartphone, WifiOff } from 'lucide-react';
+import { CheckCircle2, Download, ExternalLink, Info, LoaderCircle, RefreshCw, ShieldCheck, Smartphone, WifiOff } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { readWriteJournal, writeJournalSummary } from '@/lib/operation/operational-write-journal';
@@ -134,10 +135,7 @@ export default function AtualizacoesPage() {
 
   return (
     <div className="dfl-page mx-auto max-w-3xl space-y-4 pb-[calc(env(safe-area-inset-bottom)+96px)] text-zinc-100">
-      <header className="flex items-start gap-3 px-1 pt-1">
-        <button type="button" onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais')} aria-label="Voltar" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/70 text-zinc-400"><ArrowLeft size={19}/></button>
-        <div className="min-w-0 flex-1"><p className="text-[11px] font-black text-emerald-400">Atualizações</p><h1 className="mt-1 font-heading text-xl font-black">Central de Atualizações</h1><p className="mt-1 text-xs leading-relaxed text-zinc-400">Versão instalada, publicação web e segurança antes de atualizar.</p></div>
-      </header>
+      <PageHeader title="Central de Atualizações" eyebrow="Atualizações" subtitle="Versão instalada, publicação web e segurança antes de atualizar." to="/mais" onBack={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais')} globalSearch={false}/>
 
       {native && <NativeApkUpdateCenter />}
       <details open={!native} className="rounded-[24px] border border-zinc-800 bg-zinc-900/30 p-3"><summary className="cursor-pointer text-xs font-bold text-zinc-300">Publicação web e diagnóstico técnico</summary><section className="mt-3 rounded-[18px] border border-zinc-800 bg-zinc-950/40 p-3">

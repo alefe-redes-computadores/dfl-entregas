@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
-import { ArrowLeft, CheckCircle2, CircleAlert, LockKeyhole, RefreshCcw, Send, ShieldCheck, ShieldOff } from 'lucide-react';
+import { CheckCircle2, CircleAlert, LockKeyhole, RefreshCcw, Send, ShieldCheck, ShieldOff } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { auth } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -78,12 +79,8 @@ export default function HomologacaoMensageria(){
   const canSend=Boolean(status?.pilotEnabled&&status?.phoneConfigured&&status?.bridgeConfigured&&
     !status.alreadyUsedToday&&bridgeVerified&&!loading);
   return <div className="dfl-page mx-auto max-w-2xl space-y-4 pb-24">
-    <header className="space-y-2">
-      <button type="button" onClick={()=>router.push('/mais/mensageria')} className="flex min-h-11 items-center gap-2 text-sm text-zinc-300"><ArrowLeft size={17}/> Voltar à mensageria</button>
-      <p className="flex items-center gap-2 text-[11px] font-black text-amber-400"><ShieldCheck size={17}/> Verificação protegida da mensageria</p>
-      <h1 className="font-heading text-2xl font-black text-white">Teste protegido do bot</h1>
-      <p className="text-xs leading-relaxed text-zinc-400">Primeiro testamos a ponte assinada sem enviar nada. Depois, com duas configurações independentes, podemos colocar um pedido fictício na fila do WhatsApp, exclusivamente para o número de teste autorizado.</p>
-    </header>
+    <PageHeader title="Teste protegido do bot" eyebrow="Verificação protegida da mensageria" tone="amber" backLabel="Voltar à mensageria" to="/mais/mensageria" onBack={()=>router.push('/mais/mensageria')} globalSearch={false}/>
+    <p className="text-xs leading-relaxed text-zinc-400">Primeiro testamos a ponte assinada sem enviar nada. Depois, com duas configurações independentes, podemos colocar um pedido fictício na fila do WhatsApp, exclusivamente para o número de teste autorizado.</p>
     {!isOwner?<div role="alert" className="rounded-2xl border border-red-400/25 bg-red-500/10 p-4 text-sm text-red-200"><LockKeyhole size={18} className="inline"/> Disponível apenas ao proprietário.</div>:<>
       <section className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/55 p-4 shadow-xl">
         <div className="flex items-center gap-2 text-sm font-bold text-white"><RefreshCcw size={17} className="text-amber-400"/> 1. Verificar condições</div>

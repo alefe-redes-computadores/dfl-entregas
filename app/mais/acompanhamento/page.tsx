@@ -1,12 +1,13 @@
 'use client';
 
+import { PageHeader } from '@/components/layout/PageHeader';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
 import { operationalBackTarget } from '@/lib/native/navigation';
 import { Haptics, NotificationType } from '@capacitor/haptics';
-import { AlertTriangle, ArrowLeft, BookOpenCheck, ChevronDown, ClipboardCheck, Copy, Link2, LockKeyhole, RefreshCw, Share2, Search, ShieldCheck, SlidersHorizontal, XCircle } from 'lucide-react';
+import { ChevronRight, AlertTriangle, BookOpenCheck, ChevronDown, ClipboardCheck, Copy, Link2, LockKeyhole, RefreshCw, Share2, Search, ShieldCheck, SlidersHorizontal, XCircle } from 'lucide-react';
 import { auth } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -316,10 +317,9 @@ function ControlPanel(){
         else if(action==='revoke')void revokePrivateLink(true);
         else if(action==='confirm'||action==='sync')void submit(action,true);
       }}/>}
-    <header className="flex items-start gap-3 pb-1">
-      {!embedded && <button type="button" onClick={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais/comunicacao?tab=acompanhamento',{scroll:false})} aria-label="Voltar" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-900/70"><ArrowLeft size={18}/></button>}
+    {embedded?<header className="flex items-start gap-3 pb-1">
       <div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-[11px] font-black text-emerald-300"><ShieldCheck size={13}/> Acesso privado · {inspection ? inspection.gate.mode==='AUTOMATIC_CERTIFIED' ? 'Modo automático certificado' : inspection.gate.mode==='MANUAL' ? 'Modo manual' : 'Acompanhamento restrito' : 'Conferindo modo'}</p>{embedded?<h2 className="mt-0.5 font-heading text-lg font-black text-zinc-100">Acompanhamento</h2>:<h1 className="mt-0.5 font-heading text-xl font-black text-zinc-100">Acompanhamento</h1>}<p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Confira pedidos e gerencie links de acesso, um de cada vez.</p></div>
-    </header>
+    </header>:<PageHeader title="Acompanhamento" eyebrow={`Acesso privado · ${inspection ? inspection.gate.mode==='AUTOMATIC_CERTIFIED' ? 'Modo automático certificado' : inspection.gate.mode==='MANUAL' ? 'Modo manual' : 'Acompanhamento restrito' : 'Conferindo modo'}`} subtitle="Confira pedidos e gerencie links de acesso, um de cada vez." to="/mais" globalSearch={false} onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais/comunicacao?tab=acompanhamento',{scroll:false})}/>}
     <section className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><button type="button" onClick={()=>setListOpen(v=>!v)} className="flex w-full items-center justify-between text-left"><span className="flex items-center gap-2 text-sm font-black text-zinc-100"><Search size={17}/> Selecionar pedido</span><ChevronDown className={`text-zinc-500 transition-transform ${listOpen?'rotate-180':''}`} size={17}/></button>
       {listOpen&&<>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Período dos pedidos">
@@ -374,8 +374,8 @@ function ControlPanel(){
     <details className="group overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/30">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3.5 text-xs font-bold text-zinc-400"><span className="flex items-center gap-2"><SlidersHorizontal size={16}/> Ferramentas avançadas e contratos</span><ChevronDown size={16} className="transition group-open:rotate-180"/></summary>
       <div className="space-y-2 border-t border-zinc-800 p-3">
-        <button type="button" onClick={()=>router.push('/mais/acompanhamento/ponte')} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-sky-500/20 bg-sky-500/[.04] px-3 text-left text-[11px] font-bold text-sky-200"><span className="flex items-center gap-2"><ShieldCheck size={16}/> Ponte com Site · Verificação segura</span><ArrowLeft size={14} className="rotate-180"/></button>
-        <button type="button" onClick={()=>router.push('/mais/acompanhamento/auditoria')} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/[.04] px-3 text-left text-[11px] font-bold text-emerald-200"><span className="flex items-center gap-2"><ShieldCheck size={16}/> Auditoria de acompanhamento · até 20 pedidos</span><ArrowLeft size={14} className="rotate-180"/></button>
+        <button type="button" onClick={()=>router.push('/mais/acompanhamento/ponte')} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-sky-500/20 bg-sky-500/[.04] px-3 text-left text-[11px] font-bold text-sky-200"><span className="flex items-center gap-2"><ShieldCheck size={16}/> Ponte com Site · Verificação segura</span><ChevronRight size={14}/></button>
+        <button type="button" onClick={()=>router.push('/mais/acompanhamento/auditoria')} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/[.04] px-3 text-left text-[11px] font-bold text-emerald-200"><span className="flex items-center gap-2"><ShieldCheck size={16}/> Auditoria de acompanhamento · até 20 pedidos</span><ChevronRight size={14}/></button>
         <div className="rounded-xl border border-amber-500/15 bg-amber-500/[.035] p-3"><div className="flex items-center gap-2 text-[11px] font-bold text-amber-200"><LockKeyhole size={14}/> Acesso protegido e emissão manual</div><p className="mt-1 text-[11px] leading-relaxed text-zinc-500">A certificação do piloto WhatsApp é separada da liberação de links. Consulte as flags deste pedido. A emissão exige confirmação do proprietário e não envia mensagens automaticamente.</p></div>
         <p className="px-1 text-[11px] text-zinc-500"><BookOpenCheck size={13} className="mr-1 inline"/> Contrato do Site preservado. Ferramentas de diagnóstico não emitem links por conta própria.</p>
       </div>

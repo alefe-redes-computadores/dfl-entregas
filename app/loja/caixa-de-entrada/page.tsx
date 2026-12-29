@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from '@/components/layout/PageHeader';
 import { CLIPBOARD_MANUAL_HINT, appendPasted, readClipboard } from '@/lib/native/clipboard';
 import { PlatformImport } from '@/components/deliveries/form/PlatformImport';
 import { amountBR } from '@/lib/format-money';
@@ -21,7 +22,7 @@ import { ImportOutcome } from '@/components/deliveries/form/ImportOutcome';
 import type { ImportConflict } from '@/lib/operation/contextualImport';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {
-  ArrowLeft,
+
   ClipboardPaste,
   Globe,
   Inbox,
@@ -445,22 +446,8 @@ export default function DeliveryInboxPage() {
   return (
     <main className="min-h-dvh bg-zinc-950 pb-28 text-zinc-100">
       <header className="sticky top-0 z-30 border-b border-zinc-900 bg-zinc-950/92 px-0.5 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-2xl items-center gap-3">
-          <button
-            onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||"/loja")}
-            className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
-          >
-            <ArrowLeft size={18} />
-          </button>
-
-          <div className="min-w-0 flex-1">
-            <h1 className="font-heading text-lg font-black">
-              Caixa de Entrada
-            </h1>
-            <p className="text-xs text-zinc-400">Organize, confira e lance seus pedidos.</p>
-          </div>
-
-
+        <div className="mx-auto max-w-2xl">
+          <PageHeader bare title="Caixa de Entrada" subtitle="Organize, confira e lance seus pedidos." to="/loja" onBack={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||"/loja")} globalSearch={false}/>
         </div>
       </header>
 

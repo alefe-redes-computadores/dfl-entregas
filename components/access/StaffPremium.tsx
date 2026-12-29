@@ -1,7 +1,8 @@
 'use client';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { ArrowLeft, ChevronRight, LoaderCircle, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ChevronRight, LoaderCircle, RefreshCw, ShieldCheck } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { staffTouch } from '@/lib/access/staffTouch';
 import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
@@ -17,15 +18,8 @@ const foreground: Record<Tone,string> = { green:'text-emerald-300', amber:'text-
 export function StaffPageHeader({ eyebrow,title,onBack,onRefresh,loading=false,icon:Icon=ShieldCheck }:{
   eyebrow:string;title:string;onBack:()=>void;onRefresh?:()=>void;loading?:boolean;icon?:LucideIcon;
 }){
-  return <header className="flex items-center gap-3">
-    <button type="button" aria-label="Voltar para Equipe e permissões" onClick={() => {staffTouch();onBack();}}
-      className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/75 text-zinc-300 active:scale-[.97]"><ArrowLeft size={19}/></button>
-    <div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-400"><Icon size={13}/>{eyebrow}</p>
-      <h1 className="mt-1 font-heading text-xl font-black tracking-tight text-zinc-50">{title}</h1></div>
-    {onRefresh && <button type="button" aria-label="Atualizar informações" onClick={() => {staffTouch();onRefresh();}} disabled={loading}
-      className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/75 text-emerald-300 disabled:opacity-40 active:scale-[.97]">
-      {loading?<LoaderCircle size={18} className="animate-spin"/>:<RefreshCw size={18}/>}</button>}
-  </header>;
+  return <PageHeader title={title} eyebrow={eyebrow} backLabel="Voltar para Equipe e permissões" to="/mais/acessos" onBack={() => {staffTouch();onBack();}} globalSearch={false}
+    action={onRefresh?<button type="button" aria-label="Atualizar informações" onClick={() => {staffTouch();onRefresh();}} disabled={loading} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/75 text-emerald-300 disabled:opacity-40 active:scale-[.97]">{loading?<LoaderCircle size={18} className="animate-spin"/>:<RefreshCw size={18}/>}</button>:undefined}/>;
 }
 export function StaffPanel({ title,subtitle,icon:Icon=ShieldCheck,tone='neutral',children }:{
   title:string;subtitle?:string;icon?:LucideIcon;tone?:Tone;children?:ReactNode;

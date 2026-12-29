@@ -18,6 +18,9 @@ function check(read,files){
   assert.doesNotMatch(read('app/globals.css'),/font-size:\s*(?:[0-9]|10)(?:\.\d+)?px/,'Q01: texto abaixo de 11px no estilo global');
   // R19: o topo das telas é a peça comum; nenhuma volta a montar o próprio botão de voltar.
   assert.equal(count(/<header[^>]*>\s*<button[^>]*?>\s*<(?:ChevronLeft|ArrowLeft)\b/g),0,'Q01: cabeçalho montado à mão em vez do PageHeader');
+  // Seta de voltar desenhada fora do PageHeader só nas exceções: passo dentro da própria tela ou janela.
+  const ARROW_OK=['app/mais/preferencias/page.tsx','components/customers/CustomerReceivables.tsx','components/deliveries/DeliveryFormDraftPanel.tsx'];
+  assert.deepEqual(files.filter(file=>/<ArrowLeft\b/.test(read(file))&&!ARROW_OK.includes(file)),[],'Q01: seta de voltar fora do PageHeader');
   assert.equal(count(/window\.confirm\(/g),0,'Q01: confirmação nativa do navegador');
   for(const file of ['components/customers/DuplicateGuide.tsx','app/clientes/duplicados/page.tsx','components/home/BeforeOpening.tsx','components/intelligence/EntityOperationalMemory.tsx']){
     const source=read(file);

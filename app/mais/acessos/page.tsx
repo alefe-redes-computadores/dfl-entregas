@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft, Bike, Check, ChevronDown, Clock3, LockKeyhole, ClipboardList, Plus, Save,
+  Bike, Check, ChevronDown, Clock3, LockKeyhole, ClipboardList, Plus, Save,
   Search, Shield, ShieldCheck, ShieldOff, ShoppingBasket, SlidersHorizontal,
   UsersRound, X,
 } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { toast, readableError } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import {
@@ -136,10 +137,7 @@ export default function StaffAccessPage() {
   };
 
   return <div className="dfl-page space-y-5 pb-8">
-    <div className="flex items-center gap-3">
-      <button type="button" onClick={() => router.push('/mais')} aria-label="Voltar" className="grid h-11 w-11 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/70 text-zinc-400"><ArrowLeft size={19}/></button>
-      <div className="min-w-0"><p className="text-[11px] font-black text-emerald-400">Administração</p><h1 className="font-heading text-xl font-black text-zinc-50">Equipe e permissões</h1></div>
-    </div>
+    <PageHeader title="Equipe e permissões" eyebrow="Administração" to="/mais" onBack={() => router.push('/mais')} globalSearch={false}/>
 
     <section className="space-y-2" aria-label="Acessos e administracao da equipe">
       <div className="px-1"><p className="text-[11px] font-black text-emerald-300">Central de equipe</p><h2 className="mt-1 text-xs font-black text-zinc-300">Pessoas e acessos</h2><p className="mt-1 text-[11px] text-zinc-500">Cadastros operacionais na Loja; permissões e segurança neste painel.</p></div>
