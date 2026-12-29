@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
 import { clientCredentials } from '@/lib/native/client-credentials';
+import { hmlRelayKick } from '@/lib/integration/client/hmlRelayKick';
 
 export type RouteKickReason =
   | 'route_started'
@@ -97,6 +98,10 @@ export async function kickSiteRoute(
   const user=auth.currentUser;
   if(!user)throw new RouteKickFailure('Sessão indisponível para sincronizar a rota.');
   const assertCurrent=()=>{if(auth.currentUser!==user)throw new RouteKickFailure('A sessão mudou. Consulte a integração na conta original.');};
+
+  const hml = await hmlRelayKick();
+  if (hml === true) return { ok: true, routeId: safeRouteId, reason: options.reason };
+  if (hml === false) throw new Error(lastError);
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     assertCurrent();

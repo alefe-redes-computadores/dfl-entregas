@@ -86,7 +86,7 @@ check('Ação de conclusão é bloqueada', () => {
 });
 
 check('Botão de conclusão fica desabilitado', () => {
-  has(details, "disabled={isCompleting || cancelled || (mode==='counter'&&hasPendingPreparationReview(delivery))}");
+  has(details, "disabled={pixHold || isCompleting || cancelled || (mode==='counter'&&hasPendingPreparationReview(delivery))}");
 });
 
 check('Ficha impede acesso à edição', () => {

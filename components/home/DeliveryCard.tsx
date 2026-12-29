@@ -33,7 +33,7 @@ import { buildNavigationLinks } from '@/lib/navigation-links';
 import { useAppStore } from '@/store/useAppStore';
 import { canSwipeCompleteOrUndo } from '@/lib/operation/swipe-stop-eligibility';
 import { firstActionableCardIssue } from '@/lib/operation/operational-card-issues';
-import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { isCancelledSiteDelivery, SITE_PIX_HOLD_MESSAGE } from '@/lib/integration/site-order';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { dateKey, deliveryDate, routeDate, routeStartedAt } from '@/lib/operational-time';
@@ -418,7 +418,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
         } catch (error) {
           console.error(`Erro ao concluir entrega ${item.id}:`, error);
           failed.push(item);
-          failureReasons.set(item.id,operationalErrorExplanation(error));
+          failureReasons.set(item.id,error instanceof Error&&error.message===SITE_PIX_HOLD_MESSAGE?SITE_PIX_HOLD_MESSAGE:operationalErrorExplanation(error));
         }
       }
 

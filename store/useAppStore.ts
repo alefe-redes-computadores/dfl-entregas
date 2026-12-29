@@ -105,6 +105,7 @@ import { markUnreadSiteOrders, readUnreadSiteOrderIds } from '@/lib/site-order-i
 import { shouldAlertSiteOrderNow } from '@/lib/operation/site-order-alert-policy';
 import { buildSmartRouteOrder, deliveryPoint } from '@/lib/route-intelligence';
 import { kickSiteRoute } from '@/lib/integration/client/routeKick';
+import { hmlRelayKick } from '@/lib/integration/client/hmlRelayKick';
 import { buildAtomicManualPixRecord, buildAtomicSitePixRecord } from '@/lib/integration/atomicPixRecord';
 import { buildAtomicPreparationReviewRecord } from '@/lib/integration/atomicPreparationReviewRecord';
 import {
@@ -3393,6 +3394,8 @@ export const useAppStore = create<AppState>()(
           }else if(confirmingManualPix&&!pixRecord){
             toast.warning('Pix registrado. Este pedido não é elegível ao aviso automático.');
           }
+          // Homologação: sem agendador, falha, retorno e nova tentativa também precisam chegar ao Site. Inerte fora da conta de teste.
+          if (nextDelivery.source_system === 'dfl_site') void hmlRelayKick();
           if(confirmingSitePix){
             void import('@/lib/integration/client/r76KitchenKick').then(({kickSitePixConfirmation})=>kickSitePixConfirmation(id)).then(result=>{
               if(!result.ok)toast.warning('Pix registrado. Sincronização financeira do Site ainda não confirmada.');

@@ -117,3 +117,19 @@ Pedido:
 5. Dono: autorizar migração e ativação do BOT, e o canário com o número dele.
 6. Dono, opcional: registrar o app `com.dfl.entregas.hml` no Firebase e criar as variáveis, se quiser APK isolado.
 7. Dono: avisar o fim da homologação para revogar o link temporário do Site HML.
+
+## Convergência bilateral (29/12, UTC) · contra o Site 0bb79e23
+
+Laboratório com os dois apps, navegador e emuladores; a homologação hospedada continua por fazer. O texto do parecer do Muse não foi recebido.
+
+Conferido sem mudança de código:
+- Pix antecipado: saída bloqueada sem confirmação; liberada depois. Na entrega: sai com cobrança pendente.
+- Confirmação repetida não duplica (`changed:false`); valor diferente é recusado; pedido pago não troca de momento.
+- Troca do momento antes da saída reflete na rota; repetida não duplica. Depois da saída o Site recusa, assim que recebe o aviso de saída.
+- Três testes conjuntos aprovados (12 e 13 cenários, isolamento do link).
+
+Dois defeitos corrigidos:
+1. Retirada/balcão com Pix antecipado: a loja bloqueava, mas a tela dizia só "tente novamente" e prometia registrar o pagamento. Agora mostra o motivo e desativa o botão.
+2. Só na homologação: saída, falha e conclusão feitas pela conta de teste não chegavam ao Site sem um botão em "Retornos à loja". Agora o envio é automático, pela mesma permissão restrita. Em produção nada muda.
+
+Observação para o Site: um `order.updated` que chega antes do `order.created` é recusado (400) e fica para nova tentativa; só apareceu aceitando o pedido menos de 1 s depois de criado, e a homologação não tem agendador para repetir.

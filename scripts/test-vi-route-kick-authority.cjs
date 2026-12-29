@@ -17,7 +17,8 @@ const auth={currentUser:null};let sent=0;
 const user={uid:owner,getIdToken:async refresh=>refresh?'renewed-token':'owner-token'};
 const other={uid:'other',getIdToken:async()=>{throw Error('new session must never be used');}};
 let fetchImpl;
-const client=load('lib/integration/client/routeKick.ts',{'@/lib/native/client-credentials':{clientCredentials:()=>'omit'},'@capacitor/core':{Capacitor:{isNativePlatform:()=>false}},'@/lib/firebase':{auth}},{
+let hml=null;
+const client=load('lib/integration/client/routeKick.ts',{'@/lib/integration/client/hmlRelayKick':{hmlRelayKick:async()=>hml},'@/lib/native/client-credentials':{clientCredentials:()=>'omit'},'@capacitor/core':{Capacitor:{isNativePlatform:()=>false}},'@/lib/firebase':{auth}},{
  window:{setTimeout:(fn,ms)=>{if(ms<30000)queueMicrotask(fn);return 1;},clearTimeout:()=>{}},
  fetch:(...args)=>{sent++;return fetchImpl(...args);}
 });
@@ -45,6 +46,11 @@ const valid={ok:true,routeId:'r1',reason:'manual_recovery'};
  await assert.rejects(()=>client.kickSiteRoute('r1',{reason:'manual_recovery',maxAttempts:1}),/Resposta da integração não reconhecida/);assert.equal(sent,5);
  let retries=0;fetchImpl=async()=>{retries++;return retries===1?response({ok:false,relay:{retryable:1}},207):response(valid);};
  assert.equal((await client.kickSiteRoute('r1',{reason:'manual_recovery',maxAttempts:2})).ok,true);assert.equal(retries,2);
+ // Homologação (conta de teste): usa o envio restrito, sem chamar o caminho do proprietário e sem falso sucesso.
+ const before=sent+retries;hml=true;
+ assert.equal((await client.kickSiteRoute('r1',{reason:'route_started'})).ok,true);
+ hml=false;await assert.rejects(()=>client.kickSiteRoute('r1',{reason:'route_started'}));
+ assert.equal(sent+retries,before);hml=null;
  assert(read('components/home/RouteAccordion.tsx').includes('Reprocessamento confirmado.')&&!read('components/home/RouteAccordion.tsx').includes("toast.success('Site sincronizado.'"));
  console.log('VI ROUTE KICK: owner/revocation, session-bound retry, exact response identity, sanitized failure, no false synchronization PASS (synthetic)');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,6 +1,7 @@
 /** R76 P2: acionamento pós-escrita, sem acesso direto a Supabase/Evolution. */
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
+import { hmlRelayKick } from '@/lib/integration/client/hmlRelayKick';
 import type { KitchenStage } from '@/lib/integration/r76KitchenPolicy';
 import { isSiteDeliveryId } from '@/lib/integration/site-order';
 import { clientCredentials } from '@/lib/native/client-credentials';
@@ -44,6 +45,8 @@ export async function kickSitePickupStage(deliveryId:string,stage:'ready'|'compl
   const user=auth.currentUser;
   if(!user)return {status:'review_required',reason:'session_unavailable'};
   if(!isSiteDeliveryId(deliveryId))return {status:'skipped',reason:'invalid_id'};
+  const hml=await hmlRelayKick();
+  if(hml!==null)return hml?{status:'queued'}:{status:'review_required',reason:'transport_unknown'};
   const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
   const url=Capacitor.isNativePlatform()?`${base}/api/integration/site-pickup-sync`:'/api/integration/site-pickup-sync';
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);

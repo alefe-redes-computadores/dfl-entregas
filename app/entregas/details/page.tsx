@@ -85,6 +85,7 @@ import {
   deliveryCustomerDisplayName,
 } from '@/lib/delivery-presentation';
 import { canMarkSitePickupReady, isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { isSitePixAwaitingAdvance, SITE_PIX_HOLD_MESSAGE } from '@/lib/integration/site-order';
 import { canMarkManualPickupReady } from '@/lib/integration/site-order';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { kickManualPickup, manualPickupResultDescription, kickBotRecovery } from '@/lib/integration/client/manualMessagingKick';
@@ -207,6 +208,8 @@ function DeliveryDetailsContent() {
   const phone = orderRecipient(delivery);
   const mode = getFulfillmentMode(delivery);
   const paymentConfirmed = deriveDeliveryPaymentState(delivery) === 'paid';
+  // Retirada e balcão: entregar ao cliente é a saída; a loja recusa enquanto o Pix antecipado não for confirmado.
+  const pixHold = !cancelled && !delivery.completed && (mode === 'pickup' || mode === 'counter') && isSitePixAwaitingAdvance(delivery);
   const orderTabs: OrderDetailTab[] = ['pedido', ...(customer && isTrackingOwner && !isOperationalCustomer(customer) ? ['cliente' as const] : []), ...(isTrackingOwner ? ['mensagens' as const] : [])];
   const orderTab: OrderDetailTab = orderTabs.includes(orderTabRaw) ? orderTabRaw : 'pedido';
   // Pendência crítica nunca fica escondida: aba Pedido sinaliza Pix aguardando conferência.
@@ -551,10 +554,11 @@ function DeliveryDetailsContent() {
         }).catch(()=>toast.warning('Retirada concluída; status do aviso indisponível.'));
       }
       router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');
-    } catch {
+    } catch (error) {
       void vibrate(ImpactStyle.Heavy);
       toast.error('Não foi possível concluir o pedido.', {
-        description: 'O estado anterior foi restaurado. Tente novamente.',
+        description: error instanceof Error && error.message === SITE_PIX_HOLD_MESSAGE
+          ? SITE_PIX_HOLD_MESSAGE : 'O estado anterior foi restaurado. Tente novamente.',
       });
     } finally {
       completionLock.current = false;
@@ -990,8 +994,10 @@ function DeliveryDetailsContent() {
         )}
 
         {(actionState === 'pickup_confirm' || actionState === 'delivery_complete' || actionState === 'service_complete') && (
-          <div className="mb-3 empty:hidden"><ReceiveLaterChoice delivery={delivery} value={receiveChoice} onChange={setReceiveChoice} disabled={isCompleting}
-            onAdjustLimit={()=>router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(delivery.customer_id)}&condicoes=1`,true))} /></div>
+          <div className="mb-3 empty:hidden">{pixHold
+            ? <p data-pix-hold role="status" className="px-1 text-xs font-medium text-amber-700 dark:text-amber-200">{SITE_PIX_HOLD_MESSAGE}</p>
+            : <ReceiveLaterChoice delivery={delivery} value={receiveChoice} onChange={setReceiveChoice} disabled={isCompleting}
+                onAdjustLimit={()=>router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(delivery.customer_id)}&condicoes=1`,true))} />}</div>
         )}
         {actionState === 'pickup_confirm' && (
           <>
@@ -999,7 +1005,7 @@ function DeliveryDetailsContent() {
               <PackageCheck size={15} /> Pronto para retirada · Aguardando cliente
             </p>
             <button type="button" onClick={handleCompletionAction}
-              disabled={hasPendingPreparationReview(delivery)||isCompleting || isMarkingReady} aria-busy={isCompleting}
+              disabled={pixHold||hasPendingPreparationReview(delivery)||isCompleting || isMarkingReady} aria-busy={isCompleting}
               className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 text-sm font-black text-zinc-950 active:scale-[0.99] disabled:opacity-55">
               {isCompleting ? <Loader2 size={19} className="animate-spin" /> : <CheckCheck size={19} />}
               {isCompleting ? 'Confirmando retirada…' : 'Confirmar retirada pelo cliente'}
@@ -1008,7 +1014,7 @@ function DeliveryDetailsContent() {
         )}
 
         {(actionState === 'delivery_complete' || actionState === 'service_complete') && (mode!=='counter'||Boolean(delivery.preparation_ready_at)) && (
-          <button type="button" onClick={handleCompletionAction} disabled={isCompleting || cancelled || (mode==='counter'&&hasPendingPreparationReview(delivery))} aria-busy={isCompleting}
+          <button type="button" onClick={handleCompletionAction} disabled={pixHold || isCompleting || cancelled || (mode==='counter'&&hasPendingPreparationReview(delivery))} aria-busy={isCompleting}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 text-sm font-black text-zinc-950 active:scale-[0.99] disabled:opacity-55">
             {isCompleting ? <Loader2 size={19} className="animate-spin" /> : <CheckCheck size={19} />}
             {isCompleting ? 'Registrando conclusão…' : mode === 'external_delivery' ? 'Confirmar entrega parceira' : mode === 'counter' ? 'Concluir atendimento de balcão' : 'Confirmar entrega ao cliente'}

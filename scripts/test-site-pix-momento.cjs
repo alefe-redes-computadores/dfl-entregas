@@ -22,4 +22,13 @@ assert((store.match(/isSitePixAwaitingAdvance/g)||[]).length>=8,'alguma porta de
 const persistence=fs.readFileSync('lib/integration/server/siteOrderPersistence.ts','utf8');
 assert(persistence.includes("paymentMomentOnly===true ? delivery.site_order_timeline"),'troca de momento virou etapa');
 assert(persistence.includes("incomingPixMoment=undefined"),'pedido na rua passou a exigir antecipação');
+// A tela diz o motivo: botão de retirada/balcão desativado, sem prometer baixa do pagamento.
+const details=fs.readFileSync('app/entregas/details/page.tsx','utf8'),card=fs.readFileSync('components/home/DeliveryCard.tsx','utf8');
+assert(details.includes('data-pix-hold')&&(details.match(/disabled=\{pixHold/g)||[]).length===2,'retirada/balcão sem aviso ou bloqueio visível');
+assert(details.includes('error.message === SITE_PIX_HOLD_MESSAGE')&&card.includes('error.message===SITE_PIX_HOLD_MESSAGE'),'motivo do bloqueio virou erro genérico');
+// Homologação: saída e conclusão chegam ao Site sem botão manual, só para a conta de teste.
+const kick=fs.readFileSync('lib/integration/client/hmlRelayKick.ts','utf8');
+assert(kick.includes('!isHmlOperator(user.uid)) return null'),'envio de homologação sem restrição à conta de teste');
+for(const file of ['routeKick.ts','r76KitchenKick.ts'])assert(fs.readFileSync('lib/integration/client/'+file,'utf8').includes('await hmlRelayKick()'),file+' sem envio na homologação');
+assert(store.includes("if (nextDelivery.source_system === 'dfl_site') void hmlRelayKick();"),'falha e retorno sem envio na homologação');
 console.log('OK Pix antecipado x Pix na entrega: saída e retirada protegidas');
