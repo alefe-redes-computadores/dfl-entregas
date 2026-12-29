@@ -14,7 +14,7 @@ const checks=[
   ['Delivery persiste payment_state',files.types.includes('payment_state?: DeliveryPaymentState;')],
   ['legado possui fallback financeiro',files.finance.includes('deriveDeliveryPaymentState')],
   ['input novo normaliza estado',files.finance.includes('paymentStateForInput')],
-  ['Pix pendente é explícito',files.finance.includes("delivery.payment_method === 'pix' ? 'Pix pendente' : 'Pagamento pendente'")],
+  ['Pix pendente é explícito',files.finance.includes("'Pix a receber na entrega'") && files.finance.includes("return 'Pagamento pendente'")],
   ['nova multi-order persiste estado',files.nova.includes('paymentStateForInput(draft.paymentMethod,draft.isPaid,externalCourier)')&&files.nova.includes('platformManaged?{...platformPaymentRecord()')&&files.nova.includes('platformEncoding(fulfillmentMode,draft.platformPaid)')&&files.nova.includes("payment_state:splitEnabled?'collect_on_delivery'")],
   ['nova comum persiste estado',files.nova.includes('paymentStateForInput(paymentMethod,isPaid,externalCourier)')&&files.nova.includes('platformManaged?{...platformPaymentRecord()')&&files.nova.includes('platformEncoding(fulfillmentMode,platformPrepaid===true)')],
   ['edição persiste estado',files.editar.includes('paymentStateForInput(paymentMethod,isPaid,externalCourier)')&&files.editar.includes('platformPaymentRecord()')],

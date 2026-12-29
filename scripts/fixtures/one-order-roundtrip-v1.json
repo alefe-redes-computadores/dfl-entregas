@@ -54,6 +54,7 @@
       "total": 26,
       "originalTotal": 26,
       "metodoPagamento": "pix",
+      "pixMoment": "entrega",
       "trocoPara": null,
       "observacao": null,
       "status": "Pendente",

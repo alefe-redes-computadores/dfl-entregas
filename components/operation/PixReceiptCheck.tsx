@@ -7,7 +7,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { toast } from '@/lib/operational-toast';
 import { amountBR } from '@/lib/format-money';
-import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { isCancelledSiteDelivery, isSitePixAwaitingAdvance } from '@/lib/integration/site-order';
 import { deliveryCustomerCharge, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { canConfirmPixReceipt, canRequestPixNoticeFor } from '@/lib/operation/pix-receipt';
 
@@ -20,6 +20,8 @@ export function PixReceiptCheck({ delivery, privacy = false }: { delivery: Deliv
   const lock = useRef(false);
   if (!canConfirmPixReceipt(delivery, isTrackingOwner)) return null;
   const canRequestPixNotice = canRequestPixNoticeFor(delivery);
+  // Pix na entrega é o normal: conferência discreta. Destaque só para antecipado ou chave copiada.
+  const needsAttention = isSitePixAwaitingAdvance(delivery) || Boolean(delivery.site_pix_key_copied_at);
   const charge = privacy ? 'R$ •••' : `R$ ${amountBR(deliveryCustomerCharge(delivery))}`;
 
   const confirmPixReceipt = async () => {
@@ -41,7 +43,9 @@ export function PixReceiptCheck({ delivery, privacy = false }: { delivery: Deliv
   return (
     <div data-no-card-swipe="true" onClick={(event) => event.stopPropagation()}>
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[.07] px-3 text-xs font-bold text-amber-200">
+        <button type="button" onClick={() => setOpen(true)} className={needsAttention
+          ? 'flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[.07] px-3 text-xs font-bold text-amber-200'
+          : 'flex min-h-11 w-full items-center justify-center gap-2 px-3 text-xs font-semibold text-zinc-400'}>
           <QrCode size={15} aria-hidden="true" />{delivery.site_pix_key_copied_at ? 'Chave Pix copiada · conferir' : 'Conferir pagamento'}
         </button>
       ) : (

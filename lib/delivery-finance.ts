@@ -110,7 +110,11 @@ export const deliveryPaymentStateLabel = (delivery: Delivery) => {
     if (delivery.site_pix_moment === 'antecipado') return 'Pix antecipado · aguardando confirmação';
     return delivery.fulfillment_mode === 'pickup' ? 'Pix a receber na retirada' : 'Pix a receber na entrega';
   }
-  if (state === 'pending') return delivery.payment_method === 'pix' ? 'Pix pendente' : 'Pagamento pendente';
+  // Regra do dono: Pix sem antecipação pedida é recebido na entrega ou na retirada; não é pendência.
+  if (state === 'pending') {
+    if (delivery.payment_method !== 'pix') return 'Pagamento pendente';
+    return delivery.fulfillment_mode === 'pickup' ? 'Pix a receber na retirada' : 'Pix a receber na entrega';
+  }
   if (delivery.payment_method === 'cartao' || delivery.payment_method === 'cartao_credito' || delivery.payment_method === 'cartao_debito') return 'Cartão a receber na entrega';
   if (delivery.payment_method === 'dinheiro') return 'Dinheiro a receber na entrega';
   return 'Cobrar na entrega';

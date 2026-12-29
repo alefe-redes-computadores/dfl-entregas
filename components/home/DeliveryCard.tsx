@@ -1,7 +1,7 @@
 'use client';
 import { resolveDestination } from '@/lib/operation/destination-authority';
 import { writeClipboardText } from '@/lib/native/clipboard';
-import { agreementLine } from '@/lib/integration/site-order';
+import { agreementLine, isSitePixAwaitingAdvance } from '@/lib/integration/site-order';
 import { CardRedeliveryDecision } from '@/components/operation/CardRedeliveryDecision';
 import { PixReceiptCheck } from '@/components/operation/PixReceiptCheck';
 import { amountBR } from '@/lib/format-money';
@@ -1084,7 +1084,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         const charge = deliveryCustomerCharge(item);
                         const itemCode = orderConfirmationCode(item.confirmation_code);
                         const itemPayment = deriveDeliveryPaymentState(item);
-                        const paymentLabel = itemPayment === 'platform_managed' ? platformPaymentLabel(item) : itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(item.change_for)}`}` : 'Cobrar dinheiro') : item.payment_method === 'pix' ? 'Cobrar Pix' : item.payment_method?.includes('cartao') ? 'Cobrar cartão' : 'Cobrar · forma a confirmar';
+                        const paymentLabel = itemPayment === 'platform_managed' ? platformPaymentLabel(item) : itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? deliveryPaymentStateLabel(item) : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(item.change_for)}`}` : 'Cobrar dinheiro') : item.payment_method === 'pix' ? 'Cobrar Pix' : item.payment_method?.includes('cartao') ? 'Cobrar cartão' : 'Cobrar · forma a confirmar';
                         return (
                           <div key={item.id} data-card-order-row="true" onClick={event=>{if(!isCardBackground(event))return;event.stopPropagation();openOrderDetails(item.id);}} className="flex flex-wrap items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/55 p-3">
                             <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-black", item.completed ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-300")}>{item.completed ? '✓' : index + 1}</span>
@@ -1177,14 +1177,16 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         groupedFinance.collectCount > 0
                           ? <span className="truncate text-[11px] font-bold text-amber-300">{groupedFinance.collectCount} cobrar · {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(groupedCollectValue)}`}</span>
                           : groupedFinance.pendingCount > 0
-                            ? <span className="truncate text-[11px] font-bold text-violet-300">{groupedFinance.pendingCount} Pix pendente</span>
+                            ? <span className="truncate text-[11px] font-bold text-violet-300">{groupedFinance.pendingCount} Pix a receber</span>
                             : <span className="text-[11px] font-bold text-emerald-300">{groupedDeliveries.some(isPlatformManagedPayment) ? 'Sem cobrança na entrega' : 'Pago'}</span>
                       ) : paymentState === 'platform_managed' ? (
                         <span className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold text-sky-300"><ShoppingBag size={11} className="shrink-0"/>{platformPaymentLabel(delivery)}</span>
                       ) : paymentState === 'paid' ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300"><CheckCircle2 size={11}/> Pago</span>
-                      ) : delivery.payment_method === 'pix' && paymentState === 'pending' ? null : (
-                        <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold', payment.className.split(' ')[0])}><PaymentIcon size={11} className="shrink-0"/>{paymentState === 'pending' ? (delivery.site_pix_key_copied_at ? 'Pix pendente · chave copiada' : 'Pix pendente') : payment.label === 'Dinheiro' ? 'Cobrar dinheiro' : delivery.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão'}</span>
+                      ) : delivery.payment_method === 'pix' && paymentState === 'pending' ? (
+                        <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold', isSitePixAwaitingAdvance(delivery) ? 'text-amber-300' : 'text-emerald-300')}><QrCode size={11} className="shrink-0"/>{paymentStateLabel}{delivery.site_pix_key_copied_at ? ' · chave copiada' : deliveryCustomerCharge(delivery) > 0 && !delivery.completed && !delivery.deferred_payment ? ` · ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(deliveryCustomerCharge(delivery))}`}` : ''}</span>
+                      ) : (
+                        <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold', payment.className.split(' ')[0])}><PaymentIcon size={11} className="shrink-0"/>{paymentState === 'pending' ? 'Pagamento pendente' : payment.label === 'Dinheiro' ? 'Cobrar dinheiro' : delivery.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão'}</span>
                       )}
                       {!!groupedFinance.redeliveryFeeTotal && <span className="shrink-0 text-[11px] font-bold text-amber-200">Taxa de nova entrega {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(groupedFinance.redeliveryFeeTotal)}`}</span>}
                       {!isGroupedStop && cashChange > 0 && !isPrivacyMode && <span className="shrink-0 text-[11px] font-semibold tabular-nums text-zinc-300">Troco R$ {amountBR(cashChange)} · recebe R$ {amountBR(cashTendered)}</span>}

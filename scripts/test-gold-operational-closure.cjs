@@ -25,7 +25,7 @@ for(const part of ['Chave Pix copiada','Não comprova pagamento'])assert.ok(pixD
 for(const part of ['Confirmar recebimento','const requestNotice = canRequestPixNotice','latest.updated_at !== delivery.updated_at','await updateDelivery(delivery.id,{is_paid:true,payment_state:','lock.current','latest.payment_splits?.length','Chave Pix copiada · conferir'])assert.ok(pixCheck.includes(part),part);
 assert.ok(pixRule.includes('!delivery.payment_splits?.length')&&pixRule.includes('isTrackingOwner'));
 assert.ok(pixDetails.includes('<PixReceiptCheck')&&pixCard.includes('<PixReceiptCheck'),'mesma autoridade nas duas superfícies');
-assert.ok(pixCard.includes('Pix pendente · chave copiada'),'o card compacto informa a chave copiada');
+assert.ok(pixCard.includes("' · chave copiada'"),'o card compacto informa a chave copiada');
 
 const pixEdit=read('app/entregas/editar/page.tsx');
 const {requestEditedPixNotice}=require('./helpers/load-residual-pure.cjs').loadPure('lib/delivery-finance.ts');

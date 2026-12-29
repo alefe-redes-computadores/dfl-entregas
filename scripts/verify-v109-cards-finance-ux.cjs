@@ -26,7 +26,7 @@ const deliveries=[
 assert.deepEqual(summarizeStopFinance(deliveries), {economicTotal:147,customerTotal:117,collectTotal:60,pixPendingTotal:35,collectCount:1,pendingCount:1,paidCount:1,hasDifferentCustomerCharge:true});
 assert.equal(summarizeStopFinance([]).collectTotal,0);
 assert.equal(summarizeStopFinance([{value:0,payment_method:'pix',is_paid:false}]).hasDifferentCustomerCharge,false);
-assert.equal(deliveryPaymentStateLabel({payment_method:'pix',payment_state:'pending'}),'Pix pendente');
+assert.equal(deliveryPaymentStateLabel({payment_method:'pix',payment_state:'pending'}),'Pix a receber na entrega'); // regra do dono: Pix sem antecipação não é pendência
 assert.equal(deliveryPaymentStateLabel({payment_method:'dinheiro',payment_state:'pending'}),'Pagamento pendente');
 assert.equal(deliveryEconomicValue({value:-42}),0);
 const card=fs.readFileSync('components/home/DeliveryCard.tsx','utf8');
