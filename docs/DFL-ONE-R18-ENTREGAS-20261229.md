@@ -154,3 +154,6 @@ Export estático local, emuladores, CPU 4× mais lenta, 15 execuções por caso,
 | Primeiro carregamento de `/` | 587 kB | 592 kB |
 
 Sem regressão nesta medição; as faixas se sobrepõem, então não se afirma ganho.
+| Telas de Mais, Admin do Site, confirmação iFood e Caixa de Entrada | convergido em `PageHeader` | capturas a 320 px das telas abertas no laboratório local; a confirmação iFood e a Caixa de Entrada não entram nesse conjunto de capturas |
+
+Varredura R19 no GitHub (82b0ee76): 33 telas sem certificação visual, 0 com transbordamento ou letra abaixo de 11 px em 320 e 412 px. Isso não é comparação com desenho; essas telas continuam sem certificação visual.
