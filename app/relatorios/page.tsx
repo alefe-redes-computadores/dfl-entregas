@@ -191,7 +191,7 @@ export default function RelatoriosPage() {
     if(!model.origins.length){toast.info('Não há pedidos neste período para exportar.');return;}
     try{
       const generatedAt=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
-      const result=await exportTextReportPdf(`dfl-relatorio-${periodKey}.pdf`,'Da Familia Lanches - Relatorio executivo',executiveReportLines(executive,generatedAt));
+      const result=await exportTextReportPdf(`dfl-relatorio-${periodKey}.pdf`,'Da Família Lanches - Relatório executivo',executiveReportLines(executive,generatedAt));
       toast.success(result==='shared'?'Relatório pronto para enviar.':'Relatório baixado.');
     }catch{toast.error('Não foi possível gerar o relatório.');}
   };

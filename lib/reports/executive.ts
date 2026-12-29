@@ -9,7 +9,7 @@ import { deliveryEconomicValue, isPlatformManagedPayment } from '@/lib/delivery-
 export type ExecutiveRow = { label: string; value: string; ratio?: number };
 export type ExecutiveSection = { title: string; rows: ExecutiveRow[] };
 export type ExecutiveFinding = { fact: string; action?: string };
-export type ExecutiveReport = { periodLabel: string; headline: string; findings: ExecutiveFinding[]; sections: ExecutiveSection[]; limitations: string[] };
+export type ExecutiveReport = { periodLabel: string; headline: string; metrics?: ReadonlyArray<{ label: string; value: string; note?: string }>; findings: ExecutiveFinding[]; sections: ExecutiveSection[]; limitations: string[] };
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 const percent = (part: number, total: number) => (total ? `${Math.round((part / total) * 100)}%` : '');
@@ -70,8 +70,8 @@ export function buildExecutiveReport(input: {
     const recurring = [...perCustomer.values()].filter(count => count > 1).length;
     sections.push({ title: 'Clientes', rows: [
       { label: 'Clientes no período', value: String(perCustomer.size) },
-      { label: 'Com mais de um pedido', value: `${recurring} · ${percent(recurring, perCustomer.size)}`, ratio: recurring / perCustomer.size },
-      { label: 'Primeiro pedido', value: String(model.metrics.newCustomerCount) },
+      { label: 'Pediram mais de uma vez no período', value: `${recurring} · ${percent(recurring, perCustomer.size)}`, ratio: recurring / perCustomer.size },
+      { label: 'Fizeram o primeiro pedido', value: String(model.metrics.newCustomerCount) },
     ] });
   }
 
@@ -89,17 +89,24 @@ export function buildExecutiveReport(input: {
   if (model.metrics.ignoredDateCount > 0) limitations.push(`${plural(model.metrics.ignoredDateCount, 'pedido sem data confiável ficou', 'pedidos sem data confiável ficaram')} fora do período.`);
   limitations.push('Entrega e leitura de mensagens a clientes não são medidas neste relatório.');
 
-  return { periodLabel: input.periodLabel, headline, findings, sections, limitations };
+  const metrics = sales.length ? [
+    { label: 'Valor dos pedidos', value: money(model.metrics.totalRevenue), note: variation == null ? undefined : variation === 0 ? 'Estável' : `${Math.abs(Math.round(variation))}% ${variation > 0 ? 'acima' : 'abaixo'} do período anterior` },
+    { label: 'Pedidos', value: String(sales.length) },
+    { label: 'Valor médio', value: money(model.metrics.totalRevenue / sales.length) },
+  ] : undefined;
+
+  return { periodLabel: input.periodLabel, headline, metrics, findings, sections, limitations };
 }
 
 export function executiveReportLines(report: ExecutiveReport, generatedAt: string): ReportLine[] {
   return [
-    { text: `Periodo: ${report.periodLabel} - gerado em ${generatedAt}` },
-    { text: report.headline, strong: true },
-    ...(report.findings.length ? [{ text: 'Analise do Ligeiro', heading: true }] : []),
-    ...report.findings.map(item => ({ text: `* ${item.fact}${item.action ? ` ${item.action}` : ''}` })),
+    { text: `Período: ${report.periodLabel} · gerado em ${generatedAt}`, muted: true },
+    // Os quadros já dizem a frase de abertura; sem pedidos, a frase explica o vazio.
+    report.metrics ? { text: '', metrics: report.metrics } : { text: report.headline, strong: true },
+    ...(report.findings.length ? [{ text: 'Análise do Ligeiro', heading: true }] : []),
+    ...report.findings.map(item => ({ text: item.fact, detail: item.action, bullet: true })),
     ...report.sections.flatMap(section => [{ text: section.title, heading: true }, ...section.rows.map(row => ({ text: row.label, right: row.value, bar: row.ratio }))]),
-    { text: 'Limitacoes desta leitura', heading: true },
-    ...report.limitations.map(text => ({ text: `* ${text}` })),
+    { text: 'Sobre estes números', heading: true },
+    ...report.limitations.map(text => ({ text, muted: true })),
   ];
 }

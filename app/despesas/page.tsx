@@ -265,12 +265,16 @@ export default function ExpensesPage() {
     const period = month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
     const total = filtered.reduce((sum, item) => sum + item.amount, 0);
     try {
-      const result = await exportTextReportPdf(`dfl-despesas-${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}.pdf`, `Despesas operacionais - ${period}`, [
-        { text: 'Filtros atuais aplicados' },
-        { text: `Total (${filtered.length} ${filtered.length === 1 ? 'lançamento' : 'lançamentos'})`, right: money(total), strong: true },
-        { text: 'Por categoria', strong: true },
-        ...analytics.categories.map(item => ({ text: `${META[item.key]?.label || item.key} (${item.percent.toFixed(1)}%)`, right: money(item.value) })),
-        { text: 'Lançamentos', strong: true },
+      const result = await exportTextReportPdf(`dfl-despesas-${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}.pdf`, `Da Família Lanches - Despesas de ${period}`, [
+        { text: 'Filtros atuais aplicados', muted: true },
+        { text: '', metrics: [
+          { label: 'Total', value: money(total) },
+          { label: filtered.length === 1 ? 'Lançamento' : 'Lançamentos', value: String(filtered.length) },
+          { label: 'Média por lançamento', value: money(total / filtered.length) },
+        ] },
+        { text: 'Por categoria', heading: true },
+        ...analytics.categories.map(item => ({ text: META[item.key]?.label || item.key, right: `${money(item.value)} · ${item.percent.toFixed(0)}%`, bar: item.percent / 100 })),
+        { text: 'Lançamentos', heading: true },
         ...filtered.map(item => ({ text: [new Date(item.occurred_at).toLocaleDateString('pt-BR'), META[item.type]?.label || item.type, item.description, item.motoboy_name].filter(Boolean).join(' - '), right: money(item.amount) })),
       ]);
       toast.success(result === 'shared' ? 'Relatório pronto para enviar.' : 'Relatório em PDF baixado.');
