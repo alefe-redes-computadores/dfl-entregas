@@ -63,3 +63,8 @@ Observação para o Site (não altera o Entregas): depois que a loja encerra o r
 - Artefato: `DFL-Entregas-766-526845419f5f…` (id 18106909882). Substitui a 765.
 
 Correção (29/12): V41, V43–V46, V66 e V71 constam no caderno como implementados e conferidos em tela de 390 px em 25/12; não são pendência de implementação (aguardam certificação independente).
+
+## Reconferência (29/12, 03:27 UTC)
+- Publicadas: Entregas `526845419f5f` (`/api/system/release`) e Site `0769ba27d9d5` (`/api/health`): o mesmo par certificado acima.
+- O Site corrigiu no ramo (`39c8ad07`) o botão "Falar com a loja" depois do encerramento; **ainda não publicado** na HML do Site e não certificado aqui.
+- Digest do pacote (zip) do APK 766, segundo o registro da compilação: `760c570ef434ee6cd9df6389a4947c75e5dd95b90dd7e965e24ff9e1a56342cd`. O arquivo não foi baixado nem inspecionado por esta sessão (servidor de download fora da rede liberada).
