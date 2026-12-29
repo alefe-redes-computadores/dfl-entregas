@@ -200,6 +200,8 @@ const [routeId, setRouteId] = useState('');
   const [beverageLinks,setBeverageLinks]=useState<BeverageCatalogLink[]>([]);
   const [manualOrderItems, setManualOrderItems] = useState('');
   const [observation, setObservation] = useState('');
+  const [addressComplement, setAddressComplement] = useState('');
+  const [addressReference, setAddressReference] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
   const formDraftActions=useRef<{discard:()=>boolean;save:()=>boolean;stop:()=>void}|null>(null);
@@ -417,6 +419,10 @@ const [routeId, setRouteId] = useState('');
       return false;
     }
     const before={name:customerName,phone:phone,address:streetAddress,mapsLink:mapsLink,neighborhood:selectedAddressNeighborhood,observation};
+    const chosen=fulfillmentMode==='delivery'?(chosenAddress??customerAddresses(c).find(item=>item.address===c.address)):undefined;
+    const changesAddress=Boolean(chosen&&streetAddress.trim()&&!sameCustomerIdentityAddress(chosen.address,streetAddress));
+    if(changesAddress)setAddressComplement('');
+    if(chosen&&(changesAddress||!addressReference.trim()))setAddressReference(chosen.reference?.trim()||'');
     setCustomerName(c.name);
     if(!currentDelivery?.customer_id)setSelectedCustomerId(c.id);
     const address=chosenAddress?.address||c.address;
@@ -507,6 +513,8 @@ const [routeId, setRouteId] = useState('');
       setDrinks(delivery.drinks || '');
       setBeverageLinks(delivery.source_system==='dfl_site'?[]:reconcileBeverageCatalogLinks(delivery.drinks||'',delivery.drinks_catalog_links));
       setObservation(delivery.observation || '');
+      setAddressComplement(delivery.address_complement || '');
+      setAddressReference(delivery.address_reference || '');
       setManualOrderItems(delivery.manual_order_items || '');
       setConfirmationCode(delivery.confirmation_code || '');
       setNotifyWhatsapp(delivery.notify_whatsapp || false);
@@ -529,7 +537,7 @@ const [routeId, setRouteId] = useState('');
     }
   }, [deliveryId, deliveries, router, getCustomerById, routes, editOwner]);
 
-  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,platformPrepaid,informedMethod}),[platformPrepaid,informedMethod,selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,locationPin.pins]);
+  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,addressComplement,addressReference,notifyWhatsapp,moveWholeStop,platformPrepaid,informedMethod}),[platformPrepaid,informedMethod,selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,addressComplement,addressReference,notifyWhatsapp,moveWholeStop,locationPin.pins]);
   const localDraft=useDeliveryFormDraft({owner:editOwner,scope:JSON.stringify(['edit',deliveryId]),enabled:Boolean(editOwner&&currentDelivery),value:formSnapshot,revision:()=>editBaseline.current?.revision??null,dirty:draftGuard.dirty,suspended:isSaving||isDeleting,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('edit',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
@@ -569,6 +577,7 @@ const [routeId, setRouteId] = useState('');
       setBeverageLinks(saved.beverageLinks);
       setManualOrderItems(saved.manualOrderItems);
       setObservation(saved.observation);
+      setAddressComplement((saved as {addressComplement?:string}).addressComplement||'');setAddressReference((saved as {addressReference?:string}).addressReference||'');
       setMoveWholeStop(saved.moveWholeStop);
       // A chave de consentimento existente foi hidratada da ficha; não restaurar autorização nova.
       setNotifyWhatsapp(saved.notifyWhatsapp&&currentDelivery?.notify_whatsapp===true&&currentDelivery.manual_messaging_opt_in_v1===true);
@@ -818,6 +827,8 @@ const [routeId, setRouteId] = useState('');
            : manualNoticeSelected,
          manual_order_items: origin === 'loja' ? cleared(manualOrderItems.trim().slice(0,180), currentDelivery?.manual_order_items) : currentDelivery?.manual_order_items,
          observation,
+        address_complement: cleared(fulfillmentMode==='pickup'?'':addressComplement.trim().slice(0,120), currentDelivery?.address_complement),
+        address_reference: cleared(fulfillmentMode==='pickup'?'':addressReference.trim().slice(0,120), currentDelivery?.address_reference),
         drinks: drinks.trim(),
         ...(siteOwned?{}:{drinks_catalog_links:reconcileBeverageCatalogLinks(drinks,beverageLinks)}),
         ...(drinks.trim() !== (currentDelivery?.drinks || '').trim()
@@ -1073,7 +1084,8 @@ const [routeId, setRouteId] = useState('');
           onParts={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); if (formIssue?.field === 'address') setFormIssue(null); }}
           onNeighborhood={setSelectedAddressNeighborhood} onMapsLinkDetected={setMapsLink} onManualLink={handleMapsLinkChange}
           customerId={temporaryCustomerId||currentDelivery?.customer_id||selectedCustomerId||undefined} onUseKnown={entry=>{setSelectedPlace(null);setStreetAddress(entry.address);setSelectedAddressNeighborhood(entry.neighborhood||'');setMapsLink(mapsLink.trim()||entry.maps_link||'');}}
-          onMoveReference={(address,reference)=>{setStreetAddress(address);setObservation(joinObservation(observation,reference));}} />
+          complement={addressComplement} reference={addressReference} onComplement={setAddressComplement} onReference={setAddressReference}
+          onMoveReference={(address,reference)=>{setStreetAddress(address);setAddressReference(joinObservation(addressReference,reference));}} />
           {fulfillmentMode==='delivery'&&!selectedPlace&&currentDelivery?.source_system!=='dfl_site'&&(()=>{
             const owner=currentDelivery?.customer_id&&!temporaryCustomerId?getCustomerById(currentDelivery.customer_id):undefined;
             return owner&&needsAddressScope(customerAddresses(owner),currentDelivery?.address_string||'',streetAddress)?<AddressScopeChoice dropsSavedLink={!mapsLink.trim()&&customerAddresses(owner).some(item=>Boolean(item.maps_link)&&addressKey(item.address)===addressKey(currentDelivery?.address_string))} customerName={owner.name} value={addressScope} onChange={setAddressScope}/>:null;

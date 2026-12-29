@@ -77,7 +77,7 @@ export function canonicalOrderKey(d: Raw): string | null {
  * This only applies to issuing new links; existing sessions retain their proven lifecycle.
  */
 export function mayIssueNewTrackingGrant(d: Raw): boolean {
-  if (d.completed === true || d.operational_dismissed_at != null || commercialState(d.site_order_status) === 'cancelled') return false;
+  if (d.completed === true || d.operational_dismissed_at != null || commerciallyCancelled(d)) return false;
   if (['ifood','food99','keeta'].includes(String(d.origin||'')) && !r74MarketplaceConsent(d)) return false;
   if (d.fulfillment_mode != null && !['delivery','pickup'].includes(String(d.fulfillment_mode))) return false;
   return true;
@@ -88,12 +88,15 @@ export const REUSABLE_AFTER_CLOSE_MS = 48 * 60 * 60_000;
 /** Teto de cada credencial (dono, 23/12/2026), mesmo com o pedido aberto. Renovar é emitir outra, sempre por ação da loja. */
 export const REUSABLE_CREDENTIAL_MS = 30 * 24 * 60 * 60_000;
 export function reusableAccessEndsAt(d: Raw): number {
-  const cancelled = commercialState(d.site_order_status) === 'cancelled';
+  const cancelled = commerciallyCancelled(d);
   if (d.completed !== true && d.operational_dismissed_at == null && !cancelled) return Infinity;
-  const closedAt = [d.completed === true ? d.completed_at : null, d.operational_dismissed_at, cancelled ? d.site_order_status_updated_at : null]
+  const closedAt = [d.completed === true ? d.completed_at : null, d.operational_dismissed_at, cancelled ? d.site_order_status_updated_at : null,
+    (d.order_cancellation as { at?: unknown } | null | undefined)?.at]
     .map(iso).filter((v): v is string => Boolean(v)).sort()[0];
   return closedAt ? Date.parse(closedAt) + REUSABLE_AFTER_CLOSE_MS : 0;
 }
+/** Cancelado no Site (status) ou no Entregas (registro de cancelamento). */
+export function commerciallyCancelled(d: Raw) { return d.order_cancellation != null || commercialState(d.site_order_status) === 'cancelled'; }
 export function commercialState(v: unknown): TrackingStatus | null {
   const s = text(v, 60).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_');
   if (['pendente', 'recebido'].includes(s)) return 'received';
@@ -112,7 +115,7 @@ export function stopGroupKey(d: Raw): string {
     .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
   return address ? `a:${address}` : `d:${text(d.id)}`;
 }
-function isCancelled(d: Raw) { return commercialState(d.site_order_status) === 'cancelled' || d.operational_dismissed_at != null; }
+function isCancelled(d: Raw) { return commerciallyCancelled(d) || d.operational_dismissed_at != null; }
 function isReturnedToStore(d: Raw): boolean {
   const value = d.return_to_store;
   return d.completed !== true && Boolean(value && typeof value === 'object' && !Array.isArray(value) &&

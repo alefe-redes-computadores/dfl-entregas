@@ -2897,7 +2897,9 @@ export const useAppStore = create<AppState>()(
           throw Error('Informe uma forma de pagamento real para o recebimento pela loja.');
         }
 
-        if (isCancelledSiteDelivery(deliveryToUpdate)) {
+        // Cancelado é somente leitura; a única mudança aceita é registrar o estorno que ficou pendente (DS23).
+        const settlesCancellation = Boolean(deliveryToUpdate.order_cancellation) && Object.keys(updatedData).join() === 'order_cancellation';
+        if (isCancelledSiteDelivery(deliveryToUpdate) && !settlesCancellation) {
           throw new Error(
             'Pedido cancelado: alterações operacionais bloqueadas. O histórico comercial deve ser preservado.',
           );

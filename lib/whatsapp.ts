@@ -1,3 +1,4 @@
+import { addressDetailsLine } from '@/lib/operation/address-reference';
 
 import { resolveDestination } from '@/lib/operation/destination-authority';
 import { writeClipboardText } from '@/lib/native/clipboard';
@@ -132,9 +133,9 @@ export function compactMapsSearch(query: string): string {
 }
 
 /** Rua e número; o bairro em destaque logo abaixo. */
-function destinationLines(address: string): string[] {
+function destinationLines(address: string, details = ''): string[] {
   const parts = routeAddressParts(address);
-  return [`📍 ${parts.streetWithNumber}`, ...(parts.neighborhood ? [`*${parts.neighborhood}*`] : [])];
+  return [`📍 ${parts.streetWithNumber}`, ...(parts.neighborhood ? [`*${parts.neighborhood}*`] : []), ...(details ? [`🏠 ${details}`] : [])];
 }
 
 export async function copyDeliveryToClipboard(
@@ -208,6 +209,8 @@ export function deliveryMessageText(
         parts.push(`   ${driverCollectionInstruction(item)}`);
         const split = deliverySplitStatus(item);
         if (split?.valid && hasDirectPaymentPending(item)) parts.push(...paymentLines(item).map(line => `   ${line}`));
+        const itemDetails = addressDetailsLine(item);
+        if (itemDetails) parts.push(`   🏠 ${itemDetails}`);
         if (item.drinks?.trim()) parts.push(`   🥤 ${item.drinks.trim()}`);
         if (item.origin === 'ifood') parts.push(`   ${codeLine(orderConfirmationCode(item.confirmation_code))}`);
         if (driverConfirmsIfood && item.origin === 'ifood' && !item.ifood_id) parts.push('   ⚠️ *ID iFood ausente — solicitar à loja*');
@@ -222,7 +225,7 @@ export function deliveryMessageText(
 
     const reference = isIfood && delivery.ifood_id ? `ID *${delivery.ifood_id}*` : delivery.order_id ? `#${delivery.order_id}` : '';
     parts.push([`*${customerName || delivery.customer_name || 'Cliente'}*`, reference].filter(Boolean).join(' · '));
-    parts.push(...destinationLines(delivery.address_string));
+    parts.push(...destinationLines(delivery.address_string, addressDetailsLine(delivery)));
     if (delivery.manual_order_items && delivery.origin === 'loja') parts.push(`🛍️ ${oneLine(delivery.manual_order_items)}`);
     if (delivery.drinks?.trim()) parts.push(`🥤 ${delivery.drinks.trim()}`);
     if (delivery.observation) parts.push(/\b(?:urgente|cuidado|aten[cç][aã]o|perigo|endere[cç]o incompleto)\b/i.test(delivery.observation) ? `⚠️ *ATENÇÃO:* ${delivery.observation}` : `📝 ${delivery.observation}`);

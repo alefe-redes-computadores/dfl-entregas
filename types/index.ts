@@ -567,6 +567,12 @@ export interface Delivery {
   redelivery_fee_sync_pending?: boolean;
   /** Encerramento humano de um retorno, com o reembolso anotado quando o pedido estava pago. */
   redelivery_closure?: import('@/lib/operation/redelivery-closure').RedeliveryClosure | null;
+  /** DS23: cancelamento feito no Entregas (pedido preservado). */
+  site_order_cancelled_at?: string;
+  order_cancellation?: import('@/lib/operation/order-cancellation').OrderCancellation | null;
+  /** V31: opcionais e separados das observações; o endereço continua sendo a autoridade da parada. */
+  address_complement?: string;
+  address_reference?: string;
   /** Reinserção após devolução: a nova saída informa qual tentativa ela retoma. */
   redispatch?: { after_attempt_id: string; at: string } | null;
   drinks?: string;

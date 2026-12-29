@@ -3,7 +3,7 @@ import { isPlatformManagedPayment } from '@/lib/delivery-finance';
 import { amountBR } from '@/lib/format-money';
 import type { Delivery, Motoboy, MotoboyPaymentRule, MotoboySettlementAdjustment, Route } from '@/types';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
-import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
+import { courierDeliveries } from '@/lib/route-closure-eligibility';
 import { routeCashFlow, redeliveryFeeCashCents } from '@/lib/route-cash-flow';
 import { confirmedAttemptVisits } from '@/lib/operation/return-to-store';
 
@@ -71,7 +71,7 @@ export function getMotoboyDayData(
   const dayRoutes=getMotoboyRoutes(motoboy,routes).filter(route=>route.operational_date?route.operational_date===date:(routeOperationalDate(route)?operationalDateKey(routeOperationalDate(route)! as string)===date:false));
   const routeIds=new Set(dayRoutes.map(route=>route.id));
   // Prévia hipotética por parâmetro explícito; o acerto normal só considera entregas concluídas.
-  const completedDeliveries=activeRouteDeliveries(deliveries).filter(delivery=>routeIds.has(delivery.route_id)&&(delivery.completed===true||includePendingForSimulation));
+  const completedDeliveries=courierDeliveries(deliveries).filter(delivery=>routeIds.has(delivery.route_id)&&(delivery.completed===true||includePendingForSimulation));
   const completedByRoute=new Map<string,Delivery[]>();
   for(const delivery of completedDeliveries){
     const group=completedByRoute.get(delivery.route_id);

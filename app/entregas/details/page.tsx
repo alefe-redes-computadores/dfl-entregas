@@ -2,7 +2,11 @@
 'use client';
 import { resolveDestination } from '@/lib/operation/destination-authority';
 import { reallocationTargets } from '@/lib/operation/reallocation';
+import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
+import { addressDetailsLine } from '@/lib/operation/address-reference';
 import { ReallocateSheet } from '@/components/operation/ReallocateSheet';
+import { OrderCancellationSheet, REFUND_METHODS } from '@/components/operation/OrderCancellationSheet';
+import { cancellationChannel, settleCancellationRefund } from '@/lib/operation/order-cancellation';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { agreementLine } from '@/lib/integration/site-order';
 import { operationalAttentionTasks } from '@/lib/operational-attention';
@@ -20,7 +24,7 @@ import { CustomerReviewPanel } from '@/components/customers/CustomerReviewPanel'
 import { isOperationalCustomer } from '@/lib/customer-analytics';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import { Share2, History,
+import { Ban, Share2, History,
   AlertTriangle,
   Banknote,
   Bike,
@@ -152,6 +156,7 @@ function DeliveryDetailsContent() {
   const updateDelivery = useAppStore((state) => state.updateDelivery);
   const allRoutes = useAppStore((state) => state.routes);
   const [reallocateOpen, setReallocateOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const togglePreparationItem = useAppStore((state) => state.togglePreparationItem);
   const acknowledgePreparationReview = useAppStore(state=>state.acknowledgePreparationReview);
   const [reviewBusy,setReviewBusy]=useState(false);
@@ -669,10 +674,22 @@ function DeliveryDetailsContent() {
       {cancelled && (
         <section className="rounded-2xl border border-red-500/30 bg-red-500/[.06] p-4">
           <p className="font-black uppercase text-red-400">Pedido cancelado</p>
-          <p className="mt-2 text-xs text-zinc-400">
-            Registro histórico somente leitura. Valor operacional zerado.
-            Edição, exclusão e conclusão bloqueadas.
-          </p>
+          {delivery.order_cancellation && <>
+            <p className="mt-2 break-words text-sm text-zinc-200">{delivery.order_cancellation.reason}</p>
+            <p className="mt-1 text-xs text-zinc-400">{delivery.order_cancellation.by_name} · {dateTime(delivery.order_cancellation.at)}</p>
+            {delivery.order_cancellation.delivered_before && <p className="mt-1 text-xs text-zinc-400">Cancelado depois de entregue · produtos {delivery.order_cancellation.stock_recovered ? 'voltaram para a loja' : 'não voltaram'}.</p>}
+            {delivery.order_cancellation.settlement !== 'unpaid' && <p className={`mt-1 text-xs ${delivery.order_cancellation.settlement === 'refund_pending' ? 'font-bold text-amber-300' : 'text-zinc-400'}`}>
+              {delivery.order_cancellation.settlement === 'refund_pending' ? `Estorno pendente de ${money((delivery.order_cancellation.pending_cents || 0) / 100)}`
+                : delivery.order_cancellation.settlement === 'refunded' ? `Estorno registrado de ${money((delivery.order_cancellation.refund?.amount_cents || 0) / 100)}`
+                : `Valor mantido por acordo: ${delivery.order_cancellation.agreement}`}
+            </p>}
+            {delivery.order_cancellation.settlement === 'refund_pending' && <PremiumChoicePicker label="Registrar devolução" value="" onChange={value => {
+              if (!value) return;
+              void updateDelivery(delivery.id, settleCancellationRefund(delivery, { amountCents: delivery.order_cancellation!.pending_cents || 0, method: value as 'pix' }, new Date().toISOString()), undefined, delivery.updated_at ?? null)
+                .then(() => toast.success('Devolução registrada.')).catch(() => toast.error('Não foi possível registrar a devolução.'));
+            }} options={[{ value: '', label: 'Registrar devolução feita por…' }, ...REFUND_METHODS]} />}
+          </>}
+          <p className="mt-2 text-xs text-zinc-500">Somente leitura. O histórico está preservado.</p>
         </section>
       )}
       <section aria-label="Situação do pedido" className="space-y-3">
@@ -815,7 +832,7 @@ function DeliveryDetailsContent() {
           <InfoRow
             icon={MapPin}
             label="Endereço"
-            value={[operationalAddressLabel(delivery.address_string, customer?.neighborhood)||'Não informado',delivery.selected_place?.addressSnapshot===delivery.address_string?delivery.selected_place.unitLabel:null].filter(Boolean).join(' · ')}
+            value={[operationalAddressLabel(delivery.address_string, customer?.neighborhood)||'Não informado',delivery.selected_place?.addressSnapshot===delivery.address_string?delivery.selected_place.unitLabel:null,addressDetailsLine(delivery)].filter(Boolean).join(' · ')}
           />
         )}
 
@@ -1080,6 +1097,8 @@ function DeliveryDetailsContent() {
               <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); const text = deliveryMessageText(delivery, customer?.name, undefined, [delivery], typeof delivery.order_index === 'number' ? delivery.order_index + 1 : undefined, driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact', customer); const share = typeof navigator.share === 'function'; void (share ? navigator.share({ text }) : writeClipboardText(text).then(() => { toast.success('Pedido copiado.'); })).catch(error => { if (!(error instanceof Error && error.name === 'AbortError')) toast.error('Não foi possível compartilhar.'); }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Share2 size={16} className="text-sky-300" />Compartilhar pedido</button>
               {isTrackingOwner && reallocationTargets(delivery, allRoutes).length > 0 && <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); setReallocateOpen(true); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Shuffle size={16} />Realocar entrega</button>}
               {delivery.address_string && <button role="menuitem" type="button" onClick={() => { void writeClipboardText(delivery.address_string).then(() => toast.success('Endereço copiado.')).catch(() => toast.error('Não foi possível copiar.')); setMoreOpen(false); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Copy size={16} />Copiar endereço</button>}
+              {isTrackingOwner && cancellationChannel(delivery) === 'local' && <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); setCancelOpen(true); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-red-300 active:bg-zinc-800"><Ban size={16} />Cancelar pedido</button>}
+              {cancellationChannel(delivery) === 'site' && delivery.external_order_id && <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); void openDflAdmin(); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-red-300 active:bg-zinc-800"><Ban size={16} />Cancelar no Site</button>}
             </div>}
           </div>
         </div>
@@ -1134,6 +1153,7 @@ function DeliveryDetailsContent() {
         <ShieldCheck size={17} className="text-zinc-500" aria-hidden="true"/><span className="flex-1">Histórico e acompanhamento</span><ChevronRight size={16} className="text-zinc-500" aria-hidden="true"/>
       </button>}
       </OrderDetailPane>
+      {cancelOpen && <OrderCancellationSheet delivery={delivery} onClose={() => setCancelOpen(false)} />}
       {reallocateOpen && <ReallocateSheet delivery={delivery} from={route} targets={reallocationTargets(delivery, allRoutes)} onClose={() => setReallocateOpen(false)} />}
       {/* Reserva o espaço da barra de ações fixa: nenhum conteúdo fica escondido embaixo dela. */}
       <div aria-hidden className="h-[calc(5rem+env(safe-area-inset-bottom))]" />

@@ -24,8 +24,8 @@ export function DeliveryExtras({ open, onOpen, observation, onObservation, urgen
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 text-base font-bold text-zinc-50"><SlidersHorizontal size={21} aria-hidden="true" className="shrink-0 text-zinc-200" /><span data-extras-title="true" className="min-w-0 flex-1">Opções adicionais{active ? <small className="block text-xs font-medium text-amber-300">{active}</small> : <small className="block truncate text-xs font-medium text-zinc-500">{observation.trim() || 'Observações, urgência e registros'}</small>}</span></summary>
       <div className="mt-2 flex flex-col gap-3">
         <div data-delivery-section="notes" className="flex scroll-mt-24 flex-col gap-2">
-          <label htmlFor="dfl-delivery-observation" className="text-xs font-semibold text-zinc-400">Observação, complemento e referência</label>
-          <textarea id="dfl-delivery-observation" rows={3} placeholder="Informações importantes: portão, complemento, referência..." value={observation} onChange={event => onObservation(event.target.value)} className="min-h-[88px] resize-none rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
+          <label htmlFor="dfl-delivery-observation" className="text-xs font-semibold text-zinc-400">Observações operacionais</label>
+          <textarea id="dfl-delivery-observation" rows={3} placeholder="Portão, cuidado, recado para a operação…" value={observation} onChange={event => onObservation(event.target.value)} className="min-h-[88px] resize-none rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
         </div>
         <label data-delivery-section="priority" className="flex min-h-14 scroll-mt-24 cursor-pointer items-center gap-3 rounded-2xl bg-zinc-900 px-3.5 py-2.5">
           <Timer size={20} aria-hidden="true" className="shrink-0 text-orange-300" />

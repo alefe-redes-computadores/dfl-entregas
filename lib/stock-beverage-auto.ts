@@ -1,5 +1,6 @@
 import type { Delivery, StockMovement, StockProduct } from '@/types';
 import type { StockMovementDraft } from '@/lib/stock-mutation-plan';
+import { performedBeforeCancellation } from '@/lib/operation/order-cancellation';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { beverageAutoHandled, isBeverageAutoReceipt, isBeverageReviewReceipt, buildBeverageCatalog, resolveDeliveryBeveragesDetailed } from '@/lib/stock-beverage-reconciliation';
 
@@ -36,6 +37,8 @@ export function planBeverageAutoDeductions(deliveries: Delivery[], products: Sto
     if (!d) continue; // pedido removido: sem reversão silenciosa de histórico
     // A previous manual review may cover a grouped quantity. Do not infer an automatic delta.
     if (manualOrders.has(d.id)) continue;
+    // Cancelado depois de entregue: só volta ao estoque o que a operação confirmou que voltou (DS23).
+    if (performedBeforeCancellation(d) && d.order_cancellation?.stock_recovered !== true) continue;
     // A corrected/missing timestamp alone cannot authorize undoing an existing receipt.
     if (eligibleOrder(d) && !beverageAutoHandled(d)) continue;
     const desired = new Map<string, { qty: number; label: string }>();

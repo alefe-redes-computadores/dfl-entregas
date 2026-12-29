@@ -551,7 +551,9 @@ export function canMarkManualPickupReady(delivery: Pick<Delivery, 'source_system
 }
 
 /** Cancelamento comercial nao equivale a entrega concluida. */
-export function isCancelledSiteDelivery(delivery: Pick<Delivery, 'source_system' | 'site_order_status'>): boolean {
+export function isCancelledSiteDelivery(delivery: Pick<Delivery, 'source_system' | 'site_order_status'> & { order_cancellation?: unknown }): boolean {
+  // Vale também para o cancelamento feito no Entregas (DS23): todas as filas, totais e rotas usam esta autoridade.
+  if (delivery.order_cancellation) return true;
   return delivery.source_system === 'dfl_site' &&
     ['cancelado', 'cancelada', 'cancelled', 'canceled'].includes(normalizeSiteOrderStatus(delivery.site_order_status));
 }

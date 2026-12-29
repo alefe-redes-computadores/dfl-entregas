@@ -16,6 +16,7 @@ import { CustomerReturnSheet } from '@/components/operation/CustomerReturnSheet'
 import { acceptManualFee, destinationPatch, pointLink, registerCustomerReturn } from '@/lib/operation/redelivery-destination';
 import { RedeliveryRequestPanel } from '@/components/operation/RedeliveryRequestPanel';
 import { closeRedelivery, hasPendingRefund, needsRedeliveryDecision, settlePendingRefund, type RefundMethod } from '@/lib/operation/redelivery-closure';
+import { settleCancellationRefund } from '@/lib/operation/order-cancellation';
 import { PendingRefunds } from '@/components/operation/PendingRefunds';
 import { RedeliveryClosureForm } from '@/components/operation/RedeliveryClosureForm';
 import { RedeliveryContact } from '@/components/operation/RedeliveryContact';
@@ -110,7 +111,7 @@ export default function DeliveryReturnsPage(){
     if(busy||!delivery||!online())return;
     setBusy(id);
     try{
-      await updateDelivery(id,settlePendingRefund(delivery,refund,new Date().toISOString()),undefined,delivery.updated_at??null);
+      await updateDelivery(id,delivery.order_cancellation?.settlement==='refund_pending'?settleCancellationRefund(delivery,refund,new Date().toISOString()):settlePendingRefund(delivery,refund,new Date().toISOString()),undefined,delivery.updated_at??null);
       toast.success('Devolução registrada.');
     }catch(e){toast.error(failure(e,'Não foi possível registrar a devolução.'));}
     finally{setBusy(null);}

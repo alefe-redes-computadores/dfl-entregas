@@ -16,7 +16,7 @@ export function manualDepartureStopContext(route: Route, deliveries: readonly De
   const result = new Map<string,DepartureStopContext>();
   const started = Date.parse(route.started_at || route.departure_time || '');
   if (route.status !== 'aberta' || !Number.isFinite(started)) return result;
-  const rows = deliveries.filter(d => d.route_id === route.id && !d.operational_dismissed_at &&
+  const rows = deliveries.filter(d => d.route_id === route.id && !d.operational_dismissed_at && !d.order_cancellation &&
     d.fulfillment_mode !== 'pickup' && d.fulfillment_mode !== 'counter' && d.fulfillment_mode !== 'external_delivery' &&
     !(d.source_system === 'dfl_site' && /cancel/i.test(String(d.site_order_status||''))) &&
     !(d.return_to_store && d.return_to_store.route_id === route.id && d.completed !== true));

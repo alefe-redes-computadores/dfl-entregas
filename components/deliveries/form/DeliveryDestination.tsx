@@ -32,6 +32,10 @@ type Props = {
   /** Cliente do pedido e a troca para um endereço dele (desenho 08). */
   customerId?: string;
   onUseKnown: (entry: CustomerAddress) => void;
+  complement: string;
+  reference: string;
+  onComplement: (value: string) => void;
+  onReference: (value: string) => void;
   /** Contexto exclusivo do cadastro (ex.: rota já aberta neste endereço). */
   children?: React.ReactNode;
 };
@@ -39,7 +43,7 @@ type Props = {
 const showLocation = () => { const box = document.querySelector<HTMLDetailsElement>('[data-delivery-location]'); if (box) { box.open = true; box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
 
 /** Endereço, localização e conferências: a mesma composição no cadastro e na edição. */
-export function DeliveryDestination({ cardKey, partsKey, address, neighborhood, mapsLink, origin, pinOrigin, completed, issue, audit, onAddress, onParts, onNeighborhood, onMapsLinkDetected, onManualLink, onMoveReference, customerId, onUseKnown, children }: Props) {
+export function DeliveryDestination({ cardKey, partsKey, address, neighborhood, mapsLink, origin, pinOrigin, completed, issue, audit, onAddress, onParts, onNeighborhood, onMapsLinkDetected, onManualLink, onMoveReference, customerId, onUseKnown, complement, reference: landmark, onComplement, onReference, children }: Props) {
   const reference = splitAddressReference(address);
   const review = audit && !['precise', 'good'].includes(audit.status) ? audit : null;
   return (
@@ -59,9 +63,14 @@ export function DeliveryDestination({ cardKey, partsKey, address, neighborhood, 
           placeholder="Ex: Rua Zeca Mota, 123 — Alvorada" label="Endereço da Entrega*" onLocation={showLocation} localityHint="Patos de Minas · MG" />
         <AddressParts key={partsKey} value={address} onChange={onParts} onNeighborhood={onNeighborhood} />
       </DestinationCard>
+      <div data-delivery-section="address-details" className="grid gap-2 sm:grid-cols-2">
+        {([['dfl-address-complement', 'Complemento', 'Apartamento, bloco, casa…', complement, onComplement], ['dfl-address-reference', 'Ponto de referência', 'Perto de…', landmark, onReference]] as const).map(([id, label, hint, value, change]) => <label key={id} htmlFor={id} className="flex flex-col gap-1 text-xs font-semibold text-zinc-400">{label} (opcional)
+          <input id={id} type="text" autoComplete="off" maxLength={120} placeholder={hint} value={value} onChange={event => change(event.target.value)} className="h-12 rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm font-medium text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
+        </label>)}
+      </div>
       <KnownAddressSuggestion customerId={customerId} address={address} mapsLink={mapsLink} onUse={onUseKnown} />
       {children}
-      {reference && <LigeiroNote domain="rotas" text={`“${reference.reference}” parece referência, não endereço.`} action="Mover para a observação" onAction={() => onMoveReference(reference.address, reference.reference)} />}
+      {reference && <LigeiroNote domain="rotas" text={`“${reference.reference}” parece referência, não endereço.`} action="Mover para o ponto de referência" onAction={() => onMoveReference(reference.address, reference.reference)} />}
       {issue && <p role="status" className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">{issue}</p>}
       {review && <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-400 transition-all">
         <div className="mt-0.5 shrink-0">{review.status === 'precise' ? <Navigation size={16} /> : review.status === 'good' ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}</div>

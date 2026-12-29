@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { ArrowRight, Bike, CheckCircle2, Shuffle } from 'lucide-react';
+import { addressDetailsLine } from '@/lib/operation/address-reference';
 import { FilterSheet } from '@/components/ui/FilterSheet';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
@@ -34,7 +35,7 @@ export function ReallocateSheet({ delivery, from, targets, onClose }: { delivery
     <div className="rounded-2xl bg-zinc-900 p-3">
       <p className="break-words text-sm font-bold text-zinc-100">{delivery.customer_name || 'Cliente'}</p>
       {attempt(delivery) && <p className="text-xs text-amber-300">{attempt(delivery)}</p>}
-      <p className="mt-1 break-words text-xs text-zinc-400">{delivery.address_string}</p>
+      <p className="mt-1 break-words text-xs text-zinc-400">{[delivery.address_string, addressDetailsLine(delivery)].filter(Boolean).join(' · ')}</p>
     </div>
     {targets.length > 1 && <fieldset className="space-y-1">
       <legend className="text-xs font-semibold text-zinc-300">Para qual rota?</legend>

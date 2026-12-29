@@ -17,8 +17,8 @@ export const needsRedeliveryDecision = (delivery: Delivery) =>
   isAwaitingRedelivery(delivery) && !delivery.operational_dismissed_at && !isCancelledSiteDelivery(delivery);
 
 /** Encerrados que ainda devem dinheiro ao cliente. */
-export const hasPendingRefund = (delivery: Pick<Delivery, 'redelivery_closure'>) =>
-  delivery.redelivery_closure?.settlement === 'refund_pending';
+export const hasPendingRefund = (delivery: Pick<Delivery, 'redelivery_closure' | 'order_cancellation'>) =>
+  delivery.redelivery_closure?.settlement === 'refund_pending' || delivery.order_cancellation?.settlement === 'refund_pending';
 
 export const paidBeforeDelivery = (delivery: Pick<Delivery, 'is_paid' | 'manual_pix_confirmed_at'>) =>
   delivery.is_paid === true || Boolean(delivery.manual_pix_confirmed_at);

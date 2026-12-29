@@ -101,7 +101,7 @@ export function planManualPickup(input: {
   const marketplacePickup=isManualMarketplacePickup(d);
   if (d.source_system === 'dfl_site' || text(d.external_order_id) || (d.origin !== 'loja' && !(marketplacePickup&&input.allowMarketplacePickup===true)))
     return {eligible: false, reason: 'site_or_marketplace'};
-  if (d.fulfillment_mode !== 'pickup' || (reason==='completed' ? d.completed!==true : d.completed===true) || d.operational_dismissed_at!=null || /cancel|reembols|devolv/.test(text(d.site_order_status).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))
+  if (d.fulfillment_mode !== 'pickup' || (reason==='completed' ? d.completed!==true : d.completed===true) || d.operational_dismissed_at!=null || d.order_cancellation!=null || /cancel|reembols|devolv/.test(text(d.site_order_status).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))
     return {eligible: false, reason: 'not_active_pickup'};
   if (d.notify_whatsapp !== true || d.manual_messaging_opt_in_v1 !== true)
     return {eligible: false, reason: 'no_explicit_consent'};

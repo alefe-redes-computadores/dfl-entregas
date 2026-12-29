@@ -6,7 +6,7 @@ import type {
   Route,
   StockSupply,
 } from '@/types';
-import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
+import { courierDeliveries } from '@/lib/route-closure-eligibility';
 import {
   getMotoboyRoutes,
   operationalDateKey,
@@ -226,7 +226,7 @@ export function buildMotoboyLedger(input: {
   return {
     linkedRoutes,
     linkedDeliveries,
-    completedDeliveries: activeRouteDeliveries(linkedDeliveries).filter(
+    completedDeliveries: courierDeliveries(linkedDeliveries).filter(
       (delivery) => delivery.completed,
     ),
     receivedCollections:[...distinctCollections.values()].filter(s=>s.status==='recebido'||s.status==='conferido'),

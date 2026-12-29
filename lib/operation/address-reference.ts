@@ -23,3 +23,7 @@ export function splitAddressReference(raw: string): { address: string; reference
 export const joinObservation = (current: string, reference: string) =>
   current.toLocaleLowerCase('pt-BR').includes(reference.toLocaleLowerCase('pt-BR'))
     ? current : [current.trim(), reference].filter(Boolean).join(' - ');
+
+/** Complemento e ponto de referência em uma linha, para quem vai entregar. Cadastro antigo: vazio. */
+export const addressDetailsLine = (item: { address_complement?: string; address_reference?: string }) =>
+  [item.address_complement?.trim(), item.address_reference?.trim() ? `Ref.: ${item.address_reference.trim()}` : ''].filter(Boolean).join(' · ');

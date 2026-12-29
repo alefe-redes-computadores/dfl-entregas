@@ -7,7 +7,7 @@ export type ManualMessageType = 'order.created' | 'delivery.started' | 'delivery
 export type ManualDeliveryRecord = {
   id: string;
   route_id?: unknown;
-  logistics_provider?: unknown; operational_dismissed_at?: unknown; site_order_status?: unknown;
+  logistics_provider?: unknown; operational_dismissed_at?: unknown; site_order_status?: unknown; order_cancellation?: unknown;
   source_system?: unknown; external_order_id?: unknown; origin?: unknown; notify_whatsapp?: unknown;
   phone?: unknown; customer_name?: unknown; owner_order_context?: unknown; manual_messaging_opt_in_v1?: unknown;
   developer_test?: unknown; exclude_from_reports?: unknown; fulfillment_mode?: unknown; manual_contact_revision?: unknown;
@@ -50,7 +50,7 @@ export function planManualMessage(input: {
   const now = input.now ?? Date.now();
   if (!/^dfl-[A-Za-z0-9-]{12,120}$/.test(d.id)) return { eligible: false, reason: 'delivery_id_invalid' };
   if (d.source_system === 'dfl_site' || asText(d.external_order_id)) return { eligible: false, reason: 'source_not_manual' };
-  if(d.operational_dismissed_at!=null||/cancel|reembols|devolv/.test(asText(d.site_order_status).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))return {eligible:false,reason:'dismissed_or_cancelled'};
+  if(d.operational_dismissed_at!=null||d.order_cancellation!=null||/cancel|reembols|devolv/.test(asText(d.site_order_status).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))return {eligible:false,reason:'dismissed_or_cancelled'};
   const platform=['ifood','food99','keeta'].includes(asText(d.origin));
   if (!['manual', 'loja'].includes(asText(d.origin)) && !platform) return { eligible: false, reason: 'source_not_manual' };
   if (platform && !(d.fulfillment_mode==='delivery' && d.logistics_provider==='dfl' && d.notify_whatsapp===true && d.manual_messaging_opt_in_v1===true && (d.source_system===undefined || d.source_system==='manual' || d.source_system==='dfl_entregas') && d.operational_dismissed_at==null && !asText(d.site_order_status).toLowerCase().includes('cancel'))) return { eligible: false, reason: 'source_not_manual' };

@@ -19,6 +19,7 @@ import { redeliveryCardNote } from '@/lib/operation/redelivery-card';
 import { toast, confirmRouteStopFeedback, confirmClipboardFeedback, feedbackWithDetails, operationalErrorExplanation, batchCompletionFeedback } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import { CodeKeypad } from '@/components/ui/CodeKeypad';
+import { addressDetailsLine } from '@/lib/operation/address-reference';
 import { CodeBoxes } from '@/components/ui/CodeBoxes';
 import clsx from 'clsx';
 import type { Delivery, Customer, Route } from '@/types';
@@ -1122,6 +1123,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     <span className="line-clamp-2">{shortAddress}</span>
                     {/* O que leva até a porta nunca é cortado junto com a rua. */}
                     {addressWithComplement(shortAddress, delivery.address_string) !== shortAddress && <span data-address-complement className="block font-bold text-zinc-200">{addressWithComplement(shortAddress, delivery.address_string).slice(shortAddress.length + 2)}</span>}
+                    {addressDetailsLine(delivery) && <span data-address-details className="block break-words font-bold text-zinc-200">{addressDetailsLine(delivery)}</span>}
                   </span>
                   {isUrgent && <span className="ml-1 rounded bg-red-500/20 text-red-400 text-[9px] px-1 font-bold uppercase">Urgente</span>}
                 </div>
