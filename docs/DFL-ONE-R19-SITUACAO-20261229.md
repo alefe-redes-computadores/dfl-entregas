@@ -37,3 +37,19 @@ Nada foi publicado em HML nem em produção; não há APK novo.
 | V19 a V22 | atendidos pelas peças acima | Card com conferência de Pix, ficha com destino recorrente, paradas com nova tentativa, mensagens com aviso de incerteza. |
 | V23 reconciliação | implementado, aguardando certificação | `/estoque/reconciliar` com pedido de origem, contagem física e ajuste. |
 | C01–C12 | parcial | Removidos o aviso de Pix duplicado na ficha e o segundo aviso de estoque baixo no produto. Os demais seguem para o roteiro Muse. |
+
+## Candidata consolidada para homologação
+
+Código de aplicação: `8b6c42cc4e62` (os commits seguintes são só documentação). Gates: 528 suítes locais; no GitHub, `search-and-regression`, `chromium`, `firestore-emulator`, build estático e `hml-tracking-gate` verdes.
+
+### Roteiro Muse (dados de teste, sem mensagens reais)
+
+1. Parada com dois pedidos (um pago, um a cobrar): card fechado e aberto mostram cada valor no seu grupo.
+2. Ficha de um pedido em rota: Relacionamentos (cliente, parada N de M, motoboy); endereço com três entregas concluídas mostra "Destino recorrente".
+3. Pix sem antecipação: "Pix a receber na entrega"; "já paguei" do Site aparece como aviso, sem confirmar.
+4. Ficha da rota: cada parada com nome, cobrança e nova tentativa.
+5. Mensagens do pedido: abas Cliente e Integração, agrupadas por dia.
+6. Nova rota com entregas sem rota: Ligeiro informa a quantidade e o bairro repetido.
+7. Produto com saldo negativo ou baixo: um único aviso; reconciliar preserva o histórico.
+
+Limitações: a auditoria manual não informa texto, leitura nem avisos de cobrança; a revisão de avisos concorrentes foi nas telas tocadas. Sem APK novo, sem produção.
