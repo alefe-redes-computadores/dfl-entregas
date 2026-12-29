@@ -86,7 +86,8 @@ ok(start>=0&&end>start,'marcadores de conclusão preservados');
 ok(completion.includes("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');")&&completion.indexOf('await updateDelivery(delivery.id, payload)')<completion.indexOf("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');"),'só retorna ao contexto original depois de confirmar persistência');
 ok(!completion.includes('router.replace(deliveriesReturn)'),'conclusão não manda para lista Entregas');
 const routes=read('app/rotas/nova/page.tsx');
-ok(routes.includes('routeOrderingMode')&&routes.includes('Ordenação ')&&routes.includes('definida em Loja'),'modo de ordenação visível na criação');
+// R19 E07: a ordem deixou de ser texto passivo; é escolhida por rota e o padrão continua vindo da Loja.
+ok(routes.includes('routeOrderingMode')&&routes.includes('<RouteOrderingChoice')&&fs.readFileSync('components/routes/RouteOrderingChoice.tsx','utf8').includes('Padrão da loja.')&&!routes.includes('storeSettings.routeOrderingMode='),'ordem por rota na criação, sem alterar a preferência global');
 const whatsapp=read('lib/whatsapp.ts');
 ok(whatsapp.includes('const compactChecklist: string[] = []')&&whatsapp.includes('const compactStops = groupDeliveriesByStop(deliveries);'),'checklist compacto agrupado por parada');
 ok(whatsapp.includes('COBRANÇAS POR PARADA E CLIENTE')&&whatsapp.includes('pixCents/100')&&whatsapp.includes('cardCents/100'),'Pix/cartão detalhados por pedido e pagamento dividido');

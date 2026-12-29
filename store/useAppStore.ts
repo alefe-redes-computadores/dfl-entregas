@@ -2468,7 +2468,7 @@ export const useAppStore = create<AppState>()(
                const r227ArrangeStartedAt = Date.now();
               try {
                  if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
-                 await autoOrganizeLoadedRouteAfterInsert(deliveryWithTimestamp.route_id, get().deliveries, get().customers, get().storeSettings);
+                 await autoOrganizeLoadedRouteAfterInsert(deliveryWithTimestamp.route_id, get().deliveries, get().customers, {...get().storeSettings, routeOrderingMode: get().routes.find((r) => r.id === deliveryWithTimestamp.route_id)?.ordering_mode ?? get().storeSettings.routeOrderingMode});
                  recordActionLatency('route_auto_order', Date.now() - r227ArrangeStartedAt, 'confirmed');
                } catch (arrangeError) {
                  recordActionLatency('route_auto_order', Date.now() - r227ArrangeStartedAt, 'failed');

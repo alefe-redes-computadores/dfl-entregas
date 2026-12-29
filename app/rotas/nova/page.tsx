@@ -1,4 +1,6 @@
 'use client';
+
+import { RouteOrderingChoice, type RouteOrderingMode } from '@/components/routes/RouteOrderingChoice';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { QuickDriverSheet } from '@/components/motoboys/QuickDriverSheet';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
@@ -7,7 +9,7 @@ import { operationalBackTarget } from '@/lib/native/navigation';
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ChevronRight, Sparkles, GripVertical, Route as RouteIcon, Zap } from 'lucide-react';
+import { ChevronRight, Sparkles, Route as RouteIcon, Zap } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { dateKey, routeOperationalDateKey,isSyntheticOperationalRoute } from '@/lib/operational-time';
 import {suggestNextRouteName,sameRouteSequence,RouteSequenceConflict} from '@/lib/operation/next-route-name';
@@ -37,6 +39,8 @@ export default function NovaRotaPage() {
   const motoboys = useAppStore((state) => state.motoboys);
   const allRoutes = useAppStore((state) => state.routes);
   const routeOrderingMode = useAppStore((state) => state.storeSettings.routeOrderingMode === 'smart' ? 'smart' : 'manual');
+  const [orderingChoice,setOrderingChoice]=useState<RouteOrderingMode|null>(null);
+  const orderingMode=orderingChoice??routeOrderingMode;
 
   const [name, setName] = useState('');
   const [suggestedName,setSuggestedName]=useState('');
@@ -58,20 +62,21 @@ export default function NovaRotaPage() {
   // Escopo por conta e dia operacional: outra conta ou outro dia nunca herdam o rascunho.
   const draftKey='dfl:route-draft:v2:'+(user?.uid||'anon')+':'+todayDateKey;
   const clearDraft=()=>{try{window.sessionStorage.removeItem(draftKey);window.sessionStorage.removeItem('dfl:route-draft:v1');}catch{/* storage indisponível */}};
-  const guard=useOperationalDraftGuard(safeReturnTo||routesReturn,isSavingRoute,{label:'Nova rota não salva',dirty:Boolean(name.trim()||motoboySelection||changeMoney||assemblyChoice!==undefined),onDiscard:()=>{clearDraft();return true;}});
+  const guard=useOperationalDraftGuard(safeReturnTo||routesReturn,isSavingRoute,{label:'Nova rota não salva',dirty:Boolean(name.trim()||motoboySelection||changeMoney||assemblyChoice!==undefined||orderingChoice!==null),onDiscard:()=>{clearDraft();return true;}});
   const restoredKey=useRef('');
   useEffect(()=>{
     if(!user?.uid||restoredKey.current===draftKey)return;restoredKey.current=draftKey;
     try{
       window.sessionStorage.removeItem('dfl:route-draft:v1');
       const raw=window.sessionStorage.getItem(draftKey);if(!raw)return;
-      const saved=JSON.parse(raw) as {name?:string;manual?:boolean;motoboy?:string;change?:string};
+      const saved=JSON.parse(raw) as {name?:string;manual?:boolean;motoboy?:string;change?:string;ordering?:string};
       const motoboyOk=typeof saved.motoboy==='string'&&useAppStore.getState().motoboys.some(item=>item.id===saved.motoboy&&item.active);
       if(motoboyOk)setMotoboySelection(saved.motoboy as string);
       if(typeof saved.name==='string'&&saved.name){
         if(saved.manual!==false||!motoboyOk){manualName.current=true;setName(saved.name.slice(0,80));}
         else{const suggestion=suggestNextRouteName(routeNames(saved.motoboy as string));manualName.current=false;setName(suggestion);setSuggestedName(suggestion);}
       }
+      if(saved.ordering==='manual'||saved.ordering==='smart')setOrderingChoice(saved.ordering);
       if(typeof saved.change==='string')setChangeMoney(saved.change.slice(0,20));
     }catch{/* rascunho inválido é ignorado */}
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,9 +85,9 @@ export default function NovaRotaPage() {
     if(restoredKey.current!==draftKey)return;
     try{
       if(!name.trim()&&!motoboySelection&&!changeMoney)window.sessionStorage.removeItem(draftKey);
-      else window.sessionStorage.setItem(draftKey,JSON.stringify({name,manual:manualName.current,motoboy:motoboySelection,change:changeMoney}));
+      else window.sessionStorage.setItem(draftKey,JSON.stringify({name,manual:manualName.current,motoboy:motoboySelection,change:changeMoney,ordering:orderingChoice}));
     }catch{/* storage indisponível */}
-  },[draftKey,name,motoboySelection,changeMoney]);
+  },[draftKey,name,motoboySelection,changeMoney,orderingChoice]);
 
   // Estados do Modal de Novo Motoboy
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -129,6 +134,7 @@ export default function NovaRotaPage() {
         ...(assemblyMember?{assembly_member_id:assemblyMember.id,assembly_member_name:assemblyMember.name}:{}),
         ...(useAppStore.getState().user?.uid?{created_by_uid:useAppStore.getState().user?.uid}:{}),
         change_money: parseMoneyDraft(changeMoney),
+        ...(orderingMode!==routeOrderingMode?{ordering_mode:orderingMode}:{}),
         drinks_summary: '',
         created_at: now,
         updated_at: now,
@@ -170,10 +176,6 @@ export default function NovaRotaPage() {
       <PageHeader title="Nova rota" to="/rotas" backLabel="Voltar às rotas" onBack={() => guard.requestLeave()} globalSearch={false}
         action={<RouteIcon size={22} className="text-sky-300" aria-hidden="true" />}/>
 
-      <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${routeOrderingMode==='smart' ? 'text-sky-300':'text-zinc-400'}`}>
-        {routeOrderingMode==='smart' ? <Sparkles size={13}/> : <GripVertical size={13}/>}
-        Ordenação {routeOrderingMode==='smart'?'inteligente':'manual'} · definida em Loja
-      </p>
 
       {historicalContext && (
         <div className="rounded-2xl bg-amber-500/[.08] px-4 py-3">
@@ -210,6 +212,7 @@ export default function NovaRotaPage() {
           onChange={setChangeMoney}
         />
 
+        <RouteOrderingChoice value={orderingMode} storeDefault={routeOrderingMode} onChange={setOrderingChoice}/>
         <button type="submit" disabled={isSavingRoute} className={ROUTE_SUBMIT_CLASS}>
           {isSavingRoute ? 'Criando rota...' : 'Criar rota'}
         </button>

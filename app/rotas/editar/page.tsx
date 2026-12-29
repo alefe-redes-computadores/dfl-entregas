@@ -1,11 +1,13 @@
 'use client';
 
+import { RouteOrderingChoice, type RouteOrderingMode } from '@/components/routes/RouteOrderingChoice';
+
 import { PageHeader } from '@/components/layout/PageHeader';
 import { QuickDriverSheet } from '@/components/motoboys/QuickDriverSheet';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Bike, Sparkles, GripVertical, Trash2 } from 'lucide-react';
+import { Bike, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { moneyValueToDraft, parseMoneyDraft } from '@/lib/route-cash-flow';
@@ -30,6 +32,7 @@ export default function EditRoutePage() {
   const allMotoboys = useAppStore((state) => state.motoboys);
   const motoboys = allMotoboys.filter((item) => item.active);
   const routeOrderingMode=useAppStore(state=>state.storeSettings.routeOrderingMode==='smart'?'smart':'manual');
+  const [orderingChoice,setOrderingChoice]=useState<RouteOrderingMode|null>(null);
   const [newDriverOpen,setNewDriverOpen]=useState(false);
   const updateRoute = useAppStore((state) => state.updateRoute);
   const deleteRoute = useAppStore(s=>s.deleteRoute);
@@ -51,6 +54,7 @@ export default function EditRoutePage() {
     initializedRoute.current=route.id;
     baseline.current=route.updated_at;
     setAssemblyMember(undefined);
+    setOrderingChoice(null);
     setName(route.name);
     setMotoboyId(
       route.motoboy_id ||
@@ -114,6 +118,7 @@ export default function EditRoutePage() {
         motoboy_id: motoboy.id,
         motoboy_name: motoboy.name,
         change_money: parseMoneyDraft(change),
+        ...(orderingChoice?{ordering_mode:orderingChoice}:{}),
         ...(assemblyMember===undefined?{}:assemblyMember?{assembly_member_id:assemblyMember.id,assembly_member_name:assemblyMember.name}:{assembly_member_id:'',assembly_member_name:''}),
       },baseline.current??null);
       toast.success('Rota atualizada.');
@@ -130,7 +135,6 @@ export default function EditRoutePage() {
     <div data-dfl-unsaved-form={guard.dirty?'true':undefined} className="flex flex-col gap-5 pb-28 animate-in fade-in duration-300">{guard.dialog}
       <PageHeader title={`Editar ${route.name}`} to="/rotas" backLabel="Voltar à rota" onBack={() => guard.requestLeave()} globalSearch={false}
         action={<button type="button" aria-label="Excluir rota" title={deletionReason||'Excluir rota vazia'} disabled={saving||Boolean(deletionReason)} onClick={()=>void remove()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-rose-500/25 bg-rose-500/[.06] text-rose-300 disabled:opacity-40"><Trash2 size={18}/></button>}/>
-      <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${routeOrderingMode==='smart' ? 'text-sky-300':'text-zinc-400'}`}>{routeOrderingMode==='smart'?<Sparkles size={13}/>:<GripVertical size={13}/>}Ordenação {routeOrderingMode==='smart'?'inteligente':'manual'} · definida em Loja</p>
       {deletionReason&&<p className="rounded-xl border border-zinc-800 px-3 py-2 text-xs text-zinc-400">{deletionReason}</p>}
 
       <form onChangeCapture={guard.markDirty} onClickCapture={e=>{const t=e.target as HTMLElement;if(t.closest('button[type="button"]'))guard.markDirty();}} onSubmit={save} className="flex flex-col gap-5">
@@ -151,6 +155,7 @@ export default function EditRoutePage() {
           onChange={setChange}
         />
 
+        <RouteOrderingChoice value={orderingChoice??route.ordering_mode??routeOrderingMode} storeDefault={routeOrderingMode} onChange={next=>{setOrderingChoice(next);guard.markDirty();}}/>
         <button type="submit" disabled={saving} className={ROUTE_SUBMIT_CLASS}>
           {saving ? 'Salvando...' : 'Salvar alterações'}
         </button>

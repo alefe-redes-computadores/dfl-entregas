@@ -341,6 +341,8 @@ export interface Route {
   motoboy_id?: string;
   assembly_member_id?: string;
   assembly_member_name?: string;
+  /** Ordem das paradas só desta rota; sem valor, vale a preferência da Loja. */
+  ordering_mode?: 'manual' | 'smart';
   created_by_uid?: string;
   departure_time?: string; // Legado: novas rotas usam started_at como saída real
   started_at?: string;
