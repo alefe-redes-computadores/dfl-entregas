@@ -2,6 +2,14 @@ import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE } from './returned-hand
 import type { Delivery, MotoboyAdjustment, Route } from '@/types';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 
+/** Mesmo conteúdo, independente da ordem dos campos (o servidor devolve outra ordem que a do aparelho).
+ * Campo ausente, indefinido ou nulo no topo se equivalem. */
+export function sameData(a: unknown, b: unknown): boolean {
+  const text = (value: unknown) => JSON.stringify(value ?? null, (_, item) => item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.entries(item as Record<string, unknown>).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))) : item);
+  return text(a) === text(b);
+}
+
 /** VI: a revision-only advance is admissible only if all other fields agree.
  * Non-plain values, unknown differences and legacy revisions fail closed. */
 export function isRevisionOnlyAdvance(local: {updated_at?: unknown}, remote: {updated_at?: unknown}): boolean {
@@ -82,7 +90,7 @@ export function assertRemoteDeliveryTransition(
   if (remote.updated_at && local.updated_at && remote.updated_at !== local.updated_at) {
     throw new Error('Este pedido foi atualizado em outro aparelho. Sincronize antes de salvar.');
   }
-  if (updated.return_to_store === null && local.return_to_store && JSON.stringify(local.return_to_store) !== JSON.stringify(remote.return_to_store || null)) {
+  if (updated.return_to_store === null && local.return_to_store && !sameData(local.return_to_store, remote.return_to_store || null)) {
     throw new Error('O retorno mudou em outro aparelho. Sincronize antes de replanejar.');
   }
   if (requiresRoute && (!route || route.status !== 'aberta')) {
@@ -129,7 +137,7 @@ export function assertRouteClosureStable(
     const previous = byId.get(current.id);
     if (!previous || current.completed !== previous.completed ||
         current.updated_at !== previous.updated_at ||
-        JSON.stringify(current.return_to_store || null) !== JSON.stringify(previous.return_to_store || null) ||
+        !sameData(current.return_to_store || null, previous.return_to_store || null) ||
         current.site_order_status !== previous.site_order_status) {
       throw new Error('Uma entrega mudou durante o fechamento. Atualize antes de concluir.');
     }

@@ -94,7 +94,7 @@ import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-att
 import { assertRemoteSyncSnapshots } from '@/lib/operation/snapshot-sync-safety';
 import { keepSameContent, keepUnchanged, mergeCloudFirstById, mergeDeliveriesPreservingExpansion } from '@/lib/operation/snapshotMerge';
 import { deliveriesForRouteIndexed, findByIdIndexed } from '@/lib/operation/collection-lookup-index';
-import { assertPreparationReviewTransition, assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance, isSiteNoticeOnlyAdvance } from '@/lib/operation/remoteOperationGuards';
+import { assertPreparationReviewTransition, assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, sameData, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance, isSiteNoticeOnlyAdvance } from '@/lib/operation/remoteOperationGuards';
 import { redispatchNeedsAcceptance } from '@/lib/operation/redelivery-request';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE } from '@/lib/operation/returned-handover';
@@ -2886,7 +2886,7 @@ export const useAppStore = create<AppState>()(
         }else if(nextPlatform){
           if(wasPlatform){
             for(const field of ['is_paid','payment_method','payment_state','payment_splits','change_for','pix_confirmation_notify_requested'] as const){
-              if(updatedData[field]!==undefined&&JSON.stringify(updatedData[field])!==JSON.stringify(deliveryToUpdate[field])&&
+              if(updatedData[field]!==undefined&&!sameData(updatedData[field],deliveryToUpdate[field])&&
                 !isCanonicalPlatformEncoding(deliveryToUpdate,{...deliveryToUpdate,...updatedData}))throw Error('O recebimento deste pedido pertence à plataforma.');
             }
           }else if(!isCanonicalPlatformEncoding(deliveryToUpdate,{...deliveryToUpdate,...updatedData})||updatedData.payment_method!==null||updatedData.payment_splits?.length||Number(updatedData.change_for)>0||
@@ -3254,8 +3254,8 @@ export const useAppStore = create<AppState>()(
                 const remote=contactSnap?.data();
                 assertActiveCustomerRecord(contactSnap?.exists() ? {...remote, id: contactSnap.id} as Customer : undefined, linkedContactPatch.id);
                 const expected=linkedContactPatch.expected;
-                if(!contactSnap?.exists()||JSON.stringify(remote?.phone??null)!==JSON.stringify(expected.phone??null)||
-                  JSON.stringify(remote?.phones??[])!==JSON.stringify(expected.phones??[])||(remote?.updated_at||'')!==(expected.updated_at||''))
+                if(!contactSnap?.exists()||!sameData(remote?.phone,expected.phone)||
+                  !sameData(remote?.phones??[],expected.phones??[])||(remote?.updated_at||'')!==(expected.updated_at||''))
                   throw Error('Contato atualizado em outro aparelho. Sincronize antes de salvar.');
               }
               if(pixSnap?.exists())throw Error('Confirmação Pix já registrada. Sincronize antes de salvar.');

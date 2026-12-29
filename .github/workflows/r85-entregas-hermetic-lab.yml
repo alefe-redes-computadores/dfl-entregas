@@ -47,6 +47,7 @@ jobs:
           node scripts/test-one-ds23-cancelamento.cjs
           node scripts/test-one-l09-mesma-visita.cjs
           node scripts/test-one-l23-respostas-bot.cjs
+          node scripts/test-one-retorno-reinsercao.cjs
       - name: Regressao operacional, estoque e acerto
         run: |
           node scripts/test-r299-core-p1.cjs

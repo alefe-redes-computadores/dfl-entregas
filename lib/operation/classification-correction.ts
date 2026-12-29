@@ -6,7 +6,10 @@ import { isPlatformManagedPayment, isPrepaidPlatformOrigin, platformEncoding, pl
 type Next = Pick<Delivery, 'fulfillment_mode' | 'receipt_authority' | 'origin' | 'route_id' | 'is_paid' | 'payment_state' | 'payment_method' | 'payment_splits' | 'change_for'>;
 
 const MODES = ['delivery', 'pickup', 'external_delivery'];
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// A ordem dos campos vinda do servidor difere da do aparelho: compara o conteúdo.
+const stable = (value: unknown) => JSON.stringify(value ?? null, (_, item) => item && typeof item === 'object' && !Array.isArray(item)
+  ? Object.fromEntries(Object.entries(item as Record<string, unknown>).sort(([x], [y]) => x.localeCompare(y))) : item);
+const same = (a: unknown, b: unknown) => stable(a) === stable(b);
 
 export function canCorrectClassification(previous: Delivery, next: Pick<Delivery, 'fulfillment_mode' | 'origin' | 'route_id'>): boolean {
   if (previous.completed !== true || previous.source_system === 'dfl_site' || previous.payment_splits?.length) return false;

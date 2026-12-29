@@ -95,3 +95,16 @@ Vale esta tabela sobre a lista de "itens antigos" acima. Os desenhos de DS e V n
 - O que muda no Site desde a `0769ba27` (fora documentos): só a tela do link depois do retorno encerrado (`PublicRedelivery`) e a liberação de cache da homologação (`hmlEgress`). O contrato com o Entregas não muda.
 - Conferido aqui: a diferença entre as versões e o teste do Site `test-site-hold-bilateral.cjs` (aprovado). Não repeti a jornada em laboratório; as certificações anteriores foram feitas com a `0769ba27`.
 - Segundo o executor do Site, o dono autorizou no chat dele entregar o par ao Muse. Enquanto a homologação durar, a HML do Entregas não muda.
+
+## Próxima candidata consolidada (29/12/2026, no ramo, não publicada)
+
+| Item | Estado no código | Falta certificar |
+| --- | --- | --- |
+| DS23 cancelamento | Implementado, com teste de comportamento. Pedido do Site segue cancelado no Site | Homologação hospedada e aparelho |
+| L09 mesma visita | Implementado, com desfazer; parada e remuneração inalteradas | Idem; botão na rota sem captura de tela |
+| V31/V31B complemento e referência | Implementado em cadastro, edição, cartão, ficha e mensagem ao motoboy | Idem; V31B não tem critério nominal acessível |
+| DS20 código iFood | Implementado | Idem |
+| L23 BOT | Recebimento preparado e desligado (`docs/DFL-ONE-DEPENDENCIAS-BOT.md`) | BOT enviar os fatos; ativação só com autorização |
+| Reinserção em rota (HOLD do parecer em par) | Causa reproduzida e corrigida: comparação do retorno dependia da ordem dos campos | Repetir a jornada na homologação |
+
+Parciais informadas pelo parecer: D01–D05 individual e Pix bilateral completo. 524 suítes e tipos sem erro. HML e APK só depois do novo mandato.
