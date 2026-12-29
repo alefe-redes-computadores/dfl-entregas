@@ -12,13 +12,14 @@ import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { CircleHelp,
   ShoppingBag, Banknote, CreditCard, QrCode, CupSoda, CheckCircle2, Pencil,
-  Smartphone, Store, Globe2, Bike, UtensilsCrossed, Layers3, ArrowUp, ArrowDown, MapPin, ChevronDown, ShieldCheck, X, Maximize2, Minimize2, Navigation, MessageCircle, AlertTriangle, Copy, Crown, Map as MapIcon, CheckSquare, Trash2, LoaderCircle, Pin, PinOff, ReceiptText, MoreHorizontal,
+  Smartphone, Store, Globe2, Bike, UtensilsCrossed, Layers3, ArrowUp, ArrowDown, MapPin, ChevronDown, X, Maximize2, Minimize2, Navigation, MessageCircle, AlertTriangle, Copy, Crown, Map as MapIcon, CheckSquare, Trash2, LoaderCircle, Pin, PinOff, ReceiptText, MoreHorizontal,
   RotateCcw
 } from 'lucide-react';
 import { redeliveryCardNote } from '@/lib/operation/redelivery-card';
 import { toast, confirmRouteStopFeedback, confirmClipboardFeedback, feedbackWithDetails, operationalErrorExplanation, batchCompletionFeedback } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import { CodeKeypad } from '@/components/ui/CodeKeypad';
+import { CodeBoxes } from '@/components/ui/CodeBoxes';
 import clsx from 'clsx';
 import type { Delivery, Customer, Route } from '@/types';
 import { copyDeliveryToClipboard } from '@/lib/whatsapp';
@@ -1551,9 +1552,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
             onMouseDown={(event) => event.stopPropagation()}
           >
             <div className="flex items-center gap-3">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-red-500/20 bg-red-500/10 text-red-400">
-                <ShieldCheck size={17} />
-              </div>
+              <DeliveryOriginBadge channel="ifood" />
 
               <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-black text-zinc-100">
@@ -1596,15 +1595,11 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         if (!groupedCodeMode) setInputCode('');
                       }}>{skippedCodeIds.includes(item.id) ? 'Pulado ✓' : 'Pular este'}</button>
                     </div>
-                    <input
-                      type="text"
-                      inputMode="none"
-                      maxLength={4}
+                    <CodeBoxes
                       autoFocus={index === 0}
                       onFocus={() => setActiveCodeId(item.id)}
                       disabled={completionBusy || skippedCodeIds.includes(item.id)}
                       aria-label={`Código de confirmação de ${itemName}`}
-                      placeholder="0000"
                       value={value}
                       onChange={(event) => {
                         const nextCode = event.target.value.replace(/\D/g, '').slice(0, 4);
@@ -1621,7 +1616,6 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         const allValid = groupedCodeDeliveries.every((codeItem) => skippedCodeIds.includes(codeItem.id) || (drafts[codeItem.id] || '').length === 4);
                         if (event.key === 'Enter' && allValid) void executeCompletion(drafts);
                       }}
-                      className="h-11 w-full rounded-lg border border-red-500/30 bg-zinc-950 px-4 text-center font-mono text-lg font-black tracking-[0.32em] text-zinc-50 outline-none focus:border-red-400 disabled:opacity-60"
                     />
                   </label>
                 );
