@@ -89,3 +89,9 @@ Vale esta tabela sobre a lista de "itens antigos" acima. Os desenhos de DS e V n
 - `apksigner verify`: válido (v1 e v2), um signatário, certificado SHA-256 `23ec9c8d4d153ab0f5d99da3e36519a51bd1d3f116357cfcee2c7f0826130cfb` (chave de depuração estável; o app está marcado como depurável).
 - `com.dfl.entregas`, versionCode 766, versionName 1.0, Android mínimo 22, alvo 34.
 - Contém a revisão `526845419f5f` e aponta para `https://dfl-entregas.vercel.app`: **usa dados de produção**.
+
+## Candidata nova do Site publicada (29/12, 11:03)
+- Par atual nas homologações: Entregas `526845419f5f` × Site `fa3608b67457` (os dois conferidos nos endereços de versão).
+- O que muda no Site desde a `0769ba27` (fora documentos): só a tela do link depois do retorno encerrado (`PublicRedelivery`) e a liberação de cache da homologação (`hmlEgress`). O contrato com o Entregas não muda.
+- Conferido aqui: a diferença entre as versões e o teste do Site `test-site-hold-bilateral.cjs` (aprovado). Não repeti a jornada em laboratório; as certificações anteriores foram feitas com a `0769ba27`.
+- Segundo o executor do Site, o dono autorizou no chat dele entregar o par ao Muse. Enquanto a homologação durar, a HML do Entregas não muda.
