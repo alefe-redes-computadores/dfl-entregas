@@ -413,7 +413,9 @@ export default function HomePage() {
   const quietDay=todaySelected&&liveContext&&!globalMotoboy&&pendingOrders===0&&!anyOpenRoute&&pickupRows.length===0;
   const dayKind:HomeDayKind|null=!quietDay?null:syncError?'unconfirmed':completedOrders>0?'done':isSyncing?'syncing':shiftContext.state==='open'?'waiting':'empty';
   const lastCompletedAt=dayKind==='done'?Math.max(0,...ordersDoDia.map(order=>order.completed?Date.parse(order.completed_at||'')||0:0)):0;
-  const dayState=dayKind==='empty'&&isOwner?<BeforeOpening/>:dayKind?<HomeDayState kind={dayKind} note={lastCompletedAt?`Último pedido concluído às ${new Date(lastCompletedAt).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})}.`:undefined}/>:null;
+  // Desenho 01: sem pedido hoje e loja fora do expediente, o dono vê a Home de preparação. O que ficou aberto de outros dias aparece dentro dela.
+  const ownerIdle=isOwner&&todaySelected&&!globalMotoboy&&pendingOrders===0&&completedOrders===0&&pickupRows.length===0&&shiftContext.state!=='open'&&!syncError&&!isSyncing&&!routesDoDia.some(route=>route.status==='aberta'&&!isSyntheticOperationalRoute(route.id));
+  const dayState=ownerIdle?<BeforeOpening/>:dayKind?<HomeDayState kind={dayKind} note={lastCompletedAt?`Último pedido concluído às ${new Date(lastCompletedAt).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})}.`:undefined}/>:null;
   const teamFilter=activeMotoboysToday.length>0&&(
         <div className={`flex min-h-12 items-center gap-2 px-2 ${globalMotoboy ? 'border-b border-emerald-500/50' : ''}`}>
           <Users size={15} className={globalMotoboy ? 'shrink-0 text-emerald-300' : 'shrink-0 text-zinc-400'}/>
@@ -519,6 +521,7 @@ export default function HomePage() {
       {!liveContext&&<section className="flex items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900/60 p-3"><Clock3 size={17} className="shrink-0 text-amber-300"/><div className="min-w-0 flex-1"><p className="text-xs font-bold text-zinc-100">{todaySelected?'Resumo do expediente':'Consulta histórica'}</p><p className="text-[11px] text-zinc-400">{shiftContext.state==='closed'?'Expediente encerrado':'Sem recibo de encerramento deste período'}</p></div>{!todaySelected&&<button type="button" onClick={()=>setSelectedDate(new Date())} className="min-h-10 rounded-xl bg-zinc-800 px-3 text-xs font-bold">Hoje</button>}</section>}
       {dayState&&teamFilter}
       {canActCurrent&&!globalMotoboy&&<OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} summaryOnly={isOwner} quietState={dayState}/>}
+      {!canActCurrent&&ownerIdle&&dayState}
       {canActCurrent&&!globalMotoboy&&!isOwner&&deliveriesDoDia.some(isAwaitingRedelivery) && <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} className="mx-1 flex min-h-14 w-[calc(100%-8px)] items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.07] px-4 text-left text-xs font-black text-amber-200"><span>⚠ Retornos aguardando nova tentativa · {deliveriesDoDia.filter(isAwaitingRedelivery).length}</span><span className="underline">Abrir fila</span></button>}
 
       {/* Seletor compacto: nomes longos não cortam nem rolam para fora da tela. */}
@@ -618,7 +621,7 @@ export default function HomePage() {
 
 
       <StockPickupRoutes rows={pickupRows} scope={homeVisualScope} section="active"/>
-      {liveContext&&<EarlierOpenRoutesNotice/>}
+      {liveContext&&!ownerIdle&&<EarlierOpenRoutesNotice/>}
       {openRoutes.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex items-end justify-between gap-3 px-1">
@@ -661,7 +664,7 @@ export default function HomePage() {
       {(liveContext||globalMotoboy)&&operationSummary}
 
       {todaySelected&&!globalMotoboy&&<OperationalDemandCard actionableOnly />}
-      {todaySelected&&!globalMotoboy&&<WeatherCard />}
+      {todaySelected&&!globalMotoboy&&!ownerIdle&&<WeatherCard />}
 
       {completedStoreOrders.length > 0 && !globalMotoboy && (
         <section aria-label="Pedidos da loja concluídos" className="space-y-2 border-y border-zinc-800/70 px-1 py-2">

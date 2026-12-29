@@ -30,3 +30,11 @@ export function rainOutlook(report: WeatherReport, now = Date.now()): { peak: nu
   if (report.raining) return { peak, headline: 'Está chovendo agora' };
   return peak >= RAIN_ALERT_CHANCE ? { peak, headline: 'Prepare sua operação para a chuva' } : null;
 }
+
+/** Maior chance de chuva dentro do próximo expediente, só com leitura atual e acima do limite de alerta. */
+export function shiftRainChance(report: WeatherReport, serverStale: boolean, from: number, to: number, now = Date.now()): number | null {
+  if (weatherFreshness(report, serverStale, now) === 'expired') return null;
+  const chances = report.hours.filter(hour => hour.at + 60 * 60_000 > from && hour.at < to).map(hour => hour.rainChance);
+  const peak = chances.length ? Math.max(...chances) : 0;
+  return peak >= RAIN_ALERT_CHANCE ? peak : null;
+}

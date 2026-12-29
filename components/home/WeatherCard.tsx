@@ -11,17 +11,21 @@ import { operationRegion } from '@/lib/operation-region';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { nextHours, rainOutlook, weatherFreshness, WEATHER_REFRESH_MS, type WeatherResponse } from '@/lib/weather/contract';
 
+const LAST_READING = 'dfl-weather-last';
 const origin = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim() || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
 const hour = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', timeZone: 'America/Sao_Paulo' });
 
-function useWeather(enabled: boolean): { data: WeatherResponse | null; now: number; denied: boolean } {
+export function useWeather(enabled: boolean): { data: WeatherResponse | null; now: number; denied: boolean; missing: boolean } {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(timer); }, []);
   const [data, setData] = useState<WeatherResponse | null>(null);
   const [denied, setDenied] = useState(false);
+  const [missing, setMissing] = useState(false);
   useEffect(() => {
     if (!enabled) { setData(null); return; }
     let alive = true;
+    // Última leitura válida sobrevive ao fechar o app; a idade decide se ainda orienta.
+    try { const saved = JSON.parse(window.localStorage.getItem(LAST_READING) || 'null'); if (saved?.status === 'ok') setData(previous => previous ?? { ...saved, stale: true }); } catch { /* sem cache */ }
     const load = async () => {
       if (document.visibilityState === 'hidden') return;
       try {
@@ -31,10 +35,13 @@ function useWeather(enabled: boolean): { data: WeatherResponse | null; now: numb
         const response = await fetch(`${Capacitor.isNativePlatform() ? origin : ''}/api/weather?city=${encodeURIComponent(city)}&uf=${uf}`, { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });
         // Recusa de acesso não é falha do fornecedor: dizer isso, sem insistir como se fosse queda.
         if (alive) setDenied(response.status === 401);
+        if (response.status === 404) { if (alive) setMissing(true); return; }
         const body = await response.json();
         if (!alive) return;
         setNow(Date.now());
         if (!response.ok || typeof body?.status !== 'string') throw new Error('sem leitura');
+        setMissing(false);
+        if (body.status === 'ok') try { window.localStorage.setItem(LAST_READING, JSON.stringify(body)); } catch { /* sem espaço */ }
         // Uma falha não apaga a última leitura: ela passa a valer como desatualizada, até expirar.
         setData(previous => body.status === 'unavailable' && previous?.status === 'ok' ? { ...previous, stale: true } : body as WeatherResponse);
       } catch { if (alive) setData(previous => previous?.status === 'ok' ? { ...previous, stale: true } : { status: 'unavailable' }); }
@@ -45,14 +52,15 @@ function useWeather(enabled: boolean): { data: WeatherResponse | null; now: numb
     window.addEventListener('online', load);
     return () => { alive = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', load); window.removeEventListener('online', load); };
   }, [enabled]);
-  return { data, now, denied };
+  return { data, now, denied, missing };
 }
 
 /** Desenho 10: previsão e preparação. Sem chave, desligada ou sem leitura confiável, nada aparece. */
 export function WeatherCard() {
   const router = useRouter();
   const enabled = useAppStore(state => state.storeSettings.weatherEnabled !== false);
-  const { data, now, denied } = useWeather(enabled);
+  const { data, now, denied, missing } = useWeather(enabled);
+  if (enabled && missing) return <p data-weather-card="missing" role="status" className="px-2 text-xs text-zinc-500">Previsão do tempo ainda não ativada no servidor da loja.</p>;
   if (!enabled || !data || data.status === 'not_configured') return null;
   if (denied) return <p data-weather-card="denied" role="status" className="px-2 text-xs text-zinc-500">{isIsolatedEnvironment
     ? 'Previsão não liberada para a conta de teste da homologação.' : 'Previsão indisponível: saia e entre de novo na sua conta.'}</p>;

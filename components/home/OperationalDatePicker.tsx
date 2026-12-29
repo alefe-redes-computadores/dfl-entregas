@@ -51,7 +51,7 @@ export function OperationalDatePicker({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <div className="grid grid-cols-[40px_minmax(0,1fr)_40px] items-center rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-1.5">
+      <div data-date-picker className="grid grid-cols-[40px_minmax(0,1fr)_40px] items-center rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-1.5">
         <button type="button" onClick={()=>{temporalTouch();onPrevious();}} className="flex h-9 w-9 items-center justify-center rounded-2xl text-zinc-400 active:scale-90" aria-label="Dia anterior">
           <ChevronLeft size={18} />
         </button>
@@ -61,7 +61,8 @@ export function OperationalDatePicker({
         >
           <span className="flex items-center justify-center gap-2 text-sm font-black text-zinc-100">
             <CalendarDays size={15} className="text-emerald-400" />
-            {label(selectedDate)}
+            <span data-date-short>{label(selectedDate)}</span>
+            <span data-date-long className="hidden first-letter:uppercase">{selectedDate.toLocaleDateString('pt-BR',{timeZone:TZ,weekday:'long',day:'numeric',month:'long'})}</span>
           </span>
         </button>
         <button type="button" onClick={()=>{temporalTouch();onNext();}} className="flex h-9 w-9 items-center justify-center rounded-2xl text-zinc-400 active:scale-90" aria-label="Próximo dia">
