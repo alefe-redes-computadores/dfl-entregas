@@ -45,3 +45,14 @@ Cada sincronização consulta também rotas abertas e pedidos não concluídos. 
 ## Publicação na homologação
 Autorizada pelo mandato após a pré-certificação. Par hospedado: Site HML `8d91eb3281b8`. O laboratório usou o Site `8d57d1ec`; entre os dois, a comunicação entre os apps (rotas de integração, bibliotecas de integração e regras) não mudou.
 Retorno: republicar `b09ea059d551`.
+
+## Portão terminal: queda de conexão no envio (29/12, laboratório isolado com emuladores)
+
+Três defeitos reais encontrados e corrigidos (031678ec):
+- erro em inglês quando a conexão caía no envio;
+- resposta do servidor perdida: repetir acusava "há outros pedidos nesta parada" embora já estivesse gravado;
+- app fechado no meio do envio: a retirada sumia sem aviso ao reabrir (agora entra no diário de gravações).
+
+Comprovado: sem internet o servidor não muda e o segundo toque grava uma vez; só a primeira resposta perdida = sucesso, gravado uma vez; gravação feita sem internet e app fechado = chega ao servidor ao reabrir, na ordem certa, com aviso de conferência; o aviso só se encerra com a fila do servidor vazia.
+Não exercitado em tela: início de rota e conclusão com resposta perdida, inclusão e alteração concorrentes (cobertos só pelas suítes).
+Consumo: cada sincronização lê rotas abertas, entregas não concluídas e, só para registros abertos localmente que não voltaram, o documento no servidor (lotes de 20). Sem consulta periódica nova.
