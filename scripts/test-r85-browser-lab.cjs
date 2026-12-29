@@ -2274,7 +2274,9 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await healthPage.getByRole('button',{name:/Histórico de comunicação/}).click();
     await healthPage.getByRole('button',{name:'Consultar histórico',exact:true}).click();
     await healthPage.getByText('4 de 4 registros da amostra',{exact:true}).waitFor();
-    assert.equal(await healthPage.getByRole('region',{name:'Estados sem cobertura de recibos'}).getByText('Não aferido',{exact:true}).count(),4);
+    // R19 E09: sem grade de estados vazios; a tela declara o que a fonte não afere e os filtros abrem sob demanda.
+    await healthPage.getByText(/Solicitadas, entregues, lidas e falhas finais não aferidas/).waitFor();
+    await healthPage.locator('summary').filter({hasText:'Filtrar por período e situação'}).click();
     await healthPage.getByRole('button',{name:'Sem data',exact:true}).click();
     await healthPage.getByText('0 de 0 registros da amostra',{exact:true}).waitFor();
     await healthPage.getByRole('button',{name:'Todo o histórico',exact:true}).click();
