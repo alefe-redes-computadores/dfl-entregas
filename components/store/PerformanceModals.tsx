@@ -12,7 +12,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { calculateMotoboyFee, getMotoboyDayData, normalizeName } from '@/lib/motoboy-analytics';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
 import { fulfillmentLabel, getFulfillmentMode } from '@/lib/delivery-mode';
-import { deriveDeliveryPaymentState, deliveryEconomicValue, platformPaymentLabel } from '@/lib/delivery-finance';
+import { deriveDeliveryPaymentState, deliveryEconomicValue, platformPaymentLabel, deliveryPaymentStateLabel } from '@/lib/delivery-finance';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { toast } from '@/lib/operational-toast';
@@ -28,7 +28,7 @@ type PaymentFilter='all'|'pix'|'dinheiro'|'cartao'|'platform';
 type ReceiptFilter = 'all' | 'paid' | 'open';
 const money=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const time=(value?:string)=>value?new Date(value).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:OPERATION_TIME_ZONE}):'--:--';
-const payment=(delivery:Delivery)=>{const state=deriveDeliveryPaymentState(delivery);if(state==='platform_managed')return platformPaymentLabel(delivery);if(state==='paid')return 'Pago';if(state==='pending')return delivery.payment_method==='pix'?'Pix pendente':'Pagamento pendente';return delivery.payment_method==='dinheiro'?'Cobrar em dinheiro':delivery.payment_method?.startsWith('cartao')?'Cobrar no cartão':'Cobrar na entrega';};
+const payment=(delivery:Delivery)=>{const state=deriveDeliveryPaymentState(delivery);if(state==='platform_managed')return platformPaymentLabel(delivery);if(state==='paid')return 'Pago';if(state==='pending')return delivery.payment_method==='pix'?deliveryPaymentStateLabel(delivery):'Pagamento pendente';return delivery.payment_method==='dinheiro'?'Cobrar em dinheiro':delivery.payment_method?.startsWith('cartao')?'Cobrar no cartão':'Cobrar na entrega';};
 const elapsed=(route:{started_at?:string;departure_time?:string;start_time?:string;end_time?:string})=>{const start=firstValidTimestamp(route.started_at||route.departure_time||route.start_time);const end=firstValidTimestamp(route.end_time);if(!start||!end)return null;const minutes=Math.floor((end.getTime()-start.getTime())/60000);if(minutes<0)return null;return minutes>=60?`${Math.floor(minutes/60)}h ${minutes%60}min`:`${minutes}min`;};
 const FulfillmentIcon=({delivery}:{delivery:Delivery})=>{const mode=getFulfillmentMode(delivery);const Icon=mode==='pickup'?ShoppingBag:mode==='counter'?Store:Bike;return <Icon size={18}/>;};
 
