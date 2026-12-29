@@ -573,6 +573,8 @@ export interface Delivery {
   /** V31: opcionais e separados das observações; o endereço continua sendo a autoridade da parada. */
   address_complement?: string;
   address_reference?: string;
+  /** L09: visita logística comum (mesmo prédio). Só organiza a sequência: parada, pagamento e remuneração seguem por pedido/endereço. Vazio desfaz. */
+  visit_group_id?: string;
   /** Reinserção após devolução: a nova saída informa qual tentativa ela retoma. */
   redispatch?: { after_attempt_id: string; at: string } | null;
   drinks?: string;

@@ -1,0 +1,21 @@
+const assert = require('node:assert/strict');
+const load = require('./helpers/load-ts.cjs');
+const { groupDeliveriesByStop, deliveryStopKey } = load('lib/route-stops.ts');
+const { visitSuggestions } = load('lib/operation/visit-group.ts');
+const order = (id, address, index, extra = {}) => ({ id, route_id: 'r', address_string: address, order_index: index, completed: false, ...extra });
+const items = [order('a', 'Rua das Flores, 100 apto 101', 1), order('b', 'Rua Zeca Mota, 5', 2), order('c', 'Rua das Flores, 100 apto 202', 3)];
+const before = groupDeliveriesByStop(items);
+assert.deepEqual(before.map(s => s.representative.id), ['a', 'b', 'c']);
+const [suggestion] = visitSuggestions(before);
+assert.deepEqual([suggestion.ids, suggestion.stops], [['a', 'c'], 2]);
+const joined = items.map(d => suggestion.ids.includes(d.id) ? { ...d, visit_group_id: suggestion.groupId } : d);
+const after = groupDeliveriesByStop(joined);
+assert.deepEqual(after.map(s => s.representative.id), ['a', 'c', 'b'], 'a visita fica junta');
+// Remuneração: a identidade da parada (base do pagamento ao motoboy) não muda.
+assert.equal(after.length, before.length);
+assert.deepEqual(joined.map(deliveryStopKey), items.map(deliveryStopKey));
+assert.equal(visitSuggestions(after).length, 0);
+const undone = joined.map(d => ({ ...d, visit_group_id: '' }));
+assert.deepEqual(groupDeliveriesByStop(undone).map(s => s.representative.id), ['a', 'b', 'c'], 'desfazer devolve a ordem salva');
+assert.equal(visitSuggestions(groupDeliveriesByStop([order('x', 'Rua A, 1', 1), order('y', 'Rua B, 2', 2)])).length, 0);
+console.log('OK: L09 mesma visita sem alterar paradas, pagamentos ou remuneração');

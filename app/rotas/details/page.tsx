@@ -1,6 +1,7 @@
 'use client';
 
 import { sameAddressSignals } from '@/lib/operation/ligeiro-signals';
+import { visitSuggestions } from '@/lib/operation/visit-group';
 import { operationalRouteIndex, orderOperationalDate } from '@/lib/operation/contextual-orders';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -91,6 +92,7 @@ export default function RouteDetailsPage() {
   const closeRoute = useAppStore((state) => state.closeRoute);
   const reopenRoute = useAppStore((state) => state.reopenRoute);
   const getCustomerById = useAppStore((state) => state.getCustomerById);
+  const updateDelivery = useAppStore((state) => state.updateDelivery);
   const isPrivacyMode = useAppStore((state) => state.isPrivacyMode);
 
   const [busy, setBusy] = useState(false);
@@ -202,6 +204,21 @@ export default function RouteDetailsPage() {
     change,
   });
   const sameAddress = sameAddressSignals({ route, routes: allRoutes, deliveries: allDeliveries, dayKey: order => orderOperationalDate(order, operationalRouteIndex(allRoutes)) || null });
+
+  const suggestedVisits = route.status === 'aberta' ? visitSuggestions(physicalStops) : [];
+  const setVisit = async (ids: string[], visit: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      for (const orderId of ids) {
+        const order = deliveries.find(item => item.id === orderId);
+        if (order) await updateDelivery(orderId, { visit_group_id: visit }, undefined, order.updated_at ?? null);
+      }
+      toast.success(visit ? 'Mesma visita. Pedidos e pagamentos continuam separados.' : 'Visita desfeita.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível alterar a visita.');
+    } finally { setBusy(false); }
+  };
 
   const action = async (kind: 'start' | 'close' | 'reopen') => {
     if (busy) return;
@@ -496,6 +513,17 @@ export default function RouteDetailsPage() {
                   )}
                 </div>
 
+                {(() => {
+                  const suggestion = suggestedVisits.find(item => stop.pending.some(d => d.id === item.ids[0]));
+                  const visit = stop.deliveries.find(d => d.visit_group_id)?.visit_group_id;
+                  const members = visit ? deliveries.filter(d => d.visit_group_id === visit) : [];
+                  if (!suggestion && members.length < 2) return null;
+                  return <div data-dfl-visit className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/70 px-3 py-2 text-xs">
+                    <span className="min-w-0 text-sky-300">{suggestion ? `Mesmo prédio em ${suggestion.stops} paradas` : `Mesma visita · ${members.length} pedidos`}</span>
+                    <button type="button" disabled={busy} onClick={() => void (suggestion ? setVisit(suggestion.ids, suggestion.groupId) : setVisit(members.map(d => d.id), ''))}
+                      className="min-h-11 rounded-xl px-3 font-bold text-sky-300 underline-offset-4 active:underline disabled:opacity-50">{suggestion ? 'Juntar na mesma visita' : 'Desfazer'}</button>
+                  </div>;
+                })()}
                 <div className="border-t border-zinc-800/70 px-2 pb-2">
                   {stop.deliveries.length > 1 && <p className="px-2 pt-2 text-[10px] font-semibold text-sky-300">Vários pedidos na parada: escolha abaixo qual ficha abrir.</p>}
                   {stop.deliveries.map((delivery) => (

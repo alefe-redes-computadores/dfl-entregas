@@ -1,3 +1,4 @@
+import { buildingKey } from '@/lib/operation/visit-group';
 /** Ligeiro — sinais de relação e interpretação. Mesmo contrato de `contextual-signals`:
  * determinístico, em memória, sem leitura remota, escrita ou mensagem. Sem evidência suficiente, silêncio. */
 import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
@@ -14,9 +15,6 @@ import { saoPauloDateKey } from '@/lib/reports/time';
 
 const money=(value:number)=>`R$ ${value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const addressKey=(value?:string)=>normalizeCustomerAddress(canonicalizeOperationalAddress(value).address);
-// L09: mesmo prédio ou condomínio, unidades diferentes. Só quando há rua e número antes da unidade.
-const UNIT_PART=/\b(?:ap|apt|apto|apartamento|bloco|bl|torre|casa|sala|andar|fundos|sobrado)\b(?: [a-z]?\d+[a-z]?| [a-z]\b)?/g;
-const buildingKey=(value?:string)=>{const full=addressKey(value),base=full.replace(UNIT_PART,' ').replace(/\s+/g,' ').trim();return base!==full&&/[a-z]{3,}.* \d/.test(base)?base:'';};
 
 const brl=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 /** Rota em montagem: há pedido pendente no mesmo endereço fora dela (dentro da rota a parada já é única). */
