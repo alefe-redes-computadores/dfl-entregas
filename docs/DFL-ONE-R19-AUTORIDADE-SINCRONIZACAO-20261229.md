@@ -41,3 +41,7 @@ Cada sincronização consulta também rotas abertas e pedidos não concluídos. 
 ## Testes ajustados
 - `test-v112-r92-snapshot-integrity`: a sobreposição agora é contada a partir da última sincronização confirmada.
 - `verify-operation-integrity-v57`: a proibição de leitura global de pedidos admite somente a consulta de não concluídos.
+
+## Publicação na homologação
+Autorizada pelo mandato após a pré-certificação. Par hospedado: Site HML `8d91eb3281b8`. O laboratório usou o Site `8d57d1ec`; entre os dois, a comunicação entre os apps (rotas de integração, bibliotecas de integração e regras) não mudou.
+Retorno: republicar `b09ea059d551`.
