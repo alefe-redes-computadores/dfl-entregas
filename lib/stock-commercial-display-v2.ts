@@ -145,7 +145,9 @@ export function humanPurchasePlan(args:{purchaseQuantity:number;baseQuantity:num
 }
 
 export function physicalStockDisplay(product:StockProduct){
-  const current=Math.max(0,Number(product.current_quantity)||0);
+  const current=Number(product.current_quantity)||0;
+  // Saldo negativo é divergência real (venda sem saldo): nunca é mostrado como zero.
+  if(current<0) return {primary:formatStockQuantity(current,product.unit),secondary:null as string|null};
   // Caso clássico: estoque legado em pacote fracionado, apresentação informa quantas unidades existem no pacote.
   // Só converte visualmente quando a unidade-base é pacote e existe apresentação ativa em unidade.
   if(product.unit==='pct'){

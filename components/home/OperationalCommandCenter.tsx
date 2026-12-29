@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronRight,
   MapPin,
+  PackageMinus,
   ShieldAlert,
   Zap,
 } from 'lucide-react';
@@ -140,6 +141,9 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
         )}`
       : '/confirmacoes';
 
+  const stockProducts=useAppStore(s=>s.stockProducts);
+  // E15: divergência de estoque vira uma pendência única, sem aviso repetido a cada abertura.
+  const negativeStock=useMemo(()=>stockProducts.filter(p=>p.active!==false&&Number(p.current_quantity)<0),[stockProducts]);
   const shiftOpen=useAppStore(s=>s.storeSettings.isOpen);
   const settlementShift=useAppStore(s=>s.storeSettings.settlementShift);
   const settlementToday=noticeDay(new Date().toISOString());
@@ -233,6 +237,16 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
       icon: ShieldAlert,
       tone: 'red',
       priority: 95,
+    },
+    {
+      key: 'stock-negative',
+      label: negativeStock.length===1 ? `${negativeStock[0].name} com saldo negativo` : `${negativeStock.length} produtos com saldo negativo`,
+      description: 'A venda já foi registrada; confira a quantidade física.',
+      count: negativeStock.length,
+      href: negativeStock.length===1 ? `/estoque/reconciliar?id=${encodeURIComponent(negativeStock[0].id)}` : '/estoque/contagem',
+      icon: PackageMinus,
+      tone: 'amber',
+      priority: 60,
     },
     {
       key: 'motoboy-settlement',
