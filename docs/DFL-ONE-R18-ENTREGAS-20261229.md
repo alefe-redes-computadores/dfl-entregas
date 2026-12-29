@@ -136,3 +136,21 @@ Perfis de APK: **766** (`526845419f5f`) usa o servidor e os dados de **produçã
 | Peso `font-black` | sem mudança visual necessária: a configuração o limita a 600 | gate Q01 |
 | Rotas sem certificação | varredura no laboratório (abre, fotografa, mede) | `sweep-<largura>.json`; não é comparação com desenho |
 | Experiência relacional em fornecedores, produtos, compras, despesas, pedidos, relatórios | parcial | falta compor o contexto relacional em cada uma |
+
+### R19 — convergência controlada: topo das telas
+| Item | Situação | Evidência |
+|---|---|---|
+| Cabeçalho com voltar (ficha do cliente, do pedido, do entregador e da rota; nova e editar entrega; nova e editar rota; despesa; janelas de desempenho) | convergido em `PageHeader` | ações e destino do voltar preservados; gate Q01 reprova cabeçalho próprio |
+| Exceção mantida | janela "Possível cadastro existente" (Novo cliente) | é diálogo de decisão, fecha com X, não tem voltar |
+| Formulários, confirmações e contexto relacional de fornecedores, produtos, compras e despesas | parcial | falta reconciliar composição; não há certificação visual |
+
+### A02 — abertura medida (29/12)
+Export estático local, emuladores, CPU 4× mais lenta, 15 execuções por caso, mesma massa. Mede só a tela inicial no navegador; não mede o aparelho Android nem a abertura animada nativa.
+
+| Caso (mediana) | Homologação 526845419f5f | Candidata 82b0ee76 |
+|---|---|---|
+| 1ª abertura | 2536 ms (2118–3097) | 2336 ms (1856–2818) |
+| 2ª abertura | 721 ms (620–909) | 704 ms (601–832) |
+| Primeiro carregamento de `/` | 587 kB | 592 kB |
+
+Sem regressão nesta medição; as faixas se sobrepõem, então não se afirma ganho.

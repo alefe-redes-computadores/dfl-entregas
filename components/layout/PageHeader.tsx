@@ -8,7 +8,9 @@ import { operationalBackTarget, requestOperationalLeave } from '@/lib/native/nav
 
 interface PageHeaderProps {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
+  /** Marcas que o formulário usa para reconhecer o botão de sair. */
+  backAttrs?: Record<`data-${string}`, string>;
   to: string;
   onBack?: () => void;
   action?: ReactNode;
@@ -21,7 +23,7 @@ interface PageHeaderProps {
   globalSearch?:boolean;
 }
 
-export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar',root=false,rootDescription,globalSearch=true }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar',root=false,rootDescription,globalSearch=true,backAttrs }: PageHeaderProps) {
   const router = useRouter();
 
   if(root)return action?<div className={`flex items-center gap-2 ${rootDescription?'min-h-11 flex-wrap justify-between':'justify-end'}`}>{rootDescription&&<span className="text-xs font-bold text-zinc-400">{rootDescription}</span>}{action}</div>:null;
@@ -29,6 +31,7 @@ export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone=
     <div className="mb-3 flex flex-wrap items-center gap-3 border-b border-zinc-800/80 pb-3 pt-1 [.dfl-page>&]:mb-0">
       {!root&&<button
         type="button"
+        {...backAttrs}
         onClick={() => onBack ? onBack() : requestOperationalLeave(()=>router.replace(operationalBackTarget(window.location.pathname, window.location.search) || to))}
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-300 transition active:scale-95"
         aria-label={backLabel}
@@ -42,7 +45,7 @@ export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone=
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-0.5 break-words text-xs text-zinc-400">{subtitle}</p>
+          <div className="mt-0.5 break-words text-xs text-zinc-400">{subtitle}</div>
         )}
       </div>
       {globalSearch&&<GlobalSearchTrigger/>}

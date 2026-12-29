@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useEntityFormSession } from '@/components/navigation/useEntityFormSession';
 import { Suspense, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -142,7 +143,7 @@ function LinkedUberExpenseEditor({expense}:{expense:OperationalExpense}){
     finally{lock.current=false;setSaving(false);}
   };
   return <div className="dfl-page">
-    <header className="flex items-center gap-3"><button type="button" onClick={()=>router.replace('/despesas')} className="dfl-icon-button" aria-label="Voltar"><ChevronLeft size={20}/></button><div><p className="text-[11px] font-black text-violet-400">Ajuste auditável</p><h1 className="font-heading text-xl font-black text-zinc-100">Frete vinculado à compra</h1></div></header>
+    <PageHeader title="Frete vinculado à compra" eyebrow="Ajuste auditável" tone="violet" to="/despesas" onBack={()=>router.replace('/despesas')} globalSearch={false}/>
     <section className="rounded-[24px] border border-violet-500/25 bg-zinc-900/55 p-4">
       <p className="text-sm font-bold text-zinc-200">{expense.description}</p><p className="mt-1 text-2xl font-black text-zinc-100">{currency(expense.amount)}</p><p className="mt-2 text-xs leading-relaxed text-zinc-400">O valor da corrida e o total da compra são corrigidos juntos. Itens, estoque, data e identidade do lançamento permanecem intactos.</p>
       <button type="button" onClick={()=>router.push(`/abastecimentos/detalhes?id=${encodeURIComponent(purchaseId)}`)} className="mt-3 min-h-11 w-full rounded-xl border border-zinc-800 text-xs font-black text-sky-300">Abrir compra de origem</button>

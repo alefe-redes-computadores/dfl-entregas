@@ -16,6 +16,8 @@ function check(read,files){
   const count=pattern=>files.reduce((n,f)=>n+(read(f).match(pattern)||[]).length,0);
   assert(count(/text-\[(?:[0-9]|10)px\]/g)<=SMALL_TEXT_CEILING,'Q01: texto abaixo de 11px aumentou');
   assert.doesNotMatch(read('app/globals.css'),/font-size:\s*(?:[0-9]|10)(?:\.\d+)?px/,'Q01: texto abaixo de 11px no estilo global');
+  // R19: o topo das telas é a peça comum; nenhuma volta a montar o próprio botão de voltar.
+  assert.equal(count(/<header[^>]*>\s*<button[^>]*?>\s*<(?:ChevronLeft|ArrowLeft)\b/g),0,'Q01: cabeçalho montado à mão em vez do PageHeader');
   assert.equal(count(/window\.confirm\(/g),0,'Q01: confirmação nativa do navegador');
   for(const file of ['components/customers/DuplicateGuide.tsx','app/clientes/duplicados/page.tsx','components/home/BeforeOpening.tsx','components/intelligence/EntityOperationalMemory.tsx']){
     const source=read(file);
@@ -53,6 +55,7 @@ const planted=[
   ['negrito acima de 700',mutate('tailwind.config.ts',"black: '600'","black: '900'")],
   ['letra miúda nova',mutate('app/clientes/duplicados/page.tsx','text-xs','text-[9px]')],
   ['letra miúda no componente relacional',mutate('components/intelligence/EntityOperationalMemory.tsx','text-xs','text-[9px]')],
+  ['cabeçalho próprio de volta',file=>file==='app/rotas/nova/page.tsx'?disk(file)+'<header className="x"><button type="button"><ChevronLeft size={24} /></button></header>':disk(file)],
   ['impedimento sumiu',mutate('components/customers/DuplicateGuide.tsx','Precisamos preservar um vínculo','Erro')],
   ['capacidade removida',mutate('app/clientes/duplicados/page.tsx','undoIdentity','semDesfazer')],
   ['contexto relacional removido',mutate('components/customers/DuplicateGuide.tsx','Último pedido','')],

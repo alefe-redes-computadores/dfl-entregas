@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { CLIPBOARD_MANUAL_HINT, readClipboard } from '@/lib/native/clipboard';
 import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { MoneyKeypadSheet } from '@/components/ui/MoneyKeypadSheet';
@@ -29,7 +30,7 @@ import { formatBrazilPhone, explicitBrazilPhone } from '@/lib/phone';
 import { manualOrderNoticeEligible, manualOrderConsentAtSave } from '@/lib/integration/manualMessagingPolicy';
 
 import {
-  useEffect, useRef, useState, useMemo, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import { Zap, Hash, ChevronLeft, Store, Smartphone, Banknote, QrCode, CreditCard, ChevronDown, AlertTriangle, Navigation, CheckCircle2, Link2, Info, Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, Trash2, UsersRound, TicketPercent, Timer, SlidersHorizontal, Split, FlaskConical, ClipboardList, ChevronRight, Check, Map as MapIcon } from 'lucide-react';
+  useEffect, useRef, useState, useMemo, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import { Zap, Hash, Store, Smartphone, Banknote, QrCode, CreditCard, ChevronDown, AlertTriangle, Navigation, CheckCircle2, Link2, Info, Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, Trash2, UsersRound, TicketPercent, Timer, SlidersHorizontal, Split, FlaskConical, ClipboardList, ChevronRight, Check, Map as MapIcon } from 'lucide-react';
 import { toast, operationalErrorExplanation } from '@/lib/operational-toast';
 import { food99CommercialSuggestion } from '@/lib/operation/food99-commercial-suggestion';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
@@ -1131,18 +1132,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       {localDraft.issue&&<p role="alert" className="rounded-xl border border-amber-500/25 p-3 text-xs text-amber-200">{localDraft.issue}</p>}
       <DeliveryCreationRecovery recovery={recovery} busy={isSaving}/>
       {isSaving && slowDeliveryConfirmation && <p role="status" aria-live="polite" className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-200">Pedido preparado; aguardando confirmação do servidor. Não toque novamente em salvar. Os tempos de cliente e gravação podem ser vistos em Mais · Diagnóstico.</p>}
-      <header className="flex items-center gap-3">
-        <button
-          data-dfl-leave="true" onClick={() => draftGuard.requestLeave()}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
-          aria-label="Voltar aos pedidos"
-        >
-          <ChevronLeft size={21} />
-        </button>
-        <h1 className="min-w-0 flex-1 whitespace-nowrap font-heading text-lg font-black text-zinc-50 min-[360px]:text-xl">Nova entrega</h1>
-        {localDraft.savedAt&&<span data-draft-saved="true" className="shrink-0 text-xs font-semibold text-emerald-300"><span className="hidden min-[360px]:inline">Rascunho </span>salvo</span>}
-        <DeliverySectionMenu/>
-      </header>
+      <PageHeader title="Nova entrega" to="/entregas" backLabel="Voltar aos pedidos" backAttrs={{'data-dfl-leave':'true'}} onBack={() => draftGuard.requestLeave()} globalSearch={false}
+        action={<div className="flex items-center gap-2">{localDraft.savedAt&&<span data-draft-saved="true" className="shrink-0 text-xs font-semibold text-emerald-300"><span className="hidden min-[360px]:inline">Rascunho </span>salvo</span>}<DeliverySectionMenu/></div>}/>
 
 
       {sameStopSource && (

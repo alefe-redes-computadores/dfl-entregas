@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeader } from '@/components/layout/PageHeader';
 import { sameAddressSignals } from '@/lib/operation/ligeiro-signals';
 import { visitSuggestions } from '@/lib/operation/visit-group';
 import { operationalRouteIndex, orderOperationalDate } from '@/lib/operation/contextual-orders';
@@ -11,7 +12,7 @@ import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { AttemptEntry } from '@/components/operation/AttemptEntry';
 import { operationalBackTarget, withOperationalReturnTo, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
-  ArrowLeft,
+
   Bike,
   CheckCircle2,
   ClipboardCheck,
@@ -273,34 +274,8 @@ export default function RouteDetailsPage() {
 
   return (
     <div className="flex flex-col gap-5 animate-in fade-in duration-300">
-      <header className="flex items-center gap-3">
-        <button
-          onClick={() => router.replace(routesReturn,{scroll:false})}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
-          aria-label="Voltar às rotas"
-        >
-          <ArrowLeft size={20} />
-        </button>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-black text-sky-500">
-            Rota operacional
-          </p>
-          <h1 className="truncate font-heading text-xl font-black text-zinc-50">
-            {route.name}
-          </h1>
-        </div>
-
-        <button
-          onClick={() =>
-            router.push(withCurrentOperationalReturnTo(`/rotas/editar?id=${encodeURIComponent(route.id)}${dateSuffix}`,true))
-          }
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
-          aria-label="Editar rota"
-        >
-          <Edit3 size={17} />
-        </button>
-      </header>
+      <PageHeader title={route.name} eyebrow="Rota operacional" tone="sky" to="/rotas" backLabel="Voltar às rotas" onBack={() => router.replace(routesReturn,{scroll:false})} globalSearch={false}
+        action={<button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/rotas/editar?id=${encodeURIComponent(route.id)}${dateSuffix}`,true))} className="flex h-10 w-10 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95" aria-label="Editar rota"><Edit3 size={17} /></button>}/>
 
       <section
         className={`rounded-[24px] p-4 ${

@@ -1,5 +1,6 @@
 // app/entregas/editar/page.tsx
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { CLIPBOARD_MANUAL_HINT, readClipboard } from '@/lib/native/clipboard';
 import { MoneyKeypadSheet } from '@/components/ui/MoneyKeypadSheet';
 import { SwitchTrack } from '@/components/ui/SwitchTrack';
@@ -23,7 +24,7 @@ import { manualOrderNoticeEligible } from '@/lib/integration/manualMessagingPoli
 import { revisionForManualContact } from '@/lib/integration/manualContactRevision';
 
 import {
-  useState, useEffect, useMemo, useRef, Suspense, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import {    ChevronLeft, Store,
+  useState, useEffect, useMemo, useRef, Suspense, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import {    Store,
   Smartphone, Trash2, Banknote, QrCode, CreditCard, ChevronDown,
   AlertTriangle, Navigation, CheckCircle2, Link2, Info,
   Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, UsersRound,
@@ -956,24 +957,15 @@ const [routeId, setRouteId] = useState('');
     <div data-dfl-r78-form="edit" data-dfl-unsaved-form={draftGuard.dirty?'true':undefined} onChangeCapture={draftGuard.markDirty} onClickCapture={event=>{const target=event.target as HTMLElement;if(target.closest('button')&&!target.closest('[data-dfl-leave],[data-dfl-section-jump],button[type="submit"]'))draftGuard.markDirty();}} className="relative flex flex-col gap-4 animate-in fade-in duration-300">
       {draftGuard.dialog}
       {localDraft.issue&&<p role="alert" className="rounded-xl border border-amber-500/25 p-3 text-xs text-amber-200">{localDraft.issue}</p>}
-      <header className="flex items-center gap-3">
-        <button
-          data-dfl-leave="true" onClick={() => draftGuard.requestLeave()}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
-          aria-label="Voltar ao pedido"
-        >
-          <ChevronLeft size={21} />
-        </button>
-        <div className="min-w-0 flex-1">
-          <h1 className="font-heading text-xl font-black text-zinc-50">Editar pedido</h1>
-        </div>
+      <PageHeader title="Editar pedido" to="/entregas" backLabel="Voltar ao pedido" backAttrs={{'data-dfl-leave':'true'}} onBack={() => draftGuard.requestLeave()} globalSearch={false}
+        action={<div className="flex items-center gap-2">
         <DeliveryFormPremiumGuide mode="edit" origin={origin} fulfillmentMode={fulfillmentMode} notifyWhatsapp={manualNoticeSelected || (currentDelivery?.source_system==='dfl_site' && (sitePhoneChanged ? siteContactConsent : currentDelivery.site_contact_consent===true))}>
           <nav aria-label="Ir para uma etapa do formulário" data-dfl-r79-form-nav="true" className="grid grid-cols-2 gap-1.5">
             {([['Rota','dfl-delivery-route',fulfillmentMode==='delivery'],['Pedido','dfl-delivery-order',origin!=='loja'],['Endereço','dfl-delivery-address',fulfillmentMode==='delivery'],['Pagamento','dfl-delivery-value',true]] as const).filter(([, , visible])=>visible).map(([label,id])=><button key={id} type="button" data-dfl-section-jump="true" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}} className="min-h-10 rounded-lg border border-zinc-800 bg-zinc-950/60 px-2 text-[11px] font-bold text-zinc-300 active:bg-zinc-800">{label}</button>)}
           </nav>
         </DeliveryFormPremiumGuide>
         {currentDelivery&&<button type="button" data-dfl-section-jump="true" aria-label="Excluir pedido" title="Excluir pedido" disabled={isSaving||isDeleting||currentDelivery.completed||currentDelivery.source_system==='dfl_site'} onClick={()=>setDeleteConfirmOpen(true)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-rose-500/25 bg-rose-500/[.06] text-rose-300 disabled:opacity-40"><Trash2 size={17}/></button>}
-      </header>
+        </div>}/>
       {currentDelivery&&(currentDelivery.completed||currentDelivery.source_system==='dfl_site')&&<p className="rounded-xl border border-zinc-800 px-3 py-2 text-xs text-zinc-400">{currentDelivery.source_system==='dfl_site'?'Pedidos do Site preservam o histórico comercial.':'Desfaça a baixa antes de excluir este pedido.'}</p>}
 
 

@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
 import { Suspense, useMemo, useState } from 'react';
@@ -124,32 +125,9 @@ function Content() {
 
   return (
     <div className="dfl-page">
-      <header className="flex items-center gap-3">
-        <button
-          onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/motoboys',{scroll:false})}
-          className="dfl-icon-button"
-          aria-label="Voltar para motoboys"
-        >
-          <ChevronLeft size={20} />
-        </button>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-black text-sky-400">
-            Ficha do entregador
-          </p>
-          <h1 className="break-words font-heading text-lg leading-tight font-black text-zinc-100">
-            {motoboy.name}
-          </h1>
-        </div>
-
-        <button
-          onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/editar?id=${encodeURIComponent(motoboy.id)}`,true))}
-          className="flex h-10 items-center gap-2 px-3 text-xs rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
-        >
-          <Edit3 size={15} />
-          Editar
-        </button>
-      </header>
+      <PageHeader title={motoboy.name} eyebrow="Ficha do entregador" tone="sky" to="/motoboys" backLabel="Voltar para motoboys" globalSearch={false}
+        onBack={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/motoboys',{scroll:false})}
+        action={<button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/editar?id=${encodeURIComponent(motoboy.id)}`,true))} className="flex h-10 items-center gap-2 rounded-2xl bg-amber-500 px-3 text-xs font-bold text-zinc-950 active:scale-[0.98]"><Edit3 size={15} />Editar</button>}/>
 
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
         <div className="flex items-center gap-3 p-4">

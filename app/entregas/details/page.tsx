@@ -1,5 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { resolveDestination } from '@/lib/operation/destination-authority';
 import { reallocationTargets } from '@/lib/operation/reallocation';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
@@ -34,7 +35,7 @@ import { Ban, Share2, History,
   PackageCheck,
   Loader2,
   ChevronRight,
-  ChevronLeft,
+
   Clock3,
   CreditCard,
   CupSoda,
@@ -648,24 +649,8 @@ function DeliveryDetailsContent() {
 
   return (
     <div className="flex flex-col gap-5 animate-in fade-in duration-300">
-      <header className="flex items-center gap-3">
-        <button
-          onClick={() => router.replace(deliveriesReturn,{scroll:false})}
-          aria-label="Voltar"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-900 text-zinc-400"
-        >
-          <ChevronLeft size={21} />
-        </button>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold text-amber-500">
-            Ficha do pedido
-          </p>
-          <h1 className="truncate font-heading text-xl font-bold text-zinc-50">{name}</h1>
-          {!cancelled&&retryAttemptLabel(delivery)&&<p data-retry-identity className="text-xs font-semibold text-amber-300">{retryAttemptLabel(delivery)}</p>}
-        </div>
-
-      </header>
+      <PageHeader title={name} eyebrow="Ficha do pedido" tone="amber" to="/entregas" onBack={() => router.replace(deliveriesReturn,{scroll:false})} globalSearch={false}
+        subtitle={!cancelled&&retryAttemptLabel(delivery)?<p data-retry-identity className="font-semibold text-amber-300">{retryAttemptLabel(delivery)}</p>:undefined}/>
 
       {logistics&&!cancelled&&!delivery.completed&&orderTab==='pedido'&&<LocationStatusCard key={delivery.id} delivery={delivery} customer={customer} onSaveOrder={link=>updateDelivery(delivery.id,{maps_link:link})} onSaveCustomer={customer&&isTrackingOwner&&!isOperationalCustomer(customer)?patch=>useAppStore.getState().updateCustomer(customer.id,patch):undefined}/>}
       {!cancelled&&siteDivergence(delivery)&&<div data-ligeiro-divergence className="rounded-2xl bg-sky-500/[.05] px-3"><LigeiroNote domain="rotas" text={siteDivergence(delivery)!}/></div>}

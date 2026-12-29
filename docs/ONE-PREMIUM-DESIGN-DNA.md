@@ -128,6 +128,8 @@ Famílias de certificação e onde são verificadas: Q01 e Q05 em `scripts/test-
 
 Limitações conhecidas em 29/12: telas marcadas `sem-certificacao-visual` em `scripts/lib/quality-coverage.json`; sem comparação automática de imagem; sem gate de desempenho.
 
+Topo de tela com voltar (29/12, R19): sempre `components/layout/PageHeader` (título, contexto, ações e busca opcional); o gate reprova botão de voltar montado à mão.
+
 Piso de letra (29/12, R19): nenhum texto abaixo de 11px; o gate reprova qualquer novo. Fatos de uma entidade usam `PremiumFacts` (colunas separadas por linha, sem caixa dentro de caixa). As telas sem captura própria são abertas e medidas pela varredura do laboratório (transbordo e tamanho de letra); isso não equivale a comparação com desenho.
 
 ## 9. Composição, densidade e inteligência contextual (22/12/2026)

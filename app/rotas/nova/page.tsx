@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { QuickDriverSheet } from '@/components/motoboys/QuickDriverSheet';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
@@ -6,7 +7,7 @@ import { operationalBackTarget } from '@/lib/native/navigation';
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Sparkles, GripVertical, Route as RouteIcon, Zap } from 'lucide-react';
+import { ChevronRight, Sparkles, GripVertical, Route as RouteIcon, Zap } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { dateKey, routeOperationalDateKey,isSyntheticOperationalRoute } from '@/lib/operational-time';
 import {suggestNextRouteName,sameRouteSequence,RouteSequenceConflict} from '@/lib/operation/next-route-name';
@@ -166,11 +167,8 @@ export default function NovaRotaPage() {
 
   return (
     <div data-dfl-unsaved-form={guard.dirty?'true':undefined} className="relative flex flex-col gap-4 animate-in fade-in duration-300">{guard.dialog}
-      <header className="flex items-center gap-2">
-        <button type="button" onClick={() => guard.requestLeave()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-200 active:scale-95" aria-label="Voltar às rotas"><ChevronLeft size={24} /></button>
-        <h1 className="min-w-0 flex-1 font-heading text-2xl font-black text-zinc-50">Nova rota</h1>
-        <RouteIcon size={22} className="shrink-0 text-sky-300" aria-hidden="true" />
-      </header>
+      <PageHeader title="Nova rota" to="/rotas" backLabel="Voltar às rotas" onBack={() => guard.requestLeave()} globalSearch={false}
+        action={<RouteIcon size={22} className="text-sky-300" aria-hidden="true" />}/>
 
       <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${routeOrderingMode==='smart' ? 'text-sky-300':'text-zinc-400'}`}>
         {routeOrderingMode==='smart' ? <Sparkles size={13}/> : <GripVertical size={13}/>}
