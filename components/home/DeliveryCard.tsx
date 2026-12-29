@@ -46,7 +46,7 @@ import { customerRecurrence } from '@/lib/customer-recurrence';
 import { isDeliveryExpanded } from '@/lib/delivery-expansion-index';
 import { recordActionLatency } from '@/lib/operation/action-latency';
 import { pendingOperationalStopDeliveries } from '@/lib/delivery-stop-pending';
-import { ReceiveLaterChoice, receiveLaterPatch, type ReceiveChoice } from '@/components/customers/ReceiveLaterChoice';
+import { CompletionReceiptNote, ReceiveLaterChoice, receiveLaterPatch, type ReceiveChoice } from '@/components/customers/ReceiveLaterChoice';
 import { deliveryPaymentStateLabel, deriveDeliveryPaymentState, platformPaymentLabel, isPlatformManagedPayment, deliveryCustomerCharge, deliveryEconomicValue, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import { summarizeStopFinance } from '@/lib/delivery-stop-finance';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
@@ -1473,6 +1473,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   )}
                   </div>
                 </details>
+                {isGroupedStop && <CompletionReceiptNote deliveries={groupedDeliveries} />}
                 {!isGroupedStop && <div className="empty:hidden"><ReceiveLaterChoice delivery={delivery} value={receiveChoice} onChange={setReceiveChoice} disabled={completionBusy}
                   onAdjustLimit={() => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(delivery.customer_id)}&condicoes=1`, true))} /></div>}
                 <div className="flex items-center gap-2">

@@ -19,6 +19,13 @@ export function receiveLaterPatch(delivery: Delivery, choice: ReceiveChoice): Pa
     ...(choice === 'later-exception' ? { limit_override: { at: '', actor_uid: '', limit_cents: 0, balance_before_cents: 0, order_cents: 0 } } : {}) } };
 }
 
+/** Antes de concluir, diz que a baixa registra o recebimento (em qualquer tela que conclua). */
+export function CompletionReceiptNote({ deliveries }: { deliveries: ReadonlyArray<Delivery | null | undefined> }) {
+  if (!deliveries.some(item => item && !item.completed && completionReceiptPatch(item, ''))) return null;
+  return <p data-completion-receipt className="flex items-center gap-2 px-1 py-1 text-xs text-zinc-500 dark:text-zinc-400">
+    <BadgeCheck size={15} aria-hidden="true" className="shrink-0 text-emerald-600 dark:text-emerald-300" />Concluir registra o pagamento como recebido.</p>;
+}
+
 /** Na conclusão: o recebimento normal é o padrão; "Receber depois" só existe para cliente autorizado. */
 export function ReceiveLaterChoice({ delivery, value, onChange, disabled, onAdjustLimit }: {
   delivery: Delivery; value: ReceiveChoice; onChange: (value: ReceiveChoice) => void; disabled?: boolean; onAdjustLimit: () => void;
@@ -29,8 +36,7 @@ export function ReceiveLaterChoice({ delivery, value, onChange, disabled, onAdju
   const [over, setOver] = useState<LimitCheck | null>(null);
   if (delivery.completed) return null;
   if (!isSuperadminUid(uid) || !canReceiveLater(customer, delivery)) {
-    return completionReceiptPatch(delivery, '') ? <p data-completion-receipt className="flex items-center gap-2 px-1 text-xs text-zinc-500 dark:text-zinc-400">
-      <BadgeCheck size={15} aria-hidden="true" className="shrink-0 text-emerald-600 dark:text-emerald-300" />Concluir registra o pagamento como recebido.</p> : null;
+    return <CompletionReceiptNote deliveries={[delivery]} />;
   }
   const chooseLater = () => {
     const check = limitCheck(customer!, delivery, deliveries);

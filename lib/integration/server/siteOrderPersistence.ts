@@ -1,5 +1,4 @@
 import 'server-only';
-import { completionReceiptPatch } from '@/lib/delivery-finance';
 import { unresolvedReturn } from '@/lib/operation/returned-handover';
 import { createHash } from 'node:crypto';
 import { siteGuestIdentityEvidence, siteCustomerExistingEvidenceMatch } from '@/lib/integration/site-guest-identity';
@@ -852,7 +851,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
             completed_at: event.payload.statusUpdatedAt || now,
             operational_completion_source: 'dfl_site',
             operational_completion_pending_route: false,
-            ...(completionReceiptPatch({...delivery,payment_method:normalizeSitePaymentMethod(event.payload.metodoPagamento)??delivery.payment_method}, event.payload.statusUpdatedAt || now) ?? {}),
+            // Finalizado no Site é fato logístico: não confirma recebimento de dinheiro.
           } : {}),
           site_order_status_updated_at: event.payload.statusUpdatedAt,
           scheduled_for: typeof event.payload.scheduledFor === 'string' ? event.payload.scheduledFor : null,

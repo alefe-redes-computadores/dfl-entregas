@@ -270,6 +270,8 @@ export function receiveRedeliveryFee(delivery: Holder, method: RedeliveryFeeMeth
  * Plataforma, recebimento já registrado e "receber depois" ficam como estão; a modalidade nunca é inventada. */
 export function completionReceiptPatch(delivery: Delivery, at: string): Partial<Delivery> | null {
   if (delivery.deferred_payment || isPlatformManagedPayment(delivery) || deriveDeliveryPaymentState(delivery) === 'paid') return null;
+  // Pix antecipado do Site só é quitado pela confirmação do pagamento, nunca pela baixa.
+  if (delivery.source_system === 'dfl_site' && delivery.site_pix_moment === 'antecipado') return null;
   return { is_paid: true, payment_state: 'paid', completion_receipt_at: at };
 }
 

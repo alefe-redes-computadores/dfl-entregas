@@ -18,6 +18,7 @@ import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useAppStore } from '@/store/useAppStore';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
+import { CompletionReceiptNote } from '@/components/customers/ReceiveLaterChoice';
 import { nextIfoodRouteConfirmation } from '@/lib/operation/ifood-direct-sequence';
 
 const onlyDigits = (value: string, max: number) =>
@@ -384,6 +385,7 @@ function ConfirmarContent() {
               </span>
             )}
           </div>
+          <CompletionReceiptNote deliveries={[useAppStore.getState().deliveries.find(item => item.id === deliveryId)]} />
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <button
               type="button"

@@ -1,5 +1,4 @@
 import { unresolvedReturn } from '@/lib/operation/returned-handover';
-import { completionReceiptPatch } from '@/lib/delivery-finance';
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
@@ -122,7 +121,6 @@ async function run(req: NextRequest) {
       operational_completion_source: 'dfl_site',
       operational_completion_pending_route: false,
       updated_at: now,
-      ...(completionReceiptPatch(data as unknown as Parameters<typeof completionReceiptPatch>[0], completedAt) ?? {}),
     });
 
     return {
