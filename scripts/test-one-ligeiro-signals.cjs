@@ -72,7 +72,7 @@ const waiting=A.ligeiroAttention({products:[],routes:[],dateKey:'2026-12-22',now
 assert.equal(waiting[0].href,'/entregas?status=pendentes');assert.equal(waiting[0].signal.title,'2 pedidos esperando rota');assert.match(waiting[0].signal.message,/há 40 min/);
 // Relatórios: quantidade + valor médio somam exatamente a variação; amostra pequena ou variação mínima silenciam.
 const why=(c,p,key='7d')=>L.revenueExplanation({periodKey:key,current:c,previous:p,money:v=>`R$ ${v.toFixed(2)}`});
-assert.equal(why({count:12,revenue:720},{count:10,revenue:500}),'Valor dos pedidos +R$ 220.00: +R$ 100.00 pela quantidade e +R$ 120.00 pelo valor médio.');
+assert.equal(why({count:12,revenue:720},{count:10,revenue:500}),'As vendas subiram R$ 220.00. Pela quantidade de pedidos: +R$ 100.00; pelo valor de cada pedido: +R$ 120.00.');
 assert.equal(why({count:9,revenue:900},{count:20,revenue:500}),null);
 assert.equal(why({count:12,revenue:510},{count:12,revenue:500}),null);
 assert.equal(why({count:12,revenue:900},{count:12,revenue:500},'all'),null);

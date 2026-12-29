@@ -542,41 +542,41 @@ function buildQuality(
   return [
     {
       key: 'missing-date',
-      label: 'Sem timestamp de criação',
+      label: 'Pedidos sem data de criação',
       count: missingDate,
       description:
         'Não entram em métricas temporais. Continuam preservados no banco; nenhuma data é inventada.',
     },
     {
       key: 'missing-origin',
-      label: 'Origem não registrada',
+      label: 'Pedidos sem origem anotada',
       count: missingOrigin,
       description:
         'Não são convertidos silenciosamente para iFood ou Loja.',
     },
     {
       key: 'missing-payment',
-      label: 'Pagamento não informado',
+      label: 'Pedidos sem forma de pagamento',
       count: missingPayment,
       description: 'Ficam visíveis como não informados no relatório financeiro.',
     },
     {
       key: 'missing-neighborhood',
-      label: 'Bairro sem cobertura cadastral',
+      label: 'Bairros que não estão no cadastro',
       count: missingNeighborhood,
       description:
         'O relatório não tenta descobrir o bairro usando o último hífen do endereço.',
     },
     {
       key: 'missing-route',
-      label: 'Entrega sem rota vinculada',
+      label: 'Entregas fora de rota',
       count: missingRoute,
       description:
         'Conta em volume e financeiro quando os demais dados são válidos, mas não em análises de rota.',
     },
     {
       key: 'suspicious-route-time',
-      label: 'Rota com duração não confiável',
+      label: 'Rotas com horário que não fecha',
       count: suspiciousRoutes,
       description:
         'Continua contando em volume e faturamento, mas não entra em duração ou eficiência temporal.',

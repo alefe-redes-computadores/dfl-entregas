@@ -196,7 +196,7 @@ export function reportContextSignals(input:{periodKey:string;current:readonly {o
   if(origin==='unknown'||Math.sign(change)!==Math.sign(total)||Math.abs(change)*2<Math.abs(total))return [];
   const label=input.labels[origin]||origin;
   return [{id:`ligeiro:report:driver:${input.periodKey}:${origin}`,title:`${label} puxou ${total>0?'o crescimento':'a queda'}`,
-    message:`${change>0?'+':'−'}${Math.abs(change)} pedidos (total ${total>0?'+':'−'}${Math.abs(total)}).`,
+    message:`${Math.abs(change)} pedidos ${change>0?'a mais':'a menos'} em ${label}; no total, ${Math.abs(total)} ${total>0?'a mais':'a menos'}.`,
     action:'Ver por origem',target:'origem',tone:total>0?'emerald':'amber'}];
 }
 
@@ -210,7 +210,7 @@ export function revenueExplanation(input:{periodKey:string;current:{count:number
   const byCount=Math.round((current.count-previous.count)*previousTicket*100)/100;
   const byTicket=Math.round((change-byCount)*100)/100;
   const signed=(value:number)=>`${value<0?'−':'+'}${money(Math.abs(value))}`;
-  return `Valor dos pedidos ${signed(change)}: ${signed(byCount)} pela quantidade e ${signed(byTicket)} pelo valor médio.`;
+  return `As vendas ${change>0?'subiram':'caíram'} ${money(Math.abs(change))}. Pela quantidade de pedidos: ${signed(byCount)}; pelo valor de cada pedido: ${signed(byTicket)}.`;
 }
 
 /** L08 — rotas ainda na loja com cargas muito diferentes. Só compara; quem move pedido é a pessoa. Pix não entra no dinheiro físico. */

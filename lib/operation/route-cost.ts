@@ -136,5 +136,5 @@ export function feeCoverageFact(input: { deliveries: readonly Delivery[]; routes
   }
   if (compared < 3 || !short) return null;
   const missing = (missingCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  return `Em ${short} de ${compared} paradas a taxa não cobriu a remuneração do motoboy: a loja completou ${missing}${free ? `, ${free} com entrega grátis` : ''}.${unknown ? ` ${unknown} ${unknown === 1 ? 'parada ficou' : 'paradas ficaram'} fora por falta da taxa.` : ''}`;
+  return `A taxa de entrega não pagou o motoboy em ${short} de ${compared} paradas: a loja completou ${missing}${free ? ` (${free} com entrega grátis)` : ''}.${unknown ? ` Sem taxa anotada, ${unknown} ${unknown === 1 ? 'parada ficou' : 'paradas ficaram'} fora da conta.` : ''}`;
 }

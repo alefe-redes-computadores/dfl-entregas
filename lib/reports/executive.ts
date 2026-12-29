@@ -29,7 +29,7 @@ export function buildExecutiveReport(input: {
   const variation = model.metrics.revenueVariation;
   const headline = !sales.length ? 'Nenhum pedido neste período.'
     : `${plural(sales.length, 'pedido', 'pedidos')} somando ${money(model.metrics.totalRevenue)}${variation == null ? '' : variation === 0 ? ', estável em relação ao período anterior' : `, ${Math.abs(Math.round(variation))}% ${variation > 0 ? 'acima' : 'abaixo'} do período anterior`}.`;
-  if (variation == null) limitations.push('Sem período anterior comparável para medir evolução.');
+  if (variation == null) limitations.push('Não há um período anterior parecido para comparar.');
   for (const cause of input.causes || []) if (cause) findings.push({ fact: cause });
 
   if (sales.length) {
@@ -37,10 +37,10 @@ export function buildExecutiveReport(input: {
 
     const receipts = { platform: [] as Delivery[], store: [] as Delivery[], pending: [] as Delivery[], later: [] as Delivery[] };
     for (const item of sales) receipts[isPlatformManagedPayment(item) ? 'platform' : item.is_paid === true ? 'store' : item.deferred_payment ? 'later' : 'pending'].push(item);
-    sections.push({ title: 'Recebimentos', rows: ([['Recebido pela loja', receipts.store], ['Sob responsabilidade da plataforma', receipts.platform], ['Ainda sem baixa', receipts.pending], ['Combinado para receber depois', receipts.later]] as const)
+    sections.push({ title: 'Recebimentos', rows: ([['Recebido pela loja', receipts.store], ['Pago à plataforma', receipts.platform], ['Falta receber', receipts.pending], ['Combinado para receber depois', receipts.later]] as const)
       .filter(([, list]) => list.length).map(([label, list]) => ({ label, value: `${money(list.reduce((sum, item) => sum + deliveryEconomicValue(item), 0))} · ${list.length}`, ratio: share(list.length) })) });
-    if (receipts.pending.length) findings.push({ fact: `${plural(receipts.pending.length, 'pedido ainda sem baixa', 'pedidos ainda sem baixa')} no período.`, action: 'Confira as cobranças em Pedidos.' });
-    if (receipts.platform.length) limitations.push('Pagamento feito à plataforma não significa repasse já recebido pela loja.');
+    if (receipts.pending.length) findings.push({ fact: `Falta registrar o recebimento de ${plural(receipts.pending.length, 'pedido', 'pedidos')} deste período.`, action: 'Confira as cobranças em Pedidos.' });
+    if (receipts.platform.length) limitations.push('O que foi pago à plataforma ainda pode não ter sido repassado à loja.');
   }
 
   const fees = model.metrics.deliveryFees;
@@ -49,7 +49,7 @@ export function buildExecutiveReport(input: {
       { label: 'Total informado', value: fees.known ? money(fees.total) : 'Não informado' },
       { label: 'Pedidos com taxa informada', value: `${fees.known} de ${fees.orders}`, ratio: fees.known / fees.orders },
     ] });
-    if (fees.known < fees.orders) limitations.push(`Taxa de entrega não informada em parte dos pedidos (${fees.orders - fees.known} sem valor); o total não representa o período inteiro.`);
+    if (fees.known < fees.orders) limitations.push(`O total de taxas está incompleto: ${plural(fees.orders - fees.known, 'pedido está sem a taxa anotada', 'pedidos estão sem a taxa anotada')}.`);
   }
 
   const attempted = sales.filter(item => item.delivery_attempts?.length);
@@ -61,7 +61,7 @@ export function buildExecutiveReport(input: {
       ...(model.metrics.totalRedeliveryFees ? [{ label: 'Taxas de nova entrega recebidas', value: money(model.metrics.totalRedeliveryFees) }] : []),
       ...(model.metrics.totalRefunds ? [{ label: 'Reembolsos registrados', value: money(model.metrics.totalRefunds) }] : []),
     ] });
-    if (recovered < attempted.length) findings.push({ fact: `${plural(attempted.length - recovered, 'entrega com tentativa ainda não foi concluída', 'entregas com tentativa ainda não foram concluídas')}.`, action: 'Decida o destino em Retornos à loja.' });
+    if (recovered < attempted.length) findings.push({ fact: `${plural(attempted.length - recovered, 'entrega com tentativa ainda não foi concluída', 'entregas com tentativa ainda não foram concluídas')}.`, action: 'Resolva em Retornos à loja.' });
   }
 
   const perCustomer = new Map<string, number>();
@@ -79,7 +79,7 @@ export function buildExecutiveReport(input: {
   if (team.length) {
     const top = Math.max(...team.map(row => row.deliveries));
     sections.push({ title: 'Equipe de entrega', rows: team.map(row => ({ label: row.name, value: `${plural(row.deliveries, 'entrega', 'entregas')}${row.averageRouteMinutes == null ? '' : ` · rota média ${row.averageRouteMinutes} min`}`, ratio: row.deliveries / top })) });
-    limitations.push('Volume e tempo por entregador não consideram distância nem condições de cada rota.');
+    limitations.push('As entregas e os tempos de cada motoboy não levam em conta a distância nem as condições da rota.');
   }
 
   const heat = weekHourHeatmap(model.deliveries);
@@ -87,7 +87,7 @@ export function buildExecutiveReport(input: {
 
   for (const issue of model.quality) if (issue.count > 0) limitations.push(`${issue.label}: ${issue.count}.`);
   if (model.metrics.ignoredDateCount > 0) limitations.push(`${plural(model.metrics.ignoredDateCount, 'pedido sem data confiável ficou', 'pedidos sem data confiável ficaram')} fora do período.`);
-  limitations.push('Entrega e leitura de mensagens a clientes não são medidas neste relatório.');
+  limitations.push('Este relatório não mede se o cliente recebeu ou leu as mensagens.');
 
   const metrics = sales.length ? [
     { label: 'Valor dos pedidos', value: money(model.metrics.totalRevenue), note: variation == null ? undefined : variation === 0 ? 'Estável' : `${Math.abs(Math.round(variation))}% ${variation > 0 ? 'acima' : 'abaixo'} do período anterior` },
@@ -103,10 +103,10 @@ export function executiveReportLines(report: ExecutiveReport, generatedAt: strin
     { text: `Período: ${report.periodLabel} · gerado em ${generatedAt}`, muted: true },
     // Os quadros já dizem a frase de abertura; sem pedidos, a frase explica o vazio.
     report.metrics ? { text: '', metrics: report.metrics } : { text: report.headline, strong: true },
-    ...(report.findings.length ? [{ text: 'Análise do Ligeiro', heading: true }] : []),
+    ...(report.findings.length ? [{ text: 'O que o Ligeiro percebeu', heading: true }] : []),
     ...report.findings.map(item => ({ text: item.fact, detail: item.action, bullet: true })),
     ...report.sections.flatMap(section => [{ text: section.title, heading: true }, ...section.rows.map(row => ({ text: row.label, right: row.value, bar: row.ratio }))]),
-    { text: 'Sobre estes números', heading: true },
+    { text: 'Como ler estes números', heading: true },
     ...report.limitations.map(text => ({ text, muted: true })),
   ];
 }

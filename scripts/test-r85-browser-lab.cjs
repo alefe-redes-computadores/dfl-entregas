@@ -36,6 +36,13 @@ const patch=(p,s)=>fs.writeFileSync(path.join(app,p),s);
 patch('lib/operation/authenticated-owner.ts',`import {useAppStore} from '@/store/useAppStore';
 export function firebaseAuthenticatedUid(){return useAppStore.getState().user?.uid;}
 `);
+// A03: sem login no laboratório, só a credencial é substituída; o pedido sai e a resposta é simulada na rota.
+{
+ const p='lib/integration/client/customerIdentity.ts',src=fs.readFileSync(path.join(app,p),'utf8');
+ const a="const user=auth.currentUser;if(!user)throw Error('Sessão indisponível.');",b="const token=await user.getIdToken();";
+ if(!src.includes(a)||!src.includes(b))throw Error('A03 transport fixture anchor');
+ patch(p,src.replace(a,'void auth;').replace(b,"const token='fixture';"));
+}
 // CI03 fixture only at the transport boundary; the real Firestore tests certify writes.
 patch('lib/customer-places-client.ts',`'use client';
 import type {CustomerPlace,PlaceDetails,PlaceDestinationLink,PlaceOrderLink} from '@/lib/customer-places';

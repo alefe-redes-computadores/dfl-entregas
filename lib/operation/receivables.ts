@@ -103,14 +103,14 @@ export const brl = (value: number): string => 'R$ ' + (value / 100).toLocaleStri
 /** Texto que o operador compartilha à mão. Só o que o cliente precisa: pedidos, datas e valores. */
 export function statementShareText(customerName: string, statement: ReceivableStatement, storeName = 'Da Família Lanches'): string {
   const first = customerName.trim().split(/\s+/)[0] || 'tudo bem';
-  const lines = [`*${storeName}*`, `Olá, ${first}! Segue o resumo dos pedidos em aberto:`];
+  const lines = [`*${storeName}*`, `Oi, ${first}! Segue o resumo do que está em aberto 👇`];
   for (const month of statement.months) {
     lines.push('', `*${month.label}*`);
     for (const row of month.orders) {
-      lines.push(`• ${orderLabel(row.delivery)} · ${format(row.time, { day: '2-digit', month: '2-digit' })}: ${brl(row.balanceCents)}${row.receivedCents ? ` (restante de ${brl(row.originalCents)})` : ''}`);
+      lines.push(`• ${format(row.time, { day: '2-digit', month: '2-digit' })} · ${orderLabel(row.delivery)} · ${brl(row.balanceCents)}${row.receivedCents ? ` (restante de ${brl(row.originalCents)})` : ''}`);
     }
   }
-  lines.push('', `*Total em aberto: ${brl(statement.totalCents)}*`);
+  lines.push('', `💰 *Total em aberto: ${brl(statement.totalCents)}*`, '', 'Qualquer dúvida, é só responder por aqui. Obrigado! 🙌');
   return lines.join('\n');
 }
 

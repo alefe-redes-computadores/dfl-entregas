@@ -382,7 +382,7 @@ export default function RelatoriosPage() {
               <SummaryCard
                 title="Pedidos com data"
                 value={model.metrics.validDateCount}
-                subtitle={`${model.metrics.ignoredDateCount} sem timestamp confiável`}
+                subtitle={`${model.metrics.ignoredDateCount} sem data confiável`}
                 icon={<CalendarDays size={20} />}
                 accentColor="purple"
               />

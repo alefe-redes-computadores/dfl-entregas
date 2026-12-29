@@ -34,11 +34,11 @@ const model = { deliveries: [{ value: 50, is_paid: true, customer_id: 'a', compl
 const report = buildExecutiveReport({ model, periodLabel: 'Hoje', money: value => `R$ ${value}` });
 const row = (title, label) => report.sections.find(s => s.title === title).rows.find(r => r.label === label).value;
 assert.equal(row('Taxas de entrega', 'Total informado'), 'Não informado', 'taxa desconhecida não vira zero');
-assert.equal(row('Recebimentos', 'Sob responsabilidade da plataforma'), 'R$ 30 · 1');
-assert.equal(row('Recebimentos', 'Ainda sem baixa'), 'R$ 20 · 1');
+assert.equal(row('Recebimentos', 'Pago à plataforma'), 'R$ 30 · 1');
+assert.equal(row('Recebimentos', 'Falta receber'), 'R$ 20 · 1');
 assert.equal(row('Clientes', 'Pediram mais de uma vez no período'), '1 · 50%');
-assert.ok(report.limitations.some(t => t.includes('repasse')));
-assert.ok(report.findings.some(f => f.action === 'Decida o destino em Retornos à loja.'));
+assert.ok(report.limitations.some(t => t.includes('repassado à loja')));
+assert.ok(report.findings.some(f => f.action === 'Resolva em Retornos à loja.'));
 assert.ok(executiveReportLines(report, '26/12').some(line => line.heading && line.text === 'Recebimentos'));
 assert.equal(buildExecutiveReport({ model: { ...model, deliveries: [] }, periodLabel: 'Hoje', money: String }).headline, 'Nenhum pedido neste período.');
 console.log('ONE executive report PASS');
