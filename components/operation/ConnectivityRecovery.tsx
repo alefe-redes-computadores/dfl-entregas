@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CloudOff, RotateCw } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
-import { readWriteJournal, WRITE_JOURNAL_EVENT, writeJournalSummary, type WriteKind, type WriteReceipt } from '@/lib/operation/operational-write-journal';
+import { acknowledgeUnverifiedWrites, readWriteJournal, WRITE_JOURNAL_EVENT, writeJournalSummary, type WriteKind, type WriteReceipt } from '@/lib/operation/operational-write-journal';
 import { mayReconcileAfterReconnect, RECONNECT_DELAY_MS } from '@/lib/operation/reconnect-policy';
 import { useServerQueuePending } from '@/hooks/useServerQueuePending';
 import { LOCAL_SNAPSHOT_EVENT, localSnapshotProblem, type LocalSnapshotProblem } from '@/lib/store/operationalPersistStorage';
@@ -28,6 +28,7 @@ export function ConnectivityRecovery() {
     window.addEventListener(LOCAL_SNAPSHOT_EVENT, refresh);
     return () => window.removeEventListener(LOCAL_SNAPSHOT_EVENT, refresh);
   }, []);
+  const [reviewing, setReviewing] = useState(false);
   const offlineSeen = useRef(false);
   const lastAttempt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -115,6 +116,7 @@ export function ConnectivityRecovery() {
           <p className="rounded-lg bg-zinc-950/40 p-2"><strong className="block text-amber-200">Espera a internet</strong>Confirmar gravações, Site e mensagens.</p>
         </div>}
         {!online&&<button type="button" onClick={()=>{if(navigator.onLine===false)toast.error('Ainda sem conexão.');else window.dispatchEvent(new Event('online'));}} className="mt-1 min-h-11 text-[11px] font-bold text-amber-100 underline underline-offset-2">Tentar novamente</button>}
+        {online&&unverified>0&&<button type="button" data-review-writes disabled={reviewing} onClick={async()=>{setReviewing(true);try{await useAppStore.getState().initData();const now=useAppStore.getState();if(now.syncError||now.isSyncing)toast.error('Ainda não consegui atualizar. Tente novamente.');else{acknowledgeUnverifiedWrites(owner);toast.success('Dados atualizados com o servidor. Confira a rota ou o pedido.');}}finally{setReviewing(false);}}} className="mt-1 min-h-11 text-[11px] font-bold text-amber-100 underline underline-offset-2 disabled:opacity-50">{reviewing?'Atualizando…':'Atualizar e encerrar o aviso'}</button>}
         {open.length>0&&<details data-ligeiro-sync className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-[11px] font-bold text-amber-100">Ver o que falta confirmar</summary>
           <ul className="space-y-1 pb-1">{open.slice(-6).map(entry=><li key={entry.token} className="flex justify-between gap-3 text-[11px] text-amber-200/90"><span className="min-w-0">{KIND_LABEL[entry.kind]} · {clock(entry.at)}</span><span className="shrink-0 font-semibold">{entry.status==='pending'?'Aguardando':'Conferir'}</span></li>)}</ul>
         </details>}

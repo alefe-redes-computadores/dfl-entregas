@@ -236,6 +236,7 @@ const tests=[
   'scripts/test-v112-r95-remote-authority.cjs',
   'scripts/test-v112-r94-delivery-concurrency.cjs',
   'scripts/test-v112-r93-write-order.cjs',
+  'scripts/test-r19-sync-authority.cjs',
   'scripts/test-v112-r92-snapshot-integrity.cjs',
   'scripts/test-v112-r91-sync-resilience.cjs',
   'scripts/test-v112-r90-home-card-performance.cjs',

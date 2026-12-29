@@ -1,4 +1,5 @@
 import { setOperationRegion } from '@/lib/operation-region';
+import { STALE_RECOVERED_MESSAGE, dropConfirmedAbsent, incrementalSince, isStaleRecordError, openIdsToVerify, unionById } from '@/lib/operation/open-set-reconciliation';
 import {transitionShift,normalizeShiftRoster,currentOpenShift,shiftForNewRecord,assertSameOpenShift,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
 import { readStockProduct } from '@/lib/stock';
 import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
@@ -14,7 +15,7 @@ import { operationalPersistStorage, stableHead } from '@/lib/store/operationalPe
 import { archiveNativeLegacyOperationalCache } from '@/lib/operation/financial-cache-archive';
 import {compatibleFinancialClaims,financialEpochBuild,FINANCIAL_CACHE_KEY,newFinancialEncoding} from '@/lib/operation/financial-epoch';
 import {assertNewFinancialEncodingAuthorized} from '@/lib/operation/financial-epoch-client';
-import { collection, doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, arrayUnion, arrayRemove, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, waitForPendingWrites, updateDoc, deleteDoc, writeBatch, deleteField, arrayUnion, arrayRemove, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
 import {assertReceiptDocumentConsistent} from '@/lib/operation/purchase-receipt';
@@ -397,6 +398,8 @@ interface AppState {
   syncError: boolean;
   /** Uma sincronização já terminou nesta sessão (com sucesso ou falha). Nunca persistido. */
   syncSettled: boolean;
+  /** R19: última busca integral confirmada pelo servidor, por conta. */
+  syncCheckpoint: { uid: string; at: string } | null;
   isPrivacyMode: boolean;
   routeAlertsEnabled: boolean;
   theme: 'dark' | 'light' | 'system';
@@ -623,29 +626,26 @@ const queueEntityWrite = createKeyedWriteQueue();
  * Sem cache local válido, o comportamento continua sendo bootstrap completo,
  * portanto instalação nova / storage limpo não perde histórico.
  */
-const FIRESTORE_INCREMENTAL_OVERLAP_MS = 5 * 60 * 1000;
-
 const incrementalCollection = <T>(
   collectionName: string,
   localItems: T[],
   timestampField: string,
   timestampOf: (item: T) => string | undefined | null,
+  lastSyncMs: number,
 ) => {
   if (!localItems.length) {
     return collection(db, collectionName);
   }
 
-  // Relógio de aparelho adiantado não pode criar buraco no checkpoint.
-  // O overlap de 5 minutos continua aplicado abaixo normalmente.
-  const newestLocalMs = trustedIncrementalCheckpoint(localItems, timestampOf, Date.now());
+  // R19: o ponto de partida nunca passa da última sincronização confirmada. Uma gravação
+  // recente deste aparelho não pode esconder o que outro escreveu antes dela.
+  const sinceMs = incrementalSince(trustedIncrementalCheckpoint(localItems, timestampOf, Date.now()), lastSyncMs);
 
-  if (!newestLocalMs) {
+  if (!sinceMs) {
     return collection(db, collectionName);
   }
 
-  const since = new Date(
-    Math.max(0, newestLocalMs - FIRESTORE_INCREMENTAL_OVERLAP_MS),
-  ).toISOString();
+  const since = new Date(sinceMs).toISOString();
 
   return query(
     collection(db, collectionName),
@@ -701,6 +701,7 @@ export const useAppStore = create<AppState>()(
       isSyncing: false,
       syncError: false,
       syncSettled: false,
+      syncCheckpoint: null,
       isPrivacyMode: false,
       routeAlertsEnabled: false,
       theme: 'system',
@@ -810,7 +811,7 @@ export const useAppStore = create<AppState>()(
       logout: async () => {
         try {
           await signOut(auth);
-          set({ routes: [], deliveries: [], customers: [], motoboys: [], fuelings: [], stockSupplies: [], stockSuppliers: [], teamMembers: [], stockProducts: [], stockMovements: [], user: null });
+          set({ routes: [], deliveries: [], customers: [], motoboys: [], fuelings: [], stockSupplies: [], stockSuppliers: [], teamMembers: [], stockProducts: [], stockMovements: [], user: null, syncCheckpoint: null });
         } catch (error) { console.error('Erro no logout:', error); }
       },
 
@@ -853,54 +854,66 @@ export const useAppStore = create<AppState>()(
           siteOrderWatchReady = false;
         }
         set({ isSyncing: true, syncError: false });
-          const [routesSnap, deliveriesSnap, customersSnap, motoboysSnap, fuelingsSnap, stockSuppliesSnap, stockSuppliersSnap, teamMembersSnap, stockProductsSnap, stockMovementsSnap, pendingConfirmationsSnap, operationalExpensesSnap, motoboyAdjustmentsSnap, storeSnap] = await Promise.all([
-            getDocs(incrementalCollection('routes', get().routes, 'updated_at', (item) => item.updated_at || item.created_at)),
+          const checkpoint = get().syncCheckpoint;
+          const lastSyncMs = checkpoint && checkpoint.uid === syncOwnerUid ? Date.parse(checkpoint.at) || 0 : 0;
+          const [openRoutesSnap, openDeliveriesSnap, routesSnap, deliveriesSnap, customersSnap, motoboysSnap, fuelingsSnap, stockSuppliesSnap, stockSuppliersSnap, teamMembersSnap, stockProductsSnap, stockMovementsSnap, pendingConfirmationsSnap, operationalExpensesSnap, motoboyAdjustmentsSnap, storeSnap] = await Promise.all([
+            // O que está em andamento vem sempre do servidor, sem ponto de partida.
+            getDocs(query(collection(db, 'routes'), where('status', '==', 'aberta'))),
+            getDocs(query(collection(db, 'deliveries'), where('completed', '==', false))),
+            getDocs(incrementalCollection('routes', get().routes, 'updated_at', (item) => item.updated_at || item.created_at, lastSyncMs)),
             getDocs(incrementalCollection(
               'deliveries',
               get().deliveries,
               'updated_at',
               (item) => item.updated_at || item.created_at || item.createdAt,
+              lastSyncMs,
             )),
             getDocs(incrementalCollection(
               'customers',
               get().customers,
               'updated_at',
               (item) => item.updated_at,
+              lastSyncMs,
             )),
-            getDocs(incrementalCollection('motoboys', get().motoboys, 'updated_at', (item) => item.updated_at || item.createdAt)),
+            getDocs(incrementalCollection('motoboys', get().motoboys, 'updated_at', (item) => item.updated_at || item.createdAt, lastSyncMs)),
             getDocs(incrementalCollection(
               'fuelings',
               get().fuelings,
               'updated_at',
               (item) => item.updated_at || item.created_at || item.occurred_at,
+              lastSyncMs,
             )),
             getDocs(incrementalCollection(
               'stock_supplies',
               get().stockSupplies,
               'updated_at',
               (item) => item.updated_at || item.created_at || item.occurred_at,
+              lastSyncMs,
             )),
-            getDocs(incrementalCollection('stock_suppliers', get().stockSuppliers, 'updated_at', (item) => item.updated_at || item.created_at)),
-            getDocs(incrementalCollection('team_members', get().teamMembers, 'updated_at', (item) => item.updated_at || item.created_at)),
-            getDocs(incrementalCollection('stock_products', get().stockProducts, 'updated_at', (item) => item.updated_at || item.created_at)),
+            getDocs(incrementalCollection('stock_suppliers', get().stockSuppliers, 'updated_at', (item) => item.updated_at || item.created_at, lastSyncMs)),
+            getDocs(incrementalCollection('team_members', get().teamMembers, 'updated_at', (item) => item.updated_at || item.created_at, lastSyncMs)),
+            getDocs(incrementalCollection('stock_products', get().stockProducts, 'updated_at', (item) => item.updated_at || item.created_at, lastSyncMs)),
             getDocs(incrementalCollection(
               'stock_movements',
               get().stockMovements,
               'created_at',
               (item) => item.created_at || item.occurred_at,
+              lastSyncMs,
             )),
-            getDocs(incrementalCollection('ifood_pending_confirmations', get().ifoodPendingConfirmations, 'updated_at', (item) => item.updated_at || item.created_at)),
+            getDocs(incrementalCollection('ifood_pending_confirmations', get().ifoodPendingConfirmations, 'updated_at', (item) => item.updated_at || item.created_at, lastSyncMs)),
             getDocs(incrementalCollection(
               'operational_expenses',
               get().operationalExpenses,
               'updated_at',
               (item) => item.updated_at || item.created_at || item.occurred_at,
+              lastSyncMs,
             )),
             getDocs(incrementalCollection(
               'motoboy_adjustments',
               get().motoboyAdjustments,
               'updated_at',
               (item) => item.updated_at || item.created_at,
+              lastSyncMs,
             )),
             getDoc(doc(db, 'store', 'store_settings'))
           ]);
@@ -914,7 +927,7 @@ export const useAppStore = create<AppState>()(
 
           // getDocs/getDoc podem retornar cache. Não tratar cache ou overlays
           // locais como snapshot confirmado, nem executar migrações sobre eles.
-          assertRemoteSyncSnapshots([routesSnap, deliveriesSnap, customersSnap, motoboysSnap, fuelingsSnap, stockSuppliesSnap, stockSuppliersSnap, teamMembersSnap, stockProductsSnap, stockMovementsSnap, pendingConfirmationsSnap, operationalExpensesSnap, motoboyAdjustmentsSnap, storeSnap]);
+          assertRemoteSyncSnapshots([openRoutesSnap, openDeliveriesSnap, routesSnap, deliveriesSnap, customersSnap, motoboysSnap, fuelingsSnap, stockSuppliesSnap, stockSuppliersSnap, teamMembersSnap, stockProductsSnap, stockMovementsSnap, pendingConfirmationsSnap, operationalExpensesSnap, motoboyAdjustmentsSnap, storeSnap]);
           const syncCollections: Record<string, number> = {
             routes: routesSnap.size,
             deliveries: deliveriesSnap.size,
@@ -932,8 +945,35 @@ export const useAppStore = create<AppState>()(
             store_settings: storeSnap.exists() ? 1 : 0,
           };
 
-          const fbRoutes = routesSnap.docs.map(d => d.data() as Route);
-          const fbDeliveries = deliveriesSnap.docs.map(d => d.data() as Delivery);
+          let fbRoutes = unionById(routesSnap.docs.map(d => d.data() as Route), openRoutesSnap.docs.map(d => d.data() as Route));
+          let fbDeliveries = unionById(deliveriesSnap.docs.map(d => d.data() as Delivery), openDeliveriesSnap.docs.map(d => d.data() as Delivery));
+          // O que este aparelho ainda julga aberto e o servidor não devolveu é conferido um a um.
+          const absentRoutes = new Set<string>(), absentDeliveries = new Set<string>();
+          const verify = async <T extends { id: string }>(name: string, ids: string[], absent: Set<string>) => {
+            const found: T[] = [];
+            for (let i = 0; i < ids.length; i += 20) {
+              await Promise.all(ids.slice(i, i + 20).map(async (id) => {
+                const snap = await getDocFromServer(doc(db, name, id));
+                if (snap.exists()) found.push(snap.data() as T); else absent.add(id);
+              }));
+            }
+            return found;
+          };
+          const [checkedRoutes, checkedDeliveries] = await Promise.all([
+            verify<Route>('routes', openIdsToVerify(get().routes.filter(r => !isSyntheticOperationalRoute(r)), fbRoutes, r => r.status === 'aberta'), absentRoutes),
+            verify<Delivery>('deliveries', openIdsToVerify(get().deliveries, fbDeliveries, d => d.completed !== true), absentDeliveries),
+          ]);
+          fbRoutes = unionById(fbRoutes, checkedRoutes);
+          fbDeliveries = unionById(fbDeliveries, checkedDeliveries);
+          // Ausência só vale com a fila de gravações vazia: criação ainda não enviada é preservada.
+          if ((absentRoutes.size || absentDeliveries.size) && !await Promise.race([
+            waitForPendingWrites(db).then(() => true),
+            new Promise<boolean>(done => setTimeout(() => done(false), 1500)),
+          ])) { absentRoutes.clear(); absentDeliveries.clear(); }
+          if (!syncOwnerStillCurrent(syncOwnerUid, get().user?.uid)) {
+            set({ isSyncing: false });
+            return;
+          }
           const fbCustomers = customersSnap.docs.map(d => d.data() as Customer);
           const fbMotoboys = motoboysSnap.docs.map(d => d.data() as Motoboy);
           const fbFuelings = fuelingsSnap.docs.map(d => d.data() as Fueling);
@@ -954,8 +994,8 @@ export const useAppStore = create<AppState>()(
           // No Firestore reads or writes are added by this merge.
           // Cloud-first permanece a regra. Só edições feitas DURANTE esta
           // consulta vencem um snapshot remoto anterior; não criar writes extras.
-          const mergedRoutes = preserveInFlightLocalEdits(mergeCloudFirstById(fbRoutes, get().routes), get().routes, routeBaseline, operationalRouteSignature);
-          let mergedDeliveries = preserveInFlightLocalEdits(mergeDeliveriesPreservingExpansion(fbDeliveries, get().deliveries), get().deliveries, deliveryBaseline, operationalDeliverySignature);
+          const mergedRoutes = dropConfirmedAbsent(preserveInFlightLocalEdits(mergeCloudFirstById(fbRoutes, get().routes), get().routes, routeBaseline, operationalRouteSignature), absentRoutes, routeBaseline, operationalRouteSignature);
+          let mergedDeliveries = dropConfirmedAbsent(preserveInFlightLocalEdits(mergeDeliveriesPreservingExpansion(fbDeliveries, get().deliveries), get().deliveries, deliveryBaseline, operationalDeliverySignature), absentDeliveries, deliveryBaseline, operationalDeliverySignature);
 
           mergedDeliveries.sort((a, b) => {
              const orderA = a.order_index !== undefined ? a.order_index : new Date(a.updated_at || 0).getTime();
@@ -1197,6 +1237,7 @@ export const useAppStore = create<AppState>()(
             storeSettings: keepSameContent(get().storeSettings, finalStoreSettings as any),
             isSyncing: false,
             syncError: false,
+            syncCheckpoint: syncOwnerUid ? { uid: syncOwnerUid, at: syncStartedAt } : null,
             syncSettled: true
           });
           recordSyncDiagnostic({
@@ -5193,6 +5234,7 @@ export const useAppStore = create<AppState>()(
       partialize: (state) => ({
         routes: state.routes,
         deliveries: state.deliveries,
+        syncCheckpoint: state.syncCheckpoint,
         customers: state.customers,
         motoboys: state.motoboys,
         fuelings: state.fuelings,
@@ -5223,3 +5265,20 @@ export const useAppStore = create<AppState>()(
 
 // Busca, mapas e validação leem o município da mesma configuração.
 useAppStore.subscribe(state => setOperationRegion(state.storeSettings.operationCity, state.storeSettings.operationUf));
+
+/** R19 — recusa por cópia velha se resolve sozinha: relê o servidor e pede um novo toque.
+ * Nenhuma gravação é repetida automaticamente. */
+for (const name of ['updateDelivery', 'moveRouteStop', 'updateRoute', 'deleteRoute', 'closeRoute', 'setRouteDepartureReady', 'startRoute'] as const) {
+  const action = useAppStore.getState()[name] as (...args: unknown[]) => Promise<unknown>;
+  useAppStore.setState({
+    [name]: async (...args: unknown[]) => {
+      try { return await action(...args); }
+      catch (error) {
+        if (!isStaleRecordError(error)) throw error;
+        await useAppStore.getState().initData();
+        if (useAppStore.getState().syncError) throw error;
+        throw new Error(STALE_RECOVERED_MESSAGE);
+      }
+    },
+  } as Partial<AppState>);
+}
