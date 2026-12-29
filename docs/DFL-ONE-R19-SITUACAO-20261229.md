@@ -115,3 +115,8 @@ simulada; o reenvio é do Site.
 
 **Retorno.** Candidata anterior: `7b9500eb` (`dpl_5xG8tmjEq6k4ZUN6TVzcF9JhE6Q2`). Para desligar só o espelho:
 `DFL_BOT_PIX_SYNC_ENABLED=false` e publicar de novo.
+
+**Par publicado nas homologações (29/12 ~19:55 UTC, conferido nas rotas de versão):** Entregas `b09ea059d551` ×
+Site `84b06f16773a` (aplicação idêntica a `8d57d1ec`). Falta a certificação hospedada do par com as contas de teste:
+preparar cenários em `/hml`, Pix nos dois sentidos, linha do tempo e D01–D05. A HML do Site não tem agendador de
+reenvio: um aviso Site → Entregas que falhe fica na fila até o envio manual.
