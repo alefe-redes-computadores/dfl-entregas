@@ -5,15 +5,16 @@ import { AlertTriangle, CalendarClock, CheckCircle2, RotateCcw, Truck, MessageCi
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { isSyntheticOperationalRoute } from '@/lib/operational-time';
+import { useRedeliveryDecision } from '@/hooks/useRedeliveryDecision';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { HmlRelayButton } from '@/components/hml/HmlRelayButton';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { deliveryAttemptLabel } from '@/lib/delivery-attempts';
-import { currentRedeliveryRequest, decideRedelivery } from '@/lib/operation/redelivery-request';
+import { currentRedeliveryRequest } from '@/lib/operation/redelivery-request';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { deliveryCommercialNumber } from '@/lib/delivery-presentation';
 import { CustomerReturnSheet } from '@/components/operation/CustomerReturnSheet';
-import { acceptManualFee, destinationPatch, pointLink, registerCustomerReturn } from '@/lib/operation/redelivery-destination';
+import { registerCustomerReturn } from '@/lib/operation/redelivery-destination';
 import { RedeliveryRequestPanel } from '@/components/operation/RedeliveryRequestPanel';
 import { closeRedelivery, hasPendingRefund, needsRedeliveryDecision, settlePendingRefund, type RefundMethod } from '@/lib/operation/redelivery-closure';
 import { settleCancellationRefund } from '@/lib/operation/order-cancellation';
@@ -36,6 +37,7 @@ export default function DeliveryReturnsPage(){
   const [refreshing,setRefreshing]=useState(false);
   const [chosen,setChosen]=useState<Record<string,string>>({});
   const [busy,setBusy]=useState<string|null>(null);
+  const {deciding,onDecide,onAccepted}=useRedeliveryDecision();
   const [updating,setUpdating]=useState<string|null>(null);
   const [confirmId,setConfirmId]=useState<string|null>(null);
   const [reinserting,setReinserting]=useState<string|null>(null);
@@ -67,27 +69,6 @@ export default function DeliveryReturnsPage(){
     finally{setBusy(null);setReinserting(null);}
   };
   // Decisão e dinheiro só gravam sobre a versão que está na tela: outro aparelho não é sobrescrito.
-  const onDecide=async(id:string,choice:{decision:'confirmed'|'declined';feeCents?:number|null})=>{
-    const delivery=deliveries.find(x=>x.id===id);
-    if(busy||!delivery||!online())return;
-    setBusy(id);
-    try{
-      const at=new Date().toISOString(),decided=decideRedelivery(delivery,choice,at);
-      // Confirmado: o ponto e a referência passam a valer em card, mapas e cópia de rota; o anterior fica guardado.
-      const destination=choice.decision==='confirmed'?destinationPatch(delivery,{mapsLink:decided.location?pointLink(decided.location):'',reference:decided.reference},decided.channel||'site',at):null;
-      await updateDelivery(id,{...destination,redelivery_request:decided},undefined,delivery.updated_at??null);
-      toast.success(choice.decision==='declined'?'Pedido do cliente recusado.':choice.feeCents?'Taxa proposta. A saída espera o aceite do cliente.':'Nova tentativa confirmada, sem cobrança.');
-    }catch(e){toast.error(failure(e,'Não foi possível registrar a decisão.'));}
-    finally{setBusy(null);}
-  };
-  const onAccepted=async(id:string)=>{
-    const delivery=deliveries.find(x=>x.id===id);
-    if(busy||!delivery||!online())return;
-    setBusy(id);
-    try{await updateDelivery(id,{redelivery_request:acceptManualFee(delivery)},undefined,delivery.updated_at??null);toast.success('Aceite registrado. A taxa será cobrada na entrega.');}
-    catch(e){toast.error(failure(e,'Não foi possível registrar o aceite.'));}
-    finally{setBusy(null);}
-  };
   const onReturnInfo=async(id:string,input:Parameters<typeof registerCustomerReturn>[1])=>{
     const delivery=deliveries.find(x=>x.id===id);
     if(busy||!delivery||!online())return;
@@ -131,7 +112,7 @@ export default function DeliveryReturnsPage(){
       <div className="flex items-start gap-3"><RotateCcw size={20} className="mt-1 shrink-0 text-amber-300"/><div className="min-w-0"><h2 className="font-black text-zinc-100">{item.customer_name||customer?.name||'Cliente'}</h2><p className="text-xs text-zinc-400">{item.address_string||customer?.address||'Endereço não informado'}</p><p className="mt-1 text-xs text-amber-200">{deliveryAttemptLabel(returned.reason)} · {lastRoute?.name||'Rota de origem'}</p><p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-500"><CalendarClock size={12}/>{new Date(returned.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</p></div></div>
       {/* Mostra a mensagem antes; nada é enviado pelo app. */}
       {(()=>{const digits=String(item.phone||customer?.phone||'').replace(/\D/g,'');return digits.length>=10?<RedeliveryContact key={`${currentRedeliveryRequest(item)?.status||'-'}:${currentRedeliveryRequest(item)?.fee_state||'-'}`} digits={digits} message={redeliveryMessage(item,customer?.name)}/>:null;})()}
-      {currentRedeliveryRequest(item)&&<RedeliveryRequestPanel request={currentRedeliveryRequest(item)!} disabled={busy!==null} onDecide={choice=>void onDecide(item.id,choice)} onAccepted={()=>void onAccepted(item.id)}/>}
+      {currentRedeliveryRequest(item)&&<RedeliveryRequestPanel request={currentRedeliveryRequest(item)!} disabled={busy!==null||deciding!==null} onDecide={choice=>void onDecide(item.id,choice)} onAccepted={()=>void onAccepted(item.id)}/>}
       <button type="button" disabled={busy!==null} onClick={()=>setUpdating(item.id)} className="flex min-h-11 w-full items-center justify-center gap-2 text-xs font-bold text-sky-300 disabled:opacity-40"><MessageCircle size={15} aria-hidden="true"/>Atualizar informações do cliente</button>
       <div className="space-y-2">
         {busy===item.id&&reinserting!==item.id&&<p role="status" className="text-xs font-semibold text-amber-300">Aguardando a confirmação do servidor…</p>}

@@ -2,6 +2,7 @@
 import { resolveDestination } from '@/lib/operation/destination-authority';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { agreementLine } from '@/lib/integration/site-order';
+import { CardRedeliveryDecision } from '@/components/operation/CardRedeliveryDecision';
 import { PixReceiptCheck } from '@/components/operation/PixReceiptCheck';
 import { amountBR } from '@/lib/format-money';
 import { DeliveryOriginBadge } from '@/components/deliveries/DeliveryOriginBadge';
@@ -1329,6 +1330,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   )}
                 </div>
                 <PixReceiptCheck delivery={delivery} privacy={isPrivacyMode}/>
+                <CardRedeliveryDecision delivery={delivery}/>
                 {delivery.completed && delivery.payment_method!=='pix' && hasDirectPaymentPending(delivery) && deliveryCustomerCharge(delivery) > 0 && (
                   <button
                     type="button"

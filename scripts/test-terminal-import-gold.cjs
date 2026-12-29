@@ -71,7 +71,8 @@ assert.ok(/não conseguimos aprovar/.test(declinedSite)&&!/combinar uma nova|Con
 assert.ok(!redeliveryMessage(siteOrder({version:0,fee_state:'proposed',fee_cents:500})).includes('Meus pedidos'));
 const refused=redeliveryMessage({...back,redelivery_request:{attempt_id:'t1',version:1,status:'declined',fee_state:'none',fee_cents:null,requested_at:'2026-12-25T12:00:00.000Z'}});
 assert.ok(refused.includes('não vamos conseguir fazer uma nova tentativa')&&!/Podemos combinar uma nova tentativa|taxa/.test(refused),'recusa não volta a oferecer nova tentativa');
-const returnsPage=fs.readFileSync(path.join(root,'app/entregas/retornos/page.tsx'),'utf8');
+// R19 E06: a decisão de nova tentativa vive no hook, usado pela fila e pelo card expandido.
+const returnsPage=['app/entregas/retornos/page.tsx','hooks/useRedeliveryDecision.ts'].map(f=>fs.readFileSync(path.join(root,f),'utf8')).join('\n');
 for(const action of ['registerCustomerReturn(delivery,input','closeRedelivery(delivery,input,','settlePendingRefund(delivery,refund','decideRedelivery(delivery,choice','acceptManualFee(delivery)']){
   const at=returnsPage.indexOf(action),guard=returnsPage.lastIndexOf('!online()',at);
   assert.ok(at>0&&guard>0&&at-guard<300,'sem conexão nada é mostrado como decidido: '+action);

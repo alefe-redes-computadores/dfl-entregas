@@ -52,7 +52,8 @@ console.log('integridade de estoque e remuneração em retentativas: OK');
 }
 
 // Dois aparelhos: toda decisão ou dinheiro do retorno grava só sobre a revisão lida (transação, nunca "último vence").
-const returnsPage=fs.readFileSync(path.join(root,'app/entregas/retornos/page.tsx'),'utf8');
+// R19 E06: a decisão de nova tentativa vive no hook, usado pela fila e pelo card expandido.
+const returnsPage=['app/entregas/retornos/page.tsx','hooks/useRedeliveryDecision.ts'].map(f=>fs.readFileSync(path.join(root,f),'utf8')).join('\n');
 for(const call of ['redelivery_request:decided','acceptManualFee(delivery)','registerCustomerReturn(delivery','closeRedelivery(delivery','settlePendingRefund(delivery']){
   const line=returnsPage.split('\n').find(l=>l.includes('await updateDelivery(')&&l.includes(call));
   assert.ok(line&&line.includes(',undefined,delivery.updated_at??null);'),'sem revisão: '+call);
