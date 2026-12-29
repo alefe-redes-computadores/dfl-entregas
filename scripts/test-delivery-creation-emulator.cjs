@@ -130,6 +130,20 @@ async function main(){
   assert.equal(confirmed.departure_ready_at,atomic.state().routes[0].departure_ready_at);
   assert(departure.isRouteDepartureReady(confirmed,[serverOrder]));
   console.log('VII FIRST PREPARATION PASS: create -> prepare once -> independent server read');
+  // R18: o Firestore devolve o retorno com as chaves em outra ordem; o mesmo aparelho reinsere.
+  {
+    const guards=require('./helpers/load-ts.cjs')('lib/operation/remoteOperationGuards.ts');
+    const returned={route_id:'old',attempt_id:'a1',at:'2027-01-02T20:00:00Z',reason:'ausente',motoboy_name:'Teste'};
+    const item={id:'r18-return',route_id:'',completed:false,updated_at:'2027-01-02T20:00:01Z',return_to_store:returned};
+    await firestore.setDoc(firestore.doc(db,'deliveries',item.id),item);
+    const stored=(await firestore.getDocFromServer(firestore.doc(db2,'deliveries',item.id))).data();
+    // O emulador pode manter a ordem de escrita; a produção ordena as chaves. As duas formas têm de passar.
+    const ordered=Object.fromEntries(Object.keys(stored.return_to_store).sort().map(key=>[key,stored.return_to_store[key]]));
+    for(const value of [stored,{...stored,return_to_store:ordered}])
+      guards.assertRemoteDeliveryTransition(item,value,{return_to_store:null,route_id:'next'},{id:'next',status:'aberta'},true);
+    await firestore.deleteDoc(firestore.doc(db,'deliveries',item.id));
+    console.log('R18 RETURN ROUNDTRIP PASS');
+  }
   // MASTER-R02b: run the real form loop, capture customer inputs and read each committed delivery.
   const page=fs.readFileSync('app/entregas/nova/page.tsx','utf8');
   const start=page.indexOf('const deliveriesToCreate:Delivery[]=[];');

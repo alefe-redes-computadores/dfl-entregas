@@ -61,7 +61,7 @@ export default function DeliveryReturnsPage(){
     setReinserting(id);
     setBusy(id);
     try {
-      await updateDelivery(id,{route_id:target.id,return_to_store:null});
+      await updateDelivery(id,{route_id:target.id,return_to_store:null},undefined,delivery.updated_at??null);
       toast.success('Pedido reinserido na nova rota, sem dar baixa.');
     }catch(e){toast.error(failure(e,'Não foi possível reinserir a entrega.'));}
     finally{setBusy(null);setReinserting(null);}

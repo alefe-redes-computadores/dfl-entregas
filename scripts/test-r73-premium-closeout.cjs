@@ -19,7 +19,7 @@ for(const value of ['rootRef','triggerRef','useOperationalDialog','onClick={() =
 const returns=read(files[1]);
 for(const value of ['role="dialog"','aria-modal="true"','autoFocus','confirmId!==id','isSyntheticOperationalRoute(x)','Confirmar rota','setConfirmId(null)'])ok(returns.includes(value),'confirmacao segura '+value);
 ok(!returns.includes('window.confirm('),'reentrega sem confirmacao nativa');
-ok(returns.includes('await updateDelivery(id,{route_id:target.id,return_to_store:null})'),'reentrega persiste pelo motor existente');
+ok(returns.includes('await updateDelivery(id,{route_id:target.id,return_to_store:null},undefined,delivery.updated_at??null)'),'reentrega persiste pelo motor existente, sobre a revisão vista');
 ok(!/\bsetDoc\s*\(|\brunTransaction\s*\(/.test(returns),'sem nova escrita direta Firestore');
 const comm=read(files[2]);
 ok(!comm.includes('Emissão automática de link permanece OFF até Gate'),'texto obsoleto de rollout removido');

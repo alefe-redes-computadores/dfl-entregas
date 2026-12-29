@@ -91,7 +91,7 @@ export function assertRemoteDeliveryTransition(
     throw new Error('Este pedido foi atualizado em outro aparelho. Sincronize antes de salvar.');
   }
   if (updated.return_to_store === null && local.return_to_store && !sameData(local.return_to_store, remote.return_to_store || null)) {
-    throw new Error('O retorno mudou em outro aparelho. Sincronize antes de replanejar.');
+    throw new Error('O retorno salvo está diferente do que aparece aqui. Confira e toque em reinserir de novo.');
   }
   if (requiresRoute && (!route || route.status !== 'aberta')) {
     throw new Error('A rota de destino não está mais aberta no servidor. Atualize a operação.');
