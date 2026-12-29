@@ -1,4 +1,5 @@
 import 'server-only';
+import { recipientOptedOut } from '@/lib/integration/server/customerPreference';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from './admin';
 import { planManualPickup, manualPickupRecipientAccess, isManualMarketplacePickup, type ManualPickupReason } from '../manualPickupPolicy';
@@ -72,6 +73,7 @@ export async function notifyManualPickup(deliveryId: string, reason: ManualPicku
   if (!plan.eligible) return {status:'skipped',reason:plan.reason};
   const recipient = manualPickupRecipientAccess(process.env,plan.phone);
   if (!recipient.allowed) return {status:recipient.status,reason:recipient.reason};
+  if (await recipientOptedOut(plan.phone)) return {status:'skipped',reason:'customer_opted_out'};
 
   const transitionKey = sha(JSON.stringify({v:2,deliveryId,reason,occurredAt:plan.occurredAt}));
   const eventId = `manual-msg-v2__${plan.eventType}__${deliveryId}__${transitionKey}`;

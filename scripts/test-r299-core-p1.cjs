@@ -10,7 +10,7 @@ let n=0;
 function check(value,label) { assert.ok(value,`R299 P1: ${label}`); n++; }
 function eq(value,expected,label) {assert.deepEqual(value,expected,`R299 P1: ${label}`);n++;}
 const read=p=>fs.readFileSync(p,'utf8');
-function load(p,mocks={}) {
+function load(p,mocks={}) {mocks=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(mocks||{})));
  const source=read(p);
  const ast=ts.createSourceFile(p,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
  eq(ast.parseDiagnostics.length,0,'AST '+p+': '+ast.parseDiagnostics.map(x=>x.messageText).join(' / '));

@@ -13,6 +13,7 @@ export function manualPickupResultDescription(result: ManualKickResult): string 
     canary_legacy_scope_mismatch:'Canário não corresponde ao escopo histórico.',
     pilot_not_configured:'Número piloto indisponível para este escopo.',
     not_pilot_phone:'Telefone não autorizado para o canário.',
+    customer_opted_out:'O cliente pediu para não receber mensagens.',
     not_authorized_phone:'Telefone não pertence à lista de homologação.',
     approved_list_invalid:'Lista de telefones autorizados inválida ou incompleta.',
     rollout_not_approved:'Liberação geral ainda não aprovada.',

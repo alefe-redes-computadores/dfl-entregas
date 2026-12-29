@@ -4,6 +4,7 @@
  * No raw phone, URL, opaque token or provider request is persisted or logged.
  */
 import 'server-only';
+import { recipientOptedOut } from '@/lib/integration/server/customerPreference';
 import {publicTrackingReady} from './publicTrackingReady';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
@@ -72,6 +73,7 @@ export async function sendManualTrackingInitial(deliveryId:string,ownerUid:strin
     ? planManualPickup({delivery:{...snap.data,id:deliveryId} as Delivery,reason:'created',now:Date.now()})
     : planManualMessage({delivery,reason:'created'});
   if(!plan.eligible)return {status:'skipped',reason:plan.reason};
+  if(await recipientOptedOut(plan.phone))return {status:'skipped',reason:'customer_opted_out'};
   if(pickup && !manualPickupRecipientAccess(process.env,plan.phone).allowed)
     return {status:'off',reason:'pickup_recipient_not_authorized'};
   const createdAt=Date.parse(String(delivery.created_at||delivery.createdAt||''));

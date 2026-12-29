@@ -54,7 +54,7 @@ ok(!close.canAutoCloseRoute({...route,started_at:null},[detail]),'route must act
 const done={id:'delivery2',route_id:'route-a',completed:true,origin:'loja',customer_id:'customer1',customer_name:'Cliente A',address_string:'Rua 2, 30',is_paid:true,payment_method:'pix',value:32};
 const analytics=load('lib/motoboy-analytics.ts',{
   '@/lib/route-stops':{groupDeliveriesByStop:rows=>rows.map(x=>({deliveries:[x]}))},
-  '@/lib/route-closure-eligibility':{activeRouteDeliveries:rows=>rows},
+  '@/lib/route-closure-eligibility':{activeRouteDeliveries:rows=>rows,courierDeliveries:rows=>rows},
   '@/lib/route-cash-flow':{routeCashFlow:()=>({customerCharges:0,cashOrders:[],tenderedCash:0})},
   '@/lib/operation/return-to-store':rules,
 });

@@ -122,11 +122,11 @@ export function groupDeliveriesByStop(
   // antes fosse urgente e estivesse fixada. Nunca mexer na ordem relativa
   // das paradas que ainda possuem pelo menos um pedido pendente.
   const orderedGroups = [...groups.values()];
-  const activeStops = orderedGroups.filter((group) => group.pending.length > 0);
+  const activeStops = keepVisitsTogether(orderedGroups.filter((group) => group.pending.length > 0));
   const finishedStops = orderedGroups.filter((group) => group.pending.length === 0);
   // Mesmo uma parada urgente/fixada termina no historico quando TODOS
   // os pedidos estao concluidos. A ordem ativa e preservada sem novo sort.
-  return [...keepVisitsTogether(activeStops), ...finishedStops];
+  return [...activeStops, ...finishedStops];
 }
 
 /**

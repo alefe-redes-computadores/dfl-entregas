@@ -4,6 +4,7 @@ const load = (file, deps = {}) => { const m = { exports: {} }; new Function('mod
 const identity = load('lib/customer-identity.ts');
 const { sameAddressSignals } = load('lib/operation/ligeiro-signals.ts', {
   '@/lib/customer-identity': identity,
+  '@/lib/operation/visit-group': load('lib/operation/visit-group.ts', { '@/lib/customer-identity': identity, '@/lib/operational-address': { canonicalizeOperationalAddress: v => ({ address: v || '' }) } }),
   '@/lib/operational-address': { canonicalizeOperationalAddress: v => ({ address: v || '' }) },
   '@/lib/integration/site-order': { isCancelledSiteDelivery: () => false },
   '@/lib/delivery-mode': { isDeliveryFulfillment: () => true },

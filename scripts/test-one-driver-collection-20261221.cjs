@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const ts = require('typescript');
 const Module = require('node:module');
 let cases = 0;
-function loadTs(file, dependencies = {}) {
+function loadTs(file, dependencies = {}) {dependencies=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(dependencies||{})));
   const input = fs.readFileSync(file,'utf8');
   const result = ts.transpileModule(input, {
     fileName:file,

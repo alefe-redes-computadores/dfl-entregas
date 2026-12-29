@@ -17,8 +17,10 @@ export function assertSignedIntegrationRequest(input: {
   signature: string | null;
   eventId: string | null;
   expectedEventId: string;
+  /** Canal com segredo próprio (respostas do BOT). Sem ele, vale o da integração Site. */
+  secret?: string;
 }) {
-  const secret = process.env.DFL_INTEGRATION_SIGNING_SECRET?.trim();
+  const secret = input.secret || process.env.DFL_INTEGRATION_SIGNING_SECRET?.trim();
   if (!secret) throw new Error('DFL_INTEGRATION_SIGNING_SECRET não configurado.');
   if (!input.timestamp || !input.signature || !input.eventId) throw new Error('Assinatura de integração ausente.');
   if (input.eventId !== input.expectedEventId) throw new Error('x-dfl-event-id diverge do envelope.');

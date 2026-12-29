@@ -44,6 +44,9 @@ jobs:
           node scripts/test-ent-r70-manual-tracking.cjs
           node scripts/test-r76-p2-kitchen.cjs
           node scripts/test-site-pix-momento.cjs
+          node scripts/test-one-ds23-cancelamento.cjs
+          node scripts/test-one-l09-mesma-visita.cjs
+          node scripts/test-one-l23-respostas-bot.cjs
       - name: Regressao operacional, estoque e acerto
         run: |
           node scripts/test-r299-core-p1.cjs

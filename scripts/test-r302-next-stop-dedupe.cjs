@@ -51,7 +51,7 @@ const env={DFL_MANUAL_NEXT_STOP_ENABLED:'true',DFL_MANUAL_NEXT_STOP_KILL_SWITCH:
  DFL_MESSAGING_PILOT_PHONE_E164:phone,DFL_MANUAL_MESSAGING_ACTIVATED_AT:iso(now-300_000),
  DFL_SITE_INTEGRATION_URL:'https://dafamilialanches.com.br',DFL_INTEGRATION_SIGNING_SECRET:'R302_TEST_ONLY_NOT_REAL'};
 const norm=value=>{const n=String(value||'').replace(/\D/g,'');return /^55[1-9]\d{9,10}$/.test(n)?n:/^[1-9]\d{9,10}$/.test(n)?'55'+n:null;};
-const load=(p,deps)=>{
+const load=(p,deps)=>{deps=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(deps||{})));
  const module={exports:{}};
  const compiled=ts.transpileModule(read(p),{fileName:p,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
  equal((compiled.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,'transpile '+p);

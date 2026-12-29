@@ -23,7 +23,7 @@ const notify=read('lib/native/notifications.ts'),stock=read('app/estoque/compras
 check(notify.includes('LocalNotifications.checkPermissions()')&&notify.includes('queueOwnerSchedule(')&&notify.includes('ensureNotificationChannel()'),'notificacao com permissao, serializacao e canal existentes');
 check(stock.includes('addStockSupply(')&&bot.includes('ifood_confirmation_mode:ifoodMode'),'compras e responsabilidade motoboy preservadas');
 // Execute the REAL physical-stop reorder functions, with only external adapters mocked.
-function load(file, deps){const src=ts.transpileModule(read(file),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${src}\n})`,{}, {filename:file})(key=>{if(!(key in deps))throw Error('Unexpected import '+key);return deps[key]},mod,mod.exports);return mod.exports}
+function load(file, deps){deps=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(deps||{})));const src=ts.transpileModule(read(file),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${src}\n})`,{}, {filename:file})(key=>{if(!(key in deps))throw Error('Unexpected import '+key);return deps[key]},mod,mod.exports);return mod.exports}
 const stops=load('lib/route-stops.ts',{
  '@/lib/integration/site-order':{isCancelledSiteDelivery:d=>d.site_order_status==='Cancelado'},
  '@/lib/operational-address':{canonicalizeOperationalAddress:v=>({address:String(v||'')})},

@@ -15,7 +15,7 @@ function transpile(file,mocks={}){
   const mod = new Module(path.resolve(file),module);
   mod.filename=path.resolve(file);mod.paths=module.paths;
   const fallback=mod.require.bind(mod);
-  mod.require=id=>Object.hasOwn(mocks,id)?mocks[id]:fallback(id);
+  mod.require=id=>Object.hasOwn(mocks,id)?mocks[id]:require('./helpers/new-modules.cjs')[id]||fallback(id);
   mod._compile(output.outputText,mod.filename);
   return mod.exports;
 }

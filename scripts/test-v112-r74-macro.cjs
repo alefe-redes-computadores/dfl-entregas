@@ -2,7 +2,7 @@
 const fs=require('fs'),assert=require('node:assert/strict'),vm=require('vm'),ts=require('typescript');
 const read=p=>fs.readFileSync(p,'utf8');let passed=0;
 const check=(cond,label)=>{assert.ok(cond,`R74: ${label}`);passed++;console.log('OK:',label)};
-const load=(path,mocks={})=>{
+const load=(path,mocks={})=>{mocks=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(mocks||{})));
  const mod={exports:{}};
  const code=ts.transpileModule(read(path),{fileName:path,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
  check(!(code.diagnostics||[]).some(x=>x.category===ts.DiagnosticCategory.Error),'sintaxe: '+path);

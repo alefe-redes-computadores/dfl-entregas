@@ -1,4 +1,5 @@
 import 'server-only';
+import { recipientOptedOut } from '@/lib/integration/server/customerPreference';
 import { createHmac } from 'node:crypto';
 import { adminDb } from './admin';
 import { normalizeManualMessagePhone, planManualMessage, type ManualDeliveryRecord, type ManualMessageReason, type ManualRouteRecord } from '../manualMessagingPolicy';
@@ -89,6 +90,7 @@ async function forward(delivery: ManualDeliveryRecord, reason: ManualMessageReas
   // Preserva o motivo histórico esperado pela MSG-M7, sem afrouxar r8Authorized.
   if(!r8Authorized(plan.phone))return {status:'skipped',reason:
     process.env.DFL_MANUAL_MESSAGING_SCOPE === 'canary' ? 'not_pilot_phone' : 'recipient_not_authorized'};
+  if (await recipientOptedOut(plan.phone)) return {status:'skipped',reason:'customer_opted_out'};
   const target = siteEndpoint();
   if (!target) return {status:'failed',reason:'bridge_configuration_invalid'};
   // R54: mesmo payload.items estruturado que ja funciona na retirada.

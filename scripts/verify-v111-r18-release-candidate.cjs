@@ -16,7 +16,7 @@ const fixture = file => {
   check(`${file} sem erros de sintaxe`, ast.parseDiagnostics.length === 0);
   return raw;
 };
-function load(file, mocks) {
+function load(file, mocks) {mocks=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(mocks||{})));
   const result = ts.transpileModule(fixture(file), {fileName:file, reportDiagnostics:true,
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
   check(`transpilação de ${file}`, !(result.diagnostics || []).some(d=>d.category===ts.DiagnosticCategory.Error));

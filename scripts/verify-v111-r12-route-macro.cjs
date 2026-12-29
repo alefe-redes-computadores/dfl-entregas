@@ -7,7 +7,7 @@ const ts = require('typescript');
 const read = (file) => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
 let checks = 0;
 function ok(value, name) { assert.ok(value, name); checks++; console.log('OK:', name); }
-function loadTS(file, mocks = {}) {
+function loadTS(file, mocks = {}) {mocks=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(mocks||{})));
   const code = read(file);
   const result = ts.transpileModule(code, { fileName:file, reportDiagnostics:true,
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022} });
@@ -40,7 +40,7 @@ const {summarizeRoutePerformance} = loadTS('lib/route-performance.ts', {
     }
     return [...groups.values()];
   }},
-  '@/lib/route-closure-eligibility':{activeRouteDeliveries:deliveries => deliveries.filter(item => !cancel(item))},
+  '@/lib/route-closure-eligibility':{activeRouteDeliveries:deliveries => deliveries.filter(item => !cancel(item)),courierDeliveries:deliveries => deliveries.filter(item => !cancel(item))},
   '@/lib/motoboy-analytics':{calculateMotoboyFee:(_rule,stops) => ({amount:stops * 7})},
 });
 ok(store.includes('withRouteOrderWriteLock(routeId, async () => {'), 'reordenação protegida por lock da rota');

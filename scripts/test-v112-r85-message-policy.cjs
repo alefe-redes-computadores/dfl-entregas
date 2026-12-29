@@ -21,7 +21,7 @@ ok(image.includes('pendingCodes')&&image.includes('paintDflBrand'),'identidade p
 ok(!/\b(?:getDocs|onSnapshot|runTransaction|collection)\s*\(/.test(wa+image+check),'sem queries/listeners nos geradores');
 ok(read('scripts/pre-apk.cjs').includes("'scripts/test-v112-r85-message-policy.cjs'"),'novo teste no PRE-APK');
 const clipboardShim={clipboard:{writeText:async()=>{}}};
-function loadTs(file,deps={}){
+function loadTs(file,deps={}){deps=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(deps||{})));
  const code=ts.transpileModule(read(file),{fileName:file,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
  ok(!(code.diagnostics||[]).some(d=>d.category===ts.DiagnosticCategory.Error),'TS transpile '+file);
  const mod={exports:{}};

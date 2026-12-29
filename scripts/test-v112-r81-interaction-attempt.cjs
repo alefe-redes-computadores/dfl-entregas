@@ -20,7 +20,7 @@ ok(card.includes('Registrar tentativa (sem dar baixa)')&&card.includes('delivery
 ok(card.includes('pendingGroupedDeliveries.map(item => ({value:item.id')&&card.includes('attemptTargetId')&&card.includes('label="Pedido desta parada"'),'parada agrupada permite escolher pedido individual');
 ok(card.includes('attemptMoveLast')&&card.includes('void saveAttempt()'),'tentativa pode sugerir mover parada por motor existente');
 ok(!/onSnapshot\(|getDocs\(|runTransaction\(/.test([card,route,stock].join('\n')),'UI sem consultas remotas novas');
-function load(file,deps={}){const src=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${src}
+function load(file,deps={}){deps=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(deps||{})));const src=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${src}
 })`,{}, {filename:file})(key=>{if(!(key in deps))throw Error('import inesperado '+key);return deps[key]},mod,mod.exports);return mod.exports}
 const attempts=load('lib/delivery-attempts.ts');
 const a={id:'a',reason:'customer_absent',at:'2026-10-23T10:00:00.000Z',note:' Sem resposta '};

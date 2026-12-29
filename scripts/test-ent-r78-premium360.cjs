@@ -69,7 +69,7 @@ const mocks={
  '@/lib/operational-address':{canonicalizeOperationalAddress: v=>({address:v||''})},
  '@/lib/customer-identity':{normalizeCustomerAddress: v=>String(v||'').trim().toLowerCase()},
 };
-new Function('module','exports','require',compiled.outputText)(fake,fake.exports,(id)=>{if(!(id in mocks))throw Error('Import imprevisto '+id);return mocks[id];});
+new Function('module','exports','require',compiled.outputText)(fake,fake.exports,(id)=>{if(require('./helpers/new-modules.cjs')[id])return require('./helpers/new-modules.cjs')[id];if(!(id in mocks))throw Error('Import imprevisto '+id);return mocks[id];});
 const mk=(id,address,index,locked=false)=>({id,route_id:'r',address_string:address,order_index:index,order_locked:locked,completed:false,created_at:'2026-11-17T15:00:00Z'});
 const a=mk('a','Rua A',0),b=mk('b','Rua B',1,true),c=mk('c','Rua C',2);
 assert.deepEqual(fake.exports.keepPinnedStopPositions([a,b,c],['c','a','b']),['c','b','a']);n++;

@@ -1,4 +1,5 @@
 import 'server-only';
+import { recipientOptedOut } from '@/lib/integration/server/customerPreference';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
 import { r76KitchenPlan, r76KitchenAudienceAllowed, type KitchenStage } from '@/lib/integration/r76KitchenPolicy';
@@ -30,6 +31,7 @@ export async function notifyR76KitchenStage(deliveryId:string,stage:KitchenStage
   const plan=r76KitchenPlan(confirmed.data,stage,Date.now(),confirmed.route);
   if(!plan.eligible)return {status:'skipped',reason:plan.reason};
   if(!r76KitchenAudienceAllowed(process.env,plan.phone))return {status:'skipped',reason:'r76_pilot_only'};
+  if(await recipientOptedOut(plan.phone))return {status:'skipped',reason:'customer_opted_out'};
   const created=Date.parse(String(confirmed.data.created_at||confirmed.data.createdAt||''));
   if(!Number.isFinite(created)||created<activation||Date.parse(plan.at)<activation)return {status:'skipped',reason:'predates_rollout'};
   const transitionKey=hash(`r76-kitchen-v1|${deliveryId}|${stage}|${plan.at}`);

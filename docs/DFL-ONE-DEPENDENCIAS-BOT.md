@@ -9,6 +9,14 @@ Registro para a engenharia do BOT. O Entregas não altera o BOT de produção ne
 | Respostas dos clientes | Nenhuma resposta chega ao app | Encaminhar a resposta ligada ao pedido (identidade do pedido, texto, horário) | L23 (contato proativo) não pode ser implementado: não há como saber se o cliente já respondeu |
 | Preferências de comunicação | Guarda o consentimento por pedido informado no lançamento | Publicar o pedido de "não receber mensagens" por contato, com data e origem | O app não consegue garantir o silêncio de quem pediu |
 
+## Recebimento preparado no Entregas (29/12/2026, L23) — desligado
+
+`POST /api/integration/customer-replies`, JSON: `event_id`, `type` (`customer.replied`, `customer.opted_out`, `customer.opted_in`), `phone_e164`, `occurred_at` e, opcional, `order_id`. Qualquer outro campo (inclusive texto da conversa) recusa o envio. Assinatura igual à do Site (`x-dfl-timestamp`, `x-dfl-signature: sha256=HMAC(timestamp.corpo)`, `x-dfl-event-id`), com segredo próprio.
+
+Só funciona com `DFL_BOT_REPLIES_ENABLED=true`, `DFL_BOT_REPLIES_SIGNING_SECRET` e `DFL_BOT_REPLIES_PHONE_PEPPER`. Sem eles responde 503 e nada é lido ou gravado. Ligado, guarda só o fato e o horário, pela impressão do telefone, e os avisos manuais do Entregas deixam de ser enviados a quem pediu silêncio. Trocar o PEPPER ou desligar faz os pedidos de silêncio deixarem de valer no Entregas.
+
+Falta, no BOT: enviar esses fatos. Nada foi ativado. Os avisos de pedidos do Site continuam sob a responsabilidade do Site/BOT.
+
 ## Requisitos para qualquer integração
 
 - Mensagem identificada por pedido e versão, repetição sem efeito.

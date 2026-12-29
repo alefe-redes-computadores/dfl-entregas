@@ -7,7 +7,7 @@ let checks=0;
 const read=p=>fs.readFileSync(p,'utf8');
 const ok=(a,b)=>{assert.ok(a,'R299 P5: '+b);checks++};
 const eq=(a,b,c)=>{assert.equal(a,b,'R299 P5: '+c);checks++};
-const load=(file,stubs={})=>{
+const load=(file,stubs={})=>{stubs=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(stubs||{})));
  const compiled=ts.transpileModule(read(file),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const module={exports:{}};
  new Function('require','module','exports',compiled)((name)=>{if(Object.hasOwn(stubs,name))return stubs[name];throw Error('R299 P5 teste isolado não autoriza módulo '+name)},module,module.exports);
@@ -62,7 +62,7 @@ const returnRules=load('lib/operation/return-to-store.ts');
 eq(returnRules.confirmedAttemptVisits([],new Set(['r1']),'2026-11-08',{id:'m1',name:'Willian'}).length,0,'sem evidencia fisica nao cria visita');
 const analytics=load('lib/motoboy-analytics.ts',{'@/lib/delivery-finance':load('lib/delivery-finance.ts'),'@/lib/format-money':load('lib/format-money.ts'),
  '@/lib/route-stops':{groupDeliveriesByStop:items=>items.map(item=>({representative:item,deliveries:[item]}))},
- '@/lib/route-closure-eligibility':{activeRouteDeliveries:items=>items},
+ '@/lib/route-closure-eligibility':{activeRouteDeliveries:items=>items,courierDeliveries:items=>items},
  '@/lib/route-cash-flow':{routeCashFlow:()=>({cashOrders:[],customerCharges:0,tenderedCash:0})},
  '@/lib/operation/return-to-store':returnRules,
 });

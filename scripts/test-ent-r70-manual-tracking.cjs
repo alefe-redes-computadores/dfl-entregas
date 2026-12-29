@@ -51,7 +51,7 @@ const mocked={
    issueGrant:async()=>{grants++;return {state:'issued',grant_id:'a'.repeat(64),token:'b'.repeat(43),expires_at:new Date(Date.now()+90*60000).toISOString()};},
  },
 };
-function load(){const m={exports:{}};new Function('require','module','exports',js)(id=>{if(id in mocked)return mocked[id];throw Error('unexpected module '+id)},m,m.exports);return m.exports;}
+function load(){const m={exports:{}};new Function('require','module','exports',js)(id=>{if(id in mocked)return mocked[id];if(require('./helpers/new-modules.cjs')[id])return require('./helpers/new-modules.cjs')[id];throw Error('unexpected module '+id)},m,m.exports);return m.exports;}
 const x=load();const prev=process.env;
 (async()=>{
  process.env={...env,DFL_MANUAL_MESSAGING_ENABLED:'false'};

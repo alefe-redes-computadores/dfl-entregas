@@ -1,4 +1,5 @@
 import 'server-only';
+import { recipientOptedOut } from '@/lib/integration/server/customerPreference';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from './admin';
 import { planManualNextStopTransition } from '../manualNextStopPolicy';
@@ -78,7 +79,8 @@ export async function notifyManualNextStop(routeId:string):Promise<Outcome> {
     const phone = normalizeManualMessagePhone(delivery.phone);
     if (phone && !candidateByPhone.has(phone)) candidateByPhone.set(phone,delivery);
   }
-  const eligible = [...candidateByPhone.values()];
+  const eligible: typeof consented = [];
+  for (const [phone,delivery] of candidateByPhone) if (!await recipientOptedOut(phone)) eligible.push(delivery);
   if (!eligible.length) return {status:'skipped',reason:'no_consented_customer',...empty};
   const previousId = sha(`${routeId}:${plan.previousGroupKey}`).slice(0,40);
   const nextId = sha(`${routeId}:${plan.nextGroupKey}`).slice(0,40);

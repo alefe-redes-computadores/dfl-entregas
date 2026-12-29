@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript');
-const load=(file,deps={})=>{const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>{if(id in deps)return deps[id];throw Error('dependência não prevista '+id);},m,m.exports);return m.exports;};
+const load=(file,deps={})=>{deps=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(deps||{})));const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>{if(id in deps)return deps[id];throw Error('dependência não prevista '+id);},m,m.exports);return m.exports;};
 const {changeFundLines}=load('lib/document-language.ts');
 const money=v=>v.toFixed(2).replace('.',',');
 assert.deepEqual(changeFundLines(0,0,0,money),[],'sem dinheiro na rota não há linha');
