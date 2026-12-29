@@ -91,7 +91,7 @@ Pedido:
 4. No Site, fazer um pedido de entrega em dinheiro; aceitar e avançar até "Em Produção".
 5. No Entregas, Caixa de Entrada (Site): "Vincular rota" → "Criar nova rota" → motoboy → "Criar rota e vincular". Na rota, "Conferir e iniciar rota".
 6. No pedido, "Histórico e acompanhamento" → "Emitir link privado" → "Copiar link para o cliente". Abrir o link no celular.
-7. Na rota, "Não consegui entregar". Em Retornos, "Homologação: enviar atualizações ao Site" (repetir após cada ação da loja).
+7. Na rota, "Não consegui entregar". Com o commit f9571bd5 publicado, o envio ao Site é automático e o botão "Homologação: enviar atualizações ao Site" (em Retornos) fica como reserva; antes disso, tocar nele após cada ação.
 
 | Item | Passos | Esperado |
 |---|---|---|
@@ -133,3 +133,7 @@ Dois defeitos corrigidos:
 2. Só na homologação: saída, falha e conclusão feitas pela conta de teste não chegavam ao Site sem um botão em "Retornos à loja". Agora o envio é automático, pela mesma permissão restrita. Em produção nada muda.
 
 Observação para o Site: um `order.updated` que chega antes do `order.created` é recusado (400) e fica para nova tentativa; só apareceu aceitando o pedido menos de 1 s depois de criado, e a homologação não tem agendador para repetir.
+
+Contra o Site 0769ba27 (publicação da 1087791), os três testes conjuntos foram repetidos e passaram.
+
+Diferença entre a homologação e a produção no envio Entregas → Site: a fila, a reconciliação e os eventos assinados são os mesmos; muda quem dispara. Na produção, saída e conclusão são disparadas na hora pela conta do dono e o restante pelo agendador externo. Na homologação, sem agendador, a conta de teste dispara logo após cada gravação. A homologação não prova o disparo pelo agendador nem a repetição automática de envio que falhou.
