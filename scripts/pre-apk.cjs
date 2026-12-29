@@ -164,6 +164,7 @@ const tests=[
   'scripts/test-one-address-interpreter.cjs',
   'scripts/test-one-address-correction.cjs',
   'scripts/test-one-before-opening.cjs',
+  'scripts/test-one-quality-gates.cjs',
   'scripts/test-one-notice-resolution.cjs',
   'scripts/test-one-consumption-trend.cjs',
   'scripts/test-one-change-notes.cjs',

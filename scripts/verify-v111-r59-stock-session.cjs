@@ -18,7 +18,9 @@ ok(!page.includes('parseStockQuantityInput(values[p.id]??String(p.current_quanti
 for(const marker of ['const start = useMemo(() => asOf - days * DAY, [asOf, days]);','const stockTotal = useMemo(() => stockValueLabel(products, money), [products]);','analytics.ranking.slice(0, visibleCount)','displayedRanking.map(','setVisibleCount((count) => count + 40)'])ok(reports.includes(marker),'reports '+marker);
 // Compact cards now use twelve rows per page, with the same progressive access to all results.
 for(const marker of ['filtered.slice(0,visibleCount).map','[visibleCount,setVisibleCount]=useState(12)','setVisibleCount(v=>v+12)','filtered.length>visibleCount','setFilter(next);setVisibleCount(12)','const filtered=useMemo(()=>select(filter),[select,filter])','normalizedCostDisplay(i.product,i.latest).label'])ok(prices.includes(marker),'prices '+marker);
-for(const marker of ['const mergeInFlight = useRef(false)','mergeInFlight.current = true','mergeInFlight.current = false','candidates.slice(0, visibleCount).map','setVisibleCount((count) => count + 30)'])ok(duplicates.includes(marker),'duplicates '+marker);
+const guideSource=read('components/customers/DuplicateGuide.tsx');
+for(const marker of ['const running = useRef(false)','if (running.current || !eligible.length) return;','running.current = false'])ok(guideSource.includes(marker),'guia sem envio duplo '+marker);
+for(const marker of ['const mergeInFlight = useRef(false)','candidates.slice(0, visibleCount).map','setVisibleCount((count) => count + 30)'])ok(duplicates.includes(marker),'duplicates '+marker);
 const suites=[...pre.matchAll(/^  '(scripts\/[^']+\.cjs)'/gm)].map(x=>x[1]);
 ok(suites.length>=200, '200+ suites');ok(new Set(suites).size===suites.length,'unique suites');
 for(const script of suites)ok(fs.existsSync(script),'existing suite '+script);

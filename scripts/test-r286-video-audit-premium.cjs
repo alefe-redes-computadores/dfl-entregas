@@ -48,7 +48,8 @@ const analytics=read('lib/motoboy-analytics.ts');
 ok(analytics.includes('calculateMotoboyFee(motoboy.payment_rule,remunerableCount)')&&analytics.includes('const remunerableCount=physicalDeliveryCount+includedCollectionIds.length')&&analytics.includes('fixedQuotaCollectionIds(motoboy,vales)')&&analytics.includes("item.direction==='addition'&&!includedCollectionSet.has(item.id)")&&analytics.includes('groupDeliveriesByStop'),'diária preserva paradas físicas e inclui coleta canônica uma vez sem acréscimo duplicado');
 const duplicates=read('app/clientes/duplicados/page.tsx');
 ok(duplicates.includes('candidates.slice(0, visibleCount).map')&&duplicates.includes('Toque para comparar')&&duplicates.includes('<details'),'duplicados recolhíveis sem perder pares');
-ok(duplicates.includes('mergeCustomers(source.id, target.id)')&&duplicates.includes('requestMerge(candidate.right, candidate.left, key)')&&duplicates.includes('requestMerge(candidate.left, candidate.right, key)'),'união permanece manual e reversível na escolha do alvo');
+const guideSource=read('components/customers/DuplicateGuide.tsx');
+ok(duplicates.includes('openPair(')&&guideSource.includes('name="keeper"')&&guideSource.includes('automatic: false')&&guideSource.includes('Dá para desfazer pelo histórico'),'união permanece manual e reversível na escolha do alvo');
 for(const path of ['app/page.tsx','app/loja/page.tsx','app/mais/page.tsx','components/home/OperationalDemandCard.tsx','app/motoboys/acerto/page.tsx','app/clientes/duplicados/page.tsx','lib/motoboy-settlement-visual.ts']){
  const ast=ts.createSourceFile(path,read(path),ts.ScriptTarget.Latest,true,path.endsWith('.tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);
  eq(ast.parseDiagnostics.length,0,'AST TypeScript/TSX '+path);

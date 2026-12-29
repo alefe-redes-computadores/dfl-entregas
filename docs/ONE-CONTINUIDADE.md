@@ -15,6 +15,11 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 | Suíte local antes do APK | `node scripts/pre-apk.cjs` (não roda `tsc`; rodar à parte) |
 | Laboratório de navegador | `scripts/test-r85-browser-lab.cjs` (variáveis no próprio arquivo; CI `chromium`) |
 
+## Estado em 29/12/2026 — R18: identidade de clientes e qualidade contínua (ramo, não publicado)
+- Feito no ramo: unificação guiada (V02/V03), Início com loja fechada (V01), relatórios em PDF e mensagem do acerto, gate `scripts/test-one-quality-gates.cjs`.
+- Pendentes: aprovação visual de V04–V07; desempenho de abertura (A02); auditoria visual das demais telas (`sem-certificacao-visual` em `scripts/lib/quality-coverage.json`); contexto relacional nas outras entidades; demais mensagens; D01–D05 hospedado; parecer de diff mínimo para produção; APK novo.
+- Publicar na HML depende de autorização e de não haver homologação em andamento. Sem produção.
+
 ## Estado em 28/12/2026, 11:30 UTC — candidata R16 na HML
 - Entregas `d1b297bb` (`dpl_8mzZNbPtwLVnnWTiaHr7X8Ef67po`); Site `1500aded6564`. Estado por item: `docs/DFL-ONE-R16-ENTREGAS-20261228.md`.
 - Falta com pessoa logada: gerar e abrir link, ensaio D05, D01–D05 entre os ambientes, capturas do Muse.

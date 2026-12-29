@@ -26,7 +26,7 @@ function load(file){
  new Function('require','module','exports',out.outputText)(req,m,m.exports);return m.exports;
 }
 
-const {mergeCustomerIdentity,undoCustomerIdentity,customerIdentityHistory,saveIdentityDecisions}=load('lib/integration/server/customerIdentity360.ts');
+const {mergeCustomerIdentity,undoCustomerIdentity,checkCustomerIdentity,customerIdentityHistory,saveIdentityDecisions}=load('lib/integration/server/customerIdentity360.ts');
 const {assertActiveCustomerLinks}=load('lib/customer-identity-360.ts');
 const stamp=new Date(Date.now()-60000).toISOString();
 const customer=(id,over={})=>({id,name:'Pessoa Teste',phone:'34987654321',address:'Rua Sintética, 10 - Centro',updated_at:stamp,...over});
@@ -86,5 +86,18 @@ const order=(id,c,over={})=>({id,customer_id:c,customer_name:'Pessoa Teste',orig
  assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1,'merge and active order cannot both commit to the source');
  const raceDoc=await ref(raceSource).get(),raceDelivery=await dref(raceOrder).get();
  assert(!(raceDoc.data().merged_into&&raceDelivery.exists),'no active order referencing merged source');
+
+ // O cadastro integrado pode ser o mantido: o vínculo e os pedidos do Site ficam onde estão.
+ const kept='identity360-kept-linked',local='identity360-local';
+ await Promise.all([ref(kept).set(customer(kept)),ref(local).set(customer(local)),db.collection('integration_external_identities').doc('identity360-kept-link').set({local_entity_type:'customer',local_entity_id:kept,source_system:'dfl_site'}),dref('identity360-kept-order').set(order('identity360-kept-order',kept,{source_system:'dfl_site',external_order_id:'fixture-site-order'})),dref('identity360-local-order').set(order('identity360-local-order',local))]);
+ const wrongWay=await checkCustomerIdentity(db,kept,local);
+ assert.deepEqual(wrongWay.blocks.map(b=>b.code),['external','orders']);assert.equal(wrongWay.reversible,true);assert.equal(wrongWay.sourceLinked,true);
+ assert.equal((await ref(kept).get()).data().merged_into,undefined,'conferir não grava');
+ assert.deepEqual((await checkCustomerIdentity(db,local,kept)).blocks,[]);
+ const linkedMerge=await mergeCustomerIdentity(db,'fixture-owner',local,kept,false);
+ assert.equal((await dref('identity360-kept-order').get()).data().external_order_id,'fixture-site-order');
+ assert.equal((await db.collection('integration_external_identities').doc('identity360-kept-link').get()).data().local_entity_id,kept);
+ await undoCustomerIdentity(db,'fixture-owner',linkedMerge.id);
+ assert.equal((await dref('identity360-local-order').get()).data().customer_id,local);
  console.log('Identity 360: real emulator, distinct people, active orders, external links, concurrency, idempotence, tombstone, audit, undo and stale-write protection passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>deleteApp(app));

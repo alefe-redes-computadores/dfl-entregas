@@ -2,8 +2,8 @@ import {Capacitor} from '@capacitor/core';
 import {auth} from '@/lib/firebase';
 import { clientCredentials } from '@/lib/native/client-credentials';
 export type IdentityHistory={id:string;sourceName:string;targetName:string;deliveriesMoved:number;at:string;status:'merged'|'undone'};
-export type IdentityRequest={action:'merge';sourceId:string;targetId:string;automatic:boolean}|{action:'undo';id:string}|{action:'history'}|{action:'dismiss';keys:string[]};
-export async function customerIdentityRequest(input:IdentityRequest):Promise<{deliveriesMoved?:number;history?:IdentityHistory[];dismissed?:string[];id?:string}>{
+export type IdentityRequest={action:'merge';sourceId:string;targetId:string;automatic:boolean}|{action:'check';sourceId:string;targetId:string}|{action:'undo';id:string}|{action:'history'}|{action:'dismiss';keys:string[]};
+export async function customerIdentityRequest(input:IdentityRequest):Promise<{deliveriesMoved?:number;history?:IdentityHistory[];dismissed?:string[];id?:string;blocks?:{code:string;message:string}[];reversible?:boolean;sourceLinked?:boolean;targetLinked?:boolean;sourceSystems?:string[];targetSystems?:string[]}>{
  const user=auth.currentUser;if(!user)throw Error('Sessão indisponível.');
  const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
  const url=(Capacitor.isNativePlatform()?base:'')+'/api/integration/customer-identity';

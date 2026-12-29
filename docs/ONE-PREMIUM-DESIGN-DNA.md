@@ -114,6 +114,20 @@ Parâmetro permanente de avaliação (21/12/2026). Não são telas a copiar: sã
 
 Critério de aceitação: a candidata é comparada visualmente com estas referências antes de ir à certificação; diferença estrutural não justificada é defeito.
 
+### 8.1 Referências de 29/12/2026 (A03)
+
+| Desenho | Situação | Implementação |
+|---|---|---|
+| V01 Início com a loja fechada | aprovado | `components/home/BeforeOpening.tsx` |
+| V02 Unificação guiada | aprovado | `components/customers/DuplicateGuide.tsx` |
+| V03 Impedimento contextual | aprovado | idem |
+| V04–V06 Prévia, conclusão e central | aguardam aprovação visual do proprietário | guia e `app/clientes/duplicados/page.tsx` seguem os mesmos princípios |
+| V07 Comparação relacional | aguarda aprovação visual | os fatos relacionais (pedidos, endereços, último pedido, vínculo) já aparecem na composição V02 |
+
+Famílias de certificação e onde são verificadas: Q01 e Q05 em `scripts/test-one-quality-gates.cjs`; Q02 e Q03 no laboratório de navegador `scripts/test-r85-browser-lab.cjs` (capturas, sem comparação automática de pixels: a conferência com o desenho é visual); Q04 no emulador `scripts/test-customer-identity-360-emulator.cjs`; Q06 nos testes do Ligeiro; Q07 em medição comparativa (A02, pendente); Q08 pela suíte completa `scripts/pre-apk.cjs`; Q09 (tela nova sem cobertura), Q10 (regressões plantadas), Q11 (gate, CI e instruções continuam ligados) em `scripts/test-one-quality-gates.cjs`; Q12 em `docs/ONE-CONTINUIDADE.md`.
+
+Limitações conhecidas em 29/12: telas marcadas `sem-certificacao-visual` em `scripts/lib/quality-coverage.json`; dívida antiga de texto abaixo de 11px (teto no gate); sem comparação automática de imagem; sem gate de desempenho.
+
 ## 9. Composição, densidade e inteligência contextual (22/12/2026)
 
 - **Listas:** sem fileira de etiquetas. Nome e valor na primeira linha; identificação e situação financeira; endereço; rota/entregador; rodapé com estado em texto colorido e chevron.

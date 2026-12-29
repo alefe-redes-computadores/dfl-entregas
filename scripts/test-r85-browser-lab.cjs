@@ -2283,7 +2283,13 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       });
       const visit=async url=>screen.goto(base+url,{waitUntil:'domcontentloaded',timeout:120000});
       const capture=async (key,anchor,fullPage=false)=>{
-        await anchor.first().waitFor({timeout:45000});
+        try{await anchor.first().waitFor({timeout:45000});}
+        catch(error){
+          // Diagnóstico: deixa a imagem e o texto da tela que não chegou ao estado esperado.
+          await screen.screenshot({path:path.join(artifacts,'falha-'+key+'-'+width+'.png'),fullPage:true});
+          console.log('R85_CAPTURE_FAIL '+key+' '+screen.url()+' '+JSON.stringify((await screen.locator('body').innerText()).slice(0,600))+' '+JSON.stringify(await screen.evaluate(()=>[...document.querySelectorAll('h1,h2,[role=dialog]')].slice(0,12).map(e=>[e.tagName,e.textContent.slice(0,40),e.getClientRects().length,e.closest('[aria-hidden=true],[inert]')?'oculto':'visivel']))));
+          throw error;
+        }
         assert(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key+' viewport');
         await screen.screenshot({path:path.join(artifacts,key+'-'+width+'.png'),fullPage});
       };
@@ -2301,7 +2307,28 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await screen.getByRole('button',{name:'Ver todos os casos',exact:true}).click();
       await screen.getByRole('button',{name:'Comparar cadastros',exact:true}).first().click();
       await screen.getByText('PRINCIPAL',{exact:true}).first().waitFor();
-      await capture('ci02-review',screen.getByRole('heading',{name:'Revisar cadastros'}),true);
+      await capture('ci02-review',screen.getByRole('heading',{name:'Revisar clientes'}),true);
+      // A03: a jornada inteira da unificação, com o servidor respondendo cada estado.
+      let identityMode='eligible';
+      await screen.route('**/api/integration/customer-identity',route=>{const body=route.request().postDataJSON();
+        const reply=(value,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(value)});
+        if(body.action==='history')return reply({ok:true,history:[],dismissed:[]});
+        if(body.action==='check')return identityMode==='error'?reply({ok:false},500):reply({ok:true,blocks:identityMode==='blocked'?[{code:'external',message:'x'}]:[],reversible:false,sourceLinked:identityMode==='blocked',targetLinked:false});
+        return reply({ok:true,deliveriesMoved:1,id:'fixture-merge'});});
+      await screen.getByRole('button',{name:'Voltar ao resumo',exact:true}).click();
+      await capture('v06-central',screen.getByRole('button',{name:'Iniciar revisão guiada',exact:true}),true);
+      const guide=screen.getByRole('dialog',{name:'Unificar clientes'});
+      for(const [mode,state,anchor] of [['blocked','v03-impedimento',()=>guide.getByText('Precisamos preservar um vínculo')],['error','v02-erro',()=>guide.getByRole('button',{name:'Tentar conferir de novo'})],['eligible','v02-revisao',()=>guide.getByRole('button',{name:'Conferir e unificar'})]]){
+        identityMode=mode;
+        await screen.getByRole('button',{name:'Iniciar revisão guiada',exact:true}).click();
+        await capture(state,anchor(),true);
+        if(mode!=='eligible')await guide.getByRole('button',{name:'Voltar',exact:true}).click();
+      }
+      await guide.getByRole('button',{name:'Conferir e unificar'}).click();
+      await capture('v04-previa',guide.getByRole('button',{name:'Confirmar unificação'}),true);
+      await guide.getByRole('button',{name:'Confirmar unificação'}).click();
+      await capture('v05-concluido',guide.getByText('Clientes unificados'),true);
+      await screen.unroute('**/api/integration/customer-identity');
       await visit('/loja/caixa-de-entrada?aba=site');
       await screen.getByRole('button',{name:/^Importar/}).click();
       for(const state of ['Conferido','Possível duplicado','Revisar pedido'])await screen.getByText(state,{exact:true}).first().waitFor();

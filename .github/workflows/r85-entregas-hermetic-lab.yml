@@ -50,6 +50,7 @@ jobs:
           node scripts/test-one-retorno-reinsercao.cjs
           node scripts/test-one-r18-pix-baixa.cjs
           node scripts/test-one-r18-integridade-agrupamentos.cjs
+          node scripts/test-one-quality-gates.cjs
       - name: Regressao operacional, estoque e acerto
         run: |
           node scripts/test-r299-core-p1.cjs

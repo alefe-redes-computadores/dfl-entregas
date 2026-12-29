@@ -87,7 +87,7 @@ ok(read('lib/operation/remoteOperationGuards.ts').includes('Retorno fisico nao c
 ok(card.includes('Registrar tentativa (sem dar baixa)')&&card.includes('delivery_attempts: appendDeliveryAttempt'),'old history-only contract preserved');
 ok(card.includes('Motoboy retornou à loja')&&read('app/entregas/retornos/page.tsx').includes('Reinserir na rota selecionada'),'new explicit return workflow');
 ok(acerto.includes('data.attemptVisits')&&acerto.includes('data.attemptVisitCount'),'reports and detailed image share same snapshot');
-ok(read('app/clientes/duplicados/page.tsx').includes('directDuplicateEvidence(group,target.id,row.customer.id)'),'batch only for directly verified duplicates');
+ok(read('app/clientes/duplicados/page.tsx').includes('Boolean(directDuplicateEvidence(group,keeperId,otherId))')&&read('components/customers/DuplicateGuide.tsx').includes('canMerge(keeper.customer.id, row.customer.id)'),'batch only for directly verified duplicates');
 ok(read('lib/integration/manualNextStopPolicy.ts').includes('item.return_to_store?.route_id === route.id'),'next-stop excludes a returned customer');
 ok(read('lib/tracking/gate1/core.ts').includes('!isReturnedToStore(x)'),'public route progress excludes returned stop');
 ok(!/fetch\s*\(|onSnapshot\s*\(/.test(read('lib/operation/return-to-store.ts')),'pure computation no network');

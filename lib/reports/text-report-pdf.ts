@@ -39,7 +39,7 @@ const wrap = (value: string, font: Font, size: number, max: number) => {
 };
 
 // Mesmas cores das imagens de checklist e de rota (lib/route-share-card.ts).
-const BG = '0.031 0.106 0.11', WHITE = '1 1 1', TEXT = '0.886 0.91 0.941', BRIGHT = '0.973 0.98 0.988', GRAY = '0.58 0.64 0.72', PANEL = '0.075 0.141 0.165', 
+const BG = '0.031 0.106 0.11', WHITE = '1 1 1', TEXT = '0.886 0.91 0.941', BRIGHT = '0.973 0.98 0.988', GRAY = '0.58 0.64 0.72', PANEL = '0.075 0.141 0.165',
   EMERALD = '0.204 0.827 0.6', TOP = '0.063 0.725 0.506', MINT = '0.431 0.906 0.718', BADGE = '0.071 0.216 0.173', TRACK = '0.11 0.192 0.251', AMBER = '0.984 0.749 0.141', RULE = '0.122 0.2 0.231';
 const LEFT = 42, WIDTH = 511, BOTTOM = 56;
 
