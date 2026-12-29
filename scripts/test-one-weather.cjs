@@ -14,7 +14,7 @@ assert.equal(contract.rainOutlook(report,now).headline,'Prepare sua operação p
 assert.equal(contract.rainOutlook({...report,hours:[{at:now,rainChance:20,tempC:20}]},now),null,'sem chuva relevante, silêncio');
 assert.equal(adapter.parseWeatherApi({location:{name:'X'},current:{}},now),null,'sem temperatura não vira zero');
 assert.equal(adapter.parseWeatherApi({error:{code:2007}},now),null);
-const adapterSource=read('lib/weather/weatherapi.ts'),route=read('app/api/weather/route.ts'),card=read('components/home/WeatherCard.tsx');
+const adapterSource=read('lib/weather/weatherapi.ts'),route=read('app/api/weather/route.ts')+read('lib/weather/server.ts'),card=read('components/home/WeatherCard.tsx');
 assert(adapterSource.includes("days: '3'")&&adapterSource.includes("alerts: 'no'")&&!/history\.json|future\.json|marine/.test(adapterSource),'só recursos do plano gratuito');
 for(const client of [card,read('lib/weather/contract.ts')])assert(!/WEATHER_API_KEY|api\.weatherapi\.com/.test(client),'chave e fornecedor só no servidor');
 assert(!/NEXT_PUBLIC_WEATHER/.test(route+adapterSource+card));
@@ -35,12 +35,13 @@ assert(card.includes('weatherFreshness(')&&card.includes("data-weather-card=\"ex
   const docs=new Map();let calls=0,queue=Promise.resolve(),fail=false;
   const ref=id=>({id,async get(){return {data:()=>docs.get(id)};},async set(value,options){docs.set(id,options?.merge?{...docs.get(id),...value}:value);}});
   const adminDb={collection:()=>({doc:ref}),runTransaction(work){const run=queue.then(()=>work({get:r=>r.get(),set:(r,v,o)=>r.set(v,o)}));queue=run.catch(()=>{});return run;}};
+  const server=(db,fetcher)=>load('lib/weather/server.ts',{'@/lib/integration/server/admin':{adminDb:db},'@/lib/weather/contract':contract,'@/lib/operation-region':load('lib/operation-region.ts'),'@/lib/weather/weatherapi':{fetchWeatherApi:fetcher}});
   const live=load('app/api/weather/route.ts',{
     'next/server':{NextResponse:{json:(body,init)=>({body,status:init?.status||200})}},
     '@/lib/access/roles':{isSuperadminUid:()=>true},
     '@/lib/integration/server/admin':{adminDb,adminAuth:{verifyIdToken:async()=>({uid:'owner'})}},
     '@/lib/weather/contract':contract,
-    '@/lib/weather/weatherapi':{fetchWeatherApi:async()=>{calls+=1;await new Promise(done=>setTimeout(done,10));return fail?null:{...report,fetchedAt:Date.now()};}},
+    '@/lib/weather/server':server(adminDb,async()=>{calls+=1;await new Promise(done=>setTimeout(done,10));return fail?null:{...report,fetchedAt:Date.now()};}),
   });
   process.env.WEATHER_API_KEY='sintetica';
   const request=()=>({headers:{get:name=>name==='authorization'?'Bearer t':''},nextUrl:{searchParams:new URLSearchParams('city=Patos de Minas&uf=MG')}});
@@ -59,7 +60,7 @@ assert(card.includes('weatherFreshness(')&&card.includes("data-weather-card=\"ex
     '@/lib/integration/server/admin':{adminApp:{options:{}},adminDb:{collection:name=>({doc:id=>name==='hml_revoked_uids'?{get:async()=>({exists:revoked.has(id)})}:ref(id)}),runTransaction:adminDb.runTransaction.bind(adminDb)},adminAuth:{verifyIdToken:async()=>({uid:principal})}},
     '@/lib/tracking/hml/policy':load('lib/tracking/hml/policy.ts'),
     '@/lib/weather/contract':contract,
-    '@/lib/weather/weatherapi':{fetchWeatherApi:async()=>({...report,fetchedAt:Date.now()})},
+    '@/lib/weather/server':server({collection:()=>({doc:ref}),runTransaction:adminDb.runTransaction.bind(adminDb)},async()=>({...report,fetchedAt:Date.now()})),
   });
   fail=false;docs.clear();
   const hml={DFL_HML_TRACKING_ENABLED:'1',DFL_TRACKING_TENANT_ID:'DFL_HML_A',NEXT_PUBLIC_FIREBASE_PROJECT_ID:'dfl-finance',DFL_TRACKING_HML_OWNER_OPT_IN:'1',DFL_TRACKING_HML_TESTER_UIDS:'museTester0001',FIREBASE_SERVICE_ACCOUNT_JSON:'{"project_id":"dfl-finance"}'};
@@ -73,5 +74,12 @@ assert(card.includes('weatherFreshness(')&&card.includes("data-weather-card=\"ex
   process.env.FIREBASE_SERVICE_ACCOUNT_JSON='{"project_id":"dfl-painel"}';assert.equal(await status(),401,'credencial produtiva fecha o gate');
   for(const key of Object.keys(hml))delete process.env[key];
   principal='owner';assert.equal(await status(),200,'proprietário continua lendo');
-  console.log('METEOROLOGIA: PASS');
+  // Chuva no próximo expediente: só dentro da janela, só acima do limite e nunca com leitura vencida.
+{const r={...report,fetchedAt:now};assert.equal(contract.shiftRainChance(r,false,now+3600000,now+3*3600000,now),80);
+assert.equal(contract.shiftRainChance(r,false,now+30*86400000,now+31*86400000,now),null);
+assert.equal(contract.shiftRainChance(r,false,now,now+3*3600000,now+4*3600000),null);}
+// Coletor (VPS) e Site: mesmo cache, sem chave exposta e sem consulta nova pela porta pública.
+assert(read('app/api/integration/worker/route.ts').includes("stage('weather', collectStoreWeather)"));
+const open=read('app/api/public/weather/route.ts');assert(open.includes('cachedWeather(')&&!/WEATHER_API_KEY|sharedWeather|fetchWeatherApi/.test(open));
+console.log('METEOROLOGIA: PASS');
 })().catch(error=>{console.error(error);process.exit(1);});

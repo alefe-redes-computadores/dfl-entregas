@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
+import { collectStoreWeather } from '@/lib/weather/server';
 import { relayStageSucceeded, recoveryCheckpointEligible, shouldAttemptDailyReports, reportsCheckpointEligible } from '@/lib/integration/worker-health';
 import { reconcileReverseTrackingOutbox, type ReverseReconcileOptions } from '@/lib/integration/server/reverseReconciler';
 import {
@@ -180,6 +181,8 @@ async function run(req: NextRequest) {
   const terminalRelay=terminalEventIds.length
     ? await stage('terminal-relay',()=>drainReverseIntegrationEventIds(terminalEventIds,{respectBackoff:true,recoverTerminalObligation:true}))
     : null;
+  // Previsão do tempo: o agendador da VPS é o coletor; falha aqui nunca interrompe as entregas.
+  if (mode === 'auto') await stage('weather', collectStoreWeather);
   // Drain global permanece somente como rede de segurança da outbox.
   const relay = await stage('relay', () => drainReverseIntegrationOutbox());
 
