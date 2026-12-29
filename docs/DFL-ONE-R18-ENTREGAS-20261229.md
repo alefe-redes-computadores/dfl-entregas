@@ -68,3 +68,24 @@ Correção (29/12): V41, V43–V46, V66 e V71 constam no caderno como implementa
 - Publicadas: Entregas `526845419f5f` (`/api/system/release`) e Site `0769ba27d9d5` (`/api/health`): o mesmo par certificado acima.
 - O Site corrigiu no ramo (`39c8ad07`) o botão "Falar com a loja" depois do encerramento; **ainda não publicado** na HML do Site e não certificado aqui.
 - Digest do pacote (zip) do APK 766, segundo o registro da compilação: `760c570ef434ee6cd9df6389a4947c75e5dd95b90dd7e965e24ff9e1a56342cd`. O arquivo não foi baixado nem inspecionado por esta sessão (servidor de download fora da rede liberada).
+
+## Reconciliação das pendências com os desenhos e as determinações (29/12, ~11:00)
+Vale esta tabela sobre a lista de "itens antigos" acima. Os desenhos de DS e V não estão como imagem no repositório; a conferência é com o texto registrado no caderno e no mandato.
+
+| Item | Situação | Base | O que resta |
+|---|---|---|---|
+| V31, V31B | Implementados, aguardando certificação | Aprovação do dono de 24/12: "Formulário" do E01 substitui as pranchas coloridas; o "parcial" de 23/12 ficou vencido | Decidir: campo próprio de complemento/referência (hoje junto das observações) |
+| DS20 | Implementado; completado em 29/12 (selo do iFood e casas do código) | Caderno, lote 2 | Validar o código no iFood exige integração (o desenho não exige: "digitar não significa validado"). Mudança **fora** da 526845419f5f e do APK 766 |
+| DS60 | Implementado, aguardando certificação | Linha do tempo por tentativa e atalho de comunicações | Certificação independente |
+| DS61 | Implementado, aguardando certificação | Pedido original, nova tentativa e motoboy separados | Certificação independente |
+| DS65 | Implementado, aguardando certificação | Faixa, revisão, compilação e dados fictícios | Certificação independente |
+| DS23 | Parcial | Editar, realocar, mensagens, compartilhar e histórico existem | "Cancelar pedido" está no desenho, mas não há regra: estoque, dinheiro, motoboy, Site. Decisão do dono |
+| L09 | Parcial: sugestão "mesmo prédio, outra unidade" | Regra permanente: não alterar sozinho a remuneração em agrupamentos | Juntar numa visita muda o pagamento por parada física. Decisão do dono |
+| L23 | Não implementado | O próprio desenho exige silêncio se o cliente respondeu ou pediu para não receber | Contrato com o BOT (o Entregas não recebe resposta nem recusa) |
+
+## APK 766 conferido (29/12, ~11:00)
+- Pacote: SHA-256 `760c570ef434ee6cd9df6389a4947c75e5dd95b90dd7e965e24ff9e1a56342cd`, igual ao registrado pelo GitHub.
+- Arquivo APK: SHA-256 `fd5a657ecd38e8e28dac3a8b2d364aa80389c459b5484373c3808fa8b50e7c61`.
+- `apksigner verify`: válido (v1 e v2), um signatário, certificado SHA-256 `23ec9c8d4d153ab0f5d99da3e36519a51bd1d3f116357cfcee2c7f0826130cfb` (chave de depuração estável; o app está marcado como depurável).
+- `com.dfl.entregas`, versionCode 766, versionName 1.0, Android mínimo 22, alvo 34.
+- Contém a revisão `526845419f5f` e aponta para `https://dfl-entregas.vercel.app`: **usa dados de produção**.

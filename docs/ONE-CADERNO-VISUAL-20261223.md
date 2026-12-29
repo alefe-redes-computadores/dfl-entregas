@@ -10,9 +10,9 @@ Estado: N = não implementado · P = parcial · I = implementado aguardando cert
 
 | Desenho | Conteúdo essencial | Estado |
 | --- | --- | --- |
-| V31 Nova entrega | Cabeçalho com atalho de seções; origem em 5 quadros (DFL, iFood, 99Food, Keeta, Site com cadeado); canal Loja/WhatsApp; modalidade em pílulas; "Selecionar rota"; cliente; endereço; valor; linha "Bebidas do pedido"; pagamento Pix/Dinheiro/Cartão + dividir; observações | P |
+| V31 Nova entrega | Cabeçalho com atalho de seções; origem em 5 quadros (DFL, iFood, 99Food, Keeta, Site com cadeado); canal Loja/WhatsApp; modalidade em pílulas; "Selecionar rota"; cliente; endereço; valor; linha "Bebidas do pedido"; pagamento Pix/Dinheiro/Cartão + dividir; observações | I (vale o "Formulário" do E01 aprovado pelo dono em 24/12; reconciliado em 29/12) |
 | V31 plataforma | 3 quadros iFood/99Food/Keeta; "Importar com Ligeiro"; identificação (número, ID complementar, conferida, mais de um pedido); modalidade Entrega DFL/Retirada/pela plataforma; subsídio; faixa "Pago pela plataforma"; urgente | I |
-| V31B Cliente e endereço | Busca; nome; WhatsApp; endereço colável; Colar/Ditado/Localização; rua+número, bairro, cidade fixa, complemento; "Conferir localização" | P |
+| V31B Cliente e endereço | Busca; nome; WhatsApp; endereço colável; Colar/Ditado/Localização; rua+número, bairro, cidade fixa, complemento; "Conferir localização" | I (mesma aprovação de 24/12; campo próprio de complemento aguarda o dono) |
 | V31C Valores, bebidas, pagamento | Bloco verde do valor; linha azul de bebidas; 4 formas em grade com selecionada marcada | I |
 | V31D Observações e avançadas | Observações; "Entrega urgente"; acordeão "Opções avançadas" (teste, operacional); total + um só botão amarelo "Cadastrar pedido" | I |
 | V31F Pedidos do Site | Cadeado; Ligeiro "Não precisa cadastrar novamente" + "Abrir pedidos do Site" | I |
@@ -60,7 +60,7 @@ Cada DS é a base única do app para aquela função; as cópias locais devem mi
 | DS06 | Seletor pesquisável universal | ícone e cor por entidade, busca, lista com marcação, "Cadastrar …", "Confirmar seleção". Fornecedores, produtos, clientes, responsáveis, categorias, motoboys. | I |
 | DS07 | Confirmações e avisos | diálogo com ícone âmbar, ação segura em azul e destrutiva em vermelho; aviso discreto verde que não cobre cabeçalho, teclado nem ações. | I |
 | DS09 | Informar valor | teclado próprio com 00, atalhos R$ 10/20/50/100 e "Confirmar valor". Para operações de alta frequência, não para todo campo. | I (MoneyKeypadSheet em Nova despesa e Nova entrega; falta conferir outros campos de alta frequência) |
-| DS20 | Confirmar entrega (iFood) | selo da plataforma, casas do código, teclado próprio, aceita zero à esquerda, impede confirmação dupla; digitar não significa validado. Quantidade de dígitos segue o contrato real. | P (o app prepara e copia os dados e abre o portal do iFood; sem teclado próprio, porque o código é digitado no site do iFood) |
+| DS20 | Confirmar entrega (iFood) | selo da plataforma, casas do código, teclado próprio, aceita zero à esquerda, impede confirmação dupla; digitar não significa validado. Quantidade de dígitos segue o contrato real. | I (teclado próprio em 24/12; selo do iFood e casas do código em 29/12; confirmação no iFood depende de integração) |
 | DS21 | Informar quantidade | fardos + unidades avulsas, equivalente total; mesma base para kg, litros, caixas, pacotes e frações. | I (fardos e unidades avulsas juntos na movimentação, com total; 24/12) |
 | DS22 | Selecionar rota | busca; "em montagem" (selecionada em verde, "Consultar destinos relacionados") separado de "em andamento"; Ligeiro; "Criar nova rota"; "Utilizar rota selecionada". | I (Nova entrega; demais trocas de rota pendentes) |
 | DS23 | Ações do pedido | editar, alterar rota, mensagem, compartilhar, histórico; "Cancelar pedido" separado, conforme estado e permissão. | P (compartilhar e histórico no menu do pedido, 24/12; "Cancelar" manual não existe como operação; menu conferido em 390 px) |
@@ -84,12 +84,12 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | DS47 | Pedidos no mesmo destino | cartão por pedido (plataforma, número, ID, "Formato completo", editar/excluir); adicionar outro; Ligeiro preserva dados individuais | I |
 | DS48 | Conferência da rota | contador e barra; itens marcáveis (pedidos, bebidas, troco, destinos); "Concluir conferência" só completo; regras existentes preservadas | I (conferência de saída com contador, itens marcáveis e início só completo; 25/12, conferido em tela 390 px) |
 | DS49 | Ações em lote | contagem, selecionados, só ações compatíveis com todos | I (compras, clientes duplicados e, desde 25/12, vários pedidos sem rota para uma rota, conferido em tela 390 px no banco de teste local) |
-| DS60 | Histórico do pedido | linha do tempo por tentativa, sem sobrescrever; atalho de comunicações | P (linha do tempo por tentativa e atalho de comunicações; 24/12) |
-| DS61 | Situações financeiras | pedido original, nova tentativa e remuneração do motoboy separados | P (quadro separado; a taxa da nova tentativa já é registrada com aceite, 24/12; falta conferir a tela com o desenho) |
+| DS60 | Histórico do pedido | linha do tempo por tentativa, sem sobrescrever; atalho de comunicações | I (conferido com o texto do desenho em 29/12; imagem fora do repositório) |
+| DS61 | Situações financeiras | pedido original, nova tentativa e remuneração do motoboy separados | I (pedido original, nova tentativa e motoboy separados; conferido com o texto em 29/12) |
 | DS62 | Recuperação de rascunho | Ligeiro; "Continuar compra" / "Iniciar nova" sem apagar em silêncio | I (Ligeiro "Recuperei sua compra" com continuar ou iniciar nova, confirmando antes de apagar; 24/12) |
 | DS63 | Sem conexão | o que segue local × o que espera internet; "Tentar novamente"; não bloquear o app inteiro | I (quadro "No aparelho / Espera a internet" e "Tentar novamente" sem bloquear o app; 24/12, conferido em tela 390 px) |
 | DS64 | Divergência Site × Entregas | valores lado a lado; "Revisar configurações"; nada muda sozinho | I (comparação Site × Entregas já existente; falta conferir na tela) |
-| DS65 | Identidade HML | faixa de ambiente, versão, compilação, dados de teste | P (faixa e versão da homologação existem; conferir com o desenho) |
+| DS65 | Identidade HML | faixa de ambiente, versão, compilação, dados de teste | I (faixa, revisão, compilação e dados fictícios; conferido com o texto em 29/12) |
 | — | Transições | 100–280 ms, sem sombras residuais nem saltos | N |
 | V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | I (período e destaque do Ligeiro com os números dos Relatórios no topo; 24/12, conferido em tela 390 px) |
 | V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | I (busca e abas Atenção/Oportunidades/Histórico; 25/12, conferido em tela 390 px) |
