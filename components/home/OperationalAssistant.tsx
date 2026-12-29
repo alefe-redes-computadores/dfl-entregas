@@ -82,10 +82,13 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
     isDeliveryInAction(item) && !item.route_id
   ), 0), [dayDeliveries]);
   const belowMinimum = useMemo(() => products.reduce((total, p) => total + Number(p.active && Number.isFinite(p.minimum_quantity) && p.minimum_quantity > 0 && p.current_quantity < p.minimum_quantity), 0), [products]);
+  // E15: divergência real fica como pendência, sem aviso repetido ao abrir o app.
+  const negative = useMemo(() => products.filter(p => p.active && p.current_quantity < 0), [products]);
   // Quando a primeira sugestão é dispensada, uma segunda evidência útil pode assumir.
   // Não produzir mensagens genéricas nem recuperar dados remotamente.
   const insightOptions = [
     ...(unrouted > 0 ? [{ id: `assistant:unrouted:${dateKey}`, text: `${unrouted} entrega${unrouted === 1 ? '' : 's'} sem rota neste período.`, action: 'Abrir pendências', href: `/entregas?date=${encodeURIComponent(dateKey)}&status=incompletas` }] : []),
+    ...(negative.length > 0 ? [{ id: 'assistant:stock-negative', text: `${negative.length} produto${negative.length === 1 ? '' : 's'} com saldo negativo.`, action: 'Reconciliar estoque', href: negative.length === 1 ? `/estoque/reconciliar?id=${encodeURIComponent(negative[0].id)}` : '/estoque?filter=zero' }] : []),
     ...(belowMinimum > 0 ? [{ id: 'assistant:stock-low', text: `${belowMinimum} produto${belowMinimum === 1 ? '' : 's'} abaixo do mínimo cadastrado.`, action: 'Conferir estoque', href: '/estoque?filter=baixo' }] : []),
   ];
   const insight = insightOptions.find(option => !hiddenIds.has(option.id)) ?? null;

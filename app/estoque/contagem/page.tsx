@@ -111,7 +111,8 @@ function AccountCountPage({uid}:{uid:string}) {
     if(!skipCategory){
       const product=filtered[currentIndex];const draft=stockCountDraftState(product.current_quantity,values[product.id],baseline[product.id]);
       if(!draft.valid||draft.conflict){setAdvanceNotice('Revise a quantidade ou atualize a referência antes de conferir.');return;}
-      setBaseline(prev=>({...prev,[currentId]:product.current_quantity}));setValues(prev=>({...prev,[currentId]:draft.display}));setReviewed(prev=>({...prev,[currentId]:true}));
+      // Saldo negativo nunca é confirmado sem digitar o que há na prateleira.
+      if(draft.quantity>=0){setBaseline(prev=>({...prev,[currentId]:product.current_quantity}));setValues(prev=>({...prev,[currentId]:draft.display}));setReviewed(prev=>({...prev,[currentId]:true}));}
     }
     if(next){setAdvanceNotice(skipCategory?`Categoria ${currentCategory} pulada; continue em ${next.name}.`:`Próximo: ${next.name}.`);focusItem(next.id);return;}
     setAdvanceNotice('Fim do filtro. Revise os dados e conclua a contagem.');

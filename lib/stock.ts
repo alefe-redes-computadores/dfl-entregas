@@ -15,7 +15,7 @@ export const replenishmentTarget=(product:StockProduct)=>
   Math.max(product.minimum_quantity,product.ideal_quantity||0);
 
 export const purchaseSuggestion=(product:StockProduct)=>
-  Math.max(0,replenishmentTarget(product)-product.current_quantity);
+  Math.max(0,replenishmentTarget(product)-Math.max(0,product.current_quantity));
 
 export const recentMovements=(items:StockMovement[],productId:string)=>
   items.filter(item=>item.product_id===productId)

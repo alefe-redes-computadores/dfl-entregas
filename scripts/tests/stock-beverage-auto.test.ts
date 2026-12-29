@@ -61,9 +61,13 @@ import { planStockMovement } from '../../lib/stock-mutation-plan';
   assert.equal(run(order('2x Coca 1L', { completed: false })), 24, 'cancelamento/reabertura');
   assert.equal(run(order('2x Coca 1L', { completed: false })), 24, 'reversão única');
   assert.ok(records.every(r => r.source_kind === 'delivery_beverage_auto' && r.source_delivery_ids[0] === 'd1'), 'auditoria: origem e pedido');
-  // saldo insuficiente: o planejador recusa explicitamente (o executor alerta e não bloqueia o app)
+  // E13: venda sem saldo registrado baixa mesmo assim, uma única vez
   product = { ...product, current_quantity: 0 }; records = [];
-  assert.throws(() => run(order('Coca 1L')), /Saldo insuficiente/);
+  assert.equal(run(order('Coca 1L')), -1, 'venda deixa o saldo negativo');
+  assert.equal(run(order('Coca 1L')), -1, 'sem baixa repetida');
+  assert.equal(records.length, 1);
+  // cancelamento devolve a unidade
+  assert.equal(run(order('Coca 1L', { completed: false })), 0, 'reversão a partir do negativo');
 }
 console.log('stock-beverage-auto acceptance OK');
 

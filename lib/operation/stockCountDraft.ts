@@ -17,17 +17,19 @@ export function stockCountDraftState(
   raw?: string,
   expected?: number,
 ): StockDraftState {
-  const validReference = typeof expected === 'number' && Number.isFinite(expected) && expected >= 0;
+  const validReference = typeof expected === 'number' && Number.isFinite(expected);
   const reference = validReference ? expected! : current;
-  const valid=raw===undefined||validPhysicalCount(raw);
-  const quantity = raw === undefined||!valid ? current : parseStockQuantityInput(raw);
-  const touched = raw !== undefined && (!valid || quantity !== reference);
+  // Saldo negativo é só o registro: ninguém conta "-1" na prateleira, então o campo começa vazio.
+  const untyped = raw === undefined || (current < 0 && raw === String(current));
+  const valid=untyped||validPhysicalCount(raw!);
+  const quantity = untyped||!valid ? current : parseStockQuantityInput(raw!);
+  const touched = !untyped && (!valid || quantity !== reference);
   // Entrada nao editada acompanha o saldo mais recente. Nao vira movimento ficticio.
   const expectedQuantity = touched ? reference : current;
   return {
     quantity: touched ? quantity : current,
     expectedQuantity,
-    display: touched ? raw! : String(current),
+    display: touched ? raw! : current < 0 ? '' : String(current),
     touched,
     changed: valid && touched && quantity !== current,
     conflict: touched && (!validReference || current !== reference),
@@ -64,7 +66,7 @@ export function reviewedStockCount<T extends CountProduct>(products:readonly T[]
  const result:Record<string,boolean>={};
  for(const p of products){
   const state=stockCountDraftState(p.current_quantity,values[p.id],baseline[p.id]);
-  if(reviewed[p.id]&&state.valid&&!state.conflict&&baseline[p.id]===p.current_quantity)result[p.id]=true;
+  if(reviewed[p.id]&&state.valid&&!state.conflict&&baseline[p.id]===p.current_quantity&&state.quantity>=0)result[p.id]=true;
  }
  return result;
 }

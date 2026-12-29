@@ -11,6 +11,9 @@ import { beverageAutoHandled, isBeverageAutoReceipt, isBeverageReviewReceipt, bu
 export const BEVERAGE_AUTO_PREFIX = 'bev-auto:';
 const eligibleOrder = (d: Delivery) => d.completed && !isCancelledSiteDelivery(d) && !d.operational_dismissed_at && !d.developer_test && !d.exclude_from_reports;
 
+const countedAfter = (p: StockProduct, d: Delivery) =>
+  Boolean(p.last_counted_at && d.completed_at && Date.parse(p.last_counted_at) > Date.parse(d.completed_at));
+
 export function planBeverageAutoDeductions(deliveries: Delivery[], products: StockProduct[], movements: StockMovement[]): StockMovementDraft[] {
   const applied = new Map<string, number>(); // `${deliveryId}|${productId}` -> líquido baixado
   const counts = new Map<string, number>();
@@ -56,6 +59,8 @@ export function planBeverageAutoDeductions(deliveries: Delivery[], products: Sto
       const key = `${deliveryId}|${productId}`;
       const delta = (desired.get(productId)?.qty ?? 0) - (applied.get(key) ?? 0);
       if (!delta) continue;
+      // E14: uma contagem física feita depois da entrega já reflete essa venda; baixar agora descontaria duas vezes.
+      if (delta > 0 && !applied.has(key) && countedAfter(product, d)) continue;
       // Pedido ainda efetivado: só reverte quando a resolução atual é certa. Mudança de catálogo
       // (produto desativado/unidade trocada/nome ambíguo ou desconhecido) nunca devolve estoque em massa.
       if (delta < 0 && active && (!complete || (!desired.has(productId) && (!product.active || product.unit !== 'un')))) continue;

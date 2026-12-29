@@ -544,3 +544,150 @@ Os desenhos representam o piso de qualidade, não o teto de excelência.
 
 GO — CONTINUE UNTIL DONE.
 ```
+
+---
+
+```
+ONE GUARDIAN R19 — SITE & ENTREGAS
+
+ABSOLUTE COMMUNICATION CONVERGENCE & ZERO COMPETING ALERTS
+
+Determinação transversal, cumulativa e permanente.
+
+C01 — Auditoria das manifestações existentes
+
+Antes de introduzir novas manifestações do Bão ou do Ligeiro, investigar os mecanismos existentes de:
+
+- Alertas e notificações.
+- Toasts e banners.
+- Pendências operacionais.
+- Indicadores contextuais.
+- Recomendações inteligentes.
+- Mensagens e confirmações.
+- Impedimentos e erros.
+- Centrais de atenção e resolução.
+
+Identificar redundâncias, sobreposições, contradições e autoridades concorrentes.
+
+C02 — Autoridade única da ocorrência
+
+Uma mesma ocorrência deverá possuir identidade, origem, estado e ciclo de resolução compartilhados.
+
+Permitir sua representação em diferentes superfícies quando pertinente, sem criar ocorrências independentes ou exigir resoluções duplicadas.
+
+A resolução em uma superfície deverá refletir-se nas demais.
+
+C03 — Convergência com Bão e Ligeiro
+
+As camadas de inteligência deverão complementar, contextualizar, consolidar ou substituir manifestações redundantes quando tecnicamente adequado.
+
+Não adicionar indiscriminadamente novos cards sobre alertas já existentes.
+
+Não repetir a mesma informação em toast, banner, card de inteligência, central de pendências e detalhes sem justificativa operacional.
+
+Preservar a identidade oficial dos assistentes e as cores semânticas existentes.
+
+C04 — Hierarquia de comunicação
+
+Distinguir rigorosamente:
+
+- Informação contextual.
+- Recomendação.
+- Pendência acionável.
+- Advertência.
+- Impedimento operacional.
+- Falha técnica crítica.
+- Confirmação de sucesso.
+
+A intensidade visual e o mecanismo de comunicação deverão ser proporcionais à natureza, urgência e consequência da ocorrência.
+
+Não transformar recomendações em impedimentos.
+
+C05 — Ciclo de vida e deduplicação
+
+Garantir identificação, atualização, deduplicação, resolução, expiração e recuperação das ocorrências, conforme sua natureza.
+
+Não reapresentar continuamente notificações já conhecidas sem mudança relevante de estado.
+
+Não ocultar falhas críticas mediante simples supressão visual.
+
+Preservar rastreabilidade e histórico quando necessários.
+
+C06 — Autonomia transversal
+
+O executor está autorizado a investigar e corrigir autonomamente manifestações concorrentes em todo o aplicativo.
+
+Não limitar a intervenção às telas desenhadas pelo Guardian.
+
+Reconciliar as referências GOLD com os mecanismos existentes, podendo combinar, adaptar ou substituir componentes redundantes.
+
+Preservar funcionalidades, segurança, desempenho e integridade dos dados.
+
+C07 — Governança preventiva
+
+Incorporar permanentemente à governança existente os princípios de autoridade única, deduplicação, proporcionalidade e resolução contextual.
+
+Estabelecer verificações executáveis capazes de detectar regressões pertinentes.
+
+Não considerar suficiente a melhoria estética quando persistirem alertas concorrentes ou estados contraditórios.
+
+Preservar as candidatas e os laboratórios válidos, incorporando cumulativamente esta determinação.
+
+ZERO COMPETING ALERTS.
+ZERO REDUNDANT COMMUNICATION.
+ABSOLUTE CONTEXTUAL INTELLIGENCE.
+SINGLE SOURCE OF TRUTH.
+QUALITY BY CONSTRUCTION.
+ZERO FALSE GREEN.
+ZERO DATA LOSS.
+
+GO — CONTINUE UNTIL DONE.
+
+
+ONE GUARDIAN R19 — SITE & ENTREGAS
+
+INTELLIGENT REPLACEMENT — NOT ADDITION
+
+Determinação complementar cumulativa.
+
+C08 — Substituição inteligente de manifestações
+
+Quando uma oportunidade de aplicação do Bão ou do Ligeiro coincidir com um alerta, aviso, recomendação ou pendência já existente, priorizar a substituição ou consolidação da manifestação anterior, em vez da criação de uma segunda manifestação concorrente.
+
+A camada de inteligência poderá assumir a apresentação contextual da ocorrência, preservando integralmente sua autoridade, significado, gravidade, estado e capacidade de resolução.
+
+C09 — Evolução qualitativa
+
+A substituição deverá acrescentar valor concreto por meio de contextualização, explicação, relações entre entidades, recomendações fundamentadas ou ações de resolução.
+
+Não realizar mera substituição de ícones ou nomenclaturas.
+
+Preservar as cores semânticas, a identidade oficial dos assistentes e os componentes compartilhados.
+
+C10 — Preservação das manifestações essenciais
+
+Não substituir indiscriminadamente confirmações obrigatórias, indicadores essenciais, alertas críticos, impedimentos de segurança ou mensagens cuja apresentação independente seja necessária.
+
+A inteligência deverá respeitar a hierarquia operacional e a criticidade da informação.
+
+C11 — Autonomia e propagação transversal
+
+O executor está autorizado a investigar, consolidar, substituir e aprimorar manifestações existentes em todas as superfícies pertinentes.
+
+Interpretar cumulativamente os desenhos GOLD, inclusive aqueles que não apresentavam originalmente o Bão ou o Ligeiro.
+
+Não aguardar novos desenhos ou autorizações individuais para realizar essa convergência dentro do escopo concedido.
+
+C12 — Governança permanente
+
+Incorporar à governança e aos mecanismos de certificação o princípio de substituição inteligente, evitando crescimento desnecessário da interface e reincidência de alertas concorrentes.
+
+Preservar a autoridade canônica, a resolução compartilhada e a integridade funcional.
+
+INTELLIGENT REPLACEMENT — NOT ADDITION.
+ZERO COMPETING ALERTS.
+ABSOLUTE CONTEXTUAL INTELLIGENCE.
+QUALITY BY CONSTRUCTION.
+
+GO — CONTINUE UNTIL DONE.
+```

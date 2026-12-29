@@ -36,6 +36,7 @@
  "/estoque/movimentar": "sem-certificacao-visual",
  "/estoque/novo": "laboratorio",
  "/estoque/precos": "sem-certificacao-visual",
+ "/estoque/reconciliar": "laboratorio",
  "/estoque/relatorios": "sem-certificacao-visual",
  "/hml": "sem-certificacao-visual",
  "/loja": "laboratorio",

@@ -2215,6 +2215,13 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await viPage.getByRole('button',{name:'Salvar produto'}).waitFor();
     assert(await viPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'product edit no horizontal overflow');
     await viPage.screenshot({path:path.join(artifacts,'vi-stock-edit-'+width+'.png'),fullPage:true});
+    // E16: conferência física mostra o ajuste antes de gravar.
+    await viPage.goto(base+'/estoque/reconciliar?id=fixture-ok',{waitUntil:'domcontentloaded',timeout:120000});
+    await viPage.getByLabel(/Quantidade física conferida/).fill('4');
+    await viPage.getByText('Ajuste necessário',{exact:true}).waitFor();
+    assert(await viPage.getByRole('button',{name:'Confirmar reconciliação'}).isEnabled(),'reconciliação libera confirmação');
+    assert(await viPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'reconciliation no horizontal overflow');
+    await viPage.screenshot({path:path.join(artifacts,'vi-stock-reconcile-'+width+'.png'),fullPage:true});
     await viPage.goto(recordUrl,{waitUntil:'domcontentloaded',timeout:120000});
     await viPage.locator('summary').filter({hasText:'Compras e fornecedores'}).waitFor();
     await viPage.locator('summary').filter({hasText:'Compras e fornecedores'}).click();
