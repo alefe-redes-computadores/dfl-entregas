@@ -15,6 +15,17 @@ ok(!p.hmlTrackingGate({ ...base, NEXT_PUBLIC_FIREBASE_PROJECT_ID: 'da-familia-la
 ok(!p.hmlTrackingGate({ ...base, SUPABASE_SERVICE_ROLE_KEY: 'x' }, 'dfl-finance').ok, 'Supabase presente fecha');
 ok(!p.hmlTrackingGate({ ...base, DFL_TRACKING_AUTO_ENABLED: '1' }, 'dfl-finance').ok, 'envio automático fecha');
 ok(p.hmlTrackingGate({ ...base, DFL_TRACKING_AUTO_ENABLED: '0' }, 'dfl-finance').ok, 'flag desligada não bloqueia');
+// Exceção única e estreita: espelho Pix entre as homologações.
+const pix = { ...base, DFL_BOT_PIX_SYNC_ENABLED: 'true', DFL_SITE_INTEGRATION_URL: 'https://dfl-site-tracking-hml.vercel.app/api/integration/events' };
+ok(p.hmlTrackingGate(pix, 'dfl-finance').ok, 'espelho Pix para o Site de homologação abre');
+for (const url of [undefined, '', 'https://dafamilialanches.com.br/api/integration/events', 'http://dfl-site-tracking-hml.vercel.app/api/integration/events',
+  'https://dfl-site-tracking-hml.vercel.app.evil.com/api/integration/events', 'https://dfl-site-outro.vercel.app/api/integration/events',
+  'https://dfl-site-tracking-hml.vercel.app@dafamilialanches.com.br/api/integration/events'])
+  ok(!p.hmlTrackingGate({ ...pix, DFL_SITE_INTEGRATION_URL: url }, 'dfl-finance').ok, 'espelho Pix sem destino exato fecha: ' + url);
+for (const v of ['1', 'TRUE', 'true ']) ok(!p.hmlTrackingGate({ ...pix, DFL_BOT_PIX_SYNC_ENABLED: v }, 'dfl-finance').ok, 'valor diferente de "true" fecha');
+for (const k of ['DFL_BOT_PIX_CONFIRMATION_V2_ENABLED', 'DFL_BOT_ACCEPTANCE_SYNC_ENABLED', 'DFL_BOT_PIX_SYNC_ENABLED_X', 'DFL_MESSAGING_ENABLED', 'WHATSAPP_TOKEN', 'SUPABASE_URL'])
+  ok(!p.hmlTrackingGate({ ...pix, [k]: 'true' }, 'dfl-finance').ok, 'outra integração continua fechando: ' + k);
+ok(!p.hmlTrackingGate(pix, 'dfl-painel').ok && !p.hmlTrackingGate({ ...pix, NEXT_PUBLIC_FIREBASE_PROJECT_ID: 'da-familia-lanches' }, 'dfl-finance').ok, 'exceção não passa por cima do projeto');
 ok(p.hmlOwnerAllowed(base, 'hmlOwnerUid001', 'dfl-finance'), 'dono registrado');
 ok(!p.hmlOwnerAllowed(base, 'outroUid12345', 'dfl-finance'), 'outro UID negado');
 ok(!p.hmlOwnerAllowed({ ...base, DFL_TRACKING_HML_OWNER_OPT_IN: '0' }, 'hmlOwnerUid001', 'dfl-finance'), 'sem opt-in negado');

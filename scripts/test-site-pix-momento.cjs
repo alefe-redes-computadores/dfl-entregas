@@ -30,5 +30,7 @@ assert(details.includes('error.message === SITE_PIX_HOLD_MESSAGE')&&card.include
 const kick=fs.readFileSync('lib/integration/client/hmlRelayKick.ts','utf8');
 assert(kick.includes('!isHmlOperator(user.uid)) return null'),'envio de homologação sem restrição à conta de teste');
 for(const file of ['routeKick.ts','r76KitchenKick.ts'])assert(fs.readFileSync('lib/integration/client/'+file,'utf8').includes('await hmlRelayKick()'),file+' sem envio na homologação');
-assert(store.includes("if (nextDelivery.source_system === 'dfl_site') void hmlRelayKick();"),'falha e retorno sem envio na homologação');
+assert(store.includes("if (nextDelivery.source_system === 'dfl_site' && !confirmingSitePix) void hmlRelayKick();"),'falha e retorno sem envio na homologação');
+// A confirmação Pix sai por um envio só, que também leva o que mais estiver gravado.
+assert(store.includes('kickSitePixConfirmation(id)')&&fs.readFileSync('lib/integration/client/r76KitchenKick.ts','utf8').includes('await hmlPixKick(deliveryId)')&&kick.includes("'x-dfl-pix-delivery'"),'confirmação Pix sem envio na homologação');
 console.log('OK Pix antecipado x Pix na entrega: saída e retirada protegidas');

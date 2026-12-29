@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminApp, adminAuth, adminDb } from '@/lib/integration/server/admin';
 import { reconcileReverseTrackingOutbox } from '@/lib/integration/server/reverseReconciler';
 import { drainReverseIntegrationEventIds } from '@/lib/integration/server/reverseRelay';
+import { isSiteDeliveryId } from '@/lib/integration/site-order';
 import { adminProjectIdFrom, hmlBuildEnabled, hmlRelayAccess } from '@/lib/tracking/hml/policy';
 
 export const runtime = 'nodejs';
@@ -28,7 +29,22 @@ export async function POST(req: NextRequest) {
         (email && (await adminDb.collection('hml_admins').doc(email).get()).data()?.active === false))
       return json({ ok: false, code: 'DENIED' }, 403);
     const reconciliation = await reconcileReverseTrackingOutbox({ tracking: true, recovery: false, analytics: false, activeLimit: 40 });
-    const relay = await drainReverseIntegrationEventIds(reconciliation.eventIds);
-    return json({ ok: reconciliation.ok && relay.ok, sent: relay.sent, failed: relay.failed, pending: relay.unsettled });
+    // Confirmações Pix já gravadas e ainda sem recibo do Site: mesma permissão de "encaminhar o que já existe".
+    // Só com o espelho Pix ligado; o gate da HML garante que o destino é o Site de homologação.
+    const pixOn = env.DFL_BOT_PIX_SYNC_ENABLED === 'true';
+    const pixPending = pixOn ? (await adminDb.collection('integration_outbox').where('event_type', '==', 'delivery.payment_confirmed').limit(100).get()).docs
+      .map(doc => doc.data()).filter(e => e.source_system === 'dfl_entregas' && e.status !== 'sent' && e.status !== 'dead_letter' && String(e.event_id).startsWith('pix-entregas-v1-'))
+      .map(e => String(e.event_id)) : [];
+    const relay = await drainReverseIntegrationEventIds([...reconciliation.eventIds, ...pixPending]);
+    // Quem perguntou por um pedido só ouve "confirmado" com o recibo do Site gravado.
+    let asked = '';
+    try { asked = decodeURIComponent(req.headers.get('x-dfl-pix-delivery') || ''); } catch { asked = ''; }
+    let pix: 'off' | 'confirmed' | 'pending' | undefined;
+    if (isSiteDeliveryId(asked)) {
+      const events = pixOn ? (await adminDb.collection('integration_outbox').where('entity_id', '==', asked).limit(100).get()).docs
+        .map(doc => doc.data()).filter(e => e.event_type === 'delivery.payment_confirmed' && String(e.event_id).startsWith('pix-entregas-v1-')) : [];
+      pix = !pixOn ? 'off' : events.length && events.every(e => e.status === 'sent') ? 'confirmed' : 'pending';
+    }
+    return json({ ok: reconciliation.ok && relay.ok, sent: relay.sent, failed: relay.failed, pending: relay.unsettled, ...(pix ? { pix } : {}) });
   } catch { return json({ ok: false, code: 'UNAVAILABLE' }, 503); }
 }

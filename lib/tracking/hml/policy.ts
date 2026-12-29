@@ -10,6 +10,13 @@ export type Env = Record<string, string | undefined>;
 const OFF = new Set(['', '0', 'false', 'off']);
 const DANGEROUS = /^(DFL_BOT_|DFL_MESSAGING_|DFL_MANUAL_MESSAGING_|DFL_TRACKING_AUTO_)|SUPABASE|WHATSAPP|STRIPE|MERCADO|ASAAS|PAGARME/i;
 
+/** Única exceção: o espelho da confirmação Pix entre as homologações. Não envia mensagem (isso depende de
+ * DFL_BOT_PIX_CONFIRMATION_V2_ENABLED, que continua bloqueada) e só vale com o destino exato do Site de homologação. */
+const HML_PIX_SYNC_KEY = 'DFL_BOT_PIX_SYNC_ENABLED';
+const HML_PIX_SYNC_TARGET = 'https://dfl-site-tracking-hml.vercel.app/api/integration/events';
+const isolatedPixSync = (env: Env, key: string, value: string | undefined) =>
+  key === HML_PIX_SYNC_KEY && value === 'true' && env.DFL_SITE_INTEGRATION_URL === HML_PIX_SYNC_TARGET;
+
 export function hmlBuildEnabled(env: Env): boolean {
   return env.DFL_HML_TRACKING_ENABLED === '1' && env.DFL_TRACKING_TENANT_ID === HML_TENANT;
 }
@@ -23,7 +30,7 @@ export function hmlTrackingGate(env: Env, adminProjectId: string | null): Gate {
   if (PRODUCTION_FIREBASE_PROJECT_IDS.includes(client) || PRODUCTION_FIREBASE_PROJECT_IDS.includes(adminProjectId))
     return { ok: false, reason: 'Projeto produtivo detectado.' };
   for (const [key, value] of Object.entries(env)) {
-    if (DANGEROUS.test(key) && !OFF.has(String(value ?? '').trim().toLowerCase()))
+    if (DANGEROUS.test(key) && !OFF.has(String(value ?? '').trim().toLowerCase()) && !isolatedPixSync(env, key, value))
       return { ok: false, reason: `Variável de envio real ou banco produtivo ativa: ${key}.` };
   }
   return { ok: true };

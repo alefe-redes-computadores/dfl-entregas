@@ -1,7 +1,7 @@
 /** R76 P2: acionamento pós-escrita, sem acesso direto a Supabase/Evolution. */
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
-import { hmlRelayKick } from '@/lib/integration/client/hmlRelayKick';
+import { hmlRelayKick, hmlPixKick } from '@/lib/integration/client/hmlRelayKick';
 import type { KitchenStage } from '@/lib/integration/r76KitchenPolicy';
 import { isSiteDeliveryId } from '@/lib/integration/site-order';
 import { clientCredentials } from '@/lib/native/client-credentials';
@@ -81,6 +81,8 @@ export async function kickSiteContactCorrection(input:{deliveryId:string;expecte
 export async function kickSitePixConfirmation(deliveryId:string):Promise<{ok:boolean;status?:string}>{
  const user=auth.currentUser;
  if(!user||!isSiteDeliveryId(deliveryId))return {ok:false};
+ const hml=await hmlPixKick(deliveryId);
+ if(hml)return hml;
  const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
  const url=Capacitor.isNativePlatform()?base+'/api/integration/site-pix-sync':'/api/integration/site-pix-sync';
  try{

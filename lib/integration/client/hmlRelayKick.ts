@@ -18,3 +18,18 @@ export async function hmlRelayKick(): Promise<boolean | null> {
     return false;
   }
 }
+
+/** Homologação: envia a confirmação Pix já gravada e diz o que o Site respondeu. `null` fora da conta de teste. */
+export async function hmlPixKick(deliveryId: string): Promise<{ ok: boolean; status?: string } | null> {
+  const user = auth.currentUser;
+  if (!user || !isHmlOperator(user.uid)) return null;
+  try {
+    const response = await fetch('/api/internal/hml-relay', { method: 'POST',
+      headers: { authorization: 'Bearer ' + await user.getIdToken(), 'x-dfl-pix-delivery': encodeURIComponent(deliveryId) }, cache: 'no-store', keepalive: true });
+    const body = await response.json().catch(() => null);
+    const status = typeof body?.pix === 'string' ? body.pix : undefined;
+    return { ok: response.ok && status === 'confirmed', status };
+  } catch {
+    return { ok: false };
+  }
+}

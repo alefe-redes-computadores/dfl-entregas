@@ -3398,7 +3398,7 @@ export const useAppStore = create<AppState>()(
             toast.warning('Pix registrado. Este pedido não é elegível ao aviso automático.');
           }
           // Homologação: sem agendador, falha, retorno e nova tentativa também precisam chegar ao Site. Inerte fora da conta de teste.
-          if (nextDelivery.source_system === 'dfl_site') void hmlRelayKick();
+          if (nextDelivery.source_system === 'dfl_site' && !confirmingSitePix) void hmlRelayKick();
           if(confirmingSitePix){
             void import('@/lib/integration/client/r76KitchenKick').then(({kickSitePixConfirmation})=>kickSitePixConfirmation(id)).then(result=>{
               if(!result.ok)toast.warning('Pix registrado. Sincronização financeira do Site ainda não confirmada.');
