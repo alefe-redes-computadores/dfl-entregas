@@ -49,7 +49,7 @@ export function ReservationAuditPanel() {
   return <section className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.035] p-3.5" aria-label="Conferência de reservas futuras">
     <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)} className="flex min-h-11 w-full items-center gap-2 text-left">
       {issues ? <AlertTriangle size={18} className="shrink-0 text-amber-300"/> : <ShieldCheck size={18} className="shrink-0 text-emerald-300"/>}
-      <span className="min-w-0 flex-1"><span className="block text-xs font-black text-zinc-100">Conferência de reservas</span><span className="block text-[10px] text-zinc-400">{rows.length} reserva{rows.length===1?'':'s'} · {issues} para revisar</span></span>
+      <span className="min-w-0 flex-1"><span className="block text-xs font-black text-zinc-100">Conferência de reservas</span><span className="block text-[11px] text-zinc-400">{rows.length} reserva{rows.length===1?'':'s'} · {issues} para revisar</span></span>
       <ChevronDown size={16} className={expanded?'rotate-180':''}/>
     </button>
     {expanded && <div className="mt-3 space-y-2">
@@ -61,7 +61,7 @@ export function ReservationAuditPanel() {
       {shown.length===0&&<p className="p-3 text-xs text-emerald-300">Nenhuma divergência detectada nas reservas carregadas.</p>}
       {shown.slice(0,limit).map(({delivery,route,issue}) => <article key={delivery.id} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-3">
         <p className="truncate text-xs font-bold text-zinc-100">{delivery.customer_name||'Cliente do Site'} · #{delivery.external_order_id||delivery.id}</p>
-        <p className="mt-1 flex items-center gap-1 text-[10px] text-zinc-400"><CalendarClock size={12}/>{delivery.scheduled_label||delivery.scheduled_for||'Sem agendamento'} · {route?.name||'Rota ausente'}</p>
+        <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><CalendarClock size={12}/>{delivery.scheduled_label||delivery.scheduled_for||'Sem agendamento'} · {route?.name||'Rota ausente'}</p>
         <p role={issue?'alert':undefined} className={`mt-2 text-[11px] ${issue?'text-amber-300':'text-emerald-300'}`}>{issue||'Reserva coerente com os dados carregados. A liberação real continua independente.'}</p>
         {!issue && <div className="mt-2 space-y-2">
           {canConvert(delivery,route,issue) ? <>

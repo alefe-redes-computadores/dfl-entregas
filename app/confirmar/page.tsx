@@ -297,7 +297,7 @@ function ConfirmarContent() {
           </button>
 
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-black text-red-400">
+            <p className="text-[11px] font-black text-red-400">
               Confirmação iFood
             </p>
             <h1 className="truncate font-heading text-base font-black text-zinc-50">
@@ -306,7 +306,7 @@ function ConfirmarContent() {
           </div>
 
           {(orderId || code) && (
-            <span className="flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-black text-emerald-400">
+            <span className="flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-black text-emerald-400">
               <ShieldCheck size={12} />
               Dados carregados
             </span>
@@ -319,7 +319,7 @@ function ConfirmarContent() {
               onClick={() => copyToClipboard(orderId, 'ID do pedido')}
               className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-3 text-left active:scale-[0.98]"
             >
-              <span className="block text-[9px] font-black text-zinc-500">
+              <span className="block text-[11px] font-black text-zinc-500">
                 ID do pedido
               </span>
               <span className="mt-1 flex items-center justify-between gap-2">
@@ -334,7 +334,7 @@ function ConfirmarContent() {
               onClick={() => copyToClipboard(code, 'Código do cliente')}
               className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-3 text-left active:scale-[0.98]"
             >
-              <span className="block text-[9px] font-black text-zinc-500">
+              <span className="block text-[11px] font-black text-zinc-500">
                 Código do cliente
               </span>
               <span className="mt-1 flex items-center justify-between gap-2">
@@ -348,7 +348,7 @@ function ConfirmarContent() {
         )}
 
         <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/45 px-3 py-2">
-          <p className="text-[10px] leading-relaxed text-zinc-500">
+          <p className="text-[11px] leading-relaxed text-zinc-500">
             O ID de 8 dígitos é preparado e copiado ao abrir. O código também fica pronto acima.
             Como o portal do iFood roda em outro domínio, o navegador não permite que o DFL
             preencha os campos internos sozinho.
@@ -357,7 +357,7 @@ function ConfirmarContent() {
             <button
               type="button"
               onClick={() => window.open(IFOOD_CONFIRMATION_URL, '_blank', 'noopener,noreferrer')}
-              className="flex items-center gap-1 rounded-lg bg-zinc-800 px-2.5 py-1.5 text-[10px] font-black text-zinc-300 active:scale-95"
+              className="flex items-center gap-1 rounded-lg bg-zinc-800 px-2.5 py-1.5 text-[11px] font-black text-zinc-300 active:scale-95"
               title="Abrir fora do DFL caso o portal não carregue incorporado"
             >
               <ExternalLink size={12} />
@@ -365,7 +365,7 @@ function ConfirmarContent() {
             </button>
             <button
               onClick={leaveConfirmation}
-              className="flex items-center gap-1 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[10px] font-black text-emerald-400 active:scale-95"
+              className="flex items-center gap-1 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-black text-emerald-400 active:scale-95"
             >
               <CheckCircle2 size={12} />
               Voltar
@@ -378,9 +378,9 @@ function ConfirmarContent() {
         {(pendingId || deliveryId) && (
         <div className="relative z-10 shrink-0 border-b border-zinc-800 bg-zinc-950 px-4 py-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="text-[9px] font-black text-zinc-500">Resultado no portal</p>
+            <p className="text-[11px] font-black text-zinc-500">Resultado no portal</p>
             {readyPending(pendingId).length > 0 && (
-              <span className="flex items-center gap-1 text-[9px] font-black text-sky-400">
+              <span className="flex items-center gap-1 text-[11px] font-black text-sky-400">
                 +{readyPending(pendingId).length} na sequência <ChevronRight size={11}/>
               </span>
             )}
@@ -400,7 +400,7 @@ function ConfirmarContent() {
               type="button"
               onClick={invalidCodeAndContinue}
               disabled={isSubmitting}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-[10px] font-black text-amber-300 active:scale-[0.98]"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-[11px] font-black text-amber-300 active:scale-[0.98]"
               title="Código não funcionou"
               aria-label="Código não funcionou"
             >

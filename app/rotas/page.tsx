@@ -236,11 +236,11 @@ export default function RoutesPage() {
     {counts['pronta-saida'] > 0 && <p className="rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-[11px] font-bold text-amber-100">{counts['pronta-saida']} {counts['pronta-saida']===1?'rota conferida':'rotas conferidas'} aguardando saída real.</p>}
     <ContextualAssistantCard scope="rotas" signals={routeContextSignals({ dateKey: selectedDate, montando: counts.montando, rua: counts.rua, prontas: counts.prontas, retornos: pendingReturns, troco: changeShortfalls })}
       onAction={target => { if(target === 'troco') { if(changeShortfalls.length === 1) router.push('/rotas/details?id=' + encodeURIComponent(changeShortfalls[0].id)); else { setQuery(''); setFilter('montando'); } return; } if(target === 'retornos') { router.push(withCurrentOperationalReturnTo('/entregas/retornos',true)); return; } if(target === 'prontas' || target === 'montando' || target === 'na-rua') { setQuery(''); setFilter(target); } }} />
-    <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Rota ou entregador" aria-label="Buscar rota ou entregador" className={'dfl-search pl-11 ' + (query ? 'pr-16' : 'pr-3')}/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de rotas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div><FilterTrigger label="Filtros" count={Number(filter!=='todas')} onClick={filterDraft.begin}/></div>
+    <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Rota ou entregador" aria-label="Buscar rota ou entregador" className={'dfl-search pl-11 ' + (query ? 'pr-16' : 'pr-3')}/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de rotas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[11px] font-bold text-emerald-300">Limpar</button>}</div><FilterTrigger label="Filtros" count={Number(filter!=='todas')} onClick={filterDraft.begin}/></div>
     <SearchEverywhere query={query} />
-    {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview.routes+' '+(draftPreview.routes===1?'rota':'rotas')+' · '+draftPreview.pickups+' '+(draftPreview.pickups===1?'retirada':'retiradas')+' de compras'}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['abertas','Abertas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value==='abertas'?dayRoutes.filter(r=>r.status==='aberta').length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[10px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
+    {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview.routes+' '+(draftPreview.routes===1?'rota':'rotas')+' · '+draftPreview.pickups+' '+(draftPreview.pickups===1?'retirada':'retiradas')+' de compras'}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['abertas','Abertas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value==='abertas'?dayRoutes.filter(r=>r.status==='aberta').length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[11px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
 
-    <p aria-live="polite" className={rows.length !== renderedRows.length || query.trim() || filter !== 'todas' ? 'px-1 text-[10px] text-zinc-500' : 'sr-only'}>{rows.length} rota{rows.length === 1 ? '' : 's'} neste filtro · {renderedRows.length} exibida{renderedRows.length === 1 ? '' : 's'}</p>
+    <p aria-live="polite" className={rows.length !== renderedRows.length || query.trim() || filter !== 'todas' ? 'px-1 text-[11px] text-zinc-500' : 'sr-only'}>{rows.length} rota{rows.length === 1 ? '' : 's'} neste filtro · {renderedRows.length} exibida{renderedRows.length === 1 ? '' : 's'}</p>
     <div className="flex flex-col gap-3">
       {!isPrivacyMode&&(()=>{const fact=routeBalanceFact(routes,deliveries);return fact?<LigeiroNote domain="rotas" text={fact}/>:null;})()}
 
@@ -307,12 +307,12 @@ export default function RoutesPage() {
             {/* Operação (acima) e dinheiro (abaixo) são leituras separadas: rota finalizada não significa pedido recebido. */}
             <div className="mt-2 flex items-end justify-between gap-3 border-t border-zinc-800/70 pt-2">
               <div className="shrink-0">
-                <p className="text-[10px] font-bold text-zinc-500">Valor dos pedidos</p>
+                <p className="text-[11px] font-bold text-zinc-500">Valor dos pedidos</p>
                 <p className="whitespace-nowrap text-sm font-black tabular-nums text-emerald-400">
                   R$ {amount.toLocaleString('pt-BR',{minimumFractionDigits:2})}
                 </p>
                 {Math.abs(amount - customerCharge) > 0.009 && (
-                  <p className="text-[10px] font-bold text-zinc-500">
+                  <p className="text-[11px] font-bold text-zinc-500">
                     Cliente: R$ {customerCharge.toLocaleString('pt-BR',{minimumFractionDigits:2})}
                   </p>
                 )}
@@ -344,12 +344,12 @@ export default function RoutesPage() {
           </p>
           <div className="mt-4 flex justify-center gap-2">
             {filter !== 'todas' && (
-              <button onClick={() => setFilter('todas')} className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-[10px] font-black text-zinc-400">
+              <button onClick={() => setFilter('todas')} className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-[11px] font-black text-zinc-400">
                 Limpar filtro
               </button>
             )}
             {selectedDate !== today && (
-              <button onClick={() => selectDate(today)} className="rounded-xl bg-emerald-500/10 px-3 py-2 text-[10px] font-black text-emerald-400">
+              <button onClick={() => selectDate(today)} className="rounded-xl bg-emerald-500/10 px-3 py-2 text-[11px] font-black text-emerald-400">
                 Ir para hoje
               </button>
             )}
@@ -359,8 +359,8 @@ export default function RoutesPage() {
     </div>
 
     {calendarOpen && <div className="fixed inset-0 z-50 flex items-end bg-black/75 p-3 backdrop-blur-sm sm:items-center sm:justify-center" onClick={() => setCalendarOpen(false)}><div ref={calendarPanel} role="dialog" aria-modal="true" aria-label="Escolher data das rotas" className="w-full max-w-sm rounded-[30px] border border-zinc-800 bg-zinc-950 p-5 shadow-2xl" onClick={event => event.stopPropagation()}>
-      <div className="mb-5 flex items-center justify-between"><CalendarButton onClick={() => setCalendarMonth(value => new Date(value.getFullYear(), value.getMonth() - 1, 1))} icon={ChevronLeft}/><div className="text-center"><p className="font-heading text-base font-black first-letter:uppercase text-zinc-100">{calendarMonth.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</p><button onClick={() => selectDate(today)} className="text-[10px] font-bold text-emerald-400">Ir para hoje</button></div><CalendarButton onClick={() => setCalendarMonth(value => new Date(value.getFullYear(), value.getMonth() + 1, 1))} icon={ChevronRight}/></div>
-      <div className="grid grid-cols-7 text-center text-[10px] font-bold text-zinc-600">{['D','S','T','Q','Q','S','S'].map((label,index) => <span key={`${label}-${index}`} className="pb-2">{label}</span>)}</div>
+      <div className="mb-5 flex items-center justify-between"><CalendarButton onClick={() => setCalendarMonth(value => new Date(value.getFullYear(), value.getMonth() - 1, 1))} icon={ChevronLeft}/><div className="text-center"><p className="font-heading text-base font-black first-letter:uppercase text-zinc-100">{calendarMonth.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</p><button onClick={() => selectDate(today)} className="text-[11px] font-bold text-emerald-400">Ir para hoje</button></div><CalendarButton onClick={() => setCalendarMonth(value => new Date(value.getFullYear(), value.getMonth() + 1, 1))} icon={ChevronRight}/></div>
+      <div className="grid grid-cols-7 text-center text-[11px] font-bold text-zinc-600">{['D','S','T','Q','Q','S','S'].map((label,index) => <span key={`${label}-${index}`} className="pb-2">{label}</span>)}</div>
       <div className="grid grid-cols-7 gap-1">{calendarDays.map(day => { const key=dateKey(day); const active=key===selectedDate; const current=day.getMonth()===calendarMonth.getMonth(); return <button key={key} onClick={() => selectDate(key)} className={`relative flex aspect-square items-center justify-center rounded-xl text-xs font-bold ${active?'bg-emerald-500 text-zinc-950':key===today?'bg-emerald-500/10 text-emerald-400':current?'text-zinc-300':'text-zinc-700'}`}>{day.getDate()}{datesWithRoutes.has(key)&&<span className={`absolute bottom-1 h-1 w-1 rounded-full ${active?'bg-zinc-950':'bg-emerald-400'}`}/>}</button>})}</div>
       <button onClick={() => setCalendarOpen(false)} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 text-xs font-bold text-zinc-400"><X size={15}/>Fechar calendário</button>
     </div></div>}
@@ -389,13 +389,13 @@ function CompactMetric({
       <p className={`text-base font-black ${color}`}>
         {value}
       </p>
-      <p className="truncate text-[8px] font-bold text-zinc-600">
+      <p className="truncate text-[11px] font-bold text-zinc-600">
         {label}
       </p>
     </div>
   );
 }
 
-function Metric({icon:Icon,value,label,tone='gray'}:{icon:typeof Bike;value:number;label:string;tone?:'gray'|'sky'|'green'}) { const style=tone==='sky'?'border-sky-500/20 bg-sky-500/5 text-sky-400':tone==='green'?'border-emerald-500/20 bg-emerald-500/5 text-emerald-400':'border-zinc-800 bg-zinc-900/50 text-zinc-400'; return <div className={`rounded-2xl border p-3 ${style}`}><Icon size={15}/><p className="mt-2 text-xl font-black text-zinc-100">{value}</p><p className="text-[10px] text-zinc-500">{label}</p></div>; }
-function SmallStat({value,label}:{value:string;label:string}) { return <div><p className="truncate text-sm font-bold">{value}</p><p className="text-[10px] text-zinc-500">{label}</p></div>; }
+function Metric({icon:Icon,value,label,tone='gray'}:{icon:typeof Bike;value:number;label:string;tone?:'gray'|'sky'|'green'}) { const style=tone==='sky'?'border-sky-500/20 bg-sky-500/5 text-sky-400':tone==='green'?'border-emerald-500/20 bg-emerald-500/5 text-emerald-400':'border-zinc-800 bg-zinc-900/50 text-zinc-400'; return <div className={`rounded-2xl border p-3 ${style}`}><Icon size={15}/><p className="mt-2 text-xl font-black text-zinc-100">{value}</p><p className="text-[11px] text-zinc-500">{label}</p></div>; }
+function SmallStat({value,label}:{value:string;label:string}) { return <div><p className="truncate text-sm font-bold">{value}</p><p className="text-[11px] text-zinc-500">{label}</p></div>; }
 function CalendarButton({onClick,icon:Icon}:{onClick:()=>void;icon:typeof ChevronLeft}) { return <button onClick={onClick} className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-900 text-zinc-400"><Icon size={19}/></button>; }

@@ -842,10 +842,10 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           <div className="flex min-w-0 flex-col text-left">
             <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <p className={clsx("min-w-0 break-words font-heading text-base font-bold leading-tight min-[390px]:text-lg", isCompleted ? "text-emerald-400" : "text-zinc-50")}>{route.name}</p>
-              {isNotStarted && <span className="shrink-0 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">Montando</span>}
-              {isInProgress && <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[9px] font-bold uppercase text-white shadow-sm shadow-sky-500/30">{isReview ? "Em conferência" : "Na rua"}</span>}
+              {isNotStarted && <span className="shrink-0 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-bold text-amber-300">Montando</span>}
+              {isInProgress && <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[11px] font-bold uppercase text-white shadow-sm shadow-sky-500/30">{isReview ? "Em conferência" : "Na rua"}</span>}
             </div>
-            {!isOpen && !isCompleted && pendingDeliveriesCount>0 && <span className="mt-0.5 text-[10px] text-zinc-400">{pendingStopsCount===pendingDeliveriesCount?`${pendingDeliveriesCount} pendente${pendingDeliveriesCount!==1?'s':''}`:`${pendingDeliveriesCount} ${pendingDeliveriesCount===1?'pedido':'pedidos'} · ${pendingStopsCount} ${pendingStopsCount===1?'parada':'paradas'}`}</span>}
+            {!isOpen && !isCompleted && pendingDeliveriesCount>0 && <span className="mt-0.5 text-[11px] text-zinc-400">{pendingStopsCount===pendingDeliveriesCount?`${pendingDeliveriesCount} pendente${pendingDeliveriesCount!==1?'s':''}`:`${pendingDeliveriesCount} ${pendingDeliveriesCount===1?'pedido':'pedidos'} · ${pendingStopsCount} ${pendingStopsCount===1?'parada':'paradas'}`}</span>}
 
           </div>
         </div>
@@ -854,21 +854,21 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             {totalDeliveries > 0 && <span data-dfl-route-revenue="true" className="text-sm font-black tabular-nums text-zinc-100" aria-label="Vendas da rota">{isPrivacyMode ? 'R$ •••' : routeRevenue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>}
           {!isCompleted ? (
             closingRoute || (pendingDeliveriesCount === 0 && totalDeliveries > 0) ? (
-              <span className="max-w-[100px] rounded-lg bg-emerald-500/15 px-2 py-1 text-center text-[10px] font-bold leading-tight text-emerald-300">{closingRoute ? 'Conferindo fechamento…' : isReview ? 'Conferência pendente' : 'A finalizar'}</span>
+              <span className="max-w-[100px] rounded-lg bg-emerald-500/15 px-2 py-1 text-center text-[11px] font-bold leading-tight text-emerald-300">{closingRoute ? 'Conferindo fechamento…' : isReview ? 'Conferência pendente' : 'A finalizar'}</span>
             ) : totalDeliveries > 0 ? (routeToReceiveCents !== Math.round(routeRevenue * 100)
               ? <span data-route-to-receive className="text-[11px] font-semibold tabular-nums text-emerald-300">Receber {isPrivacyMode ? 'R$ •••' : (routeToReceiveCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
-              : <span className="text-[10px] font-medium text-zinc-500">Total dos pedidos</span>) : null
+              : <span className="text-[11px] font-medium text-zinc-500">Total dos pedidos</span>) : null
           ) : (
             <div className="flex min-w-0 items-center gap-1.5">
               {routeDuration && (
                 <div className="hidden min-[440px]:flex items-center gap-1 bg-zinc-800/80 border border-zinc-700/50 px-2.5 py-1 rounded-full">
                   <Timer size={12} className="text-zinc-400" />
-                  <span className="text-zinc-300 font-bold text-[10px]">{routeDuration}</span>
+                  <span className="text-zinc-300 font-bold text-[11px]">{routeDuration}</span>
                 </div>
               )}
               <div className="flex max-w-[115px] min-[390px]:max-w-[145px] items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-1">
                 <CheckCircle2 size={14} className="text-emerald-400" />
-                <span className="truncate text-emerald-400 font-bold text-[10px]">
+                <span className="truncate text-emerald-400 font-bold text-[11px]">
                   Rota concluída
                 </span>
               </div>
@@ -912,7 +912,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           {routeChecks.includes('código iFood') && <p className="text-xs font-bold text-amber-300">Conferir código iFood antes da entrega.</p>}
         </> : <>
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-xs font-black tabular-nums text-zinc-100">{totalStops-pendingStopsCount} de {totalStops} {totalStops===1?'parada concluída':'paradas concluídas'}</strong>{route.change_money > 0 && <span className="text-[11px] tabular-nums text-zinc-400">Fundo de troco: {isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(route.change_money)}`}</span>}</div>
-          <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${progressPercent}%`}}/></div><span className="text-[10px] font-bold tabular-nums text-zinc-400">{Math.round(progressPercent)}%</span></div>
+          <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${progressPercent}%`}}/></div><span className="text-[11px] font-bold tabular-nums text-zinc-400">{Math.round(progressPercent)}%</span></div>
           {!isCompleted && nextStopName && <p className="text-[11px] text-zinc-400">Próxima parada na sequência: <strong className="text-zinc-100">{nextStopName}</strong></p>}
         </>}
         {!isVirtualRoute&&<p className="text-[11px] text-zinc-500">{routeOrganizationLabel(pendingDeliveries.length?pendingDeliveries:deliveries,route.id)}</p>}
@@ -1030,7 +1030,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
                       </span>
                       <span>
                         <b className="block text-[11px] text-sky-200">Reprocessar integração do Site</b>
-                        <small className="mt-0.5 block text-[9px] text-zinc-600">Use somente se uma atualização da rota não chegar automaticamente.</small>
+                        <small className="mt-0.5 block text-[11px] text-zinc-600">Use somente se uma atualização da rota não chegar automaticamente.</small>
                       </span>
                     </span>
                     <ArrowRight size={15} className="text-sky-400" />
@@ -1194,7 +1194,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
                 >
                   <div className="flex flex-col truncate pr-2">
                     <span className="text-xs font-bold text-zinc-200 truncate">{c.name} {c.orderId && `(#${c.orderId})`}</span>
-                    <span className="text-[10px] text-zinc-500">{c.phone}</span>
+                    <span className="text-[11px] text-zinc-500">{c.phone}</span>
                   </div>
                   <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-xl shrink-0">
                     Avisar <Send size={10} />

@@ -694,7 +694,7 @@ export default function ConfirmacoesPage() {
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black text-red-400">
+          <p className="text-[11px] font-black text-red-400">
             Operação iFood
           </p>
           <h1 className="break-words font-heading text-lg font-black leading-tight text-zinc-50 sm:text-xl">
@@ -781,7 +781,7 @@ export default function ConfirmacoesPage() {
 
       {requestedRouteId && (
         <div className="rounded-[24px] border border-sky-500/20 bg-sky-500/[.055] p-4">
-          <p className="text-[10px] font-black text-sky-400">
+          <p className="text-[11px] font-black text-sky-400">
              Rota selecionada · confirmações
           </p>
           <div className="mt-1 flex items-center justify-between gap-3">
@@ -796,7 +796,7 @@ export default function ConfirmacoesPage() {
             <button
               type="button"
               onClick={() => router.replace(`/confirmacoes?date=${encodeURIComponent(selectedDateKey)}`)}
-              className="shrink-0 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-[10px] font-black text-zinc-400"
+              className="shrink-0 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-[11px] font-black text-zinc-400"
             >
               Ver todas
             </button>
@@ -821,7 +821,7 @@ export default function ConfirmacoesPage() {
           placeholder="Pedido, ID ou código"
           className="dfl-search pl-11 pr-16 focus:border-red-500/50"
         />
-        {query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de confirmações" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-red-300">Limpar</button>}
+        {query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de confirmações" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[11px] font-bold text-red-300">Limpar</button>}
       </div>
 
       <nav aria-label="Estado das confirmações" className="flex gap-2 overflow-x-auto no-scrollbar">
@@ -853,23 +853,23 @@ export default function ConfirmacoesPage() {
             onClick={() => setManualSectionOpen((value) => !value)}
             className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-1 text-left transition-colors active:bg-zinc-800/50">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-red-500/10 text-red-300"><ShieldCheck size={17}/></span>
-            <span className="min-w-0 flex-1"><strong className="block text-[13px] font-black text-zinc-100">Portal iFood · confirmações</strong><small className="block text-[10px] text-zinc-500">{pendingManualConfirmations.length} {pendingManualConfirmations.length===1?'pendente':'pendentes'} · {resolvedManualConfirmations.length} no histórico</small></span>
+            <span className="min-w-0 flex-1"><strong className="block text-[13px] font-black text-zinc-100">Portal iFood · confirmações</strong><small className="block text-[11px] text-zinc-500">{pendingManualConfirmations.length} {pendingManualConfirmations.length===1?'pendente':'pendentes'} · {resolvedManualConfirmations.length} no histórico</small></span>
             <ChevronDown size={17} className={`shrink-0 text-zinc-400 transition-transform ${manualSectionOpen ? 'rotate-180' : ''}`}/>
           </button>
           {manualSectionOpen && <div id="r282-external-confirmations" className="space-y-3 border-t border-zinc-800/80 pt-3">
           <div className="flex items-end justify-between gap-3 px-1">
             <div>
-              <p className="text-[10px] font-black text-red-400">
+              <p className="text-[11px] font-black text-red-400">
                 Confirmação externa
               </p>
               <h2 className="mt-1 text-sm font-black text-zinc-100">
                 Pendências do portal iFood
               </h2>
-              <p className="mt-1 text-[10px] leading-relaxed text-zinc-600">
+              <p className="mt-1 text-[11px] leading-relaxed text-zinc-600">
                 Código coletado não significa pedido confirmado no portal.
               </p>
             </div>
-            <span className="shrink-0 rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[10px] font-black text-zinc-400">
+            <span className="shrink-0 rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-black text-zinc-400">
               {readyForPortalCount} pronto{readyForPortalCount === 1 ? '' : 's'} para abrir · {pendingManualConfirmations.length} pendente{pendingManualConfirmations.length === 1 ? '' : 's'}
             </span>
           </div>
@@ -905,9 +905,9 @@ export default function ConfirmacoesPage() {
               placeholder="Cliente, pedido, ID ou código" value={manualSearch}
               onChange={(event) => setManualSearch(event.target.value)}
               className="min-w-0 flex-1 bg-transparent text-xs text-zinc-100 outline-none placeholder:text-zinc-600"/>
-            {manualSearch && <button type="button" onClick={() => setManualSearch('')} aria-label="Limpar busca das confirmações externas" className="min-h-10 px-1 text-[10px] font-bold text-red-300">Limpar</button>}
+            {manualSearch && <button type="button" onClick={() => setManualSearch('')} aria-label="Limpar busca das confirmações externas" className="min-h-10 px-1 text-[11px] font-bold text-red-300">Limpar</button>}
           </div>
-          <p role="status" className="px-1 text-[10px] text-zinc-500">{visibleManualConfirmations.length} registro{visibleManualConfirmations.length === 1 ? '' : 's'} nesta seleção · busca local</p>
+          <p role="status" className="px-1 text-[11px] text-zinc-500">{visibleManualConfirmations.length} registro{visibleManualConfirmations.length === 1 ? '' : 's'} nesta seleção · busca local</p>
           {manualView === 'pending' && (
             <div className="grid grid-cols-2 gap-2">
               {[
@@ -917,7 +917,7 @@ export default function ConfirmacoesPage() {
                 ['Avulsos', pendingOperationalCounts.manual, 'border-zinc-800 bg-zinc-900/50 text-zinc-400'],
               ].map(([label, count, tone]) => (
                 <div key={String(label)} className={`rounded-2xl border px-3 py-2 ${tone}`}>
-                  <p className="text-[9px] font-black">{label}</p>
+                  <p className="text-[11px] font-black">{label}</p>
                   <p className="mt-1 text-lg font-black">{count}</p>
                 </div>
               ))}
@@ -942,7 +942,7 @@ export default function ConfirmacoesPage() {
               }}
               className="mb-3 flex h-12 w-full items-center justify-between rounded-2xl border border-sky-500/25 bg-sky-500/[.08] px-4 text-left active:scale-[.99]"
             >
-              <span><span className="block text-[10px] font-black text-sky-400">Modo sequencial</span><span className="mt-0.5 block text-[11px] font-bold text-zinc-300">Confirmar pendências prontas sem voltar à lista</span></span>
+              <span><span className="block text-[11px] font-black text-sky-400">Modo sequencial</span><span className="mt-0.5 block text-[11px] font-bold text-zinc-300">Confirmar pendências prontas sem voltar à lista</span></span>
               <ChevronRight size={17} className="text-sky-400"/>
             </button>
           )}
@@ -1005,7 +1005,7 @@ export default function ConfirmacoesPage() {
                           {item.customer_name || 'Pendência iFood'}
                         </p>
                         {resolved && (
-                          <span className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-black uppercase text-emerald-400">
+                          <span className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-black uppercase text-emerald-400">
                             Resolvida
                           </span>
                         )}
@@ -1015,7 +1015,7 @@ export default function ConfirmacoesPage() {
                           ? `Pedido #${compactOrderReference(item.order_id)}`
                           : 'Pedido sem número'}
                       </p>
-                      <p className="mt-1 text-[9px] text-zinc-700">
+                      <p className="mt-1 text-[11px] text-zinc-700">
                         {resolved
                           ? `Resolvida ${waitingLabel(item.resolved_at)}`
                           : `Criada ${waitingLabel(item.created_at)}`}
@@ -1023,10 +1023,10 @@ export default function ConfirmacoesPage() {
 
                       {!resolved && (
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <span className={`rounded-full border px-2 py-1 text-[9px] font-black ${operational.tone}`}>
+                          <span className={`rounded-full border px-2 py-1 text-[11px] font-black ${operational.tone}`}>
                             {operational.label}
                           </span>
-                          <span className="max-w-[190px] truncate text-[9px] font-bold text-zinc-500">
+                          <span className="max-w-[190px] truncate text-[11px] font-bold text-zinc-500">
                             {operational.routeName}
                             {operational.motoboy ? ` · ${operational.motoboy}` : ''}
                           </span>
@@ -1040,7 +1040,7 @@ export default function ConfirmacoesPage() {
                       onClick={() => copyValue(item.ifood_id || '', 'ID do pedido')}
                       className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.98]"
                     >
-                      <span className="block text-[9px] font-black text-zinc-600">
+                      <span className="block text-[11px] font-black text-zinc-600">
                         ID iFood
                       </span>
                       <strong className="mt-1 block truncate font-mono text-xs text-zinc-200">
@@ -1052,7 +1052,7 @@ export default function ConfirmacoesPage() {
                       onClick={() => copyValue(item.confirmation_code || '', 'Código')}
                       className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.98]"
                     >
-                      <span className="block text-[9px] font-black text-zinc-600">
+                      <span className="block text-[11px] font-black text-zinc-600">
                         Código
                       </span>
                       <strong className="mt-1 block font-mono text-xs text-amber-400">
@@ -1144,7 +1144,7 @@ export default function ConfirmacoesPage() {
           onClick={() => setOperationalSectionOpen((value) => !value)}
           className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-1 text-left transition-colors active:bg-zinc-800/50">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-300"><ShoppingBag size={17}/></span>
-          <span className="min-w-0 flex-1"><strong className="block text-[13px] font-black text-zinc-100">Pedidos operacionais</strong><small className="block text-[10px] text-zinc-500">{queue.length} na seleção · não confirma automaticamente no iFood</small></span>
+          <span className="min-w-0 flex-1"><strong className="block text-[13px] font-black text-zinc-100">Pedidos operacionais</strong><small className="block text-[11px] text-zinc-500">{queue.length} na seleção · não confirma automaticamente no iFood</small></span>
           <ChevronDown size={17} className={`shrink-0 text-zinc-400 transition-transform ${operationalSectionOpen ? 'rotate-180' : ''}`}/>
         </button>
         {operationalSectionOpen && <div id="r282-operational-confirmations" className="space-y-3 border-t border-zinc-800/80 pt-3">
@@ -1170,7 +1170,7 @@ export default function ConfirmacoesPage() {
                   <div className="flex items-center gap-2">
                     <p className="truncate font-black text-zinc-100">{name}</p>
                     {delivery.is_urgent && (
-                      <span className="rounded-md bg-red-500/15 px-1.5 py-0.5 text-[9px] font-black uppercase text-red-400">
+                      <span className="rounded-md bg-red-500/15 px-1.5 py-0.5 text-[11px] font-black uppercase text-red-400">
                         Urgente
                       </span>
                     )}
@@ -1191,7 +1191,7 @@ export default function ConfirmacoesPage() {
                   </div>
                 </div>
 
-                <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-zinc-500">
+                <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-zinc-500">
                   <Clock3 size={11} />
                   {waitingLabel(created)}
                 </span>
@@ -1199,7 +1199,7 @@ export default function ConfirmacoesPage() {
 
               <div className={`mt-4 rounded-2xl border p-3 ${state.className}`}>
                 <p className="text-xs font-black">{state.label}</p>
-                <p className="mt-0.5 text-[10px] opacity-80">{state.description}</p>
+                <p className="mt-0.5 text-[11px] opacity-80">{state.description}</p>
               </div>
 
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -1207,7 +1207,7 @@ export default function ConfirmacoesPage() {
                   onClick={() => copyValue(confirmation.ifoodId, 'ID do pedido')}
                   className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.98]"
                 >
-                  <span className="block text-[9px] font-black text-zinc-600">
+                  <span className="block text-[11px] font-black text-zinc-600">
                     ID iFood
                   </span>
                   <span className="mt-1 flex items-center justify-between gap-2">
@@ -1222,7 +1222,7 @@ export default function ConfirmacoesPage() {
                   onClick={() => copyValue(confirmation.code, 'Código')}
                   className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.98]"
                 >
-                  <span className="block text-[9px] font-black text-zinc-600">
+                  <span className="block text-[11px] font-black text-zinc-600">
                     Código
                   </span>
                   <span className="mt-1 flex items-center justify-between gap-2">
@@ -1232,7 +1232,7 @@ export default function ConfirmacoesPage() {
                     <Copy size={13} className="shrink-0 text-amber-400" />
                   </span>
                   {confirmation.state === 'missing_code' && (
-                    <span className="mt-1 block text-[9px] text-amber-400/80">
+                    <span className="mt-1 block text-[11px] text-amber-400/80">
                       Informe o código deste pedido, não um código anterior.
                     </span>
                   )}
@@ -1300,7 +1300,7 @@ export default function ConfirmacoesPage() {
             className="w-full max-w-sm rounded-[28px] border border-zinc-800 bg-zinc-950 p-5"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="text-[10px] font-black text-red-400">
+            <p className="text-[11px] font-black text-red-400">
               Excluir histórico
             </p>
             <h2 className="mt-2 text-lg font-black text-zinc-100">
@@ -1343,7 +1343,7 @@ export default function ConfirmacoesPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black text-red-400">
+                <p className="text-[11px] font-black text-red-400">
                   Cadastro em lote
                 </p>
                 <h2 className="mt-1 font-heading text-lg font-black text-zinc-100">
@@ -1426,7 +1426,7 @@ function Metric({
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3">
       <Icon size={15} className={tone} />
       <p className="mt-2 text-xl font-black text-zinc-100">{value}</p>
-      <p className="mt-0.5 text-[9px] font-bold leading-tight text-zinc-600">{label}</p>
+      <p className="mt-0.5 text-[11px] font-bold leading-tight text-zinc-600">{label}</p>
     </div>
   );
 }

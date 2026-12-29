@@ -6,3 +6,4 @@ export { PremiumSectionHeader } from './PremiumSectionHeader';
 export { PremiumStatusPill } from './PremiumStatusPill';
 export type { PremiumStatusTone } from './PremiumStatusPill';
 export { PremiumEmptyState } from './PremiumEmptyState';
+export { PremiumFacts } from './PremiumFacts';

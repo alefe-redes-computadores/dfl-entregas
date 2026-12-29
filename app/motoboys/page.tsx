@@ -103,7 +103,7 @@ function MotoboysPageView() {
         <Metric icon={Bike} value={context.dayRoutes.length} label="Rotas do período" />
         {roster&&<Small value={String(roster.motoboyIds.length)} label="Equipe confirmada"/>}{onRouteIds.size>0&&<Small value={String(onRouteIds.size)} label="Em rota"/>}{pendingIds.size>0&&<Small value={String(pendingIds.size)} label="Acertos a conferir"/>}
       </div>
-      <p className="mt-2 border-t border-zinc-800/70 pt-1.5 text-[10px] font-medium text-zinc-500">{dateKey.split('-').reverse().join('/')} · cadastro ativo não significa presença.</p>
+      <p className="mt-2 border-t border-zinc-800/70 pt-1.5 text-[11px] font-medium text-zinc-500">{dateKey.split('-').reverse().join('/')} · cadastro ativo não significa presença.</p>
     </section>
     <div className="flex items-center gap-2">
     <div className="relative min-w-0 flex-1">
@@ -117,7 +117,7 @@ function MotoboysPageView() {
       {([['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']] as const).map(([value, label]) =>
         <button key={value} type="button" aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`rounded-xl py-2.5 text-xs font-bold ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}
     </div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'ativos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
-    <p className="px-1 text-[10px] font-medium text-zinc-500" aria-live="polite">{filtered.length} entregador{filtered.length === 1 ? '' : 'es'} encontrado{filtered.length === 1 ? '' : 's'} · {settlementsOnly?'apenas acertos pendentes':filter==='ativos'?'ativos':filter==='inativos'?'inativos':'todos'}</p>
+    <p className="px-1 text-[11px] font-medium text-zinc-500" aria-live="polite">{filtered.length} entregador{filtered.length === 1 ? '' : 'es'} encontrado{filtered.length === 1 ? '' : 's'} · {settlementsOnly?'apenas acertos pendentes':filter==='ativos'?'ativos':filter==='inativos'?'inativos':'todos'}</p>
     <div className="flex flex-col gap-2.5">
       {filtered.map(({motoboy, routeCount, completed}) =>
         <div key={motoboy.id} className="overflow-hidden rounded-[20px] border border-zinc-800/90 bg-zinc-900/50">
@@ -129,7 +129,7 @@ function MotoboysPageView() {
                 <p className={`max-w-full break-words text-sm font-bold leading-tight ${motoboy.active ? 'text-zinc-100' : 'text-zinc-400'}`}>{motoboy.name}</p>
                 <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-black uppercase ${motoboy.type === 'avulso' ? 'bg-amber-500/10 text-amber-400' : 'bg-zinc-800 text-zinc-400'}`}>{motoboy.type || 'Não definido'}</span>
               </div>
-              <p className="mt-0.5 text-[10px] text-zinc-500">{memberByMotoboy.has(motoboy.id)?'Também na equipe · ':''}{settlementReminderMode(motoboy)==='shift'?'Acerto no fechamento':settlementReminderMode(motoboy)==='route'?'Conferência por rota':settlementReminderMode(motoboy)==='none'?'Sem acerto obrigatório':'Regra a conferir'}</p>
+              <p className="mt-0.5 text-[11px] text-zinc-500">{memberByMotoboy.has(motoboy.id)?'Também na equipe · ':''}{settlementReminderMode(motoboy)==='shift'?'Acerto no fechamento':settlementReminderMode(motoboy)==='route'?'Conferência por rota':settlementReminderMode(motoboy)==='none'?'Sem acerto obrigatório':'Regra a conferir'}</p>
             </div>
             <ChevronRight size={17} className="shrink-0 text-zinc-500" />
           </div>
@@ -147,8 +147,8 @@ function MotoboysPageView() {
 }
 
 function Metric({icon: Icon, value, label}: {icon: typeof Bike; value: number; label: string}) {
-  return <div className="min-w-0"><p className="flex items-center gap-1.5 text-lg font-black leading-none text-zinc-50"><Icon size={14} className="shrink-0 text-emerald-400" />{value}</p><p className="mt-1 text-[10px] leading-tight text-zinc-500">{label}</p></div>;
+  return <div className="min-w-0"><p className="flex items-center gap-1.5 text-lg font-black leading-none text-zinc-50"><Icon size={14} className="shrink-0 text-emerald-400" />{value}</p><p className="mt-1 text-[11px] leading-tight text-zinc-500">{label}</p></div>;
 }
 function Small({value, label}: {value: string; label: string}) {
-  return <div><p className="break-words text-xs font-bold text-zinc-200">{value}</p><p className="text-[10px] leading-tight text-zinc-500">{label}</p></div>;
+  return <div><p className="break-words text-xs font-bold text-zinc-200">{value}</p><p className="text-[11px] leading-tight text-zinc-500">{label}</p></div>;
 }

@@ -59,7 +59,7 @@ export function ProfileAvatarPicker({value,onChange,fallbackIcon='user',fallback
   return <details className="group rounded-[20px] border border-zinc-800 bg-zinc-900/35 p-3">
     <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3">
       <ProfileAvatar value={value} fallbackIcon={fallbackIcon} fallbackTone={fallbackTone}/>
-      <span className="min-w-0 flex-1"><b className="block text-xs font-black text-zinc-200">Ícone e cor do perfil</b><small className="text-[10px] text-zinc-500">Personalização opcional</small></span>
+      <span className="min-w-0 flex-1"><b className="block text-xs font-black text-zinc-200">Ícone e cor do perfil</b><small className="text-[11px] text-zinc-500">Personalização opcional</small></span>
       <ChevronDown size={16} className="text-zinc-500 transition-transform group-open:rotate-180"/>
     </summary>
     <div className="mt-3 space-y-3 border-t border-zinc-800 pt-3" aria-label="Personalização visual do perfil">

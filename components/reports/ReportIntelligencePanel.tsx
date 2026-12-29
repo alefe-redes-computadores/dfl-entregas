@@ -130,14 +130,14 @@ export function ReportIntelligencePanel({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`text-[9px] font-black ${meta.text}`}
+                        className={`text-[11px] font-black ${meta.text}`}
                       >
                         {meta.label}
                       </span>
-                      <span className="text-[9px] font-bold text-zinc-600">
+                      <span className="text-[11px] font-bold text-zinc-600">
                         {confidenceLabel[insight.confidence]}
                       </span>
-                      <span className="text-[9px] font-bold text-zinc-600">
+                      <span className="text-[11px] font-bold text-zinc-600">
                         {insight.sampleSize} {insight.sampleSize===1?'registro':'registros'}
                       </span>
                     </div>
@@ -172,7 +172,7 @@ export function ReportIntelligencePanel({
                             key={`${insight.id}-${item.label}`}
                             className="rounded-xl bg-zinc-950/55 px-3 py-2.5"
                           >
-                            <p className="text-[8px] font-black text-zinc-600">
+                            <p className="text-[11px] font-black text-zinc-600">
                               {item.label}
                             </p>
                             <p className="mt-1 text-xs font-black text-zinc-200">
@@ -189,7 +189,7 @@ export function ReportIntelligencePanel({
                         hideForToday(insight.id);
                         setExpandedId(null);
                       }}
-                      className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/45 text-[10px] font-black text-zinc-500 active:scale-[0.99]"
+                      className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/45 text-[11px] font-black text-zinc-500 active:scale-[0.99]"
                     >
                       <EyeOff size={14} />
                       Ocultar por hoje
@@ -232,7 +232,7 @@ function CoveragePill({
 }) {
   return (
     <div className="rounded-2xl bg-zinc-950/50 px-3 py-2.5">
-      <p className="text-[8px] font-black text-zinc-600">
+      <p className="text-[11px] font-black text-zinc-600">
         {label}
       </p>
       <p className="mt-1 text-base font-black text-zinc-100">{value}</p>

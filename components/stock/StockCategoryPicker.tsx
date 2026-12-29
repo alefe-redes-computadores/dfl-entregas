@@ -144,7 +144,7 @@ export function StockCategoryPicker({
           >
             {selected || 'Selecionar categoria'}
           </span>
-          <span className="mt-0.5 block text-[9px] font-medium text-zinc-600">
+          <span className="mt-0.5 block text-[11px] font-medium text-zinc-600">
             Toque para alterar
           </span>
         </span>
@@ -170,7 +170,7 @@ export function StockCategoryPicker({
           <section className="mx-auto max-h-[calc(100dvh-24px)] w-full max-w-md overflow-hidden rounded-t-[30px] border border-zinc-800 bg-zinc-950 shadow-2xl sm:rounded-[30px]">
             <header className="flex items-center justify-between border-b border-zinc-800 p-4">
               <div>
-                <p className="text-[10px] font-black text-emerald-400">
+                <p className="text-[11px] font-black text-emerald-400">
                   Setor do estoque
                 </p>
 
@@ -178,7 +178,7 @@ export function StockCategoryPicker({
                   Escolher categoria
                 </h2>
 
-                <p className="mt-1 text-[10px] text-zinc-600">
+                <p className="mt-1 text-[11px] text-zinc-600">
                   A categoria é o pai; os
                   produtos ficam organizados
                   dentro dela.
@@ -243,7 +243,7 @@ export function StockCategoryPicker({
                           {category}
                         </b>
 
-                        <small className="text-[9px] text-zinc-600">
+                        <small className="text-[11px] text-zinc-600">
                           {(count => `${count} ${count === 1 ? 'produto cadastrado' : 'produtos cadastrados'}`)(products.filter((product) => canonicalStockCategory(product.category) === category).length)}
                         </small>
                       </span>

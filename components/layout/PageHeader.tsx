@@ -37,7 +37,7 @@ export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone=
       </button>}
 
       <div className="min-w-[min(7.5rem,30vw)] flex-1">
-        {eyebrow&&<p className={`mb-0.5 break-words text-[10px] font-bold ${{emerald:"text-emerald-400",sky:"text-sky-300",amber:"text-amber-400",rose:"text-rose-400",violet:"text-violet-300"}[tone]}`}>{eyebrow}</p>}
+        {eyebrow&&<p className={`mb-0.5 break-words text-[11px] font-bold ${{emerald:"text-emerald-400",sky:"text-sky-300",amber:"text-amber-400",rose:"text-rose-400",violet:"text-violet-300"}[tone]}`}>{eyebrow}</p>}
         <h1 className="break-words font-heading text-base font-bold leading-tight text-zinc-50 sm:text-lg">
           {title}
         </h1>

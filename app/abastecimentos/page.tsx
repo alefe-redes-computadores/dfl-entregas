@@ -287,7 +287,7 @@ export default function StockSuppliesPage() {
               setSupplierFilter('todos');
               setActionOnly(false);
             }}
-            className="min-h-10 self-start rounded-[16px] px-3 text-[10px] font-black text-zinc-600"
+            className="min-h-10 self-start rounded-[16px] px-3 text-[11px] font-black text-zinc-600"
           >
             Limpar
           </button>
@@ -354,7 +354,7 @@ export default function StockSuppliesPage() {
                   }`}>
                     {dayLabel(key)}
                     {isToday && (
-                      <span className="ml-2 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-400">
+                      <span className="ml-2 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-400">
                         atual
                       </span>
                     )}
@@ -396,12 +396,12 @@ export default function StockSuppliesPage() {
                           <p className="truncate text-sm font-black text-zinc-200">
                             {item.supplier || 'Compra de estoque'}
                           </p>
-                          <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-black text-amber-400">
+                          <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-black text-amber-400">
                             {supplyStatusLabel(item.status)}
                           </span>
                         </div>
 
-                        <p className="mt-1 truncate text-[10px] text-zinc-500">
+                        <p className="mt-1 truncate text-[11px] text-zinc-500">
                           {item.items
                             .slice(0, 2)
                             .map((current) => current.name)
@@ -514,7 +514,7 @@ function Metric({
       <p className="mt-3 truncate font-heading text-lg font-black text-zinc-100">
         {value}
       </p>
-      <p className="mt-1 text-[10px] font-bold text-zinc-600">
+      <p className="mt-1 text-[11px] font-bold text-zinc-600">
         {label}
       </p>
     </div>

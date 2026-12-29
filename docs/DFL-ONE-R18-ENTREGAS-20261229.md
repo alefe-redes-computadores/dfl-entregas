@@ -127,3 +127,12 @@ Situação: **feito** (no ramo, com teste), **parcial**, **não feito**, **aguar
 | DS23, L09, V31, L23 | feito / preparo (L23) | commits de 29/12 | L23 depende do BOT |
 
 Perfis de APK: **766** (`526845419f5f`) usa o servidor e os dados de **produção**. Não há APK do perfil isolado de homologação nem APK da candidata nova.
+
+### R19 — adoção transversal e evolução sistêmica (29/12)
+| Item | Situação | Evidência |
+|---|---|---|
+| `EntityOperationalMemory` (cliente, motoboy, rota) | refeito | usa `PremiumCard`, `PremiumSectionHeader` e `PremiumFacts`; mesmas informações |
+| Letra abaixo de 11px (cerca de 1.100 usos) | eliminada em todo o app | teto do gate em 0 |
+| Peso `font-black` | sem mudança visual necessária: a configuração o limita a 600 | gate Q01 |
+| Rotas sem certificação | varredura no laboratório (abre, fotografa, mede) | `sweep-<largura>.json`; não é comparação com desenho |
+| Experiência relacional em fornecedores, produtos, compras, despesas, pedidos, relatórios | parcial | falta compor o contexto relacional em cada uma |

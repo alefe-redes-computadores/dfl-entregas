@@ -153,7 +153,7 @@ export function ReportChartCard({
             share={dataKey !== 'average'}
             onSelect={onSelectBucket ? key => { const bucket = chartData.find(item => item.key === key); if (bucket) onSelectBucket(bucket); } : undefined}
           />
-          {listedBars.length < chartData.length && <p className="mt-1 text-[10px] text-zinc-500">{chartData.length > 8 ? 'Mais categorias disponíveis ao abrir o histórico.' : 'Os demais não têm registro no período.'}</p>}
+          {listedBars.length < chartData.length && <p className="mt-1 text-[11px] text-zinc-500">{chartData.length > 8 ? 'Mais categorias disponíveis ao abrir o histórico.' : 'Os demais não têm registro no período.'}</p>}
         </div>
       )}
 

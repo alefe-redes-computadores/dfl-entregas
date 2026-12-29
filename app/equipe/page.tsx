@@ -252,13 +252,13 @@ export default function TeamPage() {
           placeholder="Buscar pessoa"
           className="dfl-search pl-11 pr-16 focus:border-violet-500/50"
         />
-        {query && <button type="button" onClick={() => setQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-violet-300" aria-label="Limpar busca de equipe">Limpar</button>}
+        {query && <button type="button" onClick={() => setQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[11px] font-bold text-violet-300" aria-label="Limpar busca de equipe">Limpar</button>}
       </div>
 
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-[10px] font-black text-violet-400">
+            <p className="text-[11px] font-black text-violet-400">
               Lanchonete
             </p>
             <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">
@@ -285,7 +285,7 @@ export default function TeamPage() {
                   <p className="break-words text-sm font-black leading-tight text-zinc-100">
                     {member.name}
                   </p>
-                  <p className="mt-0.5 text-[10px] text-zinc-500">
+                  <p className="mt-0.5 text-[11px] text-zinc-500">
                     {roles.find(([role]) => role === member.role)?.[1] || member.role}
                     {member.phone ? ` · ${member.phone}` : ''}
                   </p>
@@ -328,7 +328,7 @@ export default function TeamPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-[10px] font-black text-sky-400">
+            <p className="text-[11px] font-black text-sky-400">
               Entregas
             </p>
             <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">
@@ -360,14 +360,14 @@ export default function TeamPage() {
                     <p className="break-words text-sm font-black leading-tight text-zinc-100">
                       {motoboy.name}
                     </p>
-                    <p className="mt-0.5 text-[10px] text-zinc-500">
+                    <p className="mt-0.5 text-[11px] text-zinc-500">
                       Cadastro, regra de pagamento, histórico e acerto
                     </p>
                   </button>
 
                   {/* Vínculo e escala abaixo do nome: o nome usa a largura do cartão. */}
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[10px] font-black uppercase text-zinc-400">
+                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[11px] font-black uppercase text-zinc-400">
                       {motoboy.type || 'fixo'}
                     </span>
                     <button
@@ -411,7 +411,7 @@ export default function TeamPage() {
                 (value) => !value,
               )
             }
-            className="flex h-10 w-full items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/30 text-[10px] font-black text-zinc-500"
+            className="flex h-10 w-full items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/30 text-[11px] font-black text-zinc-500"
           >
             {showInactiveMotoboys
               ? 'Ocultar fora da escala'
@@ -440,7 +440,7 @@ export default function TeamPage() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] font-black text-violet-400">
+                <p className="text-[11px] font-black text-violet-400">
                   Equipe interna
                 </p>
                 <h2 className="mt-1 text-lg font-black text-zinc-100">

@@ -129,13 +129,13 @@ export function PreRouteIntelligence({
                     key={`${item.fromDeliveryId}-${item.toDeliveryId}`}
                     className="flex items-center justify-between gap-2 rounded-xl bg-zinc-950/35 px-2.5 py-2"
                   >
-                    <span className="min-w-0 truncate text-[9px] font-bold text-zinc-500">
+                    <span className="min-w-0 truncate text-[11px] font-bold text-zinc-500">
                       {item.fromNeighborhood}
                       {' → '}
                       {item.toNeighborhood}
                     </span>
 
-                    <span className="shrink-0 text-[8px] font-black text-zinc-600">
+                    <span className="shrink-0 text-[11px] font-black text-zinc-600">
                       {item.historicalOccurrences >
                       0
                         ? `${item.historicalOccurrences}×`
@@ -146,7 +146,7 @@ export function PreRouteIntelligence({
             </div>
           )}
 
-          <p className="mt-2 text-[8px] leading-relaxed text-zinc-600">
+          <p className="mt-2 text-[11px] leading-relaxed text-zinc-600">
             Leitura histórica. Não altera a
             ordem nem classifica a rota como
             boa ou ruim.
@@ -168,7 +168,7 @@ function Mini({
 }) {
   return (
     <div className="rounded-xl bg-zinc-950/35 p-2">
-      <div className="flex items-center gap-1 text-[7px] font-bold uppercase text-zinc-600">
+      <div className="flex items-center gap-1 text-[11px] font-bold uppercase text-zinc-600">
         {icon}
         {label}
       </div>

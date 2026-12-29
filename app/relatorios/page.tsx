@@ -479,7 +479,7 @@ export default function RelatoriosPage() {
             <section className="mt-2 border-t border-zinc-800/70 pt-5">
               <div className="mb-3 flex items-center justify-between">
                 <div>
-                  <p className="text-[10px] font-black text-amber-500">
+                  <p className="text-[11px] font-black text-amber-500">
                     Custos operacionais
                   </p>
                   <h2 className="mt-1 font-heading text-base font-black text-zinc-100">
@@ -489,7 +489,7 @@ export default function RelatoriosPage() {
                 <button
                   type="button"
                   onClick={() => router.push(withCurrentOperationalReturnTo('/abastecimentos',true))}
-                  className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[10px] font-black text-amber-400"
+                  className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[11px] font-black text-amber-400"
                 >
                   Abrir histórico
                 </button>
@@ -570,7 +570,7 @@ export default function RelatoriosPage() {
             <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-[10px] font-black text-violet-400">
+                  <p className="text-[11px] font-black text-violet-400">
                     Cobertura das compras
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -595,7 +595,7 @@ export default function RelatoriosPage() {
                 ))}
               </div>
 
-              <p className="mt-3 text-[10px] leading-relaxed text-zinc-600">
+              <p className="mt-3 text-[11px] leading-relaxed text-zinc-600">
                 O relatório usa apenas as compras de estoque registradas no novo módulo. Registros antigos de combustível permanecem preservados, mas não são misturados nestas métricas.
               </p>
             </section>
@@ -643,7 +643,7 @@ export default function RelatoriosPage() {
             <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black text-violet-400">
+                  <p className="text-[11px] font-black text-violet-400">
                     Histórico de pedidos
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -669,7 +669,7 @@ export default function RelatoriosPage() {
                           <p className="truncate text-xs font-black text-zinc-200">
                             {customer.customerName}
                           </p>
-                          <p className="mt-1 text-[10px] text-zinc-600">
+                          <p className="mt-1 text-[11px] text-zinc-600">
                             {customer.deliveries} {customer.deliveries===1?'pedido':'pedidos'} · {customer.distinctAddresses}{' '}
                             {customer.distinctAddresses === 1 ? 'endereço' : 'endereços'}
                           </p>
@@ -707,7 +707,7 @@ export default function RelatoriosPage() {
             <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black text-sky-400">
+                  <p className="text-[11px] font-black text-sky-400">
                     Ritmo da operação
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -732,7 +732,7 @@ export default function RelatoriosPage() {
                         <p className="truncate text-xs font-black text-zinc-200">
                           {item.motoboyName}
                         </p>
-                        <p className="mt-1 text-[10px] text-zinc-600">
+                        <p className="mt-1 text-[11px] text-zinc-600">
                           {item.sampleSize} intervalo{item.sampleSize === 1 ? '' : 's'} confiável{item.sampleSize === 1 ? '' : 'eis'}
                         </p>
                       </div>
@@ -757,7 +757,7 @@ export default function RelatoriosPage() {
             <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black text-emerald-400">
+                  <p className="text-[11px] font-black text-emerald-400">
                     Sequências aprendidas
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -783,7 +783,7 @@ export default function RelatoriosPage() {
                           <p className="truncate text-xs font-black text-zinc-200">
                             {pattern.fromNeighborhood} → {pattern.toNeighborhood}
                           </p>
-                          <p className="mt-1 text-[10px] text-zinc-600">
+                          <p className="mt-1 text-[11px] text-zinc-600">
                             {pattern.occurrences} ocorrência{pattern.occurrences === 1 ? '' : 's'} · {pattern.timingSample} com tempo confiável
                           </p>
                         </div>
@@ -836,7 +836,7 @@ export default function RelatoriosPage() {
                 </div>
               </div>
 
-              <p className="mt-3 text-[10px] leading-relaxed text-zinc-600">
+              <p className="mt-3 text-[11px] leading-relaxed text-zinc-600">
                 O intervalo inclui deslocamento e atendimento. O app não possui telemetria contínua suficiente para separar trânsito, espera ou permanência no cliente.
               </p>
             </section>
@@ -884,7 +884,7 @@ export default function RelatoriosPage() {
                   >
                     <div>
                       <div className="text-xs font-bold text-zinc-200">{route.routeName}</div>
-                      <div className="mt-0.5 text-[10px] text-zinc-600">
+                      <div className="mt-0.5 text-[11px] text-zinc-600">
                         {route.motoboyName} · {route.deliveryCount} {route.deliveryCount===1?'entrega':'entregas'}
                       </div>
                     </div>
@@ -972,7 +972,7 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex flex-col items-center justify-center gap-1 rounded-[16px] px-1 py-2 text-[10px] font-bold transition ${
+      className={`flex flex-col items-center justify-center gap-1 rounded-[16px] px-1 py-2 text-[11px] font-bold transition ${
         active
           ? 'bg-zinc-800 text-emerald-300 shadow-sm'
           : 'text-zinc-600 hover:text-zinc-400'

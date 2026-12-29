@@ -120,10 +120,10 @@ export function MessageTraceCard() {
         </button>
       </div>
       {recentSiteDeliveries.length > 0 && <div className="mt-3">
-        <p className="mb-2 text-[10px] font-semibold text-zinc-400">Pedidos recentes do Site já carregados no aplicativo</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{recentSiteDeliveries.map(item => <button key={item.id} type="button" onClick={() => { setId(item.id); setResult(null); setError(''); }} className="min-h-11 min-w-0 break-all rounded-xl border border-zinc-700 bg-zinc-950 px-2 py-2 text-[10px] font-bold text-zinc-200 active:border-violet-500">#{String(item.external_order_id).slice(-8).toUpperCase()}</button>)}</div>
+        <p className="mb-2 text-[11px] font-semibold text-zinc-400">Pedidos recentes do Site já carregados no aplicativo</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{recentSiteDeliveries.map(item => <button key={item.id} type="button" onClick={() => { setId(item.id); setResult(null); setError(''); }} className="min-h-11 min-w-0 break-all rounded-xl border border-zinc-700 bg-zinc-950 px-2 py-2 text-[11px] font-bold text-zinc-200 active:border-violet-500">#{String(item.external_order_id).slice(-8).toUpperCase()}</button>)}</div>
       </div>}
-      <p className="mt-2 text-[10px] text-zinc-500">Consulta manual e limitada, sem polling. Se você só tem o código curto de um pedido antigo, localize o ID inteiro primeiro.</p>
+      <p className="mt-2 text-[11px] text-zinc-500">Consulta manual e limitada, sem polling. Se você só tem o código curto de um pedido antigo, localize o ID inteiro primeiro.</p>
       {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</p>}
       {result && <div className="mt-4 space-y-3">
         <div className={`rounded-xl border p-3 ${tones[result.summary.verdict]}`}>
@@ -131,20 +131,20 @@ export function MessageTraceCard() {
           <p className="mt-1 text-[11px] leading-relaxed opacity-90">{result.summary.detail}</p>
         </div>
         <div className="grid grid-cols-3 gap-2" aria-label="Etapas da comunicação">
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-2.5"><p className="text-[9px] font-black uppercase text-zinc-500">1 · Entregas</p><p className="mt-1 text-[11px] font-bold text-zinc-200">{result.events.length ? 'Eventos encontrados' : 'Sem evidência'}</p></div>
-          <div className={`rounded-xl border p-2.5 ${result.summary.verdict==='site_accepted'?'border-emerald-500/25 bg-emerald-500/[.06]':'border-zinc-800 bg-zinc-950/60'}`}><p className="text-[9px] font-black uppercase text-zinc-500">2 · Site</p><p className={`mt-1 text-[11px] font-bold ${result.summary.verdict==='site_accepted'?'text-emerald-300':'text-amber-300'}`}>{result.summary.verdict==='site_accepted'?'Evento aceito':result.summary.verdict==='relay_failed'?'Falha no relay':'Conferir fila'}</p></div>
-          <div className="rounded-xl border border-amber-500/20 bg-amber-500/[.04] p-2.5"><p className="text-[9px] font-black uppercase text-zinc-500">3 · WhatsApp</p><p className="mt-1 text-[11px] font-bold text-amber-300">Não verificado</p></div>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-2.5"><p className="text-[11px] font-black uppercase text-zinc-500">1 · Entregas</p><p className="mt-1 text-[11px] font-bold text-zinc-200">{result.events.length ? 'Eventos encontrados' : 'Sem evidência'}</p></div>
+          <div className={`rounded-xl border p-2.5 ${result.summary.verdict==='site_accepted'?'border-emerald-500/25 bg-emerald-500/[.06]':'border-zinc-800 bg-zinc-950/60'}`}><p className="text-[11px] font-black uppercase text-zinc-500">2 · Site</p><p className={`mt-1 text-[11px] font-bold ${result.summary.verdict==='site_accepted'?'text-emerald-300':'text-amber-300'}`}>{result.summary.verdict==='site_accepted'?'Evento aceito':result.summary.verdict==='relay_failed'?'Falha no relay':'Conferir fila'}</p></div>
+          <div className="rounded-xl border border-amber-500/20 bg-amber-500/[.04] p-2.5"><p className="text-[11px] font-black uppercase text-zinc-500">3 · WhatsApp</p><p className="mt-1 text-[11px] font-bold text-amber-300">Não verificado</p></div>
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-[11px] text-amber-300"><ShieldCheck size={15} className="shrink-0"/> Aceite do Site não é comprovante de envio nem de recebimento no WhatsApp.</div>
         <div className="grid grid-cols-3 gap-2 text-center">{[
           ['Site aceitou', result.summary.sent], ['Aguardando', result.summary.pending], ['Com erro', result.summary.failed],
-        ].map(([label, count]) => <div key={label} className="rounded-xl bg-zinc-950 p-2"><b className="block text-lg text-zinc-100">{count}</b><span className="text-[9px] text-zinc-500">{label}</span></div>)}</div>
+        ].map(([label, count]) => <div key={label} className="rounded-xl bg-zinc-950 p-2"><b className="block text-lg text-zinc-100">{count}</b><span className="text-[11px] text-zinc-500">{label}</span></div>)}</div>
         <div className="space-y-2">{result.events.slice(0, 15).map(event => <div key={event.eventId} className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2">
-          <div className="flex items-center justify-between gap-2"><b className="truncate text-[11px] text-zinc-200">{eventLabels[event.eventType] || event.eventType}</b><span className="shrink-0 rounded-md bg-zinc-800 px-2 py-1 text-[9px] font-bold text-zinc-300">{event.status}</span></div>
-          <p className="mt-1 text-[10px] text-zinc-500">{event.attempts} {event.attempts===1?'tentativa':'tentativas'} · {event.occurredAt || 'sem horário'}</p>
-          {event.lastError && <p className="mt-1 break-words text-[10px] text-red-300">{event.lastError}</p>}
+          <div className="flex items-center justify-between gap-2"><b className="truncate text-[11px] text-zinc-200">{eventLabels[event.eventType] || event.eventType}</b><span className="shrink-0 rounded-md bg-zinc-800 px-2 py-1 text-[11px] font-bold text-zinc-300">{event.status}</span></div>
+          <p className="mt-1 text-[11px] text-zinc-500">{event.attempts} {event.attempts===1?'tentativa':'tentativas'} · {event.occurredAt || 'sem horário'}</p>
+          {event.lastError && <p className="mt-1 break-words text-[11px] text-red-300">{event.lastError}</p>}
         </div>)}</div>
-        {result.sample.incomplete && <p className="text-[10px] text-amber-300">Consulta atingiu o limite de {result.sample.limit} eventos; resultados podem estar incompletos.</p>}
+        {result.sample.incomplete && <p className="text-[11px] text-amber-300">Consulta atingiu o limite de {result.sample.limit} eventos; resultados podem estar incompletos.</p>}
         <button type="button" onClick={() => void copy()} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/20 bg-violet-500/10 text-xs font-black text-violet-300"><ClipboardCopy size={16}/> Copiar diagnóstico para investigar Site/VPS</button>
       </div>}
     </section>

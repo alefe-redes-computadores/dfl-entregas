@@ -126,7 +126,9 @@ Critério de aceitação: a candidata é comparada visualmente com estas referê
 
 Famílias de certificação e onde são verificadas: Q01 e Q05 em `scripts/test-one-quality-gates.cjs`; Q02 e Q03 no laboratório de navegador `scripts/test-r85-browser-lab.cjs` (capturas, sem comparação automática de pixels: a conferência com o desenho é visual); Q04 no emulador `scripts/test-customer-identity-360-emulator.cjs`; Q06 nos testes do Ligeiro; Q07 em medição comparativa (A02, pendente); Q08 pela suíte completa `scripts/pre-apk.cjs`; Q09 (tela nova sem cobertura), Q10 (regressões plantadas), Q11 (gate, CI e instruções continuam ligados) em `scripts/test-one-quality-gates.cjs`; Q12 em `docs/ONE-CONTINUIDADE.md`.
 
-Limitações conhecidas em 29/12: telas marcadas `sem-certificacao-visual` em `scripts/lib/quality-coverage.json`; dívida antiga de texto abaixo de 11px (teto no gate); sem comparação automática de imagem; sem gate de desempenho.
+Limitações conhecidas em 29/12: telas marcadas `sem-certificacao-visual` em `scripts/lib/quality-coverage.json`; sem comparação automática de imagem; sem gate de desempenho.
+
+Piso de letra (29/12, R19): nenhum texto abaixo de 11px; o gate reprova qualquer novo. Fatos de uma entidade usam `PremiumFacts` (colunas separadas por linha, sem caixa dentro de caixa). As telas sem captura própria são abertas e medidas pela varredura do laboratório (transbordo e tamanho de letra); isso não equivale a comparação com desenho.
 
 ## 9. Composição, densidade e inteligência contextual (22/12/2026)
 

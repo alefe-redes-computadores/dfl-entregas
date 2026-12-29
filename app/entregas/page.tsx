@@ -279,7 +279,7 @@ export default function DeliveriesPage() {
 
   return (
     <div className="dfl-page">
-      {customerFilterId && <section className="mb-2 flex items-center justify-between gap-3 rounded-2xl border border-indigo-500/25 bg-indigo-500/[.06] px-3 py-2.5"><div className="min-w-0"><p className="text-[10px] font-black text-indigo-300">Histórico por cliente</p><p className="truncate text-sm font-bold text-zinc-100">{selectedCustomer?.name || 'Cliente não encontrado'} · {allDatesForCustomer ? 'Todo o período' : 'Data selecionada'}</p></div><button type="button" onClick={() => router.replace('/entregas')} className="min-h-10 shrink-0 rounded-xl border border-zinc-700 px-3 text-[10px] font-black text-zinc-300">Limpar filtro</button></section>}
+      {customerFilterId && <section className="mb-2 flex items-center justify-between gap-3 rounded-2xl border border-indigo-500/25 bg-indigo-500/[.06] px-3 py-2.5"><div className="min-w-0"><p className="text-[11px] font-black text-indigo-300">Histórico por cliente</p><p className="truncate text-sm font-bold text-zinc-100">{selectedCustomer?.name || 'Cliente não encontrado'} · {allDatesForCustomer ? 'Todo o período' : 'Data selecionada'}</p></div><button type="button" onClick={() => router.replace('/entregas')} className="min-h-10 shrink-0 rounded-xl border border-zinc-700 px-3 text-[11px] font-black text-zinc-300">Limpar filtro</button></section>}
       <PageHeader globalSearch={false} title="Pedidos" eyebrow="Operação diária" tone="amber" to="/loja" backLabel="Voltar para Minha Loja" action={<CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/>}/>
 
       {driverId&&<section className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3"><Bike size={16}/><span className="flex-1 text-xs font-bold">{driverName||'Motoboy não localizado'}</span><button type="button" onClick={()=>{const params=new URLSearchParams(searchParams.toString());params.delete('motoboy');router.replace('/entregas?'+params.toString(),{scroll:false});}} className="min-h-10 text-xs text-zinc-400">Remover filtro</button></section>}
@@ -376,7 +376,7 @@ export default function DeliveriesPage() {
                 onClick={() =>
                   filterDraft.patch(current=>({status:current.status==='incompletas'?'todas':'incompletas'}))
                 }
-                className={`rounded-xl border px-2 py-2 text-[10px] font-bold ${
+                className={`rounded-xl border px-2 py-2 text-[11px] font-bold ${
                   filterDraft.value.status === 'incompletas'
                     ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
                     : 'border-zinc-800 text-zinc-600'
@@ -389,13 +389,13 @@ export default function DeliveriesPage() {
                 onClick={() => {
                   filterDraft.patch({status:'todas',fulfillment:'todas',origin:'todas'});
                 }}
-                className="rounded-xl border border-zinc-800 px-2 py-2 text-[10px] font-bold text-zinc-500"
+                className="rounded-xl border border-zinc-800 px-2 py-2 text-[11px] font-bold text-zinc-500"
               >
                 Limpar
               </button>
             </div>
 
-            <p className="mb-2 mt-3 text-[8px] font-black text-zinc-600">
+            <p className="mb-2 mt-3 text-[11px] font-black text-zinc-600">
               Modalidade
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -413,7 +413,7 @@ export default function DeliveriesPage() {
                   onClick={() =>
                     filterDraft.patch({fulfillment:value})
                   }
-                  className={`rounded-lg border px-1 py-2 text-[9px] font-bold ${
+                  className={`rounded-lg border px-1 py-2 text-[11px] font-bold ${
                     filterDraft.value.fulfillment === value
                       ? 'border-sky-500/40 bg-sky-500/10 text-sky-400'
                       : 'border-zinc-800 text-zinc-600'
@@ -424,7 +424,7 @@ export default function DeliveriesPage() {
               ))}
             </div>
 
-            <p className="mb-2 mt-3 text-[8px] font-black text-zinc-600">
+            <p className="mb-2 mt-3 text-[11px] font-black text-zinc-600">
               Origem
             </p>
             <div className="grid grid-cols-3 gap-2">
@@ -436,7 +436,7 @@ export default function DeliveriesPage() {
                   onClick={() =>
                     filterDraft.patch({origin:value})
                   }
-                  className={`rounded-lg border py-2 text-[9px] font-bold ${
+                  className={`rounded-lg border py-2 text-[11px] font-bold ${
                     filterDraft.value.origin === value
                       ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
                       : 'border-zinc-800 text-zinc-600'
@@ -481,7 +481,7 @@ export default function DeliveriesPage() {
                     </p>
                   </div>
                   {deliveryCommercialNumber(delivery) && <p className="mt-0.5 break-all text-[11px] font-semibold tabular-nums text-zinc-400">Pedido #{deliveryCommercialNumber(delivery)}</p>}
-                  <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] font-bold">
+                  <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] font-bold">
                     <p className="flex min-w-0 items-center gap-1 text-zinc-500">
                       {incomplete && <AlertTriangle size={12} aria-label="Cadastro incompleto" className="shrink-0 text-amber-400" />}
                       <span className="min-w-0 break-words">{meta.compact}</span>
@@ -546,7 +546,7 @@ export default function DeliveriesPage() {
                     setQuery('');
                     router.replace('/entregas?'+params.toString(),{scroll:false});
                   }}
-                  className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-[10px] font-black text-zinc-400"
+                  className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-[11px] font-black text-zinc-400"
                 >
                   Limpar filtros
                 </button>
@@ -554,7 +554,7 @@ export default function DeliveriesPage() {
               {selectedDate !== today && (
                 <button
                   onClick={() => selectDate(today)}
-                  className="rounded-xl bg-amber-500/10 px-3 py-2 text-[10px] font-black text-amber-400"
+                  className="rounded-xl bg-amber-500/10 px-3 py-2 text-[11px] font-black text-amber-400"
                 >
                   Ir para hoje
                 </button>
@@ -591,7 +591,7 @@ export default function DeliveriesPage() {
                 </p>
                 <button
                   onClick={() => selectDate(today)}
-                  className="text-[10px] font-bold text-amber-400"
+                  className="text-[11px] font-bold text-amber-400"
                 >
                   Ir para hoje
                 </button>
@@ -606,7 +606,7 @@ export default function DeliveriesPage() {
               />
             </div>
 
-            <div className="grid grid-cols-7 text-center text-[10px] font-bold text-zinc-600">
+            <div className="grid grid-cols-7 text-center text-[11px] font-bold text-zinc-600">
               {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((label, index) => (
                 <span key={`${label}-${index}`} className="pb-2">
                   {label}
@@ -676,7 +676,7 @@ function Metric({
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3">
       <Icon size={15} className={color} />
       <p className="mt-2 text-xl font-black">{value}</p>
-      <p className="truncate text-[10px] text-zinc-500">{label}</p>
+      <p className="truncate text-[11px] text-zinc-500">{label}</p>
     </div>
   );
 }

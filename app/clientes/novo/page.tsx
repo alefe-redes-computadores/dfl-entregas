@@ -77,7 +77,7 @@ export default function NewCustomerPage() {
       <section role="dialog" aria-modal="true" aria-labelledby="r309-review-title" className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-zinc-700 bg-zinc-950 p-4 shadow-2xl">
         <header className="flex items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-500/10 text-amber-300"><UsersRound size={20}/></div>
-          <div className="min-w-0 flex-1"><p className="text-[10px] font-bold text-amber-400">Possível cadastro existente</p><h2 id="r309-review-title" className="mt-1 text-lg font-black text-zinc-100">Evitar cliente duplicado</h2></div>
+          <div className="min-w-0 flex-1"><p className="text-[11px] font-bold text-amber-400">Possível cadastro existente</p><h2 id="r309-review-title" className="mt-1 text-lg font-black text-zinc-100">Evitar cliente duplicado</h2></div>
           <button type="button" disabled={busy} onClick={()=>setReview(null)} aria-label="Voltar para edição" className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-700 text-zinc-300"><X size={18}/></button>
         </header>
         <p className="mt-3 text-xs leading-relaxed text-zinc-400">Encontramos telefone ou identidade de endereço já cadastrados. Um telefone pode ser compartilhado por várias pessoas: confirme o nome completo antes de reaproveitar. Nenhuma unificação é automática.</p>
@@ -98,7 +98,7 @@ export default function NewCustomerPage() {
           <button type="button" disabled={busy} onClick={()=>setReview(null)} className="min-h-12 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-xs font-bold text-zinc-200">Voltar e conferir</button>
           <button type="button" disabled={busy} onClick={()=>void createSeparate(review.value)} className="min-h-12 rounded-xl border border-amber-500/40 bg-amber-500/10 px-2 text-xs font-black text-amber-300">É outra pessoa · criar separado</button>
         </div>
-        <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Adicionar endereço mantém os pedidos antigos, o endereço principal e o histórico. Para trocar o principal, edite o cliente posteriormente.</p>
+        <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">Adicionar endereço mantém os pedidos antigos, o endereço principal e o histórico. Para trocar o principal, edite o cliente posteriormente.</p>
       </section>
     </div>}
   </div>;

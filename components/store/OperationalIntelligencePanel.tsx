@@ -89,10 +89,10 @@ function InsightCard({
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-full border px-2 py-1 text-[8px] font-black ${meta.badge}`}>
+              <span className={`rounded-full border px-2 py-1 text-[11px] font-black ${meta.badge}`}>
                 {meta.label}
               </span>
-              <span className="text-[9px] font-bold text-zinc-600">
+              <span className="text-[11px] font-bold text-zinc-600">
                 {confidenceLabel[insight.confidence]}
               </span>
             </div>
@@ -105,10 +105,10 @@ function InsightCard({
             </p>
 
             <div className="mt-3 flex items-center justify-between gap-3">
-              <span className="text-[9px] font-bold text-zinc-600">
+              <span className="text-[11px] font-bold text-zinc-600">
                 Amostra: {insight.sampleSize}
               </span>
-              <span className="flex items-center gap-1 text-[9px] font-black text-zinc-500">
+              <span className="flex items-center gap-1 text-[11px] font-black text-zinc-500">
                 {expanded ? 'Ocultar evidências' : 'Ver evidências'}
                 <ChevronDown
                   size={12}
@@ -122,7 +122,7 @@ function InsightCard({
 
       {expanded && (
         <div className="border-t border-white/[.055] px-4 pb-4 pt-3">
-          <p className="text-[10px] leading-relaxed text-zinc-500">
+          <p className="text-[11px] leading-relaxed text-zinc-500">
             {insight.explanation}
           </p>
 
@@ -133,10 +133,10 @@ function InsightCard({
                   key={`${insight.id}-${item.label}`}
                   className="rounded-xl border border-zinc-800/80 bg-zinc-950/45 px-3 py-2.5"
                 >
-                  <p className="text-[8px] font-black text-zinc-600">
+                  <p className="text-[11px] font-black text-zinc-600">
                     {item.label}
                   </p>
-                  <p className="mt-1 text-[10px] font-black leading-snug text-zinc-300">
+                  <p className="mt-1 text-[11px] font-black leading-snug text-zinc-300">
                     {item.value}
                   </p>
                 </div>
@@ -163,7 +163,7 @@ export function OperationalIntelligencePanel() {
     <section className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-3 px-1">
         <div>
-          <p className="text-[10px] font-black text-indigo-400">
+          <p className="text-[11px] font-black text-indigo-400">
             Inteligência operacional
           </p>
           <h2 className="font-heading text-base font-black text-zinc-100">
@@ -183,7 +183,7 @@ export function OperationalIntelligencePanel() {
                     : 'bg-zinc-600'
             }`}
           />
-          <span className="text-[9px] font-black text-zinc-500">
+          <span className="text-[11px] font-black text-zinc-500">
             {intelligence.summary.total} sinal
             {intelligence.summary.total === 1 ? '' : 'is'}
           </span>
@@ -215,7 +215,7 @@ export function OperationalIntelligencePanel() {
               <p className="text-sm font-black text-zinc-300">
                 Ainda sem leitura suficiente
               </p>
-              <p className="mt-1 text-[10px] leading-relaxed text-zinc-600">
+              <p className="mt-1 text-[11px] leading-relaxed text-zinc-600">
                 O cérebro espera uma amostra mínima antes de destacar padrões.
                 Ele não fabrica conclusões quando os dados ainda são poucos.
               </p>
@@ -224,7 +224,7 @@ export function OperationalIntelligencePanel() {
         </div>
       )}
 
-      <p className="px-1 text-[9px] leading-relaxed text-zinc-700">
+      <p className="px-1 text-[11px] leading-relaxed text-zinc-700">
         O cérebro prioriza desvios com amostra e confiança suficientes.
         Leituras menores continuam disponíveis nos relatórios sem poluir a operação.
       </p>

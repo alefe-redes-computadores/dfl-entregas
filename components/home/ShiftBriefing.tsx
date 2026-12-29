@@ -87,9 +87,9 @@ export function ShiftBriefing({showOpenAction=true}:{showOpenAction?:boolean}={}
       <div className="flex items-center gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/12 text-emerald-400"><Store size={18} /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-black text-emerald-400">Operação de hoje</p>
+          <p className="text-[11px] font-black text-emerald-400">Operação de hoje</p>
           <h2 className="font-heading text-base font-black text-zinc-100">Conferência de abertura</h2>
-          <p className="mt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-500">
+          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
             <Bike size={12} className="text-sky-400" />
             {activeMotoboys.length
               ? activeMotoboys.length + ' entregador' + (activeMotoboys.length === 1 ? '' : 'es') + ' ativo' + (activeMotoboys.length === 1 ? '' : 's')
@@ -117,11 +117,11 @@ export function ShiftBriefing({showOpenAction=true}:{showOpenAction?:boolean}={}
       {(beverageReview.length > 0 || stockAttention > 0 || addressReview.length > 0) && <div className="mt-3 grid grid-cols-2 gap-2 border-t border-emerald-500/10 pt-3">
         {stockAttention > 0 && <button type="button" onClick={() => router.push('/estoque')} className="flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.05] px-3 text-left active:scale-[.98]">
           <PackageSearch size={15} className="shrink-0 text-amber-400" />
-          <span className="text-[10px] font-black text-zinc-300">{stockAttention} saldo{stockAttention === 1 ? '' : 's'} para revisar</span>
+          <span className="text-[11px] font-black text-zinc-300">{stockAttention} saldo{stockAttention === 1 ? '' : 's'} para revisar</span>
         </button>}
         {addressReview.length > 0 && <button type="button" onClick={() => router.push(addressReview[0]?.id ? `/entregas/editar?id=${encodeURIComponent(addressReview[0].id)}&date=${encodeURIComponent(today)}` : `/entregas?date=${encodeURIComponent(today)}`)} className="col-span-2 flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.07] px-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
           <PackageSearch size={15} className="shrink-0 text-amber-300" />
-          <span className="text-[10px] font-bold text-amber-200">{addressReview.length} entrega{addressReview.length === 1 ? '' : 's'} de hoje sem endereço · conferir antes da saída</span>
+          <span className="text-[11px] font-bold text-amber-200">{addressReview.length} entrega{addressReview.length === 1 ? '' : 's'} de hoje sem endereço · conferir antes da saída</span>
         </button>}
       </div>}
       {beverageReview.length>0&&<p className="mt-2 text-[11px] leading-relaxed text-zinc-400">A revisão de bebidas continua disponível no Estoque.</p>}

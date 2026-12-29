@@ -169,7 +169,7 @@ function OperationalRadarActive({
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
                 <Radar size={12} className="shrink-0 text-indigo-400" />
-                <p className="truncate text-[9px] font-black text-zinc-500">
+                <p className="truncate text-[11px] font-black text-zinc-500">
                   Radar operacional · {tone.label}
                 </p>
               </div>
@@ -179,10 +179,10 @@ function OperationalRadarActive({
             <p className="mt-2 text-sm font-black leading-snug text-zinc-100">
               {signal.title}
             </p>
-            <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
+            <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
               {signal.summary}
             </p>
-            <p className="mt-2 text-[9px] font-bold text-zinc-700">
+            <p className="mt-2 text-[11px] font-bold text-zinc-700">
               Histórico analisado: até 30 dias · base {signal.sampleSize} · {confidenceLabel(signal.confidence)}
             </p>
           </button>
@@ -196,14 +196,14 @@ function OperationalRadarActive({
                     `/rotas/details?id=${encodeURIComponent(candidateRouteId)}`,
                   )
                 }
-                className="flex h-9 items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[0.07] px-3 text-[9px] font-black text-amber-400 active:scale-95"
+                className="flex h-9 items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[0.07] px-3 text-[11px] font-black text-amber-400 active:scale-95"
               >
                 Revisar rota
               </button>
             )}
 
             {hasHistoricalRouteReference && (
-              <span className="flex min-h-9 items-center rounded-xl border border-zinc-800/80 bg-zinc-950/35 px-3 text-[9px] font-bold text-zinc-600">
+              <span className="flex min-h-9 items-center rounded-xl border border-zinc-800/80 bg-zinc-950/35 px-3 text-[11px] font-bold text-zinc-600">
                 Referência histórica · detalhes no relatório
               </span>
             )}
@@ -211,12 +211,12 @@ function OperationalRadarActive({
             <button
               type="button"
               onClick={() => hideForToday(signal.id)}
-              className="flex h-9 items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/35 px-3 text-[9px] font-black text-zinc-600 active:scale-95"
+              className="flex h-9 items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/35 px-3 text-[11px] font-black text-zinc-600 active:scale-95"
             >
               <EyeOff size={13} />
               Ocultar este
             </button>
-            <button type="button" onClick={muteForToday} className="flex h-9 items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/35 px-3 text-[9px] font-black text-zinc-600 active:scale-95">
+            <button type="button" onClick={muteForToday} className="flex h-9 items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/35 px-3 text-[11px] font-black text-zinc-600 active:scale-95">
               <EyeOff size={13} /> Silenciar radar hoje
             </button>
           </div>

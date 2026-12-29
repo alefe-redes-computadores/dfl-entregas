@@ -371,7 +371,7 @@ export default function LojaPage() {
   return (
     <div className="dfl-page dfl-loja-v7 flex flex-col gap-4 animate-in fade-in duration-300 relative">
       <PageHeader root title="Minha Loja" subtitle="Visão da operação" to="/" />
-      {historical&&<div className="flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.05] px-3 py-2"><Calendar size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1 text-xs font-bold text-amber-200">{dashboardData.formattedDateLabel} <small className="block text-[10px] font-normal text-zinc-400">Consultando histórico</small></span><button type="button" onClick={()=>dashboardData.setSelectedDateKey(activeShift?.date||todayKey)} className="min-h-10 rounded-lg bg-amber-500/10 px-3 text-xs font-bold text-amber-200">{activeShift?'Expediente':'Hoje'}</button></div>}
+      {historical&&<div className="flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.05] px-3 py-2"><Calendar size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1 text-xs font-bold text-amber-200">{dashboardData.formattedDateLabel} <small className="block text-[11px] font-normal text-zinc-400">Consultando histórico</small></span><button type="button" onClick={()=>dashboardData.setSelectedDateKey(activeShift?.date||todayKey)} className="min-h-10 rounded-lg bg-amber-500/10 px-3 text-xs font-bold text-amber-200">{activeShift?'Expediente':'Hoje'}</button></div>}
       <section id="dfl-loja-abertura" className={'rounded-[22px] p-4 '+(shiftContext.state==='open'?'bg-emerald-500/[.09]':'bg-zinc-900/70')}>
         <div className="flex items-center gap-3.5">
           <span className={'grid h-12 w-12 shrink-0 place-items-center rounded-2xl '+(shiftContext.state==='open'?'bg-emerald-500/15 text-emerald-300':'bg-zinc-800 text-zinc-300')}><Store size={23} aria-hidden="true"/></span>
@@ -423,7 +423,7 @@ export default function LojaPage() {
               <TrendingUp size={17} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap gap-x-2 gap-y-1 text-[9px] font-black">
+              <div className="flex flex-wrap gap-x-2 gap-y-1 text-[11px] font-black">
                 {intelligence.summary.warning > 0 && (
                   <span className="text-red-400">{intelligence.summary.warning} alerta{intelligence.summary.warning === 1 ? '' : 's'}</span>
                 )}
@@ -443,7 +443,7 @@ export default function LojaPage() {
               <p className="mt-1 line-clamp-2 text-[11px] font-black leading-snug text-zinc-300">
                 {intelligence.highlights[0]?.title || 'Ainda não há recomendações para este período'}
               </p>
-              <p className="mt-1 text-[9px] text-zinc-600">
+              <p className="mt-1 text-[11px] text-zinc-600">
                 Toque para abrir evidências e contexto nos Relatórios.
               </p>
             </div>
@@ -491,7 +491,7 @@ export default function LojaPage() {
           </div>
           <button
             onClick={() => { setActiveTab('horarios'); setIsScheduleEditorOpen((value) => !value); }}
-            className="text-[10px] font-black text-emerald-300"
+            className="text-[11px] font-black text-emerald-300"
           >
             {isScheduleEditorOpen ? 'Fechar editor' : 'Editar semana'}
           </button>
@@ -529,9 +529,9 @@ export default function LojaPage() {
         {isScheduleEditorOpen && (
           <div className="flex flex-col overflow-hidden rounded-[28px] border border-zinc-800 bg-zinc-900/45">
             <div className="flex items-center justify-between border-b border-zinc-800 px-4">
-              <button onClick={() => setActiveTab('horarios')} className={`flex-1 py-4 text-[10px] font-black text-center border-b-2 ${activeTab === 'horarios' ? 'border-emerald-500 text-emerald-300' : 'border-transparent text-zinc-500'}`}>Horários</button>
-              <button onClick={() => setActiveTab('pausas')} className={`flex-1 py-4 text-[10px] font-black text-center border-b-2 ${activeTab === 'pausas' ? 'border-amber-500 text-amber-400' : 'border-transparent text-zinc-500'}`}>Pausas</button>
-              <button onClick={() => setActiveTab('feriados')} className={`flex-1 py-4 text-[10px] font-black text-center border-b-2 ${activeTab === 'feriados' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-zinc-500'}`}>Feriados</button>
+              <button onClick={() => setActiveTab('horarios')} className={`flex-1 py-4 text-[11px] font-black text-center border-b-2 ${activeTab === 'horarios' ? 'border-emerald-500 text-emerald-300' : 'border-transparent text-zinc-500'}`}>Horários</button>
+              <button onClick={() => setActiveTab('pausas')} className={`flex-1 py-4 text-[11px] font-black text-center border-b-2 ${activeTab === 'pausas' ? 'border-amber-500 text-amber-400' : 'border-transparent text-zinc-500'}`}>Pausas</button>
+              <button onClick={() => setActiveTab('feriados')} className={`flex-1 py-4 text-[11px] font-black text-center border-b-2 ${activeTab === 'feriados' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-zinc-500'}`}>Feriados</button>
             </div>
 
             <div className="flex flex-col gap-4 p-4">
@@ -543,7 +543,7 @@ export default function LojaPage() {
                       <button key={index} onClick={() => openDayEditor(index)} className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950/45 p-4 text-left active:scale-[0.99]">
                         <div>
                           <p className="text-sm font-black text-zinc-200">{dayName}</p>
-                          <p className="mt-1 text-[10px] font-medium text-zinc-600">
+                          <p className="mt-1 text-[11px] font-medium text-zinc-600">
                             {dayData.active && dayData.shifts.length > 0 ? dayData.shifts.map((shift) => `${shift.start} às ${shift.end}`).join(' · ') : 'Fechada'}
                           </p>
                         </div>
@@ -563,7 +563,7 @@ export default function LojaPage() {
                       <div key={pause.id} className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950/45 p-4">
                         <div>
                           <p className="text-xs font-black text-zinc-300">{pause.reason || 'Pausa programada'}</p>
-                          <p className="mt-1 text-[10px] text-zinc-600">{pause.start_date.split('T')[0]} até {pause.end_date.split('T')[0]}</p>
+                          <p className="mt-1 text-[11px] text-zinc-600">{pause.start_date.split('T')[0]} até {pause.end_date.split('T')[0]}</p>
                         </div>
                         <button onClick={() => setPauses(pauses.filter((item) => item.id !== pause.id))} className="rounded-full p-2 text-red-500 active:bg-red-500/10"><Trash2 size={16} /></button>
                       </div>
@@ -575,7 +575,7 @@ export default function LojaPage() {
 
               {activeTab === 'feriados' && (
                 <div className="flex flex-col gap-2">
-                  <div className="rounded-2xl border border-sky-500/15 bg-sky-500/[.06] p-3 text-[10px] leading-relaxed text-sky-400">
+                  <div className="rounded-2xl border border-sky-500/15 bg-sky-500/[.06] p-3 text-[11px] leading-relaxed text-sky-400">
                     Feriados podem alterar a operação. Os próximos feriados nacionais aparecem abaixo.
                   </div>
                   <div className="space-y-2 rounded-xl border border-zinc-800 p-3"><PremiumDateField label="Data excepcional" value={exceptionDate} onChange={setExceptionDate}/><button type="button" disabled={!exceptionDate} onClick={()=>openHolidayEditor(exceptionDate)} className="min-h-11 w-full rounded-xl bg-sky-500/10 text-xs font-bold text-sky-300 disabled:opacity-40">Configurar exceção</button></div>
@@ -589,7 +589,7 @@ export default function LojaPage() {
                         <button key={idx} onClick={()=>openHolidayEditor(holiday.date)} className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950/45 p-4 text-left active:scale-[0.99]">
                           <div>
                             <p className="text-xs font-black text-zinc-300">{holiday.name}</p>
-                            <p className="mt-1 text-[10px] text-zinc-600">{holiday.date.split('-').reverse().join('/')} · {override ? 'Horário especial' : 'Horário normal'}</p>
+                            <p className="mt-1 text-[11px] text-zinc-600">{holiday.date.split('-').reverse().join('/')} · {override ? 'Horário especial' : 'Horário normal'}</p>
                           </div>
                           <ChevronRight size={16} className="text-zinc-700" />
                         </button>
@@ -609,7 +609,7 @@ export default function LojaPage() {
           className="flex items-center justify-between rounded-[20px] border border-zinc-800/70 bg-zinc-900/25 px-4 py-3.5 text-left active:scale-[0.99]"
         >
           <div>
-            <p className="text-[10px] font-black text-zinc-600">Configurações</p>
+            <p className="text-[11px] font-black text-zinc-600">Configurações</p>
             <p className="mt-1 flex items-center gap-2 text-sm font-black text-zinc-200"><SlidersHorizontal size={16} className="shrink-0 text-emerald-300"/>Logística, plataformas e preferências</p>
           </div>
           <ChevronDown size={18} className={`text-zinc-600 transition-transform ${isSettingsOpen ? 'rotate-180' : ''}`} />
@@ -650,7 +650,7 @@ export default function LojaPage() {
               )}
               <button type="button" onClick={captureStoreLocation} disabled={capturingStoreLocation} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.07] px-3 text-xs font-black text-sky-400 disabled:opacity-50"><Crosshair size={15}/>{capturingStoreLocation ? 'Obtendo e salvando localização…' : 'Usar GPS e salvar origem da loja'}</button>
               <LocationPermissionGuide code={locationFailure} />
-              <div className="grid grid-cols-[1fr_auto] gap-2"><input value={storeLocationReference} onChange={e=>setStoreLocationReference(e.target.value)} placeholder="Coordenadas ou link completo do Maps" className="h-11 min-w-0 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-xs text-zinc-200 outline-none focus:border-sky-500"/><button type="button" onClick={applyStoreReference} className="rounded-xl border border-zinc-700 px-3 text-[10px] font-black text-zinc-300">Usar</button></div>
+              <div className="grid grid-cols-[1fr_auto] gap-2"><input value={storeLocationReference} onChange={e=>setStoreLocationReference(e.target.value)} placeholder="Coordenadas ou link completo do Maps" className="h-11 min-w-0 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-xs text-zinc-200 outline-none focus:border-sky-500"/><button type="button" onClick={applyStoreReference} className="rounded-xl border border-zinc-700 px-3 text-[11px] font-black text-zinc-300">Usar</button></div>
             </div>
               </div>
             </details>
@@ -662,7 +662,7 @@ export default function LojaPage() {
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/10 text-amber-500"><AlertTriangle size={18} /></div>
                 <div>
                   <p className="text-sm font-black text-zinc-200">Alerta de retorno</p>
-                  <p className="text-[10px] text-zinc-600">Avisa quando o motoboy volta</p>
+                  <p className="text-[11px] text-zinc-600">Avisa quando o motoboy volta</p>
                 </div>
               </div>
               <button type="button" role="switch" aria-checked={routeAlertsEnabled} aria-label="Alerta de retorno" onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setRouteAlertsEnabled(!routeAlertsEnabled); }} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={routeAlertsEnabled}/></button>
@@ -673,7 +673,7 @@ export default function LojaPage() {
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-500/10 text-sky-400"><BellRing size={18} /></div>
                 <div>
                   <p className="text-sm font-black text-zinc-200">Automação da loja</p>
-                  <p className="text-[10px] text-zinc-600">Abre e fecha pelos horários</p>
+                  <p className="text-[11px] text-zinc-600">Abre e fecha pelos horários</p>
                 </div>
               </div>
               <button type="button" role="switch" aria-checked={alertsEnabled} aria-label="Automação da loja" onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setAlertsEnabled(!alertsEnabled); }} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={alertsEnabled}/></button>

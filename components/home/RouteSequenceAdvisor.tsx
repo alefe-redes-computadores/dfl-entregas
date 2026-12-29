@@ -248,7 +248,7 @@ export function RouteSequenceAdvisor({
         <BrainCircuit size={15} className="shrink-0 text-violet-300" aria-hidden="true" />
 
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-black text-violet-400">
+          <p className="text-[11px] font-black text-violet-400">
             Sugestão de sequência
           </p>
           <p className="mt-0.5 truncate text-[11px] font-black text-zinc-200">
@@ -256,7 +256,7 @@ export function RouteSequenceAdvisor({
           </p>
         </div>
 
-        <span className="shrink-0 rounded-full bg-zinc-950/45 px-2 py-1 text-[8px] font-black text-zinc-500">
+        <span className="shrink-0 rounded-full bg-zinc-950/45 px-2 py-1 text-[11px] font-black text-zinc-500">
           {suggestion.confidence}
         </span>
 
@@ -288,7 +288,7 @@ export function RouteSequenceAdvisor({
 
           <div className="mt-3 grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-zinc-950/45 p-2.5">
-              <p className="text-[8px] font-black uppercase text-zinc-700">
+              <p className="text-[11px] font-black uppercase text-zinc-700">
                 Amostra
               </p>
               <p className="mt-1 text-xs font-black text-zinc-300">
@@ -297,7 +297,7 @@ export function RouteSequenceAdvisor({
             </div>
 
             <div className="rounded-xl bg-zinc-950/45 p-2.5">
-              <p className="text-[8px] font-black uppercase text-zinc-700">
+              <p className="text-[11px] font-black uppercase text-zinc-700">
                 Atual
               </p>
               <p className="mt-1 text-xs font-black text-zinc-300">
@@ -306,7 +306,7 @@ export function RouteSequenceAdvisor({
             </div>
 
             <div className="rounded-xl bg-zinc-950/45 p-2.5">
-              <p className="text-[8px] font-black uppercase text-zinc-700">
+              <p className="text-[11px] font-black uppercase text-zinc-700">
                 Confiança
               </p>
               <p className="mt-1 text-xs font-black text-violet-300">
@@ -318,7 +318,7 @@ export function RouteSequenceAdvisor({
           <div className="mt-3 rounded-xl border border-zinc-800/70 bg-zinc-950/30 p-2.5">
             <div className="flex items-start gap-2">
               <Sparkles size={13} className="mt-0.5 shrink-0 text-violet-400" />
-              <p className="text-[9px] leading-relaxed text-zinc-600">
+              <p className="text-[11px] leading-relaxed text-zinc-600">
                 É uma recomendação baseada em rotas concluídas, não uma promessa
                 de menor distância ou menor tempo. Trânsito e percurso rodoviário
                 não são inferidos.
@@ -330,7 +330,7 @@ export function RouteSequenceAdvisor({
             type="button"
             disabled={applying}
             onClick={apply}
-            className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-violet-500 text-[10px] font-black text-white active:scale-[0.98] disabled:opacity-50"
+            className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-violet-500 text-[11px] font-black text-white active:scale-[0.98] disabled:opacity-50"
           >
             <RouteIcon size={14} />
             {applying ? 'Aplicando...' : 'Aplicar sugestão'}

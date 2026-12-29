@@ -483,7 +483,7 @@ export default function HomePage() {
             </>:([{mode:'delivery',label:'Entrega própria',Icon:Bike,tone:'text-emerald-300',bar:'bg-emerald-400'},{mode:'pickup',label:'Retirada',Icon:ShoppingBag,tone:'text-violet-300',bar:'bg-violet-400'},{mode:'counter',label:'Balcão',Icon:Store,tone:'text-amber-300',bar:'bg-amber-400'},{mode:'external_delivery',label:'Pela plataforma',Icon:Package,tone:'text-sky-300',bar:'bg-sky-400'}] as const).filter(row=>(!globalMotoboy||row.mode==='delivery')&&modeCounts[row.mode]>0).map(({mode,label,Icon,tone,bar})=><Link href={orderHref({fulfillment:mode,status:summaryStatus})} key={label} className="flex min-h-12 items-center gap-2.5 py-1.5"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-zinc-800/70"><Icon size={18} className={tone}/></span><span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-zinc-200">{label}</span><span className="mt-1.5 block h-1.5 rounded-full bg-zinc-800"><span className={'block h-full rounded-full '+bar} style={{width:distributionShare(modeCounts[mode])+'%'}}/></span></span><b className="w-6 text-right text-sm tabular-nums">{modeCounts[mode]}</b></Link>)}
           </div>}
           </>}
-          {globalMotoboy&&<p className="mt-2 text-[10px] text-zinc-400">Recorte do motoboy selecionado. Retiradas e plataformas não integram esse filtro.</p>}
+          {globalMotoboy&&<p className="mt-2 text-[11px] text-zinc-400">Recorte do motoboy selecionado. Retiradas e plataformas não integram esse filtro.</p>}
         </div>
       </section>
       ) : pickupRows.length===0&&!(dayState&&isOwner) ? (
@@ -494,7 +494,7 @@ export default function HomePage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-black text-zinc-300">Sem movimento neste período</p>
-              <p className="mt-0.5 text-[10px] text-zinc-600">
+              <p className="mt-0.5 text-[11px] text-zinc-600">
                 Entregas, rotas e valores aparecem aqui quando houver operação.
               </p>
             </div>
@@ -534,22 +534,22 @@ export default function HomePage() {
         // Regra gravada sem nenhum valor (cadastros antigos) não é uma estimativa de R$ 0,00.
         const ruleWithoutValue=Boolean(selected.payment_rule&&!(selected.payment_rule.fixed_amount||selected.payment_rule.delivery_fee||selected.payment_rule.extra_fee));
         return <nav aria-label="Ações do motoboy filtrado" className="space-y-3 px-2">
-          <div className="flex items-center gap-2.5"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-300"><Bike size={22}/></span><div className="min-w-0 flex-1"><p className="break-words text-sm font-black text-zinc-100">{selected.name}</p><p className="text-[10px] text-zinc-500">Atividade no período selecionado</p></div></div>
+          <div className="flex items-center gap-2.5"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-300"><Bike size={22}/></span><div className="min-w-0 flex-1"><p className="break-words text-sm font-black text-zinc-100">{selected.name}</p><p className="text-[11px] text-zinc-500">Atividade no período selecionado</p></div></div>
           {driverDay&&<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] divide-x divide-zinc-800 text-center">
-            <div className="min-w-0 px-1"><b className="text-lg font-black text-zinc-100">{driverDay.physicalDeliveryCount}</b><p className="text-[10px] leading-tight text-zinc-400">{driverDay.physicalDeliveryCount===1?'Parada confirmada':'Paradas confirmadas'}</p></div>
-            <div className="min-w-0 px-1"><b className="break-words text-sm font-black text-emerald-300">{receipt?money(driverSettlement?.net):estimate?(ruleWithoutValue?'Sem valor':money(driverDay.fee.amount)):'Consultar'}</b><p className="mt-0.5 text-[10px] leading-tight text-zinc-400">{receipt?'Líquido registrado':estimate?(ruleWithoutValue?'Ajustar regra':'Bruto estimado'):'Remuneração no acerto'}</p></div>
-            <div className="min-w-0 px-1"><b className="text-lg font-black text-zinc-100">{driverDay.completedRoutes}</b><p className="text-[10px] leading-tight text-zinc-400">{driverDay.completedRoutes===1?'Rota realizada':'Rotas realizadas'}</p></div>
+            <div className="min-w-0 px-1"><b className="text-lg font-black text-zinc-100">{driverDay.physicalDeliveryCount}</b><p className="text-[11px] leading-tight text-zinc-400">{driverDay.physicalDeliveryCount===1?'Parada confirmada':'Paradas confirmadas'}</p></div>
+            <div className="min-w-0 px-1"><b className="break-words text-sm font-black text-emerald-300">{receipt?money(driverSettlement?.net):estimate?(ruleWithoutValue?'Sem valor':money(driverDay.fee.amount)):'Consultar'}</b><p className="mt-0.5 text-[11px] leading-tight text-zinc-400">{receipt?'Líquido registrado':estimate?(ruleWithoutValue?'Ajustar regra':'Bruto estimado'):'Remuneração no acerto'}</p></div>
+            <div className="min-w-0 px-1"><b className="text-lg font-black text-zinc-100">{driverDay.completedRoutes}</b><p className="text-[11px] leading-tight text-zinc-400">{driverDay.completedRoutes===1?'Rota realizada':'Rotas realizadas'}</p></div>
           </div>}
           {driverDay&&driverDay.includedCollectionIds.length>0&&!receipt&&<p className="text-center text-[11px] text-sky-200">{driverDay.physicalDeliveryCount} {driverDay.physicalDeliveryCount===1?'visita':'visitas'} + {driverDay.includedCollectionIds.length} {driverDay.includedCollectionIds.length===1?'coleta':'coletas'} = {driverDay.remunerableCount} {driverDay.remunerableCount===1?'serviço':'serviços'} na regra de pagamento</p>}
           <div aria-label="Estado do acerto" className="space-y-2 border-t border-zinc-800 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-1"><span className="text-[11px] font-bold text-zinc-400">Acerto do período</span><span className="text-[11px] font-bold text-amber-200">{status}</span></div>
-            {driverSettlement?.state!=='conflict'&&driverSettlement&&(receipt||driverSettlement.advances!==0||driverSettlement.deductions!==0||driverSettlement.additions!==0)&&<div className="grid grid-cols-2 gap-2 text-[10px] text-zinc-400">
+            {driverSettlement?.state!=='conflict'&&driverSettlement&&(receipt||driverSettlement.advances!==0||driverSettlement.deductions!==0||driverSettlement.additions!==0)&&<div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-400">
               <div>Adiantamentos {receipt?'registrados':'nos ajustes pendentes'}<b className="block break-words text-xs text-zinc-200">{money(driverSettlement.advances)}</b></div>
               <div>Abatimentos (incl. adiant.)<b className="block break-words text-xs text-zinc-200">{money(driverSettlement.deductions)}</b></div>
               <div>Acréscimos<b className="block break-words text-xs text-zinc-200">{money(driverSettlement.additions)}</b></div>
               {driverSettlement.state==='carried'&&<div>{driverSettlement.carryDirection==='store_credit'?'Saldo original da loja':driverSettlement.carryDirection==='motoboy_credit'?'Saldo original do motoboy':'Saldo original'}<b className="block break-words text-xs text-amber-300">{money(driverSettlement.carryAmount)}</b></div>}
             </div>}
-            <p className="text-[10px] leading-relaxed text-zinc-500">{driverSettlement?.state==='conflict'?'Consulte o acerto para verificar a divergência.':receipt?'Valores do recibo original; não comprovam pagamento bancário ou conciliação posterior.':estimate?'Estimativa pela regra atual; não comprova pagamento, saldo ou acerto.':'Sem confirmação financeira neste recorte; consulte o acerto.'}</p>
+            <p className="text-[11px] leading-relaxed text-zinc-500">{driverSettlement?.state==='conflict'?'Consulte o acerto para verificar a divergência.':receipt?'Valores do recibo original; não comprovam pagamento bancário ou conciliação posterior.':estimate?'Estimativa pela regra atual; não comprova pagamento, saldo ou acerto.':'Sem confirmação financeira neste recorte; consulte o acerto.'}</p>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(selected.id)}`,true))} className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Perfil <ArrowUpRight size={13}/></button>
@@ -610,7 +610,7 @@ export default function HomePage() {
               aria-label={`Mostrar mais pedidos da loja; ${pendingStoreOrders.length - storeOrdersVisibleLimit} restantes`}
             >
               Ver mais {Math.min(12, pendingStoreOrders.length - storeOrdersVisibleLimit)} pedidos
-              <span className="text-[10px] font-medium text-zinc-500">{Math.min(storeOrdersVisibleLimit, storeOrdersDoDia.length)} de {pendingStoreOrders.length}</span>
+              <span className="text-[11px] font-medium text-zinc-500">{Math.min(storeOrdersVisibleLimit, storeOrdersDoDia.length)} de {pendingStoreOrders.length}</span>
             </button>
           )}
         </section>
@@ -625,11 +625,11 @@ export default function HomePage() {
             <div><h2 className="font-heading text-base font-black text-zinc-100">Rotas em andamento {selectedMotoboy && `· ${selectedMotoboy.name}`}</h2></div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
               {openRoutes.length > 3 && (
-                <button type="button" onClick={() => {const next=!compactOpenRoutes;setCompactOpenRoutes(next);writeAccordionFlag(`${homeVisualScope}:compact`,next);}} aria-pressed={compactOpenRoutes} aria-label={compactOpenRoutes ? 'Mostrar todas as rotas abertas' : 'Mostrar apenas tres rotas abertas'} className="min-h-9 rounded-xl border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[10px] font-bold text-zinc-200 transition active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
+                <button type="button" onClick={() => {const next=!compactOpenRoutes;setCompactOpenRoutes(next);writeAccordionFlag(`${homeVisualScope}:compact`,next);}} aria-pressed={compactOpenRoutes} aria-label={compactOpenRoutes ? 'Mostrar todas as rotas abertas' : 'Mostrar apenas tres rotas abertas'} className="min-h-9 rounded-xl border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[11px] font-bold text-zinc-200 transition active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
                   {compactOpenRoutes ? 'Mostrar todas' : 'Focar em 3'}
                 </button>
               )}
-              <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[9px] font-black text-emerald-400">{openRoutes.length} {openRoutes.length === 1 ? 'aberta' : 'abertas'}</span>
+              <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-black text-emerald-400">{openRoutes.length} {openRoutes.length === 1 ? 'aberta' : 'abertas'}</span>
             </div>
           </div>
           {openRoutes.map((route, index) => (

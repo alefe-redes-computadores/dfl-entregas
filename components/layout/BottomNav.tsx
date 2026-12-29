@@ -159,7 +159,7 @@ export function BottomNav() {
                 <span className={clsx('relative grid h-11 w-11 place-items-center rounded-full', isActive && 'bg-emerald-400/[.12]')}>
                   <Icon size={22} strokeWidth={item.href === '/mais' ? 2.5 : isActive ? 1.9 : 1.6} />
                   {siteUnread > 0 && item.href === '/loja' && (
-                    <b className="absolute right-0 -top-1 grid min-w-[17px] place-items-center rounded-full border-2 border-zinc-950 bg-amber-400 px-1 text-[7px] leading-[13px] text-zinc-950">
+                    <b className="absolute right-0 -top-1 grid min-w-[17px] place-items-center rounded-full border-2 border-zinc-950 bg-amber-400 px-1 text-[11px] leading-[13px] text-zinc-950">
                       {siteUnread > 9 ? '9+' : siteUnread}
                     </b>
                   )}

@@ -36,7 +36,7 @@ export function ContextualAssistantCard({
         <button type="button" aria-label="Dispensar este aviso por hoje" title="Dispensar por hoje" onClick={() => hideForToday(signal.id)} className="-mr-1 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-500 hover:text-zinc-200"><X size={15} aria-hidden="true" /></button>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-2 pl-[52px]">
-        <span className="text-[10px] font-bold text-zinc-500">{signal.detail}</span>
+        <span className="text-[11px] font-bold text-zinc-500">{signal.detail}</span>
         <button type="button" onClick={() => onAction(signal.target)} className="ml-auto flex min-h-9 items-center gap-1 text-[11px] font-black underline-offset-2 hover:underline" aria-label={signal.action}>
           {signal.action}<ChevronRight size={15} aria-hidden="true" />
         </button>

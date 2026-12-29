@@ -1164,7 +1164,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               setCustomerName(''); setSelectedCustomerId(''); setPhone('');
             }} className={`min-h-12 rounded-xl border px-2 text-[11px] font-black ${sameStopIdentityMode === 'new' ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-300' : 'border-zinc-700 bg-zinc-950/50 text-zinc-300'}`}><Plus size={15} className="mx-auto mb-1"/>Outro cliente</button>
           </div>
-          <p className="mt-2 text-[10px] text-zinc-500">Pedido novo: valor, forma de pagamento, código e bebidas são preenchidos individualmente.</p>
+          <p className="mt-2 text-[11px] text-zinc-500">Pedido novo: valor, forma de pagamento, código e bebidas são preenchidos individualmente.</p>
         </section>
       )}
       {historicalContext && (
@@ -1227,15 +1227,15 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             warning={liveParseQuality.issues.some(item=>item.fields.includes('endereço'))?'Informe o endereço da entrega.':undefined} />}
           {!liveImport?.filled && !isFood99 && !isKeeta && magicText.trim().length > 0 && (
             <div ref={parserGuideRef} aria-busy={parserUpdating} className="dfl-parser-guide sticky top-[calc(var(--dfl-safe-top)+8px)] z-20 rounded-2xl border border-zinc-700/80 bg-zinc-950/95 p-3 shadow-2xl backdrop-blur-xl">
-              <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-black text-zinc-400">Guia de preenchimento</p><span className="text-[9px] font-bold text-zinc-600">revisão dos dados</span></div>
+              <div className="flex items-center justify-between gap-2"><p className="text-[11px] font-black text-zinc-400">Guia de preenchimento</p><span className="text-[11px] font-bold text-zinc-600">revisão dos dados</span></div>
               <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-[10px] font-bold text-zinc-400">Reconhecimento ao vivo</span>
-                <span role="status" className="text-[10px] font-bold text-emerald-300">{parserUpdating ? 'Atualizando leitura…' : `${liveRecognition.items.length} dados identificados`}</span>
+                <span className="text-[11px] font-bold text-zinc-400">Reconhecimento ao vivo</span>
+                <span role="status" className="text-[11px] font-bold text-emerald-300">{parserUpdating ? 'Atualizando leitura…' : `${liveRecognition.items.length} dados identificados`}</span>
               </div>
               {liveRecognition.items.length > 0 && (
                 <details className="mt-2 text-xs text-zinc-400"><summary className="cursor-pointer py-1">Ver dados reconhecidos</summary><div className="mt-2 flex flex-wrap gap-1.5">
                   {liveRecognition.items.map((item) => (
-                    <span key={`${item.key}-${item.label}`} className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[9px] font-bold ${item.tone==='financial'?'border-amber-500/25 bg-amber-500/[.08] text-amber-200':item.tone==='logistics'?'border-sky-500/25 bg-sky-500/[.08] text-sky-300':item.tone==='attention'?'border-violet-500/25 bg-violet-500/[.08] text-violet-300':'border-emerald-500/20 bg-emerald-500/[.08] text-emerald-300'}`}>
+                    <span key={`${item.key}-${item.label}`} className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold ${item.tone==='financial'?'border-amber-500/25 bg-amber-500/[.08] text-amber-200':item.tone==='logistics'?'border-sky-500/25 bg-sky-500/[.08] text-sky-300':item.tone==='attention'?'border-violet-500/25 bg-violet-500/[.08] text-violet-300':'border-emerald-500/20 bg-emerald-500/[.08] text-emerald-300'}`}>
                       <CheckCircle2 size={11} /> {item.label}
                     </span>
                   ))}
@@ -1243,20 +1243,20 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               )}
               {liveRecognition.financial.some((item)=>item.subsidy) && (
                 <div className="mt-2 space-y-1.5 rounded-xl border border-amber-500/20 bg-amber-500/[.06] px-3 py-2.5">
-                  <p className="flex items-center gap-1.5 text-[9px] font-black text-amber-300"><TicketPercent size={12}/> Composição do pedido</p>
-                  {liveRecognition.financial.filter((item)=>item.subsidy).map((item)=><p key={`financial-${item.index}`} className="text-[10px] leading-relaxed text-zinc-300"><b className="text-zinc-100">{item.title}:</b> cliente paga {item.customerCharge?`R$ ${item.customerCharge}`:'valor não identificado'} + cupom iFood R$ {item.subsidy}{item.total?` = total R$ ${item.total}`:''}</p>)}
+                  <p className="flex items-center gap-1.5 text-[11px] font-black text-amber-300"><TicketPercent size={12}/> Composição do pedido</p>
+                  {liveRecognition.financial.filter((item)=>item.subsidy).map((item)=><p key={`financial-${item.index}`} className="text-[11px] leading-relaxed text-zinc-300"><b className="text-zinc-100">{item.title}:</b> cliente paga {item.customerCharge?`R$ ${item.customerCharge}`:'valor não identificado'} + cupom iFood R$ {item.subsidy}{item.total?` = total R$ ${item.total}`:''}</p>)}
                 </div>
               )}
               {liveParseQuality.issues.length > 0 && liveRecognition.items.length > 0 && (
-                <div className="mt-2 flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.06] px-3 py-2 text-[10px] text-amber-200">
+                <div className="mt-2 flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.06] px-3 py-2 text-[11px] text-amber-200">
                   <AlertTriangle size={13} className="mt-0.5 shrink-0" />
                   <span>Falta conferir: {Array.from(new Set(liveParseQuality.issues.flatMap((item) => item.fields))).join(', ')}.</span>
                 </div>
               )}
               <div className="mt-2 grid grid-cols-2 gap-1.5 min-[390px]:grid-cols-3">
-                {liveGuide.map((item)=><div key={item.key} className={`min-w-0 rounded-xl border px-2.5 py-2 ${item.state==='complete'?'border-emerald-500/25 bg-emerald-500/[.08]':item.state==='partial'?'border-amber-500/25 bg-amber-500/[.07]':'border-zinc-800 bg-zinc-900/55'}`}><div className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.state==='complete'?'bg-emerald-400':item.state==='partial'?'bg-amber-400':'bg-zinc-700'}`}/><b className={`truncate text-[11px] ${item.state==='complete'?'text-emerald-300':item.state==='partial'?'text-amber-300':'text-zinc-500'}`}>{item.label}</b><span className="sr-only">{item.state==='complete'?'Identificado':item.state==='partial'?'Incompleto':'Não identificado'}</span></div><p title={item.value||item.hint} className="mt-1 truncate text-[11px] text-zinc-300">{item.value||item.hint}</p>{item.state==='partial'&&item.value&&<p className="mt-1 text-[10px] text-amber-200">{item.hint}</p>}</div>)}
+                {liveGuide.map((item)=><div key={item.key} className={`min-w-0 rounded-xl border px-2.5 py-2 ${item.state==='complete'?'border-emerald-500/25 bg-emerald-500/[.08]':item.state==='partial'?'border-amber-500/25 bg-amber-500/[.07]':'border-zinc-800 bg-zinc-900/55'}`}><div className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.state==='complete'?'bg-emerald-400':item.state==='partial'?'bg-amber-400':'bg-zinc-700'}`}/><b className={`truncate text-[11px] ${item.state==='complete'?'text-emerald-300':item.state==='partial'?'text-amber-300':'text-zinc-500'}`}>{item.label}</b><span className="sr-only">{item.state==='complete'?'Identificado':item.state==='partial'?'Incompleto':'Não identificado'}</span></div><p title={item.value||item.hint} className="mt-1 truncate text-[11px] text-zinc-300">{item.value||item.hint}</p>{item.state==='partial'&&item.value&&<p className="mt-1 text-[11px] text-amber-200">{item.hint}</p>}</div>)}
               </div>
-              {liveParsedOrders.length>1&&<p className="mt-2 text-[9px] font-bold text-violet-300">{liveParsedOrders.length} {liveParsedOrders.length===1?'pedido detectado':'pedidos detectados'} · revisão individual antes de salvar</p>}
+              {liveParsedOrders.length>1&&<p className="mt-2 text-[11px] font-bold text-violet-300">{liveParsedOrders.length} {liveParsedOrders.length===1?'pedido detectado':'pedidos detectados'} · revisão individual antes de salvar</p>}
             </div>
           )}
         </PlatformImport>
@@ -1290,11 +1290,11 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               const copied=restoreContact({name:activeCustomerName,phone:activePhone,address:activeAddress,mapsLink:activeMapsLink,observation:activeObservation,neighborhood:activeExtra?activeExtra.neighborhood||'':selectedAddressNeighborhood},activeExtra?activeExtra.selectionReceipt:selectionReceipt,identifiedId||'');
               setExtraIfoodOrders(current => [...current, {id,orderId:'',ifoodId:'',confirmationCode:'',customerName:copied.name,customerCharge:'',subsidy:'',deliveryFee:'',paymentMethod:activePaymentMethod,isPaid:false,changeFor:'',address:activeAddress,phone:copied.phone,mapsLink:activeMapsLink,drinks:'',observation:copied.observation,notifyWhatsapp:false}]);
               setActiveDraftId(id);
-            }} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 text-[10px] font-black text-violet-300"><Plus size={13}/> Adicionar</button>
+            }} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 text-[11px] font-black text-violet-300"><Plus size={13}/> Adicionar</button>
           </div>
           {activeExtra && <button type="button" onClick={() => {setExtraIfoodOrders(current => current.filter(draft => draft.id !== activeDraftId));setActiveDraftId('primary');}} className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[.06] px-3 text-[11px] font-bold text-red-300"><Trash2 size={14}/> Remover somente este pedido</button>}
           </>}
-          {origin === 'food99' && suggestedFood99 && !orderId && <section aria-label="Sugestão de sequência 99Food" className="mt-2 space-y-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3"><p className="text-[10px] font-bold text-zinc-400">Último número observado no expediente <strong data-dfl-food99-anchor="true" className="ml-1 font-mono text-zinc-200">{suggestedFood99.anchor}</strong></p><div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-[10px] text-sky-300">Próximo número sugerido</p><strong data-dfl-food99-next="true" className="font-mono text-xl text-sky-200">{suggestedFood99.code}</strong></div><button type="button" onClick={()=>setOrderId(suggestedFood99.code)} className="min-h-11 rounded-lg border border-sky-500/40 px-3 text-[11px] font-bold text-sky-200">Usar sugestão</button></div><p className="text-[10px] text-zinc-400">Confira no pedido original. Não é código de confirmação nem reserva de número.</p><details className="rounded-lg border border-zinc-800 p-2"><summary className="cursor-pointer text-[10px] font-bold text-zinc-400">Últimos pedidos observados</summary><ul className="mt-1 space-y-1">{suggestedFood99.recent.map(item=><li key={item.id} className="flex items-center justify-between text-xs text-zinc-300"><span className="font-mono">{item.code}</span><span className="text-[10px] text-zinc-500">Registrado</span></li>)}</ul></details></section>}
+          {origin === 'food99' && suggestedFood99 && !orderId && <section aria-label="Sugestão de sequência 99Food" className="mt-2 space-y-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3"><p className="text-[11px] font-bold text-zinc-400">Último número observado no expediente <strong data-dfl-food99-anchor="true" className="ml-1 font-mono text-zinc-200">{suggestedFood99.anchor}</strong></p><div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-[11px] text-sky-300">Próximo número sugerido</p><strong data-dfl-food99-next="true" className="font-mono text-xl text-sky-200">{suggestedFood99.code}</strong></div><button type="button" onClick={()=>setOrderId(suggestedFood99.code)} className="min-h-11 rounded-lg border border-sky-500/40 px-3 text-[11px] font-bold text-sky-200">Usar sugestão</button></div><p className="text-[11px] text-zinc-400">Confira no pedido original. Não é código de confirmação nem reserva de número.</p><details className="rounded-lg border border-zinc-800 p-2"><summary className="cursor-pointer text-[11px] font-bold text-zinc-400">Últimos pedidos observados</summary><ul className="mt-1 space-y-1">{suggestedFood99.recent.map(item=><li key={item.id} className="flex items-center justify-between text-xs text-zinc-300"><span className="font-mono">{item.code}</span><span className="text-[11px] text-zinc-500">Registrado</span></li>)}</ul></details></section>}
         </OrderIdentification>}
 
         <section data-delivery-section="customer" className="flex scroll-mt-24 flex-col gap-3">
@@ -1337,7 +1337,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           {recognized&&<CustomerRecognitionCard typedName={activeCustomerName} sourceLabel={ORIGIN_SOURCE_LABEL[origin]||'Pedido informado agora'} match={recognized} others={recognitions.length-1} busy={recognizing}
             onContinue={()=>void continueWithKnown(recognized)} onReviewName={()=>router.push(`/clientes/editar?id=${encodeURIComponent(recognized.customer.id)}`)} onOtherPerson={()=>setOtherPerson(old=>[...old,recognitionKey(recognized.customer.id)])}/>}
           {customerIdentity && customerIdentity.kind!=='new' && !recognized && !identifiedId && (
-            <div className={`rounded-xl border px-3 py-2 text-[10px] font-bold ${customerIdentity.kind === 'existing' ? 'border-emerald-500/25 bg-emerald-500/[.07] text-emerald-300' : customerIdentity.kind === 'multiple' || customerIdentity.kind === 'same_address' ? 'border-amber-500/25 bg-amber-500/[.07] text-amber-300' : 'border-violet-500/25 bg-violet-500/[.07] text-violet-300'}`}>
+            <div className={`rounded-xl border px-3 py-2 text-[11px] font-bold ${customerIdentity.kind === 'existing' ? 'border-emerald-500/25 bg-emerald-500/[.07] text-emerald-300' : customerIdentity.kind === 'multiple' || customerIdentity.kind === 'same_address' ? 'border-amber-500/25 bg-amber-500/[.07] text-amber-300' : 'border-violet-500/25 bg-violet-500/[.07] text-violet-300'}`}>
               {customerIdentity.kind === 'existing'
                 ? `Cliente encontrado: ${customerIdentity.customer?.name}. Nome e identidade são compatíveis; o cadastro será reutilizado.`
                 : customerIdentity.kind === 'multiple'
@@ -1368,7 +1368,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                   onChange={event=>setWhatsappNoticeRequested(event.target.checked)} />
                 <span>Avisar pelo WhatsApp</span>
               </label>
-              <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">
+              <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
                 {whatsappNoticeRequested?'Ao salvar marcado, confirmo que o cliente autorizou os avisos neste telefone.':'Avisos desativados para este pedido.'}{fulfillmentMode==='external_delivery'&&' Somente preparo e pronto; sem avisos de rota DFL.'}
               </p>
             </div>
@@ -1461,7 +1461,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
          <DeliveryExtras open={extrasOpen} onOpen={setExtrasOpen} observation={activeObservation} onObservation={setActiveObservation}
            urgent={isUrgent} onUrgent={setIsUrgent} testRecord={excludeFromReports} onTestRecord={setExcludeFromReports}
            operationalRecord={excludeCustomerMetrics} onOperationalRecord={setExcludeCustomerMetrics}>
-         {ownerIdentityAmongDrafts && <section className="rounded-[24px] border border-sky-500/25 bg-sky-500/[.055] p-4"><p className="text-[10px] font-black text-sky-400">Identidade da loja detectada</p><p className="mt-1 text-sm font-black text-zinc-100">Como este lançamento deve contar?</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Isso separa testes de vendas reais sem apagar faturamento legítimo.</p><div className="mt-3 grid gap-2">{([['owner_test','DEV / teste','Sai dos relatórios, ranking e fidelidade.'],['owner_provisional','Pedido real provisório','Conta na venda e operação; não vira pedido do Álefe.'],['store_pickup','Retirada real na loja','Conta normalmente; vincule ao cliente verdadeiro.']] as const).map(([context,label,description])=><button key={context} type="button" onClick={()=>setOwnerOrderContext(context)} className={`rounded-2xl border p-3 text-left ${ownerOrderContext===context?'border-sky-400/50 bg-sky-500/10':'border-zinc-800 bg-zinc-950/40'}`}><b className="block text-xs text-zinc-100">{label}</b><span className="mt-1 block text-[10px] text-zinc-500">{description}</span></button>)}</div></section>}
+         {ownerIdentityAmongDrafts && <section className="rounded-[24px] border border-sky-500/25 bg-sky-500/[.055] p-4"><p className="text-[11px] font-black text-sky-400">Identidade da loja detectada</p><p className="mt-1 text-sm font-black text-zinc-100">Como este lançamento deve contar?</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Isso separa testes de vendas reais sem apagar faturamento legítimo.</p><div className="mt-3 grid gap-2">{([['owner_test','DEV / teste','Sai dos relatórios, ranking e fidelidade.'],['owner_provisional','Pedido real provisório','Conta na venda e operação; não vira pedido do Álefe.'],['store_pickup','Retirada real na loja','Conta normalmente; vincule ao cliente verdadeiro.']] as const).map(([context,label,description])=><button key={context} type="button" onClick={()=>setOwnerOrderContext(context)} className={`rounded-2xl border p-3 text-left ${ownerOrderContext===context?'border-sky-400/50 bg-sky-500/10':'border-zinc-800 bg-zinc-950/40'}`}><b className="block text-xs text-zinc-100">{label}</b><span className="mt-1 block text-[11px] text-zinc-500">{description}</span></button>)}</div></section>}
          </DeliveryExtras>
         </div>
 

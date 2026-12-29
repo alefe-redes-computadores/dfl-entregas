@@ -112,7 +112,7 @@ export function ReportMaintenanceCard() {
     <section className="rounded-[24px] border border-emerald-500/15 bg-gradient-to-br from-emerald-500/10 to-zinc-900/70 p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[10px] font-black text-emerald-400">Controle de leituras</p>
+          <p className="text-[11px] font-black text-emerald-400">Controle de leituras</p>
           <h2 className="mt-1 font-heading text-lg font-black text-zinc-100">Relatórios sob controle</h2>
           <p className="mt-1 text-xs leading-relaxed text-zinc-500">Atualização automática {state?.nextAutomaticReports || 'terça-feira às 04:00'}. O histórico visível nunca é apagado se uma tentativa falhar.</p>
         </div>
@@ -120,8 +120,8 @@ export function ReportMaintenanceCard() {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-zinc-950/55 p-3"><CalendarClock size={15} className="text-emerald-400" /><p className="mt-2 text-[9px] font-bold uppercase text-zinc-600">Última projeção</p><strong className="mt-1 block text-xs text-zinc-200">{loading ? 'Consultando…' : dateTime(state?.lastReportsAt || null)}</strong></div>
-        <div className="rounded-2xl bg-zinc-950/55 p-3"><Activity size={15} className="text-amber-400" /><p className="mt-2 text-[9px] font-bold uppercase text-zinc-600">Última execução</p><strong className="mt-1 block text-xs text-zinc-200">{manualReportRunning(state)?'Em andamento':state?.lastManualStatus==='running'?'Resultado não confirmado':state?.lastManualStatus==='error'||state?.lastManualStatus==='quota'?'Não concluída':state?.lastManualProcessed != null ? `${state.lastManualProcessed} processados` : 'Automática protegida'}</strong></div>
+        <div className="rounded-2xl bg-zinc-950/55 p-3"><CalendarClock size={15} className="text-emerald-400" /><p className="mt-2 text-[11px] font-bold uppercase text-zinc-600">Última projeção</p><strong className="mt-1 block text-xs text-zinc-200">{loading ? 'Consultando…' : dateTime(state?.lastReportsAt || null)}</strong></div>
+        <div className="rounded-2xl bg-zinc-950/55 p-3"><Activity size={15} className="text-amber-400" /><p className="mt-2 text-[11px] font-bold uppercase text-zinc-600">Última execução</p><strong className="mt-1 block text-xs text-zinc-200">{manualReportRunning(state)?'Em andamento':state?.lastManualStatus==='running'?'Resultado não confirmado':state?.lastManualStatus==='error'||state?.lastManualStatus==='quota'?'Não concluída':state?.lastManualProcessed != null ? `${state.lastManualProcessed} processados` : 'Automática protegida'}</strong></div>
       </div>
 
       {message && <p className={`mt-3 rounded-2xl px-3 py-2 text-xs ${message.startsWith('Atualização concluída') ? 'bg-emerald-500/10 text-emerald-300' : 'bg-amber-500/10 text-amber-200'}`}>{message}</p>}
@@ -131,7 +131,7 @@ export function ReportMaintenanceCard() {
         <RefreshCw size={17} className={running ? 'animate-spin' : ''} />
         {running ? 'Consultando com segurança…' : checking?'Conferir situação':'Atualizar relatórios agora'}
       </button>
-      <p className="mt-2 text-center text-[9px] font-bold text-zinc-600">Proteção contra repetição: {state?.manualCooldownMinutes || 30} minutos</p>
+      <p className="mt-2 text-center text-[11px] font-bold text-zinc-600">Proteção contra repetição: {state?.manualCooldownMinutes || 30} minutos</p>
     </section>
   );
 }

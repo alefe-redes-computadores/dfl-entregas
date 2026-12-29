@@ -130,25 +130,25 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
         </div>
         {forecast.totalItems > 0 && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-label="Itens com preço de referência" aria-valuemin={0} aria-valuemax={forecast.totalItems} aria-valuenow={forecast.pricedItems}><div className="h-full rounded-full bg-amber-400" style={{ width: `${(forecast.pricedItems / forecast.totalItems) * 100}%` }} /></div>}
         <p className="mt-2 flex items-center gap-1.5 text-[11px] text-zinc-400"><Store size={13} aria-hidden="true"/>{forecast.vendorCount} {forecast.vendorCount===1?'fornecedor':'fornecedores'} com histórico</p>
-        <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-zinc-500"><Info size={13} className="mt-0.5 shrink-0" />Compras recebidas nos últimos 180 dias. Preço anterior não garante oferta; total parcial não é o custo final.</p>
-        {expanded && forecast.lines.some(line => line.best?.stale) && <p className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/[.065] px-3 py-2 text-[10px] text-amber-200">Alguns preços têm mais de 45 dias. Confirme antes de comprar.</p>}
+        <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-zinc-500"><Info size={13} className="mt-0.5 shrink-0" />Compras recebidas nos últimos 180 dias. Preço anterior não garante oferta; total parcial não é o custo final.</p>
+        {expanded && forecast.lines.some(line => line.best?.stale) && <p className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/[.065] px-3 py-2 text-[11px] text-amber-200">Alguns preços têm mais de 45 dias. Confirme antes de comprar.</p>}
         {expanded && !summaryIsEmpty && <div data-r105-buying-insight className="mt-2 grid grid-cols-2 gap-2" aria-label="Qualidade do historico de compras">
           <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-2.5">
-            <p className="text-[9px] font-bold text-zinc-500">Precos antigos (45+ dias)</p>
+            <p className="text-[11px] font-bold text-zinc-500">Precos antigos (45+ dias)</p>
             <p className={`mt-1 text-base font-black ${buyingInsight.aged ? 'text-amber-300' : 'text-emerald-300'}`}>{buyingInsight.aged}</p>
-            <p className="text-[9px] text-zinc-600">Confirmar antes de comprar</p>
+            <p className="text-[11px] text-zinc-600">Confirmar antes de comprar</p>
           </div>
           <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-2.5">
-            <p className="text-[9px] font-bold text-zinc-500">Sem preco confiavel</p>
+            <p className="text-[11px] font-bold text-zinc-500">Sem preco confiavel</p>
             <p className={`mt-1 text-base font-black ${buyingInsight.withoutQuote ? 'text-amber-300' : 'text-emerald-300'}`}>{buyingInsight.withoutQuote}</p>
-            <p className="text-[9px] text-zinc-600">Pesquisar e cotar</p>
+            <p className="text-[11px] text-zinc-600">Pesquisar e cotar</p>
           </div>
           {buyingInsight.comparable > 0 && <div className="col-span-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.045] p-3">
-            <p className="text-[9px] font-black text-emerald-300">Comparacao de precos recentes</p>
+            <p className="text-[11px] font-black text-emerald-300">Comparacao de precos recentes</p>
             <p className="mt-1 text-sm font-black text-zinc-100">Ate {money(buyingInsight.possibleSavings)} de diferenca historica</p>
-            <p className="mt-1 text-[9px] leading-relaxed text-zinc-400">{buyingInsight.comparable} {buyingInsight.comparable===1?'item':'itens'} com 2 ou mais fornecedores recentes. Diferenca entre maior e menor historico, nao economia garantida e nao inclui itens sem cotacao.</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">{buyingInsight.comparable} {buyingInsight.comparable===1?'item':'itens'} com 2 ou mais fornecedores recentes. Diferenca entre maior e menor historico, nao economia garantida e nao inclui itens sem cotacao.</p>
           </div>}
-          {buyingInsight.staleAlternatives > 0 && <p className="col-span-2 text-[9px] text-amber-300">{buyingInsight.staleAlternatives} {buyingInsight.staleAlternatives===1?'produto':'produtos'} tem preco registrado, mas nenhum preco recente e confiavel.</p>}
+          {buyingInsight.staleAlternatives > 0 && <p className="col-span-2 text-[11px] text-amber-300">{buyingInsight.staleAlternatives} {buyingInsight.staleAlternatives===1?'produto':'produtos'} tem preco registrado, mas nenhum preco recente e confiavel.</p>}
         </div>}
         {summaryIsEmpty ? (
           <p className="mt-3 text-xs text-zinc-500">Selecione produtos para comparar os custos históricos e montar seu roteiro por fornecedor.</p>
@@ -160,14 +160,14 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
         )}
       </div>
       {expanded && !summaryIsEmpty && <div className="border-t border-zinc-800/80 bg-zinc-950/35 p-3.5">
-        <p className="mb-1.5 text-[10px] font-bold text-zinc-300">Roteiro para</p>
+        <p className="mb-1.5 text-[11px] font-bold text-zinc-300">Roteiro para</p>
         <PremiumChoicePicker id="r97-supplier" label="Roteiro por fornecedor" value={chosenValid}
           onChange={value => { setSupplierKey(value); setShown(8); pulse(); }}
           options={[{value:'',label:'Melhores preços registrados por produto'},...supplierKeys.map(item=>({value:item.key,label:item.name}))]} />
         <div className="mt-3 rounded-xl border border-zinc-800 bg-zinc-900/55 p-3">
-          <p className="text-[10px] font-bold text-zinc-200">{chosenValid ? 'Histórico específico deste fornecedor' : 'Roteiro sugerido com base no menor histórico'}</p>
+          <p className="text-[11px] font-bold text-zinc-200">{chosenValid ? 'Histórico específico deste fornecedor' : 'Roteiro sugerido com base no menor histórico'}</p>
           <p className="mt-1 text-[11px] text-zinc-400">{selectedLines.length} {selectedLines.length===1?'produto':'produtos'} com preço · {money(supplierTotal)} estimados</p>
-          {budgetIncomplete && <p role="note" className="mt-1 text-[10px] text-amber-300">{unpricedForSelection} {unpricedForSelection===1?'produto':'produtos'} da lista ainda sem preço para esta seleção. Não serão tratados como gratuitos.</p>}
+          {budgetIncomplete && <p role="note" className="mt-1 text-[11px] text-amber-300">{unpricedForSelection} {unpricedForSelection===1?'produto':'produtos'} da lista ainda sem preço para esta seleção. Não serão tratados como gratuitos.</p>}
         </div>
         <div className="mt-2 space-y-1.5" aria-label="Preços anteriores por item">
           {selectedLines.slice(0, shown).map(line => {
@@ -175,9 +175,9 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
             return <div key={line.row.id} className="flex min-h-14 items-center gap-3 rounded-xl border border-zinc-800/80 bg-zinc-900/55 px-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 break-words text-[11px] font-bold text-zinc-100">{line.row.name}</p>
-                <p className="mt-0.5 text-[9px] text-zinc-500">{line.row.purchaseText}</p>
-                <p className="mt-1 truncate text-[9px] text-zinc-400">{quote ? `${quote.supplierName} · ${quote.ageDays} ${quote.ageDays===1?'dia':'dias'} atrás${quote.stale ? ' · antigo' : ''}` : 'Sem preço no histórico'}</p>
-                {line.quotes.filter(q => !q.unlinked && !q.stale).length >= 2 && <p className="mt-1 text-[9px] font-semibold text-emerald-300">{line.quotes.filter(q => !q.unlinked && !q.stale).length} opcoes recentes · menor {money(Math.min(...line.quotes.filter(q => !q.unlinked && !q.stale).map(q => q.estimatedTotal)))}</p>}
+                <p className="mt-0.5 text-[11px] text-zinc-500">{line.row.purchaseText}</p>
+                <p className="mt-1 truncate text-[11px] text-zinc-400">{quote ? `${quote.supplierName} · ${quote.ageDays} ${quote.ageDays===1?'dia':'dias'} atrás${quote.stale ? ' · antigo' : ''}` : 'Sem preço no histórico'}</p>
+                {line.quotes.filter(q => !q.unlinked && !q.stale).length >= 2 && <p className="mt-1 text-[11px] font-semibold text-emerald-300">{line.quotes.filter(q => !q.unlinked && !q.stale).length} opcoes recentes · menor {money(Math.min(...line.quotes.filter(q => !q.unlinked && !q.stale).map(q => q.estimatedTotal)))}</p>}
               </div>
               <span className="shrink-0 text-right text-[11px] font-black text-zinc-200">{quote ? money(quote.estimatedTotal) : 'A cotar'}</span>
             </div>;
@@ -186,16 +186,16 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
           {!selectedLines.length && <PremiumEmptyState compact title="Não há preços registrados para esta loja nos últimos 180 dias."/>}
         </div>
         {!chosenValid && forecast.groups.length > 0 && <div className="mt-3 border-t border-zinc-800 pt-3">
-          <p className="mb-2 text-[10px] font-black text-zinc-500">Grupos por fornecedor · menor histórico</p>
-          {forecast.groups.slice(0, 5).map(group => <p key={group.key} className="flex justify-between gap-3 py-1 text-[10px] text-zinc-400"><span className="min-w-0 truncate">{group.name} · {group.lines.length} {group.lines.length===1?'item':'itens'}</span><span className="shrink-0 font-bold text-zinc-200">{money(group.estimate)}</span></p>)}
-          {forecast.groups.length > 5 && <p className="text-[9px] text-zinc-500">+{forecast.groups.length - 5} {(forecast.groups.length - 5)===1?'fornecedor':'fornecedores'} no roteiro exportado.</p>}
+          <p className="mb-2 text-[11px] font-black text-zinc-500">Grupos por fornecedor · menor histórico</p>
+          {forecast.groups.slice(0, 5).map(group => <p key={group.key} className="flex justify-between gap-3 py-1 text-[11px] text-zinc-400"><span className="min-w-0 truncate">{group.name} · {group.lines.length} {group.lines.length===1?'item':'itens'}</span><span className="shrink-0 font-bold text-zinc-200">{money(group.estimate)}</span></p>)}
+          {forecast.groups.length > 5 && <p className="text-[11px] text-zinc-500">+{forecast.groups.length - 5} {(forecast.groups.length - 5)===1?'fornecedor':'fornecedores'} no roteiro exportado.</p>}
         </div>}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" disabled={!!busyAction || invalid} onClick={() => void run('copy')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-[11px] font-black text-zinc-200 active:bg-zinc-800 disabled:opacity-40"><ClipboardCopy size={15}/>Copiar roteiro</button>
           <button type="button" disabled={!!busyAction || invalid} onClick={() => void run('share')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-2 text-[11px] font-black text-amber-200 active:bg-amber-500/20 disabled:opacity-40"><Share2 size={15}/>Compartilhar</button>
         </div>
         {chosenValid && <button type="button" disabled={!!busyAction || invalid || !selectedLines.length} onClick={() => void run('pdf')} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900/80 text-[11px] font-bold text-zinc-200 disabled:opacity-40"><FileText size={15}/>{busyAction === 'pdf' ? 'Gerando PDF...' : 'PDF dos itens desta loja'}</button>}
-        <p className="mt-2 text-[9px] leading-relaxed text-zinc-500">Este comparador não compra, não altera fornecedores nem movimenta o estoque. Itens sem histórico permanecem na lista geral.</p>
+        <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">Este comparador não compra, não altera fornecedores nem movimenta o estoque. Itens sem histórico permanecem na lista geral.</p>
       </div>}
     </section>
   );

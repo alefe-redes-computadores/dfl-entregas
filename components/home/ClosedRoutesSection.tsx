@@ -71,7 +71,7 @@ export function ClosedRoutesSection({
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-400"><CheckCircle2 size={16} /></span>
           <div className="min-w-0">
             <h2 className="text-xs font-black text-zinc-200">Rotas finalizadas</h2>
-            <p className="text-[10px] text-zinc-500">{routes.length} concluída{routes.length === 1 ? '' : 's'}{motoboyFilter ? ` · ${motoboyFilter}` : ''}</p>
+            <p className="text-[11px] text-zinc-500">{routes.length} concluída{routes.length === 1 ? '' : 's'}{motoboyFilter ? ` · ${motoboyFilter}` : ''}</p>
           </div>
         </div>
         {routes.length > 2 && expanded && (
@@ -85,7 +85,7 @@ export function ClosedRoutesSection({
         const name=motoboy?.name||groupedRoutes[0].motoboy_name;
         return (
           <div key={groupKey} className="space-y-1.5">
-            <div className="flex items-center gap-1.5 px-1.5 text-zinc-500"><ProfileAvatar value={motoboy?.avatar} fallbackIcon="bike" fallbackTone="sky" size={13} className="grid h-5 w-5 shrink-0 place-items-center rounded-md"/><span className="text-[10px] font-bold">{name}</span><span className="ml-auto text-[10px] tabular-nums">{groupedRoutes.length}{expanded ? '' : groupedRoutes.length===1 ? ' recente' : ' recentes'}</span></div>
+            <div className="flex items-center gap-1.5 px-1.5 text-zinc-500"><ProfileAvatar value={motoboy?.avatar} fallbackIcon="bike" fallbackTone="sky" size={13} className="grid h-5 w-5 shrink-0 place-items-center rounded-md"/><span className="text-[11px] font-bold">{name}</span><span className="ml-auto text-[11px] tabular-nums">{groupedRoutes.length}{expanded ? '' : groupedRoutes.length===1 ? ' recente' : ' recentes'}</span></div>
             <div className="divide-y divide-zinc-800/80 overflow-hidden rounded-[18px] bg-zinc-900/40">{groupedRoutes.map(route => <LazyClosedRouteCard grouped key={route.id} route={route} orderCount={deliveries?counts.get(route.id)||0:undefined} orderValue={valueFor(route.id)} hideMotoboyActions={hideMotoboyActions} />)}</div>
           </div>
         );

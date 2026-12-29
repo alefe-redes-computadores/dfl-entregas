@@ -37,7 +37,7 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
     // "Em rota" é quem já saiu: rota aberta com saída registrada, não apenas vinculada.
     const departed = new Set(routes.filter((route) => route.status === 'aberta' && (route.started_at || route.departure_time)).map((route) => route.id));
     const onRoute = active.filter((delivery) => departed.has(delivery.route_id)).length;
-    const metric = (value: number, label: string, tone: string) => <div className="min-w-0"><p className={`font-heading text-2xl font-black leading-none tabular-nums ${tone}`}>{value}</p><p className="mt-1 text-[10px] text-zinc-400">{label}</p></div>;
+    const metric = (value: number, label: string, tone: string) => <div className="min-w-0"><p className={`font-heading text-2xl font-black leading-none tabular-nums ${tone}`}>{value}</p><p className="mt-1 text-[11px] text-zinc-400">{label}</p></div>;
     const openAll = () => window.dispatchEvent(new Event('dfl:open-operational-alerts'));
     // DE14: sem nada em ação, o resumo conta o que foi feito em vez de mostrar zeros.
     const quiet = !active.length && !openRoutes;
@@ -103,11 +103,11 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-black text-zinc-100">Prontidão operacional</span>
-          <span className="mt-0.5 block text-[10px] text-zinc-400">
+          <span className="mt-0.5 block text-[11px] text-zinc-400">
             {active.length} entrega{active.length === 1 ? '' : 's'} em ação · {openRoutes} rota{openRoutes === 1 ? '' : 's'} aberta{openRoutes === 1 ? '' : 's'}{pendingSiteOrders > 0 ? ' · pedidos do Site na Caixa' : ''}
           </span>
         </span>
-        <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${critical ? 'bg-amber-500/10 text-amber-300' : 'bg-emerald-500/10 text-emerald-300'}`}>
+        <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${critical ? 'bg-amber-500/10 text-amber-300' : 'bg-emerald-500/10 text-emerald-300'}`}>
           {critical ? `${critical} atenção` : 'Sem alerta crítico'}
         </span>
         <ChevronDown size={16} className={`shrink-0 text-zinc-400 transition-transform ${expanded ? 'rotate-180' : ''}`}/>
@@ -118,7 +118,7 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
           <AlertTriangle size={14} className="shrink-0 text-amber-400"/>
           <span className="min-w-0 flex-1">{item.label}</span><span className="font-black tabular-nums">{item.count}</span><ChevronRight size={14}/>
         </button>) : <p className="rounded-xl border border-emerald-500/15 bg-emerald-500/[.04] p-3 text-[11px] text-emerald-300">Nenhuma pendência identificada nos dados carregados.</p>}
-        <p className="px-1 pt-1 text-[10px] leading-relaxed text-zinc-500">Conferência baseada nos dados carregados neste dispositivo. Não substitui a conferência física dos pedidos, do caixa e do APK.</p>
+        <p className="px-1 pt-1 text-[11px] leading-relaxed text-zinc-500">Conferência baseada nos dados carregados neste dispositivo. Não substitui a conferência física dos pedidos, do caixa e do APK.</p>
       </div>}
     </section>
   );

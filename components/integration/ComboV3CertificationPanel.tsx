@@ -15,17 +15,17 @@ export function ComboV3CertificationPanel() {
     <section aria-label="Laboratório Combo V3 — sem envio" className="mb-3 rounded-2xl border border-amber-500/25 bg-zinc-900/55 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-[10px] font-black text-amber-400">Somente demonstração</p>
+          <p className="text-[11px] font-black text-amber-400">Somente demonstração</p>
           <h2 className="mt-1 text-sm font-bold text-zinc-50">Combo V3 por lanche</h2>
           <p className="mt-1 text-xs leading-relaxed text-zinc-400">Dados fictícios. Receptor real, checkout, persistência, cobrança, envio e impressão continuam desativados.</p>
         </div>
-        <span className="rounded-full border border-amber-500/25 px-2 py-1 text-[10px] font-bold text-amber-400">V3 OFF</span>
+        <span className="rounded-full border border-amber-500/25 px-2 py-1 text-[11px] font-bold text-amber-400">V3 OFF</span>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
         {[['Combos', model.comboCount],['Unidades',model.unitCount],['Personalizadas',model.customizedUnitCount]].map(([label,count])=>(
           <div key={label} className="rounded-xl border border-zinc-800 bg-zinc-950/70 px-2 py-3">
             <div className="text-base font-black tabular-nums text-zinc-100">{count}</div>
-            <div className="text-[10px] text-zinc-500">{label}</div>
+            <div className="text-[11px] text-zinc-500">{label}</div>
           </div>
         ))}
       </div>
@@ -35,7 +35,7 @@ export function ComboV3CertificationPanel() {
           {model.units.map(unit=>(
             <div key={unit.key} className="rounded-xl border border-zinc-800/80 bg-zinc-900/70 p-3">
               <div className="text-xs font-bold text-zinc-100">Combo {unit.comboNumber} · {unit.componentLabel} {unit.unitNumber}/{unit.groupQuantity}</div>
-              <div className="mt-1 font-mono text-[10px] text-zinc-600">{unit.key}</div>
+              <div className="mt-1 font-mono text-[11px] text-zinc-600">{unit.key}</div>
               {unit.addons.map(addon=><p key={addon.id} className="mt-1 text-xs text-emerald-400">+ {addon.label} · {money(addon.priceCents || 0)}</p>)}
               {unit.removals.map(removal=><p key={removal.id} className="mt-1 text-xs text-amber-400">SEM {removal.label}</p>)}
               {unit.note && <p className="mt-1 whitespace-pre-wrap break-words text-xs text-zinc-300">OBS: {unit.note}</p>}
@@ -52,12 +52,12 @@ export function ComboV3CertificationPanel() {
       {[{width:58,lines:preview58},{width:80,lines:preview80}].map(item=>(
         <details key={item.width} className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-3">
           <summary className="cursor-pointer text-xs font-bold text-zinc-200">Prévia de bobina {item.width} mm · não imprimir</summary>
-          <pre className="mt-3 max-h-72 overflow-auto whitespace-pre font-mono text-[10px] leading-5 text-zinc-300" aria-label={`Texto simulado ${item.width} mm`}>
+          <pre className="mt-3 max-h-72 overflow-auto whitespace-pre font-mono text-[11px] leading-5 text-zinc-300" aria-label={`Texto simulado ${item.width} mm`}>
             {item.lines.join('\n')}
           </pre>
         </details>
       ))}
-      <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Os valores e produtos acima são sintéticos, para teste de apresentação. A compatibilidade do catálogo do Site, impressoras físicas e transações Firestore precisa de homologação separada.</p>
+      <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">Os valores e produtos acima são sintéticos, para teste de apresentação. A compatibilidade do catálogo do Site, impressoras físicas e transações Firestore precisa de homologação separada.</p>
     </section>
   );
 }

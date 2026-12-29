@@ -42,7 +42,7 @@ export function TeamMemberPicker({ value, onChange, explicitOnly=false, historic
 
   return <div>
     <button type="button" onClick={() => setOpen(true)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 px-4 text-left active:scale-[.99]">
-      {selected?<TeamMemberAvatar member={selected}/>:photoURL?<span className="h-9 w-9 shrink-0 overflow-hidden rounded-full"><UserAvatar photoURL={photoURL} name={fallbackName}/></span>:<ProfileAvatar fallbackTone="violet"/>}<span className="flex-1"><span className="block text-sm font-bold text-zinc-100">{selected?.name || fallbackName}</span><span className="block text-[10px] text-zinc-500">Vínculo com a equipe</span></span>
+      {selected?<TeamMemberAvatar member={selected}/>:photoURL?<span className="h-9 w-9 shrink-0 overflow-hidden rounded-full"><UserAvatar photoURL={photoURL} name={fallbackName}/></span>:<ProfileAvatar fallbackTone="violet"/>}<span className="flex-1"><span className="block text-sm font-bold text-zinc-100">{selected?.name || fallbackName}</span><span className="block text-[11px] text-zinc-500">Vínculo com a equipe</span></span>
     </button>
     {open && <div className="fixed inset-0 z-[80] flex items-end bg-black/75 p-3 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <div role="dialog" aria-modal="true" aria-label={title} className="dfl-sheet-scroll mx-auto w-full max-w-md rounded-[28px] border border-zinc-800 bg-zinc-950 p-5 shadow-2xl">

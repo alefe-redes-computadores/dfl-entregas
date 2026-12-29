@@ -88,7 +88,7 @@ export default function StaffEvidencePage(){
         <div className="grid grid-cols-1 gap-2">{readiness.accounts.map(account=><button key={account.uid} type="button" aria-pressed={uid===account.uid} disabled={busy||deepBusy}
           onClick={()=>select(account.uid)} className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-3 text-left text-xs ${uid===account.uid?'border-emerald-500/30 bg-emerald-500/10 text-emerald-200':'border-zinc-800 bg-zinc-950/50 text-zinc-300'} disabled:opacity-40`}>
           <span className="min-w-0 truncate font-bold">{account.name} <span className="font-normal text-zinc-500">· {account.role}</span></span>
-          <span className="shrink-0 text-[10px] uppercase">{account.status==='active'?'Ativa':'Suspensa'}</span>
+          <span className="shrink-0 text-[11px] uppercase">{account.status==='active'?'Ativa':'Suspensa'}</span>
         </button>)}</div>
         <button type="button" disabled={!uid||deepBusy||busy} onClick={()=>{staffTouch();void deep();}} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 text-xs font-black text-sky-200 disabled:opacity-40"><ScanSearch size={16}/>{deepBusy?'Comparando registros...':'Auditar conta selecionada'}</button>
         {integrity&&<p className="text-xs text-amber-200">Amostra profunda: {integrity.totals.scanned} documentos; {integrity.totals.alerts} {integrity.totals.alerts===1?'divergência':'divergências'}; {integrity.totals.truncatedAreas} {integrity.totals.truncatedAreas===1?'área':'áreas'} parciais.</p>}

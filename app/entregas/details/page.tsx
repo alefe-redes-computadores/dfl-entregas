@@ -658,7 +658,7 @@ function DeliveryDetailsContent() {
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold text-amber-500">
+          <p className="text-[11px] font-bold text-amber-500">
             Ficha do pedido
           </p>
           <h1 className="truncate font-heading text-xl font-bold text-zinc-50">{name}</h1>
@@ -715,7 +715,7 @@ function DeliveryDetailsContent() {
         <LearnedDestinationCard delivery={delivery} customer={customer}/>
         <OrderFinanceSummary delivery={delivery} confirmed={paymentConfirmed && !cancelled}
           amount={cancelled ? money(0) : money(customerCharge)}
-          note={cancelled ? <p className="mt-1 text-xs text-zinc-500">Valor original: {money(customerCharge)}</p> : subsidy > 0 || knownDeliveryFee(delivery) !== null ? <>{subsidy > 0 && <p className="mt-1 text-[10px] text-zinc-500">Total econômico {money(delivery.value)} · iFood {money(subsidy)}</p>}{knownDeliveryFee(delivery) !== null && <p data-dfl-fee-line className="mt-1 text-[11px] text-zinc-500">{knownDeliveryFee(delivery) === 0 ? 'Entrega grátis' : `Inclui ${money(knownDeliveryFee(delivery)!)} de entrega`}</p>}</> : null}
+          note={cancelled ? <p className="mt-1 text-xs text-zinc-500">Valor original: {money(customerCharge)}</p> : subsidy > 0 || knownDeliveryFee(delivery) !== null ? <>{subsidy > 0 && <p className="mt-1 text-[11px] text-zinc-500">Total econômico {money(delivery.value)} · iFood {money(subsidy)}</p>}{knownDeliveryFee(delivery) !== null && <p data-dfl-fee-line className="mt-1 text-[11px] text-zinc-500">{knownDeliveryFee(delivery) === 0 ? 'Entrega grátis' : `Inclui ${money(knownDeliveryFee(delivery)!)} de entrega`}</p>}</> : null}
           status={<>
             <span className="inline-flex items-center justify-end gap-1.5 first-letter:uppercase">
               {isPlatformManagedPayment(delivery)?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
@@ -792,7 +792,7 @@ function DeliveryDetailsContent() {
       {confirmCardPaymentOpen && (
         <div role="dialog" aria-modal="true" aria-label="Confirmar pagamento da retirada" className="fixed inset-0 z-[180] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm" onClick={() => { if (!confirmCardPaymentBusy) setConfirmCardPaymentOpen(false); }}>
           <section className="w-full max-w-md rounded-[24px] border border-amber-500/25 bg-zinc-950 p-5 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(event) => event.stopPropagation()}>
-            <p className="text-[10px] font-black text-amber-400">Conferência do cartão</p>
+            <p className="text-[11px] font-black text-amber-400">Conferência do cartão</p>
             <h3 className="mt-2 text-base font-black text-zinc-100">O pagamento foi recebido?</h3>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">Confirme somente depois de verificar a aprovação na maquininha. A retirada já está concluída; esta ação registra apenas a quitação financeira.</p>
             <div className="mt-5 grid grid-cols-2 gap-2">
@@ -815,7 +815,7 @@ function DeliveryDetailsContent() {
         </dl>
       </section>}
       {chronologicalHistory.length>0&&<section id="historico-do-pedido" className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Linha do tempo do pedido">
-        <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[10px] text-zinc-400">{chronologicalHistory.length} {chronologicalHistory.length===1?"registro":"registros"}</span></div>
+        <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[11px] text-zinc-400">{chronologicalHistory.length} {chronologicalHistory.length===1?"registro":"registros"}</span></div>
         <ol className="mt-4 space-y-3">{chronologicalHistory.map(({key,label,at,Icon,tone,detail})=><li key={key} className="flex items-center gap-3"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/60 '+tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><b className="block text-xs text-zinc-100">{label}</b><small className="block text-[11px] text-zinc-400">{dateTime(at)}</small>{detail&&<small className="block break-words text-[11px] text-zinc-300">{detail}</small>}</span></li>)}</ol>
         {!delivery.completed&&!cancelled&&<p className="mt-3 border-t border-zinc-800 pt-3 text-[11px] text-zinc-400">Conclusão ainda pendente.</p>}
         {orderTabs.includes('mensagens')&&<button type="button" onClick={()=>setOrderTab('mensagens')} className="mt-3 flex min-h-11 w-full items-center gap-2 border-t border-zinc-800 pt-3 text-xs font-bold text-zinc-200"><MessageCircle size={16} className="text-emerald-300"/><span className="flex-1 text-left">Histórico de comunicações</span><ChevronRight size={16} className="text-zinc-500"/></button>}
@@ -864,7 +864,7 @@ function DeliveryDetailsContent() {
         <section className="rounded-[24px] border border-red-500/20 bg-red-500/[.045] p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[10px] font-black text-red-400">
+              <p className="text-[11px] font-black text-red-400">
                 Confirmação iFood
               </p>
               <p className="mt-1 text-sm font-black text-zinc-100">
@@ -876,7 +876,7 @@ function DeliveryDetailsContent() {
               </p>
             </div>
             <span
-              className={`rounded-full px-2.5 py-1 text-[9px] font-black ${
+              className={`rounded-full px-2.5 py-1 text-[11px] font-black ${
                 normalizedIfoodId.length === 8
                   ? normalizedConfirmationCode.length === 4
                     ? 'bg-emerald-500/10 text-emerald-400'
@@ -898,7 +898,7 @@ function DeliveryDetailsContent() {
               onClick={() => copyIfoodValue(normalizedIfoodId, 'ID do pedido')}
               className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.99]"
             >
-              <span className="text-[9px] font-black text-zinc-600">
+              <span className="text-[11px] font-black text-zinc-600">
                 ID de 8 dígitos
               </span>
               <span className="mt-1 flex items-center justify-between gap-2">
@@ -914,7 +914,7 @@ function DeliveryDetailsContent() {
               onClick={() => copyIfoodValue(normalizedConfirmationCode, 'Código do cliente')}
               className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.99]"
             >
-              <span className="text-[9px] font-black text-zinc-600">
+              <span className="text-[11px] font-black text-zinc-600">
                 Código do cliente
               </span>
               <span className="mt-1 flex items-center justify-between gap-2">
@@ -945,7 +945,7 @@ function DeliveryDetailsContent() {
             <h2 className="text-sm font-black text-zinc-100">Preparo do pedido</h2>
             <p className="truncate text-[11px] text-zinc-400">#{delivery.order_id||delivery.id.slice(-6)} · {name}</p>
           </div>
-          <span className={'shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-black '+(delivery.preparation_ready_at||siteKitchenReady?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':delivery.preparation_started_at||siteKitchenPreparing?'border-amber-500/30 bg-amber-500/10 text-amber-200':'border-zinc-700 text-zinc-400')}>{delivery.preparation_ready_at||siteKitchenReady?'Pronto':delivery.preparation_started_at||siteKitchenPreparing?'Em preparo':'Aguardando'}</span>
+          <span className={'shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-black '+(delivery.preparation_ready_at||siteKitchenReady?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':delivery.preparation_started_at||siteKitchenPreparing?'border-amber-500/30 bg-amber-500/10 text-amber-200':'border-zinc-700 text-zinc-400')}>{delivery.preparation_ready_at||siteKitchenReady?'Pronto':delivery.preparation_started_at||siteKitchenPreparing?'Em preparo':'Aguardando'}</span>
         </div>
         {(()=>{
           const rows=preparationItems(delivery);
@@ -989,13 +989,13 @@ function DeliveryDetailsContent() {
       {!returnedToStore && <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4" aria-label="Ação operacional do pedido">
         {(!delivery.completed || cancelled) && <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-black text-zinc-500">{delivery.completed||cancelled?'Encerramento':'Próximo passo'}</p>
+            <p className="text-[11px] font-black text-zinc-500">{delivery.completed||cancelled?'Encerramento':'Próximo passo'}</p>
             <h2 className="mt-1 text-sm font-black text-zinc-100">
               {cancelled ? 'Pedido cancelado' : delivery.completed ? (mode === 'pickup' ? 'Retirada finalizada' : 'Atendimento finalizado') : mode === 'pickup' ? 'Retirada na loja' : 'Entrega operacional'}
             </h2>
           </div>
           {logistics && !delivery.completed && !cancelled && (
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-bold ${routeIsClosed ? 'bg-zinc-800 text-zinc-400' : routeNotStarted ? 'bg-amber-400/10 text-amber-200' : 'bg-sky-500/10 text-sky-300'}`}>
+            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${routeIsClosed ? 'bg-zinc-800 text-zinc-400' : routeNotStarted ? 'bg-amber-400/10 text-amber-200' : 'bg-sky-500/10 text-sky-300'}`}>
               {routeIsClosed ? 'Rota fechada' : routeNotStarted ? 'Rota não iniciada' : 'Em rota'}
             </span>
           )}
@@ -1251,7 +1251,7 @@ function InfoRow({
         <Icon size={17} />
       </div>}
       <div className="min-w-0">
-        <p className="text-[10px] font-bold text-zinc-500">{label}</p>
+        <p className="text-[11px] font-bold text-zinc-500">{label}</p>
         <p className="mt-1 break-words text-sm font-semibold leading-relaxed text-zinc-200">
           {value}
         </p>

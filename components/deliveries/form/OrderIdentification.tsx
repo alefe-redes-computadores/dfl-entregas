@@ -49,7 +49,7 @@ export function OrderIdentification({ origin, dflLogistics, orderId, onOrderId, 
       <label className="mt-3 flex flex-col gap-1.5 text-[11px] font-bold text-zinc-200">Número do pedido*
         <input type="text" inputMode="text" autoCapitalize="characters" maxLength={40} value={orderId} onChange={event => onOrderId(event.target.value.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 40))} placeholder="Ex.: K-12345" className={`${field} border-zinc-700 font-mono text-sm font-black`} required />
       </label>
-      <p className="mt-3 text-[10px] leading-relaxed text-violet-200">{dflLogistics ? 'Entrega DFL selecionada: confirme rota, endereço e valor.' : 'Entrega parceira selecionada: sem rota DFL.'} Confirme as bebidas no pedido original.</p>
+      <p className="mt-3 text-[11px] leading-relaxed text-violet-200">{dflLogistics ? 'Entrega DFL selecionada: confirme rota, endereço e valor.' : 'Entrega parceira selecionada: sem rota DFL.'} Confirme as bebidas no pedido original.</p>
       {children}
     </section>
   );
@@ -61,7 +61,7 @@ export function OrderIdentification({ origin, dflLogistics, orderId, onOrderId, 
       </label>
       <OrderIdentifierSheet platform="99Food" fields={[{ key: 'number', label: 'Número do pedido', length: 6, max: 6, value: orderId }]} onConfirm={values => onOrderId(values.number ?? '')} />
       {children}
-      <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-zinc-950/40 p-3 text-[10px] leading-relaxed text-zinc-400"><ShoppingBag size={15} className="mt-0.5 shrink-0 text-amber-300" /><span>Venda e cliente entram nos relatórios. {dflLogistics ? 'A logística e a produtividade ficam com a DFL.' : 'A logística é da 99Food, sem rota ou acerto DFL.'}</span></div>
+      <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-zinc-950/40 p-3 text-[11px] leading-relaxed text-zinc-400"><ShoppingBag size={15} className="mt-0.5 shrink-0 text-amber-300" /><span>Venda e cliente entram nos relatórios. {dflLogistics ? 'A logística e a produtividade ficam com a DFL.' : 'A logística é da 99Food, sem rota ou acerto DFL.'}</span></div>
     </section>
   );
   return null;

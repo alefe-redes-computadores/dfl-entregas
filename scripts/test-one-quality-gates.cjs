@@ -9,14 +9,15 @@ const walk=dir=>fs.readdirSync(path.join(root,dir),{withFileTypes:true}).flatMap
 const tree=[...walk('app'),...walk('components')];
 
 // Catracas: a dívida só pode cair e a fiscalização só pode crescer. Ao melhorar, atualize o número.
-const SMALL_TEXT_CEILING=1097,UNCERTIFIED_ROUTES_CEILING=33,SUITES_FLOOR=491;
+const SMALL_TEXT_CEILING=0,UNCERTIFIED_ROUTES_CEILING=33,SUITES_FLOOR=491;
 
 function check(read,files){
   for(const [,weight] of read('tailwind.config.ts').match(/fontWeight:\s*\{[^}]*\}/)[0].matchAll(/'(\d{3})'/g))assert(Number(weight)<=700,'Q01: peso acima de 700 na configuração');
   const count=pattern=>files.reduce((n,f)=>n+(read(f).match(pattern)||[]).length,0);
   assert(count(/text-\[(?:[0-9]|10)px\]/g)<=SMALL_TEXT_CEILING,'Q01: texto abaixo de 11px aumentou');
+  assert.doesNotMatch(read('app/globals.css'),/font-size:\s*(?:[0-9]|10)(?:\.\d+)?px/,'Q01: texto abaixo de 11px no estilo global');
   assert.equal(count(/window\.confirm\(/g),0,'Q01: confirmação nativa do navegador');
-  for(const file of ['components/customers/DuplicateGuide.tsx','app/clientes/duplicados/page.tsx','components/home/BeforeOpening.tsx']){
+  for(const file of ['components/customers/DuplicateGuide.tsx','app/clientes/duplicados/page.tsx','components/home/BeforeOpening.tsx','components/intelligence/EntityOperationalMemory.tsx']){
     const source=read(file);
     assert.doesNotMatch(source,/\bfont-black\b|text-\[(?:[0-9]|10)px\]/,'Q01 '+file);
     assert.match(source,/components\/ui\/premium/,'Q01 componentes canônicos em '+file);
@@ -51,6 +52,7 @@ const mutate=(target,from,to)=>file=>file===target?disk(file).split(from).join(t
 const planted=[
   ['negrito acima de 700',mutate('tailwind.config.ts',"black: '600'","black: '900'")],
   ['letra miúda nova',mutate('app/clientes/duplicados/page.tsx','text-xs','text-[9px]')],
+  ['letra miúda no componente relacional',mutate('components/intelligence/EntityOperationalMemory.tsx','text-xs','text-[9px]')],
   ['impedimento sumiu',mutate('components/customers/DuplicateGuide.tsx','Precisamos preservar um vínculo','Erro')],
   ['capacidade removida',mutate('app/clientes/duplicados/page.tsx','undoIdentity','semDesfazer')],
   ['contexto relacional removido',mutate('components/customers/DuplicateGuide.tsx','Último pedido','')],

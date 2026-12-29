@@ -355,14 +355,14 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
       {/* No painel do sino o título e a contagem já vêm da Central de alertas. */}
       {!alertsOnly&&<div className="mb-2 flex items-center justify-between gap-3 px-1">
         <div>
-          <p className="text-[10px] font-black text-amber-400">
+          <p className="text-[11px] font-black text-amber-400">
             Ações recomendadas
           </p>
-          <p className="mt-0.5 text-[10px] text-zinc-600">
+          <p className="mt-0.5 text-[11px] text-zinc-600">
             Só aparece o que pede decisão agora
           </p>
         </div>
-        <span className="rounded-full border border-zinc-700/70 bg-zinc-950/50 px-2.5 py-1 text-[10px] font-black tabular-nums text-zinc-300">
+        <span className="rounded-full border border-zinc-700/70 bg-zinc-950/50 px-2.5 py-1 text-[11px] font-black tabular-nums text-zinc-300">
           {visibleActionRows.length} {visibleActionRows.length===1?'frente':'frentes'}
         </span>
       </div>}
@@ -399,7 +399,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
                 <p data-dfl-action-title className="break-words text-[11px] font-black leading-snug text-zinc-200">
                   {item.label}
                 </p>
-                <p data-dfl-action-description className="mt-0.5 break-words text-[10px] leading-relaxed text-zinc-400">
+                <p data-dfl-action-description className="mt-0.5 break-words text-[11px] leading-relaxed text-zinc-400">
                   {LIGEIRO_DIAGNOSES.has(item.key)&&<><Zap size={11} aria-hidden="true" className="mr-0.5 inline text-sky-300"/><span className="font-bold text-sky-300">Ligeiro </span></>}{item.description}
                 </p>
                 {item.key==='pix-review'&&item.count===1&&<span aria-hidden="true" className="mt-1 block text-xs font-bold text-amber-300">Conferir pagamento</span>}
@@ -427,12 +427,12 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
                         aria-label={`Abrir ${entry.title} para corrigir ${item.label.toLowerCase()}`}
                         className="flex min-h-12 w-full items-center justify-between gap-2 rounded-lg border border-zinc-800/70 bg-zinc-900/50 px-3 py-2 text-left transition active:bg-zinc-800">
                         <span className="min-w-0"><span className="block truncate text-[11px] font-black text-zinc-200">{entry.title}</span>
-                          <span className="mt-0.5 block truncate text-[10px] text-zinc-500">{entry.subtitle}</span></span>
+                          <span className="mt-0.5 block truncate text-[11px] text-zinc-500">{entry.subtitle}</span></span>
                         <ChevronRight size={14} className="shrink-0 text-sky-400" aria-hidden="true" />
                       </button>
                     ))}
                     {queue.omitted > 0 && (
-                      <p className="px-2 py-2 text-[10px] text-zinc-500">
+                      <p className="px-2 py-2 text-[11px] text-zinc-500">
                         Mais {queue.omitted} pendência{queue.omitted === 1 ? '' : 's'}.
                         Exibindo primeiro os {queue.entries.length} casos desta fila.
                       </p>
@@ -461,7 +461,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
                   className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-left active:bg-zinc-800">
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-bold text-zinc-100">{task.motoboy.name}</span>
-                    <span className="block text-[10px] text-zinc-500">{task.routes} rota{task.routes === 1 ? '' : 's'} · {task.deliveries} pedido{task.deliveries === 1 ? '' : 's'}</span>
+                    <span className="block text-[11px] text-zinc-500">{task.routes} rota{task.routes === 1 ? '' : 's'} · {task.deliveries} pedido{task.deliveries === 1 ? '' : 's'}</span>
                   </span>
                   <ChevronRight size={15} className="shrink-0 text-amber-400" />
                 </button>

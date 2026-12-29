@@ -321,7 +321,7 @@ export function StockProductPicker({
           </b>
 
           {selected && (
-            <small className="mt-0.5 block text-[9px] text-zinc-600">
+            <small className="mt-0.5 block text-[11px] text-zinc-600">
               {formatStockQuantity(
                 selected.current_quantity,
                 selected.unit,
@@ -419,7 +419,7 @@ export function StockProductPicker({
                         {product.name} {product.active ? 'já está nesta compra.' : 'está arquivado. Reative em Estoque para usar.'}
                       </p>
                     )) : (
-                      <p className="mt-1 text-[10px] text-zinc-600">
+                      <p className="mt-1 text-[11px] text-zinc-600">
                         Ajuste a busca ou cadastre um novo produto.
                       </p>
                     )}
@@ -456,10 +456,10 @@ export function StockProductPicker({
                                 className="flex w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/45 px-3 py-3 text-left"
                               >
                                 <span>
-                                  <b className="block text-[10px] font-black text-zinc-400">
+                                  <b className="block text-[11px] font-black text-zinc-400">
                                     Outros produtos
                                   </b>
-                                  <small className="mt-0.5 block text-[9px] text-zinc-600">
+                                  <small className="mt-0.5 block text-[11px] text-zinc-600">
                                     {sectionCount}{' '}
                                     {sectionCount === 1
                                       ? 'produto disponível'
@@ -478,10 +478,10 @@ export function StockProductPicker({
                               </button>
                             ) : (
                               <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/[.04] px-3 py-2.5">
-                                <p className="text-[10px] font-black text-emerald-300">
+                                <p className="text-[11px] font-black text-emerald-300">
                                   {section.label}
                                 </p>
-                                <p className="mt-0.5 text-[9px] text-zinc-600">
+                                <p className="mt-0.5 text-[11px] text-zinc-600">
                                   {sectionCount}{' '}
                                   {sectionCount === 1
                                     ? 'produto recorrente'

@@ -45,26 +45,26 @@ export function CustomerHistory360Panel({deliveries,routes,motoboys}:{
           <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-left">
             <Package size={16} className="shrink-0 text-amber-300"/>
             <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-zinc-100">Pedido {code}</p>
-              <p className="text-[10px] text-zinc-500">{delivery.completed?'Concluído':'Em andamento'} · {events.length} {events.length===1?'registro':'registros'}</p></div>
+              <p className="text-[11px] text-zinc-500">{delivery.completed?'Concluído':'Em andamento'} · {events.length} {events.length===1?'registro':'registros'}</p></div>
             <ChevronDown size={16} className="shrink-0 text-zinc-500 transition-transform group-open:rotate-180"/>
           </summary>
           <div className="mt-3 space-y-3 border-t border-zinc-800 pt-3">
             {route ? <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
               <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}`,true))} className="flex min-h-9 items-center gap-2 text-xs font-bold text-sky-300">
-                <RouteIcon size={16}/> {route.name || 'Rota vinculada'} <span className="ml-auto text-[10px]">Abrir rota</span>
+                <RouteIcon size={16}/> {route.name || 'Rota vinculada'} <span className="ml-auto text-[11px]">Abrir rota</span>
               </button>
               {motoboy ? <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(motoboy.id)}`,true))} className="mt-1 flex min-h-9 items-center gap-2 text-xs font-bold text-emerald-300">
-                <Bike size={16}/><span className="min-w-0 flex-1 truncate">{motoboy.name}</span><span className="text-[10px]">Ver entregador</span>
+                <Bike size={16}/><span className="min-w-0 flex-1 truncate">{motoboy.name}</span><span className="text-[11px]">Ver entregador</span>
               </button> :
               <p className="mt-1 flex items-center gap-2 text-[11px] text-zinc-400"><UserRound size={14}/> {route.motoboy_name || 'Motoboy não identificado'} · vínculo por ID indisponível</p>}
-              {route.started_by_name&&<p className="mt-2 text-[10px] text-zinc-500">Saída da rota confirmada por {route.started_by_name} (quando registrado)</p>}
+              {route.started_by_name&&<p className="mt-2 text-[11px] text-zinc-500">Saída da rota confirmada por {route.started_by_name} (quando registrado)</p>}
             </div>:<p className="text-[11px] text-zinc-500">Sem rota operacional vinculada.</p>}
             {events.length ? <ol className="space-y-2" aria-label="Etapas confirmadas">
-              {events.map(item=><li key={item.id} className="flex items-center gap-2.5 text-[11px]"><Clock3 size={13} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1 text-zinc-200">{item.label}</span><time className="shrink-0 text-[10px] tabular-nums text-zinc-500" dateTime={item.at}>{dateLabel(item.at)}</time></li>)}
+              {events.map(item=><li key={item.id} className="flex items-center gap-2.5 text-[11px]"><Clock3 size={13} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1 text-zinc-200">{item.label}</span><time className="shrink-0 text-[11px] tabular-nums text-zinc-500" dateTime={item.at}>{dateLabel(item.at)}</time></li>)}
             </ol>:<p className="flex items-center gap-2 text-xs text-zinc-500"><CalendarClock size={15}/> Sem horários operacionais confiáveis.</p>}
-            {delivery.completed && !delivery.completed_at && <p className="text-[10px] text-amber-200">Concluído, mas o horário da baixa não consta no registro atual.</p>}
+            {delivery.completed && !delivery.completed_at && <p className="text-[11px] text-amber-200">Concluído, mas o horário da baixa não consta no registro atual.</p>}
             <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}`,true))} className="flex min-h-10 items-center justify-center rounded-xl border border-sky-500/25 bg-sky-500/[.06] text-[11px] font-black text-sky-300">Abrir ficha detalhada do pedido</button>
-            <p className="text-[10px] leading-relaxed text-zinc-500">A saída de uma rota não prova, isoladamente, a saída individual do pedido. Etapas sem evidência não são inferidas.</p>
+            <p className="text-[11px] leading-relaxed text-zinc-500">A saída de uma rota não prova, isoladamente, a saída individual do pedido. Etapas sem evidência não são inferidas.</p>
           </div>
         </details>;
       })}

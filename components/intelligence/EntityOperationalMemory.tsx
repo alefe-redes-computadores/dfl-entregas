@@ -11,6 +11,7 @@ import {
   Route as RouteIcon,
   UserRound,
 } from 'lucide-react';
+import { PremiumCard, PremiumFacts, PremiumSectionHeader } from '@/components/ui/premium';
 import { useDeliveryIntelligence } from '@/hooks/useDeliveryIntelligence';
 import { isOperationalCustomer } from '@/lib/customer-analytics';
 import { useAppStore } from '@/store/useAppStore';
@@ -23,68 +24,25 @@ function minutes(value: number | null): string {
   return `${Math.round(value)} min`;
 }
 
-function MemoryShell({
-  eyebrow,
-  title,
-  icon,
-  children,
-}: {
-  eyebrow: string;
-  title: string;
-  icon: ReactNode;
-  children: ReactNode;
-}) {
+function MemoryShell({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-[24px] border border-indigo-500/15 bg-indigo-500/[.035] p-4">
+    <PremiumCard className="space-y-3">
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-indigo-500/20 bg-indigo-500/10 text-indigo-400">
-          {icon}
-        </div>
+        <span className="mt-0.5 shrink-0 text-violet-300" aria-hidden="true">{icon}</span>
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-black text-indigo-400">
-            {eyebrow}
-          </p>
-          <h2 className="mt-1 font-heading text-sm font-black text-zinc-100">
-            {title}
-          </h2>
+          <PremiumSectionHeader title={title} description="Histórico de até 12 meses, sem ranking de pessoas." />
         </div>
       </div>
-
-      <div className="mt-4">{children}</div>
-
-      <p className="mt-3 text-[9px] leading-relaxed text-zinc-700">
-        Histórico de até 12 meses, sem ranking de pessoas.
-      </p>
-    </section>
+      {children}
+    </PremiumCard>
   );
 }
 
-function Metric({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
+function Note({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/45 p-3">
-      <p className="text-[8px] font-black text-zinc-600">
-        {label}
-      </p>
-      <p className="mt-1 text-xs font-black text-zinc-200">{value}</p>
-    </div>
-  );
-}
-
-function FormationState({
-  text,
-}: {
-  text: string;
-}) {
-  return (
-    <div className="flex items-start gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/35 p-3">
-      <Database size={16} className="mt-0.5 shrink-0 text-zinc-600" />
-      <p className="text-[10px] leading-relaxed text-zinc-500">{text}</p>
+    <div className="flex items-start gap-2.5 border-t border-white/[.07] pt-3">
+      <span className="mt-0.5 shrink-0" aria-hidden="true">{icon}</span>
+      <div className="min-w-0 text-xs leading-relaxed text-zinc-300">{children}</div>
     </div>
   );
 }
@@ -111,51 +69,23 @@ export function CustomerOperationalMemory({
   if (!memory) return null;
 
   return (
-    <MemoryShell
-      eyebrow="Histórico"
-      title="Padrão recente deste cliente"
-      icon={<UserRound size={18} />}
-    >
-      <div className="grid grid-cols-3 gap-2">
-        <Metric label="Entregas" value={String(memory.deliveries)} />
-        <Metric
-          label="Endereços"
-          value={String(memory.distinctAddresses)}
-        />
-        <Metric
-          label="Consistência"
-          value={`${Math.round(memory.addressConsistency)}%`}
-        />
-      </div>
-
+    <MemoryShell title="Padrão recente deste cliente" icon={<UserRound size={18} />}>
+      <PremiumFacts items={[
+        ['Entregas', String(memory.deliveries)],
+        ['Endereços', String(memory.distinctAddresses)],
+        ['Consistência', `${Math.round(memory.addressConsistency)}%`],
+      ]} />
       {memory.dominantAddress && (
-        <div className="mt-3 flex items-start gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-950/35 p-3">
-          <MapPin size={14} className="mt-0.5 shrink-0 text-emerald-400" />
-          <div className="min-w-0">
-            <p className="text-[8px] font-black text-zinc-600">
-              Endereço mais recorrente
-            </p>
-            <p className="mt-1 text-[10px] font-bold leading-relaxed text-zinc-300">
-              {memory.dominantAddress}
-            </p>
-            <p className="mt-1 text-[9px] text-zinc-600">
-              {memory.dominantAddressCount} ocorrência
-              {memory.dominantAddressCount === 1 ? '' : 's'} na amostra
-            </p>
-          </div>
-        </div>
+        <Note icon={<MapPin size={16} className="text-emerald-400" />}>
+          <p className="text-[11px] text-zinc-400">Endereço mais recorrente</p>
+          <p className="mt-0.5 break-words text-sm text-zinc-100">{memory.dominantAddress}</p>
+          <p className="mt-0.5 text-[11px] text-zinc-400">{memory.dominantAddressCount} ocorrência{memory.dominantAddressCount === 1 ? '' : 's'} na amostra</p>
+        </Note>
       )}
-
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Metric
-          label="Bairro informado"
-          value={memory.hasStructuredNeighborhood ? 'Sim' : 'Não'}
-        />
-        <Metric
-          label="Maps salvo"
-          value={memory.hasMapsLink ? 'Sim' : 'Não'}
-        />
-      </div>
+      <PremiumFacts items={[
+        ['Bairro informado', memory.hasStructuredNeighborhood ? 'Sim' : 'Não'],
+        ['Maps salvo', memory.hasMapsLink ? 'Sim' : 'Não'],
+      ]} />
     </MemoryShell>
   );
 }
@@ -182,33 +112,15 @@ export function MotoboyOperationalMemory({
   if (!memory) return null;
 
   return (
-    <MemoryShell
-      eyebrow="Histórico"
-      title="Contexto recente do entregador"
-      icon={<Bike size={18} />}
-    >
-      <div className="grid grid-cols-3 gap-2">
-        <Metric label="Rotas válidas" value={String(memory.routeCount)} />
-        <Metric
-          label="Entregas"
-          value={String(memory.deliveryCount)}
-        />
-        <Metric
-          label="Tempo típico"
-          value={minutes(memory.medianRouteDurationMinutes)}
-        />
-      </div>
-
-      <div className="mt-3 flex items-start gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-950/35 p-3">
-        <BrainCircuit
-          size={14}
-          className="mt-0.5 shrink-0 text-indigo-400"
-        />
-        <p className="text-[10px] leading-relaxed text-zinc-500">
-          Este histórico serve como referência do próprio contexto do
-          entregador. Não é comparação de velocidade entre pessoas.
-        </p>
-      </div>
+    <MemoryShell title="Contexto recente do entregador" icon={<Bike size={18} />}>
+      <PremiumFacts items={[
+        ['Rotas válidas', String(memory.routeCount)],
+        ['Entregas', String(memory.deliveryCount)],
+        ['Tempo típico', minutes(memory.medianRouteDurationMinutes)],
+      ]} />
+      <Note icon={<BrainCircuit size={16} className="text-violet-300" />}>
+        Este histórico serve como referência do próprio contexto do entregador. Não é comparação de velocidade entre pessoas.
+      </Note>
     </MemoryShell>
   );
 }
@@ -236,50 +148,26 @@ export function RouteOperationalMemory({
   if (!memory) return null;
 
   return (
-    <MemoryShell
-      eyebrow="Contexto da rota"
-      title="Comparação com rotas de tamanho parecido"
-      icon={<RouteIcon size={18} />}
-    >
-      <div className="grid grid-cols-3 gap-2">
-        <Metric
-          label="Duração"
-          value={minutes(memory.durationMinutes)}
-        />
-        <Metric label="Paradas" value={memory.sizeBand} />
-        <Metric
-          label="Rotas comparadas"
-          value={String(memory.comparisonSample)}
-        />
-      </div>
-
+    <MemoryShell title="Comparação com rotas de tamanho parecido" icon={<RouteIcon size={18} />}>
+      <PremiumFacts items={[
+        ['Duração', minutes(memory.durationMinutes)],
+        ['Paradas', memory.sizeBand],
+        ['Rotas comparadas', String(memory.comparisonSample)],
+      ]} />
       {memory.contextStatus === 'insufficient' ? (
-        <div className="mt-3">
-          <FormationState text="A duração desta rota é confiável, mas ainda faltam rotas de quantidade de paradas semelhante para formar uma linha de base." />
-        </div>
+        <Note icon={<Database size={16} className="text-zinc-500" />}>
+          A duração desta rota é confiável, mas ainda faltam rotas de quantidade de paradas semelhante para formar uma linha de base.
+        </Note>
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <Metric
-            label="Tempo típico"
-            value={minutes(memory.baselineMinutes)}
-          />
-          <Metric
-            label="Leitura"
-            value={
-              memory.contextStatus === 'above'
-                ? 'Acima do contexto'
-                : 'Dentro do contexto'
-            }
-          />
-        </div>
+        <PremiumFacts items={[
+          ['Tempo típico', minutes(memory.baselineMinutes)],
+          ['Leitura', memory.contextStatus === 'above' ? 'Acima do contexto' : 'Dentro do contexto'],
+        ]} />
       )}
-
       {memory.departureHour != null && (
-        <div className="mt-3 flex items-center gap-2 text-[9px] font-bold text-zinc-600">
-          <Clock3 size={12} />
-          Saída registrada perto de{' '}
-          {String(memory.departureHour).padStart(2, '0')}h
-        </div>
+        <Note icon={<Clock3 size={16} className="text-zinc-500" />}>
+          Saída registrada perto de {String(memory.departureHour).padStart(2, '0')}h
+        </Note>
       )}
     </MemoryShell>
   );

@@ -326,22 +326,22 @@ export function RouteDepartureChecklist({
         {stopSummary.length > 0 && (
           <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3" aria-label="Conferência por parada física">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] font-black text-zinc-300">Paradas desta rota</p>
-              <span className="text-[10px] font-bold text-sky-300">{groupedStops.length} com múltiplos pedidos</span>
+              <p className="text-[11px] font-black text-zinc-300">Paradas desta rota</p>
+              <span className="text-[11px] font-bold text-sky-300">{groupedStops.length} com múltiplos pedidos</span>
             </div>
             <RouteSequenceLine label="Sequência da conferência" originLabel="Saída da loja" stops={stopSummary.map((stop, index) => ({
               key: stop.key,
               title: stopIdentity(stop.key).name,
               body: <>{stopRetry(stop.key)&&<p data-retry-identity className="text-xs font-semibold text-amber-300">{stopRetry(stop.key)}</p>}{stopIdentity(stop.key).neighborhood && <p className="text-xs font-medium text-zinc-300">{stopIdentity(stop.key).neighborhood}</p>}<p className="break-words text-[11px] text-zinc-400">{stopIdentity(stop.key).address}</p><p className="mt-0.5 break-words text-[11px] text-zinc-500">{stop.orderIds.join(' · ')}</p>{stop.warnings.length > 0 && <p className="mt-1 text-[11px] text-amber-300">Revisar: {stop.warnings.join(' · ')}</p>}</>,
             }))}/>
-            <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">Cada código iFood e pagamento continua individual, mesmo quando vários pedidos usam a mesma parada.</p>
+            <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">Cada código iFood e pagamento continua individual, mesmo quando vários pedidos usam a mesma parada.</p>
           </section>
         )}
 
 </div>}
             {key==='beverages'&&<div hidden={!expanded} className="pb-3">        {drinks.length > 0 && (
           <section className="mt-4 rounded-2xl border border-sky-500/20 bg-sky-500/[.06] p-4">
-            <p className="text-[10px] font-black text-sky-400">
+            <p className="text-[11px] font-black text-sky-400">
               Bebidas para pegar
             </p>
             <div data-dfl-beverage-totals="true" className="mt-3 space-y-2">
@@ -375,22 +375,22 @@ export function RouteDepartureChecklist({
 </div>}
             {key==='cash'&&<div hidden={!expanded} className="pb-3">        {(cashFlow.cashOrders.length > 0 || routeCash > 0) && (
           <section className="mt-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.06] p-4">
-            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black text-amber-400">Caixa da rota</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Necessidade dos pedidos é referência; “na bag” é o dinheiro físico realmente separado.</p></div><Wallet size={17} className="shrink-0 text-amber-400" /></div>
+            <div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-black text-amber-400">Caixa da rota</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Necessidade dos pedidos é referência; “na bag” é o dinheiro físico realmente separado.</p></div><Wallet size={17} className="shrink-0 text-amber-400" /></div>
             <div className="mt-3 space-y-1 text-xs text-zinc-300"><div className="flex justify-between"><span>Cobrar em dinheiro</span><b>{isPrivacyMode?'R$ •••••':cashFlow.customerCharges.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div><div className="flex justify-between"><span>Cliente entrega</span><b>{isPrivacyMode?'R$ •••••':cashFlow.tenderedCash.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div></div>
             <div className="mt-3 grid grid-cols-3 gap-2">
-              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Troco pedido</p><p className="mt-1 text-sm font-black text-zinc-200">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(requiredChange)}`}</p></div>
-              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Dinheiro</p><p className="mt-1 text-sm font-black text-amber-300">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(cashFlow.plannedCashChange)}`}</p></div>
-              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Pix previsto</p><p className="mt-1 text-sm font-black text-emerald-300">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(cashFlow.plannedPixChange)}`}</p></div>
+              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[11px] font-bold uppercase text-zinc-600">Troco pedido</p><p className="mt-1 text-sm font-black text-zinc-200">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(requiredChange)}`}</p></div>
+              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[11px] font-bold uppercase text-zinc-600">Dinheiro</p><p className="mt-1 text-sm font-black text-amber-300">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(cashFlow.plannedCashChange)}`}</p></div>
+              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[11px] font-bold uppercase text-zinc-600">Pix previsto</p><p className="mt-1 text-sm font-black text-emerald-300">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(cashFlow.plannedPixChange)}`}</p></div>
             </div>
             {shortFrom&&<div className="mt-2"><LigeiroNote domain="financeiro" text={`Na ordem atual, o fundo deixa de cobrir o troco a partir do pedido de ${shortFrom}.`}/></div>}
-            {routeCashShortage > 0 && <div className="mt-3 flex gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3"><AlertTriangle size={15} className="shrink-0 text-emerald-400"/><p className="text-[10px] text-emerald-300">Faltam {isPrivacyMode ? 'parte do troco em espécie' : `R$ ${amountBR(routeCashShortage)} em espécie`}. Planejamento: devolver essa parte via Pix. Ajuste o troco inicial se quiser levar mais dinheiro.</p></div>}
-            {cashFlow.expectedPhysicalReturn > 0 && <p className="mt-3 text-[10px] text-zinc-500">Retorno físico previsto para o caixa: <strong className="text-zinc-300">{isPrivacyMode?'R$ •••••':`R$ ${amountBR(cashFlow.expectedPhysicalReturn)}`}</strong>. É previsão de saída; o fechamento continua sendo o realizado.</p>}
+            {routeCashShortage > 0 && <div className="mt-3 flex gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3"><AlertTriangle size={15} className="shrink-0 text-emerald-400"/><p className="text-[11px] text-emerald-300">Faltam {isPrivacyMode ? 'parte do troco em espécie' : `R$ ${amountBR(routeCashShortage)} em espécie`}. Planejamento: devolver essa parte via Pix. Ajuste o troco inicial se quiser levar mais dinheiro.</p></div>}
+            {cashFlow.expectedPhysicalReturn > 0 && <p className="mt-3 text-[11px] text-zinc-500">Retorno físico previsto para o caixa: <strong className="text-zinc-300">{isPrivacyMode?'R$ •••••':`R$ ${amountBR(cashFlow.expectedPhysicalReturn)}`}</strong>. É previsão de saída; o fechamento continua sendo o realizado.</p>}
             {!isPrivacyMode&&<ChangeNotesPlan routeId={route.id} stops={changeStops}/>}
             <details data-dfl-change-calculator="true" className="mt-3 rounded-xl border border-amber-500/15 bg-zinc-950/40 px-3 py-2">
-              <summary className="flex min-h-10 cursor-pointer items-center justify-between text-xs font-bold text-amber-200">Calculadora de troco<span className="text-[10px] font-normal text-zinc-500">opcional</span></summary>
+              <summary className="flex min-h-10 cursor-pointer items-center justify-between text-xs font-bold text-amber-200">Calculadora de troco<span className="text-[11px] font-normal text-zinc-500">opcional</span></summary>
             <CashChangeCalculator initialCash={routeCash} />
             </details>
-            {change.length > 0 && <p className="mt-4 text-[10px] font-black text-zinc-500">Pedidos que pedem troco</p>}
+            {change.length > 0 && <p className="mt-4 text-[11px] font-black text-zinc-500">Pedidos que pedem troco</p>}
             <div className="mt-3 space-y-2">
               {change.map((item) => (
                 <div key={item.id} className="flex items-center justify-between gap-3 text-xs">
@@ -409,7 +409,7 @@ export function RouteDepartureChecklist({
 </div>}
             {key==='instructions'&&hasIfoodOrders&&<div hidden={!expanded} className="pb-3">        {hasIfoodOrders && (
           <section className={`mt-3 rounded-2xl border p-4 ${driverConfirmsIfood ? 'border-red-500/25 bg-red-500/[.06]' : 'border-sky-500/20 bg-sky-500/[.05]'}`} aria-label="Responsável pela confirmação iFood">
-            <p className="text-[10px] font-black text-zinc-200">{driverConfirmsIfood ? 'Motoboy confirma no iFood' : 'Loja confirma no iFood'}</p>
+            <p className="text-[11px] font-black text-zinc-200">{driverConfirmsIfood ? 'Motoboy confirma no iFood' : 'Loja confirma no iFood'}</p>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">{driverConfirmsIfood ? 'Solicite o código de 4 dígitos ao cliente, localize o pedido pelo ID iFood e confirme externamente.' : 'Solicite o código de 4 dígitos ao cliente e informe à loja. Não faça confirmação no portal.'}</p>
             {driverConfirmsIfood && <a href="https://confirmacao-entrega-propria.ifood.com.br/" target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-red-500/30 bg-red-500/15 px-3 text-center text-xs font-black text-red-200">Abrir portal de confirmação iFood ↗</a>}
           </section>
@@ -426,7 +426,7 @@ export function RouteDepartureChecklist({
         </section>}
         {warnings.length > 0 && (
           <section className="mt-3 rounded-2xl border border-red-500/20 bg-red-500/[.05] p-4">
-            <p className="text-[10px] font-black text-red-400">
+            <p className="text-[11px] font-black text-red-400">
               Atenção antes da saída
             </p>
             <div className="mt-3 space-y-2">
@@ -476,7 +476,7 @@ export function RouteDepartureChecklist({
             <div className="h-1 overflow-hidden rounded-full bg-zinc-900">
               <div className="h-full w-1/2 animate-pulse rounded-full bg-sky-400" />
             </div>
-            <p className="mt-2 text-center text-[10px] leading-relaxed text-zinc-500">
+            <p className="mt-2 text-center text-[11px] leading-relaxed text-zinc-500">
               {(submitMode==='prepare'||submitMode==='partial')
                 ? 'Salvando apenas a conferência, sem registrar saída.'
                 : busySeconds >= 4

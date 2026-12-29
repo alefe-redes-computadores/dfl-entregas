@@ -220,7 +220,7 @@ export function AddressAutocomplete({
               {label}
             </label>
           )}
-          <p className="mt-0.5 text-[10px] font-medium text-zinc-600">
+          <p className="mt-0.5 text-[11px] font-medium text-zinc-600">
             {localityHint}
           </p>
         </div>
@@ -283,7 +283,7 @@ export function AddressAutocomplete({
 
       {isFocused && suggestions.length > 0 && (
         <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/50">
-          <div className="flex items-center gap-2 border-b border-zinc-900 px-3 py-2 text-[9px] font-black text-zinc-600">
+          <div className="flex items-center gap-2 border-b border-zinc-900 px-3 py-2 text-[11px] font-black text-zinc-600">
             <Search size={11} />
             Sugestões em {operationRegion().city}
           </div>
@@ -306,7 +306,7 @@ export function AddressAutocomplete({
                     {suggestion.primary || suggestion.label}
                   </span>
                   {suggestion.secondary && (
-                    <span className="mt-0.5 block text-[10px] font-medium text-zinc-500">
+                    <span className="mt-0.5 block text-[11px] font-medium text-zinc-500">
                       {suggestion.secondary}
                     </span>
                   )}
@@ -315,20 +315,20 @@ export function AddressAutocomplete({
             ))}
           </div>
 
-          <div className="border-t border-zinc-900 px-3 py-2 text-center text-[9px] text-zinc-700">
+          <div className="border-t border-zinc-900 px-3 py-2 text-center text-[11px] text-zinc-700">
             Geoapify · seleção gera localização da entrega
           </div>
         </div>
       )}
 
       {searchUnavailable && isFocused && value.trim().length >= 3 && (
-        <p className="px-1 text-[10px] text-amber-500/80">
+        <p className="px-1 text-[11px] text-amber-500/80">
           Sugestões online indisponíveis. Você ainda pode digitar o endereço manualmente.
         </p>
       )}
 
       {hasAddress && !hasNumber && (
-        <p className="flex items-center gap-1.5 px-1 text-[10px] font-medium text-amber-400/80">
+        <p className="flex items-center gap-1.5 px-1 text-[11px] font-medium text-amber-400/80">
           <MapPin size={11} />
           Confira o número antes de salvar.
         </p>

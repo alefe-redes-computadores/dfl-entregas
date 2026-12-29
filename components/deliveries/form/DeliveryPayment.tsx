@@ -55,7 +55,7 @@ export function SplitPaymentFields({ cash, onCash, other, onOther, otherMethod, 
   return (
     <section aria-label="Pagamento dividido" className="rounded-2xl bg-violet-500/[.06] p-3.5">
       <p className="text-xs font-black text-zinc-100">Pagamento dividido</p>
-      <p className="mt-1 text-[10px] text-zinc-400">Dinheiro + Pix ou cartão</p>
+      <p className="mt-1 text-[11px] text-zinc-400">Dinheiro + Pix ou cartão</p>
       <div className="mt-4 space-y-3 border-t border-zinc-800 pt-3">
         <label className="block text-[11px] font-bold text-zinc-300">Valor em dinheiro
           <span className={`${amountBox} focus-within:border-amber-400/80 focus-within:ring-amber-400/20`}><Banknote size={17} className="mr-2 shrink-0 text-amber-400" /><span className="mr-1 text-xs text-zinc-500">R$</span><input inputMode="numeric" type="text" value={cash} onChange={event => onCash(event.target.value)} placeholder="0,00" className={amountInput} /></span>
@@ -72,9 +72,9 @@ export function SplitPaymentFields({ cash, onCash, other, onOther, otherMethod, 
         </label>
         <div role="status" className={`rounded-xl border p-3 text-[11px] font-bold ${review.valid ? 'border-emerald-500/25 bg-emerald-500/[.08] text-emerald-300' : 'border-amber-500/25 bg-amber-500/[.06] text-amber-200'}`}>
           <p>{review.valid ? 'Valores conferidos: divisão exata.' : review.errors[0] || 'Informe os valores de cada parte.'}</p>
-          <p className="mt-1 text-[10px] font-medium text-zinc-400">Total: {total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+          <p className="mt-1 text-[11px] font-medium text-zinc-400">Total: {total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
         </div>
-        <p className="text-[10px] leading-relaxed text-zinc-500">O pagamento fica pendente até o recebimento e o acerto da entrega.</p>
+        <p className="text-[11px] leading-relaxed text-zinc-500">O pagamento fica pendente até o recebimento e o acerto da entrega.</p>
         {note}
       </div>
     </section>
@@ -84,7 +84,7 @@ export function SplitPaymentFields({ cash, onCash, other, onOther, otherMethod, 
 export function PrepaidSwitch({ checked, onToggle, hint = 'Marque quando o Pix já foi recebido' }: { checked: boolean; onToggle: () => void; hint?: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <div className="flex flex-col"><span className="text-xs font-bold text-zinc-200">Pago antecipado?</span><span className="text-[10px] text-zinc-500">{hint}</span></div>
+      <div className="flex flex-col"><span className="text-xs font-bold text-zinc-200">Pago antecipado?</span><span className="text-[11px] text-zinc-500">{hint}</span></div>
       <button type="button" role="switch" aria-checked={checked} aria-label="Pago antecipado" onClick={onToggle} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={checked} /></button>
     </div>
   );
@@ -116,7 +116,7 @@ export function PlatformPaidNotice({ method, onUndo }: { method?: string | null;
 export function PlatformPaidSwitch({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <div className="flex flex-col"><span className="text-xs font-bold text-zinc-200">Pago pela plataforma?</span><span className="text-[10px] text-zinc-500">Marque quando o cliente já pagou lá</span></div>
+      <div className="flex flex-col"><span className="text-xs font-bold text-zinc-200">Pago pela plataforma?</span><span className="text-[11px] text-zinc-500">Marque quando o cliente já pagou lá</span></div>
       <button type="button" role="switch" aria-checked={checked} aria-label="Pago pela plataforma" onClick={onToggle} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={checked} /></button>
     </div>
   );
@@ -124,6 +124,6 @@ export function PlatformPaidSwitch({ checked, onToggle }: { checked: boolean; on
 
 export function ManualItemsField({ value, onValue }: { value: string; onValue: (value: string) => void }) {
   return (
-    <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-zinc-400">O que é o pedido? (opcional)</span><input type="text" maxLength={180} value={value} onChange={event => onValue(event.target.value)} placeholder="Ex.: 2 Armaria e 1 Fanta 1 L" className="h-12 rounded-2xl border border-zinc-800 bg-zinc-900/55 px-4 text-sm text-zinc-100 outline-none focus:border-emerald-500" /><span className="text-[10px] text-zinc-500">Aparece na conferência e no aviso de recebimento no WhatsApp, se autorizado.</span></label>
+    <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-zinc-400">O que é o pedido? (opcional)</span><input type="text" maxLength={180} value={value} onChange={event => onValue(event.target.value)} placeholder="Ex.: 2 Armaria e 1 Fanta 1 L" className="h-12 rounded-2xl border border-zinc-800 bg-zinc-900/55 px-4 text-sm text-zinc-100 outline-none focus:border-emerald-500" /><span className="text-[11px] text-zinc-500">Aparece na conferência e no aviso de recebimento no WhatsApp, se autorizado.</span></label>
   );
 }

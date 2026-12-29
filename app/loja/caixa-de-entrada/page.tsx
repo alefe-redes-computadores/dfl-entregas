@@ -547,7 +547,7 @@ export default function DeliveryInboxPage() {
           />
         ) : (
           <section className="space-y-2">
-            {filteredDrafts.length>renderedDrafts.length&&<p role="status" className="px-1 text-[10px] text-zinc-500">
+            {filteredDrafts.length>renderedDrafts.length&&<p role="status" className="px-1 text-[11px] text-zinc-500">
               Exibindo {renderedDrafts.length} de {filteredDrafts.length} rascunhos nesta seleção
             </p>}
             {renderedDrafts.map((draft) => (
@@ -590,7 +590,7 @@ export default function DeliveryInboxPage() {
 
         {discarded.length > 0 && (
           <details className="rounded-2xl border border-zinc-900 bg-zinc-900/25 p-3">
-            <summary className="cursor-pointer text-[10px] font-black text-zinc-600">
+            <summary className="cursor-pointer text-[11px] font-black text-zinc-600">
               Descartados hoje
             </summary>
 
@@ -599,7 +599,7 @@ export default function DeliveryInboxPage() {
                   <button
                     key={draft.id}
                     onClick={() => restore(draft.id)}
-                    className="flex w-full items-center justify-between rounded-xl bg-zinc-950 p-3 text-left text-[10px] text-zinc-500"
+                    className="flex w-full items-center justify-between rounded-xl bg-zinc-950 p-3 text-left text-[11px] text-zinc-500"
                   >
                     <span className="truncate">
                       {draft.parsed.customerName ||

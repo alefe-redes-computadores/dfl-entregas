@@ -899,7 +899,7 @@ function AccountStockSupplyForm({
         {freightPosted&&initial?.freight_kind==='motoboy'?<button type="button" onClick={()=>router.push('/abastecimentos/coleta?id='+encodeURIComponent(initial.id))} className="min-h-12 w-full rounded-xl border border-sky-500/25 bg-sky-500/10 text-xs font-bold text-sky-200">Editar coleta vinculada</button>:freightPosted&&<p className="text-xs text-emerald-300">Frete vinculado à compra. Consulte a despesa para corrigir.</p>}
         <fieldset hidden={freightPosted&&initial?.freight_kind==='motoboy'} disabled={freightPosted||busy||submitting} className="space-y-3 disabled:opacity-70">
           <div hidden={collectionMode&&freightKind==='motoboy'} role="group" aria-label="Tipo de frete" className="grid grid-cols-3 gap-1.5">
-            {([{id:'legacy',label:'Outro / sem vínculo',Icon:PackagePlus},{id:'motoboy',label:'Motoboy',Icon:Bike},{id:'uber',label:'Uber',Icon:Car}] as const).map(({id,label,Icon})=><button type="button" key={id} aria-pressed={freightKind===id} onClick={()=>{setFreightKind(id);if(id!=='motoboy')setFreightMotoboyId('');}} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[10px] font-bold '+(freightKind===id?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}><span className={id==='uber'?'rounded-md bg-black p-1 text-zinc-100':''}><Icon size={17}/></span>{label}</button>)}
+            {([{id:'legacy',label:'Outro / sem vínculo',Icon:PackagePlus},{id:'motoboy',label:'Motoboy',Icon:Bike},{id:'uber',label:'Uber',Icon:Car}] as const).map(({id,label,Icon})=><button type="button" key={id} aria-pressed={freightKind===id} onClick={()=>{setFreightKind(id);if(id!=='motoboy')setFreightMotoboyId('');}} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[11px] font-bold '+(freightKind===id?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}><span className={id==='uber'?'rounded-md bg-black p-1 text-zinc-100':''}><Icon size={17}/></span>{label}</button>)}
           </div>
           {freightKind==='motoboy'&&<PremiumChoicePicker label="Motoboy da Rota 0" value={freightMotoboyId} onChange={setFreightMotoboyId} options={[{value:'',label:'Selecionar motoboy'},...freightDrivers.map(m=>({value:m.id,label:m.name})),...(freightPosted&&!freightDrivers.some(m=>m.id===freightMotoboyId)?[{value:freightMotoboyId,label:initial?.freight_motoboy_name||'Motoboy registrado'}]:[])]}/>}
           <MoneyField label={freightQuota?"Valor nominal da coleta (opcional)":"Valor do frete"} value={transport} set={setTransport}/>
@@ -947,7 +947,7 @@ function AccountStockSupplyForm({
             <p className="text-xs font-black text-zinc-200">
               {collectionMode?'Itens para retirada · opcional':'Produtos da compra*'}<span className="ml-2 font-medium text-zinc-500">{items.length} {items.length===1?'item':'itens'}</span>
             </p>
-            <p className="text-[10px] text-zinc-600">
+            <p className="text-[11px] text-zinc-600">
               {collectionMode?'Adicione produtos somente se precisar registrar a compra e integrar o estoque.':'Produto, quantidade e conversão precisam ser válidos.'}
             </p>
           </div>
@@ -1017,7 +1017,7 @@ function AccountStockSupplyForm({
               )}
 
               {item.receiptSource&&<div className="mt-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-xs text-sky-200"><b>Importado do cupom</b>{Boolean(item.receiptSource.sources?.length)&&<details className="mt-1 text-zinc-400"><summary className="cursor-pointer">Valores e linhas originais</summary>{item.receiptSource.sources?.map(source=><p key={source.lines.join('-')} className="mt-1 break-words">{source.name} · {source.quantity.toLocaleString('pt-BR')} {source.unit} · {source.code||'sem código'} · {brl(source.total_cents/100)}</p>)}</details>}<p className="mt-1 text-zinc-400">{item.receiptSource.quantity.toLocaleString('pt-BR',{maximumFractionDigits:4})} {item.receiptSource.unit} · {brl(item.receiptSource.totalCents/100)} · linhas {item.receiptSource.lines.join(', ')}</p>{Math.round(line*100)!==item.receiptSource.totalCents&&<p className="mt-1 text-amber-300">Valor alterado em relação ao cupom. Confira antes de registrar.</p>}</div>}
-              <label className="mt-2 block text-[10px] font-bold text-zinc-500">
+              <label className="mt-2 block text-[11px] font-bold text-zinc-500">
                 Produto*
                 <StockProductPicker
                   products={products.filter(
@@ -1199,7 +1199,7 @@ function AccountStockSupplyForm({
 
               {product && Boolean(product.presentations?.length) && (
                 <div className="mt-3">
-                  <p className="mb-2 text-[10px] font-bold text-zinc-500">
+                  <p className="mb-2 text-[11px] font-bold text-zinc-500">
                     Como você comprou?
                   </p>
                   <div className="grid grid-cols-2 gap-2">
@@ -1216,7 +1216,7 @@ function AccountStockSupplyForm({
                               presentation.id,
                             )
                           }
-                          className={`min-h-11 rounded-xl border px-2 py-2 text-[10px] font-bold ${
+                          className={`min-h-11 rounded-xl border px-2 py-2 text-[11px] font-bold ${
                             item.presentation_id ===
                             presentation.id
                               ? 'border-amber-500/50 bg-amber-500/10 text-amber-400'
@@ -1231,7 +1231,7 @@ function AccountStockSupplyForm({
               )}
 
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <label className="min-w-0 text-[10px] font-bold text-zinc-500">
+                <label className="min-w-0 text-[11px] font-bold text-zinc-500">
                   Quantidade · {purchaseUnit}*
                   <input
                     inputMode="decimal"
@@ -1250,11 +1250,11 @@ function AccountStockSupplyForm({
                   )}
                 </label>
 
-                {item.receiptSource?<label className="min-w-0 text-[10px] font-bold text-zinc-500">Total líquido do item
+                {item.receiptSource?<label className="min-w-0 text-[11px] font-bold text-zinc-500">Total líquido do item
                   <input inputMode="numeric" aria-label={'Total líquido de '+item.name} value={item.receiptNet??numberToBRLInput(draftAmount(item))} onChange={event=>update(item.id,{receiptNet:formatBRLCents(event.target.value)})} aria-invalid={Boolean(errors?.price)} className={`${fieldClass(Boolean(errors?.price))} mt-1`}/>
                   {errors?.price&&<ErrorText>{errors.price}</ErrorText>}
                   <small className="mt-1 block text-zinc-400">Preço médio: {draftUnitPrice(item).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:4})}</small>
-                </label>:<label className="min-w-0 text-[10px] font-bold text-zinc-500">
+                </label>:<label className="min-w-0 text-[11px] font-bold text-zinc-500">
                   Preço por {purchaseUnit}{' '}
                   <span className="font-normal text-zinc-600">
                     (opcional)
@@ -1282,18 +1282,18 @@ function AccountStockSupplyForm({
                 const delta = currentPrice > 0 ? ((currentPrice - suggestion.price) / suggestion.price) * 100 : null;
                 const samePrice = delta !== null && Math.abs(delta) < 0.1;
                 return <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[.035] px-3 py-2.5">
-                  <div className="min-w-0 flex-1"><p className="text-[10px] text-zinc-400">Último preço neste fornecedor <b className="text-emerald-300">{brl(suggestion.price)}</b></p><p className="mt-0.5 text-[11px] text-zinc-500">{new Date(suggestion.date).toLocaleDateString('pt-BR')} · mesma embalagem e conversão</p>{delta !== null && !samePrice && <p className={`mt-1 text-[10px] font-semibold ${delta >= 8 ? 'text-red-300' : delta <= -5 ? 'text-emerald-300' : 'text-zinc-400'}`}>{delta > 0 ? '+' : ''}{delta.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% em relação à última compra</p>}</div>
+                  <div className="min-w-0 flex-1"><p className="text-[11px] text-zinc-400">Último preço neste fornecedor <b className="text-emerald-300">{brl(suggestion.price)}</b></p><p className="mt-0.5 text-[11px] text-zinc-500">{new Date(suggestion.date).toLocaleDateString('pt-BR')} · mesma embalagem e conversão</p>{delta !== null && !samePrice && <p className={`mt-1 text-[11px] font-semibold ${delta >= 8 ? 'text-red-300' : delta <= -5 ? 'text-emerald-300' : 'text-zinc-400'}`}>{delta > 0 ? '+' : ''}{delta.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% em relação à última compra</p>}</div>
                   {delta!==null && delta>0.1 && (() => {
                     const qty=number(item.purchaseQty)||1;
                     const impact=compareToReference(currentPrice,suggestion.price,qty);
                     return impact ? <p role="status" className="w-full text-[11px] font-bold text-amber-300">Acima do último preço: +{brl(currentPrice-suggestion.price)}/un · {brl(impact.absolute)} nesta compra ({qty}). Referência histórica, não cotação garantida. Disponibilidade e frete precisam ser considerados.</p> : null;
                   })()}
-                  {!samePrice && <button type="button" aria-label={`Usar último preço de ${item.name}`} onClick={() => update(item.id, { purchasePrice: numberToBRLInput(suggestion.price) })} className="min-h-10 shrink-0 rounded-lg border border-emerald-500/30 px-3 py-2 text-[10px] font-black text-emerald-300">Usar preço</button>}
+                  {!samePrice && <button type="button" aria-label={`Usar último preço de ${item.name}`} onClick={() => update(item.id, { purchasePrice: numberToBRLInput(suggestion.price) })} className="min-h-10 shrink-0 rounded-lg border border-emerald-500/30 px-3 py-2 text-[11px] font-black text-emerald-300">Usar preço</button>}
                 </div>;
               })()}
 
               {weightedPackage ? (
-                <label className="mt-2 block text-[10px] font-bold text-zinc-400">
+                <label className="mt-2 block text-[11px] font-bold text-zinc-400">
                   Peso de cada pacote (g)*
                   <input inputMode="numeric" value={item.conversion ? text(number(item.conversion)*(item.unit==='kg'?1000:1)) : ''} onChange={event=>{
                     const digits=event.target.value.replace(/\D/g,'');
@@ -1303,7 +1303,7 @@ function AccountStockSupplyForm({
                 </label>
               ) : (!product || !product.presentations?.length) &&
                 item.purchase_unit !== 'un' && (
-                  <label className="mt-2 block text-[10px] font-bold text-zinc-500">
+                  <label className="mt-2 block text-[11px] font-bold text-zinc-500">
                     Unidades dentro de cada pacote*
                     <input
                       inputMode="decimal"
@@ -1329,7 +1329,7 @@ function AccountStockSupplyForm({
                 )}
 
               <div className="mt-3 rounded-2xl border border-emerald-500/15 bg-emerald-500/[.04] p-3">
-                <p className="flex items-center gap-2 text-[10px] font-black text-emerald-400">
+                <p className="flex items-center gap-2 text-[11px] font-black text-emerald-400">
                   <Calculator size={13} />
                   Entrada prevista no estoque
                 </p>
@@ -1340,7 +1340,7 @@ function AccountStockSupplyForm({
                 </p>
                 {weight && <p className="mt-1 text-xs font-semibold text-emerald-200" role="status">Peso total: {weight.kilograms.toLocaleString('pt-BR',{maximumFractionDigits:4})} kg{weight.total>0?` · ${brl(weight.costPerKg)}/kg`:''}</p>}
                 {line > 0 && base > 0 && (
-                  <p className="mt-1 text-[10px] text-zinc-500">
+                  <p className="mt-1 text-[11px] text-zinc-500">
                     Total {brl(line)} · custo real{' '}
                     {brl(line / base)} por{' '}
                     {SUPPLY_UNIT_LABELS[
@@ -1499,7 +1499,7 @@ function AccountStockSupplyForm({
             size={16}
             className="mt-0.5 shrink-0 text-red-400"
           />
-          <p className="text-[10px] font-bold leading-relaxed text-red-300">
+          <p className="text-[11px] font-bold leading-relaxed text-red-300">
             Existem campos obrigatórios pendentes. Corrija os destaques em vermelho e tente novamente.
           </p>
         </div>
@@ -1532,7 +1532,7 @@ function AccountStockSupplyForm({
           }}
         >
           <div className="mx-auto max-h-[calc(100dvh-28px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl">
-            <p className="text-[10px] font-black text-amber-400">
+            <p className="text-[11px] font-black text-amber-400">
               Compra não salva
             </p>
             <h3 className="mt-2 font-heading text-lg font-black text-zinc-100">

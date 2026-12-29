@@ -995,13 +995,13 @@ const [routeId, setRouteId] = useState('');
         <section className="rounded-[24px] border border-violet-500/20 bg-violet-500/[.045] p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="flex items-center gap-1.5 text-[10px] font-black text-violet-400"><UsersRound size={13}/> Mesma parada</p>
+              <p className="flex items-center gap-1.5 text-[11px] font-black text-violet-400"><UsersRound size={13}/> Mesma parada</p>
               <p className="mt-1 text-sm font-black text-zinc-100">{sameStopDeliveries.length} {sameStopDeliveries.length===1?'pedido':'pedidos'} neste endereço</p>
-              <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Cada pedido continua independente para valor, pagamento, ID e confirmação; a rota trata o conjunto como uma única parada física.</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Cada pedido continua independente para valor, pagamento, ID e confirmação; a rota trata o conjunto como uma única parada física.</p>
             </div>
-            <button type="button" data-dfl-leave="true" onClick={()=>requestOperationalLeave(()=>router.push(`/entregas/nova?sameStop=${encodeURIComponent(currentDelivery.id)}${returnDate?`&date=${encodeURIComponent(returnDate)}`:''}&returnTo=${encodeURIComponent(detailsReturn)}`))} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 text-[10px] font-black text-violet-300"><Plus size={13}/> Pedido</button>
+            <button type="button" data-dfl-leave="true" onClick={()=>requestOperationalLeave(()=>router.push(`/entregas/nova?sameStop=${encodeURIComponent(currentDelivery.id)}${returnDate?`&date=${encodeURIComponent(returnDate)}`:''}&returnTo=${encodeURIComponent(detailsReturn)}`))} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 text-[11px] font-black text-violet-300"><Plus size={13}/> Pedido</button>
           </div>
-          {sameStopDeliveries.length>1&&<div className="mt-3 flex flex-wrap gap-1.5">{sameStopDeliveries.map((item,index)=><button key={item.id} type="button" data-dfl-leave="true" onClick={()=>item.id!==currentDelivery.id&&requestOperationalLeave(()=>router.replace(`/entregas/editar?id=${encodeURIComponent(item.id)}${returnDate?`&date=${encodeURIComponent(returnDate)}`:''}`))} className={`rounded-lg border px-2.5 py-1.5 text-[9px] font-black ${item.id===currentDelivery.id?'border-violet-500/35 bg-violet-500/10 text-violet-300':'border-zinc-800 bg-zinc-950 text-zinc-500'}`}>#{item.order_id||index+1}</button>)}</div>}
+          {sameStopDeliveries.length>1&&<div className="mt-3 flex flex-wrap gap-1.5">{sameStopDeliveries.map((item,index)=><button key={item.id} type="button" data-dfl-leave="true" onClick={()=>item.id!==currentDelivery.id&&requestOperationalLeave(()=>router.replace(`/entregas/editar?id=${encodeURIComponent(item.id)}${returnDate?`&date=${encodeURIComponent(returnDate)}`:''}`))} className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-black ${item.id===currentDelivery.id?'border-violet-500/35 bg-violet-500/10 text-violet-300':'border-zinc-800 bg-zinc-950 text-zinc-500'}`}>#{item.order_id||index+1}</button>)}</div>}
         </section>
       )}
 
@@ -1059,7 +1059,7 @@ const [routeId, setRouteId] = useState('');
             </div>
             {currentDelivery?.source_system==='dfl_site' && <div className="space-y-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3">
               <p className="text-[11px] text-sky-300">Contato do Site · vinculado ao pedido existente. A alteração só é confirmada após sincronizar os dois aplicativos.</p>
-              {sitePhoneChanged&&<><label className="flex items-center gap-2 text-xs font-bold text-zinc-100"><input type="checkbox" checked={siteContactConsent} disabled={!contactE164(phone)} onChange={event=>setSiteContactConsent(event.target.checked)} className="h-5 w-5 accent-emerald-500"/>Cliente autorizou avisos neste novo número</label><p className="text-[10px] text-zinc-400">Sem autorização, o número é corrigido com avisos desativados. Nenhuma mensagem anterior será reenviada automaticamente.</p></>}
+              {sitePhoneChanged&&<><label className="flex items-center gap-2 text-xs font-bold text-zinc-100"><input type="checkbox" checked={siteContactConsent} disabled={!contactE164(phone)} onChange={event=>setSiteContactConsent(event.target.checked)} className="h-5 w-5 accent-emerald-500"/>Cliente autorizou avisos neste novo número</label><p className="text-[11px] text-zinc-400">Sem autorização, o número é corrigido com avisos desativados. Nenhuma mensagem anterior será reenviada automaticamente.</p></>}
             </div>}
             {currentDelivery?.source_system!=='dfl_site'&&contactChanged(currentDelivery?.phone,phone)&&<p className="rounded-xl border border-sky-500/20 p-3 text-xs text-zinc-300">O telefone será alterado somente neste pedido. Para atualizar também o cadastro do cliente, use Corrigir telefone na ficha do pedido.</p>}
             {manualNoticeEligible && <div>
@@ -1068,10 +1068,10 @@ const [routeId, setRouteId] = useState('');
                   onChange={event=>{const checked=event.target.checked;setNotifyWhatsapp(checked);setR74ConsentKey(checked?currentR74ConsentKey:'');setRecoverNoticeKey('');}}/>
                 Avisar pelo WhatsApp
               </label>
-              <p className="text-[10px] text-zinc-400">{manualNoticeSelected?'Ao salvar marcado, confirmo que o cliente autorizou os avisos neste telefone.':'Avisos desativados para este pedido.'}{fulfillmentMode==='external_delivery'&&' Somente preparo e pronto; sem avisos de rota DFL.'}</p>
+              <p className="text-[11px] text-zinc-400">{manualNoticeSelected?'Ao salvar marcado, confirmo que o cliente autorizou os avisos neste telefone.':'Avisos desativados para este pedido.'}{fulfillmentMode==='external_delivery'&&' Somente preparo e pronto; sem avisos de rota DFL.'}</p>
             </div>}
             {manualNoticeSelected&&localRecoveryStages.length>0&&<button type="button" disabled={recoveryReviewBusy} className="rounded-xl border border-sky-500/20 px-3 py-2 text-xs font-bold text-sky-200" onClick={()=>void reviewCurrentRecovery()}>{recoveryReviewBusy?'Conferindo…':'Conferir avisos disponíveis'}</button>}
-            {recoveryStages.length>0&&manualNoticeSelected&&<fieldset className="space-y-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3 text-xs text-zinc-200"><legend className="px-1 font-bold text-sky-200">Solicitar etapas aplicáveis</legend>{recoveryStages.map(stage=>{const key=currentR74ConsentKey+'|'+stage.eventType;return <label key={stage.eventType} className="flex min-h-9 items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-sky-500" checked={recoveryKeys.includes(key)} onChange={event=>setRecoverNoticeKey((event.target.checked?[...recoveryKeys,key]:recoveryKeys.filter(x=>x!==key)).join('\n'))}/><span>{stage.label}</span></label>;})}<p className="text-[10px] text-zinc-400">O servidor confere a etapa atual e a reserva. Avisos já aceitos ou incertos não serão reenviados.</p></fieldset>}
+            {recoveryStages.length>0&&manualNoticeSelected&&<fieldset className="space-y-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3 text-xs text-zinc-200"><legend className="px-1 font-bold text-sky-200">Solicitar etapas aplicáveis</legend>{recoveryStages.map(stage=>{const key=currentR74ConsentKey+'|'+stage.eventType;return <label key={stage.eventType} className="flex min-h-9 items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-sky-500" checked={recoveryKeys.includes(key)} onChange={event=>setRecoverNoticeKey((event.target.checked?[...recoveryKeys,key]:recoveryKeys.filter(x=>x!==key)).join('\n'))}/><span>{stage.label}</span></label>;})}<p className="text-[11px] text-zinc-400">O servidor confere a etapa atual e a reserva. Avisos já aceitos ou incertos não serão reenviados.</p></fieldset>}
           </div>
         </section>
 
@@ -1118,7 +1118,7 @@ const [routeId, setRouteId] = useState('');
             onMethod={method => { setPaymentMethod(method); if (method === 'pix') setChangeFor(''); else { setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); } }} />
           {splitActive && !isPaid && !currentDelivery?.completed && <SplitPaymentFields cash={splitCash} onCash={raw => setSplitCash(formatCurrencyInput(raw))}
             other={splitOther} onOther={raw => setSplitOther(formatCurrencyInput(raw))} otherMethod={splitOtherMethod} onOtherMethod={setSplitOtherMethod} review={splitReview()} total={splitMoney(value)}
-            note={currentDelivery?.payment_splits?.length ? <p className="text-[10px] text-amber-300">Divisão já registrada: não pode ser removida nesta edição para evitar perda financeira.</p> : null} />}
+            note={currentDelivery?.payment_splits?.length ? <p className="text-[11px] text-amber-300">Divisão já registrada: não pode ser removida nesta edição para evitar perda financeira.</p> : null} />}
           {Boolean(currentDelivery?.payment_splits?.length) && !splitActive && !externalCourier && <p className="rounded-xl border border-amber-500/30 p-3 text-xs text-amber-300">Este pagamento tem parcelas registradas em formato não suportado pelo editor. Nenhuma alteração financeira será permitida.</p>}
 
           {paymentMethod === 'pix' && !splitActive && <PrepaidSwitch checked={isPaid} onToggle={() => {setPixExplicit(!isPaid);setIsPaid(!isPaid);setPixConversionNotify(false);}} />}
@@ -1174,14 +1174,14 @@ const [routeId, setRouteId] = useState('');
         </label>}
         {routeChanged && sameStopDeliveries.length > 1 && !currentDelivery?.completed && (
           <div className="mt-3 rounded-2xl border border-violet-500/20 bg-violet-500/[.06] p-3">
-            <p className="text-[10px] font-black text-violet-300">
+            <p className="text-[11px] font-black text-violet-300">
               Esta parada possui {sameStopDeliveries.length} {sameStopDeliveries.length===1?'pedido':'pedidos'} · transferência única no servidor
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setMoveWholeStop(false)} className={`min-h-11 rounded-xl border px-2 text-[10px] font-black ${!moveWholeStop ? 'border-sky-500/40 bg-sky-500/10 text-sky-300' : 'border-zinc-800 text-zinc-500'}`}>
+              <button type="button" onClick={() => setMoveWholeStop(false)} className={`min-h-11 rounded-xl border px-2 text-[11px] font-black ${!moveWholeStop ? 'border-sky-500/40 bg-sky-500/10 text-sky-300' : 'border-zinc-800 text-zinc-500'}`}>
                 Só este pedido
               </button>
-              <button type="button" onClick={() => setMoveWholeStop(true)} className={`min-h-11 rounded-xl border px-2 text-[10px] font-black ${moveWholeStop ? 'border-violet-500/40 bg-violet-500/10 text-violet-300' : 'border-zinc-800 text-zinc-500'}`}>
+              <button type="button" onClick={() => setMoveWholeStop(true)} className={`min-h-11 rounded-xl border px-2 text-[11px] font-black ${moveWholeStop ? 'border-violet-500/40 bg-violet-500/10 text-violet-300' : 'border-zinc-800 text-zinc-500'}`}>
                 Toda a parada
               </button>
             </div>
@@ -1201,7 +1201,7 @@ const [routeId, setRouteId] = useState('');
       {confirmMoveStopOpen && (
         <div className="fixed inset-0 z-[129] flex items-end bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:justify-center" onClick={()=>{moveStopApproved.current=false;setConfirmMoveStopOpen(false);}}>
           <section role="dialog" aria-modal="true" aria-labelledby="r84-confirm-route-stop" className="w-full max-w-sm rounded-[28px] border border-violet-500/30 bg-zinc-950 p-5 shadow-2xl" onClick={event=>event.stopPropagation()}>
-            <p className="text-[10px] font-black text-violet-300">Conferência de transferência</p>
+            <p className="text-[11px] font-black text-violet-300">Conferência de transferência</p>
             <h2 id="r84-confirm-route-stop" className="mt-2 text-lg font-black leading-snug text-zinc-50">Mover {sameStopDeliveries.length} {sameStopDeliveries.length===1?'pedido':'pedidos'} da mesma parada?</h2>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">Todos serão movidos juntos para a rota escolhida. Nenhuma baixa, mensagem ou pagamento é alterado por esta confirmação.</p>
             <div className="mt-4 grid grid-cols-2 gap-2">
@@ -1220,7 +1220,7 @@ const [routeId, setRouteId] = useState('');
             className="w-full max-w-sm rounded-[28px] border border-zinc-800 bg-zinc-950 p-5"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="text-[10px] font-black text-red-400">
+            <p className="text-[11px] font-black text-red-400">
               Excluir pedido
             </p>
             <h2 className="mt-2 text-lg font-black text-zinc-100">

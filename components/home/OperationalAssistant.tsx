@@ -119,15 +119,15 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
   // Home conserva os insights; pesquisa e favoritos possuem a entrada única do cabeçalho.
   if(insightsOnly)return insight ? <section aria-label="Insight operacional" className="flex items-start gap-2 rounded-xl border border-amber-500/15 bg-amber-500/[.045] p-3">
     <Sparkles size={15} className="mt-0.5 shrink-0 text-amber-300"/>
-    <div className="min-w-0 flex-1"><p className="text-[10px] font-black text-amber-300">Atenção operacional</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-300">{insight.text}</p><button type="button" onClick={()=>router.push(insight.href)} className="mt-1.5 min-h-9 text-[11px] font-black text-amber-300">{insight.action}</button></div>
+    <div className="min-w-0 flex-1"><p className="text-[11px] font-black text-amber-300">Atenção operacional</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-300">{insight.text}</p><button type="button" onClick={()=>router.push(insight.href)} className="mt-1.5 min-h-9 text-[11px] font-black text-amber-300">{insight.action}</button></div>
     <button type="button" onClick={()=>hideForToday(insight.id)} aria-label="Dispensar sugestão de hoje" className="grid h-9 w-9 shrink-0 place-items-center text-zinc-500"><X size={15}/></button>
   </section>:null;
   return (
     <section aria-label="DFL Assistente Operacional" className="dfl-assistant-premium overflow-hidden rounded-[24px] border border-amber-500/15 bg-gradient-to-r from-zinc-900/90 to-zinc-950 p-3 shadow-[0_6px_24px_rgba(0,0,0,0.12)]">
       <div className="mb-2 flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-300"><Sparkles size={17} aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1"><p className="text-[9px] font-black text-amber-300/75">Ligeiro</p><h2 className="text-xs font-bold text-zinc-200">Buscar pedidos, rotas ou estoque</h2></div>
-        <button type="button" aria-expanded={expanded} aria-label={expanded?'Recolher atalhos do Ligeiro':'Mostrar atalhos do Ligeiro'} onClick={()=>setExpanded(x=>!x)} className="flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/50 px-2.5 text-[10px] font-bold text-zinc-400 active:scale-[.98]">
+        <div className="min-w-0 flex-1"><p className="text-[11px] font-black text-amber-300/75">Ligeiro</p><h2 className="text-xs font-bold text-zinc-200">Buscar pedidos, rotas ou estoque</h2></div>
+        <button type="button" aria-expanded={expanded} aria-label={expanded?'Recolher atalhos do Ligeiro':'Mostrar atalhos do Ligeiro'} onClick={()=>setExpanded(x=>!x)} className="flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/50 px-2.5 text-[11px] font-bold text-zinc-400 active:scale-[.98]">
           Atalhos <ChevronDown size={14} className={`transition-transform ${expanded?'rotate-180':''}`}/>
         </button>
       </div>
@@ -142,28 +142,28 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
       {showSuggestions && (!value.trim() ? <div className="mt-2.5 space-y-2">
         <div className="flex flex-wrap gap-1.5" aria-label="Sugestões de comandos">
           {examplesForSession.map(({id, text, icon: Icon}) => <div key={id} className="inline-flex items-center rounded-xl border border-zinc-800 bg-zinc-900/70">
-            <button type="button" onClick={() => setValue(text)} className="flex min-h-10 items-center gap-1.5 px-2.5 py-1 text-[10px] font-semibold text-zinc-300 active:text-amber-300"><Icon size={13} />{text}</button>
+            <button type="button" onClick={() => setValue(text)} className="flex min-h-10 items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-zinc-300 active:text-amber-300"><Icon size={13} />{text}</button>
             <button type="button" onClick={() => toggleFavorite(id)} aria-pressed={shortcuts.favorites.includes(id)} aria-label={`${shortcuts.favorites.includes(id) ? 'Desfavoritar' : 'Favoritar'}: ${text}`} className={`grid h-10 w-9 place-items-center border-l border-zinc-800 ${shortcuts.favorites.includes(id) ? 'text-amber-300' : 'text-zinc-600'}`}><Star size={13} fill={shortcuts.favorites.includes(id) ? 'currentColor' : 'none'} /></button>
           </div>)}
         </div>
         {shortcuts.favorites.length > 0 && <div className="flex flex-wrap items-center gap-1.5" aria-label="Comandos favoritos">
-          <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-300/80"><Star size={12} /> Favoritos</span>
-          {shortcuts.favorites.map(id => { const shortcut = assistantShortcutById(id); return shortcut ? <button key={id} type="button" onClick={() => runShortcut(id)} className="min-h-9 rounded-lg border border-amber-500/20 bg-amber-500/[.06] px-2 text-[10px] font-bold text-amber-200">{shortcut.title}</button> : null; })}
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-300/80"><Star size={12} /> Favoritos</span>
+          {shortcuts.favorites.map(id => { const shortcut = assistantShortcutById(id); return shortcut ? <button key={id} type="button" onClick={() => runShortcut(id)} className="min-h-9 rounded-lg border border-amber-500/20 bg-amber-500/[.06] px-2 text-[11px] font-bold text-amber-200">{shortcut.title}</button> : null; })}
         </div>}
         {shortcuts.recent.length > 0 && <div className="flex flex-wrap items-center gap-1.5" aria-label="Comandos recentes">
-          <span className="flex items-center gap-1 text-[10px] font-semibold text-zinc-500"><Clock3 size={12} /> Recentes</span>
-          {shortcuts.recent.map(id => { const shortcut = assistantShortcutById(id); return shortcut ? <button key={id} type="button" onClick={() => runShortcut(id)} className="min-h-9 rounded-lg border border-zinc-800 px-2 text-[10px] text-zinc-400">{shortcut.title}</button> : null; })}
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-zinc-500"><Clock3 size={12} /> Recentes</span>
+          {shortcuts.recent.map(id => { const shortcut = assistantShortcutById(id); return shortcut ? <button key={id} type="button" onClick={() => runShortcut(id)} className="min-h-9 rounded-lg border border-zinc-800 px-2 text-[11px] text-zinc-400">{shortcut.title}</button> : null; })}
         </div>}
       </div> : <div className="mt-3 space-y-1.5" aria-live="polite">
         {answer && <LigeiroAnswerCard answer={answer} onOpen={goTo}/>}
-        {suggestions.map(item => <button type="button" key={item.id} onClick={() => goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 text-left"><Inbox size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-100">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.subtitle}</span></span><ChevronRight size={15} className="text-zinc-500" /></button>)}
-        {visibleFound.some(item=>item.kind==='customer') && <p className="px-1 pt-1 text-[10px] font-black text-sky-300">Clientes encontrados · abrir ficha</p>}
-        {visibleFound.filter(item=>item.kind==='customer').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.04] px-3 text-left"><Search size={16} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-400">Abrir ficha, histórico e contatos</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
-        {visibleFound.some(item=>item.kind==='delivery') && <p className="px-1 pt-2 text-[10px] font-black text-amber-300">Pedidos encontrados · recentes primeiro</p>}
-        {visibleFound.filter(item=>item.kind==='delivery').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><PackageSearch size={16} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
-        {visibleFound.filter(item=>item.kind!=='customer'&&item.kind!=='delivery').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><Search size={16} className="shrink-0 text-amber-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
+        {suggestions.map(item => <button type="button" key={item.id} onClick={() => goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 text-left"><Inbox size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-100">{item.title}</span><span className="block truncate text-[11px] text-zinc-500">{item.subtitle}</span></span><ChevronRight size={15} className="text-zinc-500" /></button>)}
+        {visibleFound.some(item=>item.kind==='customer') && <p className="px-1 pt-1 text-[11px] font-black text-sky-300">Clientes encontrados · abrir ficha</p>}
+        {visibleFound.filter(item=>item.kind==='customer').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.04] px-3 text-left"><Search size={16} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[11px] text-zinc-400">Abrir ficha, histórico e contatos</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
+        {visibleFound.some(item=>item.kind==='delivery') && <p className="px-1 pt-2 text-[11px] font-black text-amber-300">Pedidos encontrados · recentes primeiro</p>}
+        {visibleFound.filter(item=>item.kind==='delivery').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><PackageSearch size={16} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[11px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
+        {visibleFound.filter(item=>item.kind!=='customer'&&item.kind!=='delivery').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><Search size={16} className="shrink-0 text-amber-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[11px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
         {!answer && !suggestions.length && !found.length && <p className="px-1 text-[11px] text-zinc-500">Sem correspondência local. Para horários, só mostramos pedidos com registro confiável; nenhuma data é inventada.</p>}
-        {privacy && <p className="text-[10px] text-zinc-500">Modo privacidade: nomes e pedidos ocultos nesta busca.</p>}
+        {privacy && <p className="text-[11px] text-zinc-500">Modo privacidade: nomes e pedidos ocultos nesta busca.</p>}
       </div>)}
 
       {expanded && insight && !hiddenIds.has(insight.id) && !value.trim() && <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/15 bg-amber-500/[.045] p-3">
@@ -171,7 +171,7 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
         <div className="min-w-0 flex-1"><p className="text-[11px] leading-relaxed text-zinc-300">{insight.text}</p><button type="button" onClick={() => router.push(insight.href)} className="mt-1.5 text-[11px] font-black text-amber-300 underline-offset-2 hover:underline">{insight.action}</button></div>
         <button type="button" onClick={() => hideForToday(insight.id)} aria-label="Dispensar sugestão de hoje" className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-zinc-500"><X size={15}/></button>
       </div>}
-      {expanded && <p className="mt-2.5 text-[9px] leading-relaxed text-zinc-600">Somente consulta e navegação. Não altera pedidos, rotas, pagamentos nem estoque.</p>}
+      {expanded && <p className="mt-2.5 text-[11px] leading-relaxed text-zinc-600">Somente consulta e navegação. Não altera pedidos, rotas, pagamentos nem estoque.</p>}
     </section>
   );
 }

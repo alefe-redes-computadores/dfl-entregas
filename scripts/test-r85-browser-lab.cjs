@@ -2336,6 +2336,35 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await guide.getByRole('button',{name:'Confirmar unificação'}).click();
       await capture('v05-concluido',guide.getByText('Clientes unificados'),true);
       await screen.unroute('**/api/integration/customer-identity');
+      // R19: cobertura efetiva. Toda tela ainda sem captura própria é aberta, fotografada e medida.
+      {
+        const inventory=require(path.join(root,'scripts/lib/quality-coverage.json'));
+        const sweep=[];
+        for(const [route,status] of Object.entries(inventory)){
+          if(status==='laboratorio')continue;
+          try{
+            await visit(route);
+            await screen.waitForLoadState('load');
+            await screen.waitForTimeout(1500);
+            const measured=await screen.evaluate(()=>{
+              const tiny=[];
+              for(const el of document.body.querySelectorAll('*')){
+                const own=[...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
+                if(!own||!el.getClientRects().length||el.closest('nextjs-portal,.sr-only'))continue;
+                const size=parseFloat(getComputedStyle(el).fontSize);
+                if(size<11)tiny.push(size+'px '+el.textContent.trim().slice(0,30));
+              }
+              return {overflow:document.documentElement.scrollWidth>innerWidth+1,tiny:tiny.slice(0,5),text:document.body.innerText.trim().slice(0,80)};
+            });
+            await screen.screenshot({path:path.join(artifacts,'sweep'+route.replace(/\//g,'-')+'-'+width+'.png')});
+            sweep.push({route,...measured});
+          }catch(error){sweep.push({route,error:String(error.message).slice(0,120)});}
+        }
+        fs.writeFileSync(path.join(artifacts,'sweep-'+width+'.json'),JSON.stringify(sweep,null,1));
+        const broken=sweep.filter(r=>r.error||r.overflow||r.tiny?.length);
+        console.log('R19_SWEEP width='+width+' telas='+sweep.length+' com_problema='+broken.length+' '+JSON.stringify(broken.map(r=>[r.route,r.error||(r.overflow?'overflow':r.tiny[0])])));
+        assert.equal(sweep.filter(r=>r.overflow||r.tiny?.length).length,0,'R19: telas com texto miúdo ou transbordo');
+      }
       await visit('/loja/caixa-de-entrada?aba=site');
       await screen.getByRole('button',{name:/^Importar/}).click();
       for(const state of ['Conferido','Possível duplicado','Revisar pedido'])await screen.getByText(state,{exact:true}).first().waitFor();

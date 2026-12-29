@@ -61,13 +61,13 @@ export function SummaryCard({
       </div>
 
       {subtitle && (
-        <div className="mt-2 text-[10px] font-semibold leading-relaxed text-zinc-500">
+        <div className="mt-2 text-[11px] font-semibold leading-relaxed text-zinc-500">
           {subtitle}
         </div>
       )}
 
       {variation !== undefined && variation !== 0 && (
-        <div className={`mt-2 flex items-center gap-1 text-[10px] font-bold ${variation > 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+        <div className={`mt-2 flex items-center gap-1 text-[11px] font-bold ${variation > 0 ? 'text-emerald-500' : 'text-red-500'}`}>
           {variation > 0 ? (
             <TrendingUp className="h-3 w-3" />
           ) : (

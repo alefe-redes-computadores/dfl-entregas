@@ -34,7 +34,7 @@ export function NavigationLinkAssistance({ address, mapsLink }: Props) {
           <a data-dfl-waze-preview href={navigation.waze} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900/75 px-3 text-[11px] font-black text-zinc-200"><Navigation size={14} /> Abrir Waze <ExternalLink size={12} /></a>
         </div>
       )}
-      <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-zinc-500"><ShieldCheck size={12} className="mt-0.5 shrink-0" /> Prévia de navegação. Não altera o pedido nem salva automaticamente um link externo.</p>
+      <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-zinc-500"><ShieldCheck size={12} className="mt-0.5 shrink-0" /> Prévia de navegação. Não altera o pedido nem salva automaticamente um link externo.</p>
     </div>
   );
 }

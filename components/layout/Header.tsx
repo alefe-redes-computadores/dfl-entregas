@@ -236,7 +236,7 @@ export function Header() {
                 {syncView.state==='offline'||syncView.state==='failed'?(
                   <button type="button" onClick={()=>void refreshNow(true)} disabled={!online}
                     aria-label={online?'Falha na atualização; tentar novamente':'Sem conexão; dados locais preservados'}
-                    className="min-h-8 rounded-lg border border-amber-500/25 bg-amber-500/[.06] px-2 text-left text-[10px] font-bold text-amber-300">
+                    className="min-h-8 rounded-lg border border-amber-500/25 bg-amber-500/[.06] px-2 text-left text-[11px] font-bold text-amber-300">
                     {online?'Falha na atualização · Tentar novamente':'Sem conexão · dados locais'}
                   </button>
                 ):<button type="button" onClick={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(false);setSyncDetailsOpen(true);}} aria-label="Detalhes da sincronização" className="relative after:absolute after:-inset-2.5 after:content-[''] min-w-0 text-left text-[11px] font-medium tracking-wide text-zinc-400"><span aria-live="polite">{syncView.label}</span></button>}

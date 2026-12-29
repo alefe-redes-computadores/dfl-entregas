@@ -42,7 +42,7 @@ export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, or
         {/* Só fatos conhecidos: o título da seção já diz que está concluída. */}
         <span className="mt-0.5 block truncate text-[11px] text-zinc-400">{[orderCount===undefined?'':`${orderCount} ${orderCount===1?'pedido':'pedidos'}`,end?end.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'',minutes===null?'':minutes>=60?`${Math.floor(minutes/60)}h ${minutes%60}min`:`${minutes}min`,grouped?'':route.motoboy_name].filter(Boolean).join(' · ')}</span>
       </span>
-      {orderValue!==undefined&&<span className="shrink-0 text-right"><span className="block text-xs font-black tabular-nums text-zinc-100">{orderValue.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</span><span className="block text-[10px] text-zinc-500">Valor dos pedidos</span></span>}
+      {orderValue!==undefined&&<span className="shrink-0 text-right"><span className="block text-xs font-black tabular-nums text-zinc-100">{orderValue.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</span><span className="block text-[11px] text-zinc-500">Valor dos pedidos</span></span>}
       <ChevronDown size={15} className="shrink-0 text-zinc-500" />
     </button>
   );

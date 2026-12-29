@@ -182,7 +182,7 @@ nav[data-dfl-bottom-nav] {
 .dfl-toast-description {
   margin-top: 2px !important;
   color: #a1a1aa !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
   line-height: 1.35 !important;
 }
 
@@ -222,7 +222,7 @@ nav[data-dfl-bottom-nav] {
 @layer components {
   .dfl-page { @apply flex flex-col gap-4; }
   .dfl-section-title {
-    @apply px-1 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-600;
+    @apply px-1 text-[11px] font-black uppercase tracking-[0.18em] text-zinc-600;
   }
   .dfl-filter-row {
     @apply flex flex-wrap gap-2;
@@ -262,7 +262,7 @@ nav[data-dfl-bottom-nav] {
   }
 
   .dfl-v26-kicker {
-    @apply text-[9px] font-black uppercase tracking-[.18em] text-zinc-500;
+    @apply text-[11px] font-black uppercase tracking-[.18em] text-zinc-500;
   }
 
   .dfl-v26-title {
@@ -286,7 +286,7 @@ nav[data-dfl-bottom-nav] {
   }
 
   .dfl-v26-chip {
-    @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 px-2.5 text-[9px] font-black uppercase tracking-wide text-zinc-400;
+    @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 px-2.5 text-[11px] font-black uppercase tracking-wide text-zinc-400;
   }
 
   .dfl-v26-chip-active {
@@ -326,7 +326,7 @@ nav[data-dfl-bottom-nav] {
   }
 
   .dfl-v26-section-title {
-    @apply flex items-center justify-between px-1 text-[10px] font-black uppercase tracking-[.14em] text-zinc-500;
+    @apply flex items-center justify-between px-1 text-[11px] font-black uppercase tracking-[.14em] text-zinc-500;
   }
 
   .dfl-v26-metric {
@@ -334,7 +334,7 @@ nav[data-dfl-bottom-nav] {
   }
 
   .dfl-v26-metric-label {
-    @apply text-[8px] font-black uppercase tracking-[.12em] text-zinc-600;
+    @apply text-[11px] font-black uppercase tracking-[.12em] text-zinc-600;
   }
 
   .dfl-v26-metric-value {
@@ -342,11 +342,11 @@ nav[data-dfl-bottom-nav] {
   }
 
   .dfl-v26-primary {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[15px] border border-emerald-500/20 bg-emerald-500/[.09] px-4 text-[10px] font-black uppercase tracking-wide text-emerald-400 transition active:scale-[.97];
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[15px] border border-emerald-500/20 bg-emerald-500/[.09] px-4 text-[11px] font-black uppercase tracking-wide text-emerald-400 transition active:scale-[.97];
   }
 
   .dfl-v26-secondary {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[14px] border border-zinc-800 bg-zinc-900/75 px-3 text-[10px] font-black text-zinc-400 transition active:scale-[.97];
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[14px] border border-zinc-800 bg-zinc-900/75 px-3 text-[11px] font-black text-zinc-400 transition active:scale-[.97];
   }
 
   .dfl-v26-list {
@@ -419,7 +419,7 @@ html[data-dfl-platform="android"] header.safe-top {
   max-width: 100%;
   margin-top: 4px;
   color: #a1a1aa;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;

@@ -39,13 +39,13 @@ export function ChangeNotesPlan({ routeId, stops }: { routeId: string; stops: Ch
         {short ? `Com as cédulas informadas, o troco falha na parada ${short.stop}.` : `As cédulas informadas cobrem o troco previsto${coins ? ', com as moedas indicadas' : ''}.`}
       </p>}
       <details className="mt-1">
-        <summary className="flex min-h-11 cursor-pointer items-center justify-between text-xs font-bold text-zinc-300">Informar as cédulas que vão<span className="text-[10px] font-normal text-zinc-500">opcional</span></summary>
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between text-xs font-bold text-zinc-300">Informar as cédulas que vão<span className="text-[11px] font-normal text-zinc-500">opcional</span></summary>
         <div className="grid grid-cols-4 gap-2 pb-2">
-          {NOTES.map(note => <label key={note} className="text-[10px] font-bold text-zinc-500">R$ {note}
+          {NOTES.map(note => <label key={note} className="text-[11px] font-bold text-zinc-500">R$ {note}
             <input inputMode="numeric" aria-label={`Quantidade de cédulas de R$ ${note}`} value={declared[note] ?? ''} onChange={event => set(note, event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2 text-base text-zinc-100" />
           </label>)}
         </div>
-        <p className="pb-1 text-[10px] text-zinc-500">Previsão com os pagamentos atuais, sem contar com o dinheiro recebido nas paradas anteriores.</p>
+        <p className="pb-1 text-[11px] text-zinc-500">Previsão com os pagamentos atuais, sem contar com o dinheiro recebido nas paradas anteriores.</p>
       </details>
     </div>
   );

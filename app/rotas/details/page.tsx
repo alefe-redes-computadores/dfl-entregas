@@ -283,7 +283,7 @@ export default function RouteDetailsPage() {
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black text-sky-500">
+          <p className="text-[11px] font-black text-sky-500">
             Rota operacional
           </p>
           <h1 className="truncate font-heading text-xl font-black text-zinc-50">
@@ -358,7 +358,7 @@ export default function RouteDetailsPage() {
             <p className="mt-2 text-xl font-black text-zinc-100">
               {completed}/{deliveries.length}
             </p>
-            <p className="text-[10px] text-zinc-600">Entregas concluídas</p>
+            <p className="text-[11px] text-zinc-600">Entregas concluídas</p>
           </div>
 
           <div className="py-1">
@@ -367,18 +367,18 @@ export default function RouteDetailsPage() {
               {isPrivacyMode ? 'R$ •••' : `R$ ${total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
             </p>
             {Math.abs(total - customerCharge) > 0.009 && (
-              <p className="mt-1 text-[9px] font-bold text-zinc-600">
+              <p className="mt-1 text-[11px] font-bold text-zinc-600">
                 Cobrado: {isPrivacyMode ? 'R$ •••' : `R$ ${customerCharge.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
               </p>
             )}
-            <p className="text-[10px] text-zinc-600">Valor dos pedidos</p>
+            <p className="text-[11px] text-zinc-600">Valor dos pedidos</p>
           </div>
         </div>
 
         <RouteCostLine deliveries={deliveries} driver={courier} hidden={isPrivacyMode} />
 
         <div className="mt-4">
-          <div className="flex items-center justify-between text-[10px] font-bold">
+          <div className="flex items-center justify-between text-[11px] font-bold">
             <span className="text-zinc-500">Progresso da rota</span>
             <span className={pending ? 'text-amber-400' : 'text-emerald-400'}>
               {pending
@@ -444,14 +444,14 @@ export default function RouteDetailsPage() {
       <section id="paradas-da-rota">
         <div className="mb-3 flex items-end justify-between">
           <div>
-            <p className="text-[10px] font-black text-zinc-600">
+            <p className="text-[11px] font-black text-zinc-600">
               Sequência
             </p>
             <h2 className="mt-1 font-heading text-base font-black text-zinc-100">
               Paradas da rota
             </h2>
           </div>
-          <span className="text-[10px] font-black text-zinc-600">
+          <span className="text-[11px] font-black text-zinc-600">
             {deliveries.length} pedido{deliveries.length === 1 ? '' : 's'} · {totalStops} parada{totalStops === 1 ? '' : 's'}{state === 'finalizada' && visibleStops === 0 ? ' · recolhida' : ''}
           </span>
         </div>
@@ -494,7 +494,7 @@ export default function RouteDetailsPage() {
                     <p className="truncate text-xs font-black text-zinc-200">
                       Parada {index + 1}
                       {stop.deliveries.length > 1 && (
-                        <span className="ml-2 text-[10px] font-semibold text-zinc-500">
+                        <span className="ml-2 text-[11px] font-semibold text-zinc-500">
                           {stop.deliveries.length} {stop.deliveries.length===1?'pedido':'pedidos'}
                         </span>
                       )}
@@ -507,7 +507,7 @@ export default function RouteDetailsPage() {
                   {allDone ? (
                     <CheckCircle2 size={18} className="shrink-0 text-emerald-400" aria-label="Parada concluída" />
                   ) : (
-                    <span className="text-[10px] font-bold text-amber-400">
+                    <span className="text-[11px] font-bold text-amber-400">
                       {stop.pending.length} pendente{stop.pending.length === 1 ? '' : 's'}
                     </span>
                   )}
@@ -525,7 +525,7 @@ export default function RouteDetailsPage() {
                   </div>;
                 })()}
                 <div className="border-t border-zinc-800/70 px-2 pb-2">
-                  {stop.deliveries.length > 1 && <p className="px-2 pt-2 text-[10px] font-semibold text-sky-300">Vários pedidos na parada: escolha abaixo qual ficha abrir.</p>}
+                  {stop.deliveries.length > 1 && <p className="px-2 pt-2 text-[11px] font-semibold text-sky-300">Vários pedidos na parada: escolha abaixo qual ficha abrir.</p>}
                   {stop.deliveries.map((delivery) => (
                     <Link
                       key={delivery.id}
@@ -539,7 +539,7 @@ export default function RouteDetailsPage() {
                           {delivery.customer_name || `Pedido ${delivery.order_id || delivery.ifood_id || delivery.external_order_id?.slice(-8).toUpperCase() || 'sem referência'}`}
                         </p>
                         {(delivery.order_id || delivery.ifood_id || delivery.external_order_id) && (
-                           <p className="mt-0.5 break-words text-[10px] text-zinc-500">
+                           <p className="mt-0.5 break-words text-[11px] text-zinc-500">
                              {delivery.source_system === 'dfl_site' ? `Site #${delivery.external_order_id?.slice(-8).toUpperCase() || delivery.order_id}` : delivery.order_id ? `Pedido #${delivery.order_id}${delivery.ifood_id ? ` · ID iFood ${delivery.ifood_id}` : ''}` : delivery.ifood_id ? `ID iFood ${delivery.ifood_id}` : `Ref. #${delivery.external_order_id?.slice(-8).toUpperCase()}`}
                            </p>
                          )}
@@ -556,7 +556,7 @@ export default function RouteDetailsPage() {
                 {route.status === 'aberta' && stop.pending.length > 0 && isSuperadminUid(ownerUid) && (
                   <div className="border-t border-zinc-800/70 px-3 py-2">
                     {stop.completed.length ? (
-                      <p className="text-[10px] text-amber-300">Parada parcialmente concluída: preserve os pedidos entregues e revise individualmente antes de transferir.</p>
+                      <p className="text-[11px] text-amber-300">Parada parcialmente concluída: preserve os pedidos entregues e revise individualmente antes de transferir.</p>
                     ) : (
                       <>
                         <button type="button" aria-expanded={transferStopKey === stop.key} onClick={() => { setTransferStopKey(v=>v===stop.key?null:stop.key); setTransferTargetId(''); }} className="min-h-10 w-full rounded-xl border border-sky-500/20 bg-sky-500/[.05] px-3 text-left text-xs font-bold text-sky-200">
@@ -564,7 +564,7 @@ export default function RouteDetailsPage() {
                         </button>
                         {transferStopKey === stop.key && (
                           <div className="mt-2 space-y-2 rounded-xl bg-zinc-950/60 p-2">
-                            <p className="text-[10px] leading-relaxed text-zinc-400">Ação do proprietário, auditada no servidor. Não encerra pedidos, não confirma pagamento nem envia aviso de saída.</p>
+                            <p className="text-[11px] leading-relaxed text-zinc-400">Ação do proprietário, auditada no servidor. Não encerra pedidos, não confirma pagamento nem envia aviso de saída.</p>
                             {transferDestinations.map(destination => (
                               <button key={destination.id} type="button" disabled={transferBusy} aria-pressed={transferTargetId === destination.id} onClick={()=>setTransferTargetId(destination.id)} className={`min-h-11 w-full rounded-lg border px-3 text-left text-xs ${transferTargetId===destination.id?'border-sky-400/50 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-300'}`}>
                                 {destination.name} · {destination.motoboy_name || 'Sem responsável'}{destination.started_at || destination.departure_time ? ' · na rua' : ' · em montagem'}

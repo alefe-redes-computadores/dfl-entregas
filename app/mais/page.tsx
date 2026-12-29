@@ -154,6 +154,6 @@ export default function MaisPage() {
     </Category>
     <button type="button" disabled={leaving} onClick={() => void handleLogout()}
       className="flex min-h-[52px] w-full items-center gap-3.5 px-1 text-sm font-medium text-rose-300 active:bg-rose-500/5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"><LogOut size={20} strokeWidth={1.9} aria-hidden="true"/>{leaving ? 'Encerrando sessão…' : 'Sair da conta'}</button>
-    <p className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">Desenvolvido com <Heart size={12} className="text-rose-400"/> por Álefe Jôhsefe</p>
+    <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">Desenvolvido com <Heart size={12} className="text-rose-400"/> por Álefe Jôhsefe</p>
   </main>;
 }

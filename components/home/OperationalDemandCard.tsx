@@ -68,34 +68,34 @@ export function OperationalDemandCard({actionableOnly=false}:{actionableOnly?:bo
       <div className="flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700/70 bg-zinc-950/60 text-amber-300"><Activity size={17} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-black text-zinc-500">Agora · leitura interna</p>
+          <p className="text-[11px] font-black text-zinc-500">Agora · leitura interna</p>
           <p className={`text-[12px] font-black ${label[1]}`}>{label[0]}</p>
-          <p className="truncate text-[10px] text-zinc-500">{signal.freshness === 'fresh' ? `${signal.queue} na fila · ${signal.preparing} em preparo · ${signal.driversActive} ${signal.driversActive===1?'motoboy ativo':'motoboys ativos'}` : signal.reason}</p>
+          <p className="truncate text-[11px] text-zinc-500">{signal.freshness === 'fresh' ? `${signal.queue} na fila · ${signal.preparing} em preparo · ${signal.driversActive} ${signal.driversActive===1?'motoboy ativo':'motoboys ativos'}` : signal.reason}</p>
         </div>
         <button type="button" onClick={() => setExpanded(value => !value)} aria-expanded={expanded} aria-controls="dfl-r246-demand-detail" aria-label={expanded ? 'Recolher detalhes de demanda' : 'Expandir detalhes de demanda'} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 text-zinc-400 active:bg-zinc-800"><ChevronDown size={17} className={expanded ? 'rotate-180 transition-transform' : 'transition-transform'} /></button>
       </div>
       {expanded && <div id="dfl-r246-demand-detail" className="mt-3 space-y-3 border-t border-zinc-800 pt-3">
         <p className="text-xs leading-relaxed text-zinc-300">{signal.reason}</p>
-        <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
+        <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
           <div className="rounded-xl bg-zinc-950/70 p-2"><strong className="block text-lg text-zinc-100">{signal.queue}</strong><span className="text-zinc-500">Sem rota</span></div>
           <div className="rounded-xl bg-zinc-950/70 p-2"><strong className="block text-lg text-zinc-100">{signal.preparing}</strong><span className="text-zinc-500">Em preparo</span></div>
           <div className="rounded-xl bg-zinc-950/70 p-2"><strong className="block text-lg text-zinc-100">{signal.driversFree}</strong><span className="text-zinc-500">Sem rota na rua*</span></div>
         </div>
-        <p className="flex items-center gap-1.5 text-[10px] text-zinc-400"><Users size={13} /> {signal.routeAssembly} {signal.routeAssembly===1?'rota':'rotas'} em montagem · {signal.routesOnStreet} na rua · {signal.pendingCommercial} aguardando confirmação comercial</p>
-        <p className="flex items-center gap-1.5 text-[10px] text-zinc-400"><Clock3 size={13} /> Sincronização: {signal.freshness === 'fresh' ? 'recente' : signal.freshness} · amostra de {signal.sampledOrders} {signal.sampledOrders===1?'pedido':'pedidos'} nas últimas 2h · confiança {signal.confidence}</p>
-        {(signal.futureScheduled > 0 || signal.conflictingIdentities > 0 || signal.driverAssignmentUnknown > 0) && <p className="text-[10px] text-amber-300">{signal.futureScheduled} agendados futuros fora da fila · {signal.conflictingIdentities} identidades conflitantes · {signal.driverAssignmentUnknown} atribuições não confirmadas</p>}
+        <p className="flex items-center gap-1.5 text-[11px] text-zinc-400"><Users size={13} /> {signal.routeAssembly} {signal.routeAssembly===1?'rota':'rotas'} em montagem · {signal.routesOnStreet} na rua · {signal.pendingCommercial} aguardando confirmação comercial</p>
+        <p className="flex items-center gap-1.5 text-[11px] text-zinc-400"><Clock3 size={13} /> Sincronização: {signal.freshness === 'fresh' ? 'recente' : signal.freshness} · amostra de {signal.sampledOrders} {signal.sampledOrders===1?'pedido':'pedidos'} nas últimas 2h · confiança {signal.confidence}</p>
+        {(signal.futureScheduled > 0 || signal.conflictingIdentities > 0 || signal.driverAssignmentUnknown > 0) && <p className="text-[11px] text-amber-300">{signal.futureScheduled} agendados futuros fora da fila · {signal.conflictingIdentities} identidades conflitantes · {signal.driverAssignmentUnknown} atribuições não confirmadas</p>}
         <div className="space-y-2">
-          <p className="text-[10px] font-bold text-zinc-400">Revisão manual · apenas nesta tela</p>
+          <p className="text-[11px] font-bold text-zinc-400">Revisão manual · apenas nesta tela</p>
           <div role="group" aria-label="Revisão manual da demanda" className="grid grid-cols-3 gap-1.5">
             {([['automatic','Automático'],['review','Revisar'],['high','Atenção alta']] as const).map(([value,title]) => (
               <button key={value} type="button" aria-pressed={override===value} onClick={() => setOverride(value)}
-                className={`min-h-11 rounded-xl border px-1.5 text-[10px] font-bold ${override===value ? 'border-amber-400/45 bg-amber-500/10 text-amber-200' : 'border-zinc-700 bg-zinc-950/60 text-zinc-400'}`}>
+                className={`min-h-11 rounded-xl border px-1.5 text-[11px] font-bold ${override===value ? 'border-amber-400/45 bg-amber-500/10 text-amber-200' : 'border-zinc-700 bg-zinc-950/60 text-zinc-400'}`}>
                 {title}
               </button>
             ))}
           </div>
         </div>
-        <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-zinc-500"><ShieldAlert size={13} className="mt-0.5 shrink-0" /> *Motoboy sem rota na rua não equivale a motoboy disponível. Este painel não confirma se o Site está aberto, não calcula ETA, não envia mensagens, não muda pedidos e não publica sinal de demanda.</p>
+        <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-zinc-500"><ShieldAlert size={13} className="mt-0.5 shrink-0" /> *Motoboy sem rota na rua não equivale a motoboy disponível. Este painel não confirma se o Site está aberto, não calcula ETA, não envia mensagens, não muda pedidos e não publica sinal de demanda.</p>
       </div>}
     </section>
   );

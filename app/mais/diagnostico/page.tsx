@@ -354,12 +354,12 @@ export default function OperationalDiagnosticsPage() {
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4">
           <Database size={18} className="text-cyan-400" />
           <p className="mt-3 text-2xl font-black text-zinc-100">{summary.total}</p>
-          <p className="text-[10px] text-zinc-500">documentos retornados nas sincronizações registradas</p>
+          <p className="text-[11px] text-zinc-500">documentos retornados nas sincronizações registradas</p>
         </div>
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4">
           <BellRing size={18} className="text-amber-400" />
           <p className="mt-3 text-2xl font-black text-zinc-100">{pendingNotifications ?? '—'}</p>
-          <p className="text-[10px] text-zinc-500">notificações locais pendentes neste aparelho</p>
+          <p className="text-[11px] text-zinc-500">notificações locais pendentes neste aparelho</p>
         </div>
       </section>
 
@@ -378,29 +378,29 @@ export default function OperationalDiagnosticsPage() {
           </p>
         )}
         {localHealth.latestSuccessAt && (
-          <p className="mt-2 text-[10px] text-zinc-500">Último sucesso da amostra: {dateTime(localHealth.latestSuccessAt)}.</p>
+          <p className="mt-2 text-[11px] text-zinc-500">Último sucesso da amostra: {dateTime(localHealth.latestSuccessAt)}.</p>
         )}
-        <p className="mt-2 text-[10px] text-zinc-500">Amostra da conta atual neste aparelho; sem novas consultas à nuvem. Histórico legado sem conta identificada preservado separadamente. Detalhes privados são omitidos ao copiar.</p>
+        <p className="mt-2 text-[11px] text-zinc-500">Amostra da conta atual neste aparelho; sem novas consultas à nuvem. Histórico legado sem conta identificada preservado separadamente. Detalhes privados são omitidos ao copiar.</p>
       </section>
 
       {collectionHotspots.length > 0 && <details aria-label="Ranking local de coleções" className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3">
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-bold text-zinc-200"><Database size={15} className="text-sky-300"/>Diagnóstico técnico · volume de dados</summary>
-        <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Média dos últimos cinco sucessos locais (até cinco coleções). Zero consultas extras.</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Média dos últimos cinco sucessos locais (até cinco coleções). Zero consultas extras.</p>
         <div className="mt-3 space-y-2">{collectionHotspots.map((item) => (
           <div key={item.name} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-950/40 px-3 py-2">
-            <span className="min-w-0 truncate font-mono text-[10px] font-semibold text-zinc-300" title={item.name}>{item.name}</span>
-            <span className="shrink-0 text-[10px] font-black tabular-nums text-sky-300">média {item.average} · último {item.latest}</span>
+            <span className="min-w-0 truncate font-mono text-[11px] font-semibold text-zinc-300" title={item.name}>{item.name}</span>
+            <span className="shrink-0 text-[11px] font-black tabular-nums text-sky-300">média {item.average} · último {item.latest}</span>
           </div>
         ))}</div>
-        <p className="mt-2 text-[10px] text-zinc-600">Documentos retornados não equivalem a leituras faturadas. Examine os picos antes de mudar a configuração da nuvem.</p>
+        <p className="mt-2 text-[11px] text-zinc-600">Documentos retornados não equivalem a leituras faturadas. Examine os picos antes de mudar a configuração da nuvem.</p>
       </details>}
 
       <details aria-label="Tempos das confirmações operacionais" className="mt-3 rounded-2xl border border-cyan-500/20 bg-zinc-900/45 p-3" data-dfl-action-latency="true">
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-black text-zinc-100"><Activity size={16} className="text-cyan-400"/>Tempo de confirmação · detalhes técnicos</summary>
-        <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Últimas 60 medições neste aparelho. Nenhum nome, ID, valor ou endereço. Os tempos não provam a origem exata da lentidão.</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Últimas 60 medições neste aparelho. Nenhum nome, ID, valor ou endereço. Os tempos não provam a origem exata da lentidão.</p>
         {actionLatencyGroups.length > 0 ? <div className="mt-3 space-y-2">{actionLatencyGroups.map((item) => <div key={item.kind} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[11px] text-zinc-200">{item.label}</b><span className="text-[10px] font-black tabular-nums text-cyan-300">{item.confirmed ? <>P50 {((item.p50Ms ?? 0) / 1000).toFixed(2)}s · P90 {(item.p90Ms / 1000).toFixed(2)}s{item.p95Ms !== null && ` · P95 ${(item.p95Ms / 1000).toFixed(2)}s`}</> : 'Sem confirmação medida'}</span></div>
-          <p className="mt-1 text-[9px] text-zinc-500">{item.confirmed} {item.confirmed===1?'confirmado':'confirmados'} · {item.failures} falhas/parciais · {item.slow} acima de 4s</p>
+          <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[11px] text-zinc-200">{item.label}</b><span className="text-[11px] font-black tabular-nums text-cyan-300">{item.confirmed ? <>P50 {((item.p50Ms ?? 0) / 1000).toFixed(2)}s · P90 {(item.p90Ms / 1000).toFixed(2)}s{item.p95Ms !== null && ` · P95 ${(item.p95Ms / 1000).toFixed(2)}s`}</> : 'Sem confirmação medida'}</span></div>
+          <p className="mt-1 text-[11px] text-zinc-500">{item.confirmed} {item.confirmed===1?'confirmado':'confirmados'} · {item.failures} falhas/parciais · {item.slow} acima de 4s</p>
         </div>)}</div> : <p className="mt-3 text-[11px] text-zinc-500">Sem medições. Inicie uma rota ou conclua uma entrega para começar.</p>}
       </details>
 
@@ -413,32 +413,32 @@ export default function OperationalDiagnosticsPage() {
           {summary.last ? `${dateTime(summary.last.finishedAt)} · ${summary.last.status === 'success' ? 'concluída' : 'falhou'} · ${(summary.last.durationMs / 1000).toFixed(1)}s` : 'Ainda não registrada nesta versão.'}
         </p>
         {summary.last?.status === 'success' && <details className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3"><summary className="min-h-11 cursor-pointer text-xs font-bold text-zinc-300">Detalhes da última atualização</summary>
-          <p className="text-[10px] font-bold text-zinc-300">Maior retorno por coleção na última sincronização</p>
+          <p className="text-[11px] font-bold text-zinc-300">Maior retorno por coleção na última sincronização</p>
           <div className="mt-2 space-y-1.5">
             {Object.entries(summary.last.collections).sort((a,b) => b[1] - a[1]).slice(0, 4).map(([name, count]) => (
-              <div key={name} className="flex items-center justify-between gap-3 text-[10px]">
+              <div key={name} className="flex items-center justify-between gap-3 text-[11px]">
                 <span className="truncate text-zinc-500">{name.replaceAll('_', ' ')}</span>
                 <strong className="tabular-nums text-zinc-200">{count} documentos</strong>
               </div>
             ))}
           </div>
-          <p className="mt-2 text-[9px] leading-relaxed text-zinc-600">Documentos retornados não são uma medição exata de leituras faturadas. Sem consulta extra ao banco.</p>
+          <p className="mt-2 text-[11px] leading-relaxed text-zinc-600">Documentos retornados não são uma medição exata de leituras faturadas. Sem consulta extra ao banco.</p>
         </details>}
-        {summary.errors > 0 && <p className="mt-1 text-[10px] text-red-400">{summary.errors} {summary.errors===1?'falha':'falhas'} no histórico local.</p>}
-        {summary.repeatedHighVolume && <p className="mt-2 rounded-xl bg-amber-500/10 p-2 text-[10px] leading-relaxed text-amber-400">Volume alto repetido: duas ou mais sincronizações recentes retornaram pelo menos 300 documentos. Copie o diagnóstico para investigação.</p>}
+        {summary.errors > 0 && <p className="mt-1 text-[11px] text-red-400">{summary.errors} {summary.errors===1?'falha':'falhas'} no histórico local.</p>}
+        {summary.repeatedHighVolume && <p className="mt-2 rounded-xl bg-amber-500/10 p-2 text-[11px] leading-relaxed text-amber-400">Volume alto repetido: duas ou mais sincronizações recentes retornaram pelo menos 300 documentos. Copie o diagnóstico para investigação.</p>}
       </section>
 
       <div className="mt-3"><RelationalEvidence /></div>
       <details className="mt-3 rounded-2xl border border-zinc-800 p-3"><summary className="min-h-11 cursor-pointer text-sm font-bold text-zinc-200"><span className="min-w-0">Ferramentas avançadas<span className="block text-[11px] font-normal text-zinc-400">Envios ao Site, rastreio do bot e pedidos importados</span></span></summary>
       <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4">
         <div className="flex items-start justify-between gap-3">
-          <div><div className="flex items-center gap-2"><Send size={17} className="text-violet-400"/><b className="text-sm text-zinc-100">Recuperação de eventos do Site</b></div><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Confirma apenas o relay Entregas → Site. Não prova envio de WhatsApp. Consulta sob demanda; sem polling.</p></div>
+          <div><div className="flex items-center gap-2"><Send size={17} className="text-violet-400"/><b className="text-sm text-zinc-100">Recuperação de eventos do Site</b></div><p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Confirma apenas o relay Entregas → Site. Não prova envio de WhatsApp. Consulta sob demanda; sem polling.</p></div>
           <button type="button" disabled={Boolean(recoveryBusy)} onClick={() => void loadRecovery()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 disabled:opacity-50" aria-label="Consultar fila"><RefreshCw size={15} className={recoveryBusy === 'loading' ? 'animate-spin' : ''}/></button>
         </div>
         {recoveryError&&<p role="status" className="mt-3 rounded-xl border border-amber-500/25 p-3 text-xs text-amber-200">A consulta mais recente não foi confirmada. Resultados anteriores, se disponíveis, são históricos.</p>}
         {recovery && <>
           <p className="mt-3 text-[11px] text-zinc-400">Fonte: consulta autenticada da fila reversa. Recebida neste aparelho em {dateTime(recovery.observedAt)}; observação pontual, não monitoramento em tempo real.</p>
-          <div className="mt-3 grid grid-cols-4 gap-1.5">{(['pending','processing','failed','dead_letter'] as const).map((status)=><div key={status} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2 text-center"><b className="block text-sm text-zinc-100">{Number.isSafeInteger(recovery.stats[status])&&recovery.stats[status]>=0?recovery.stats[status]:'—'}</b><span className="text-[7px] uppercase text-zinc-600">{status === 'dead_letter' ? 'Bloqueados' : status==='pending'?'Pendentes':status==='processing'?'Em andamento':'Com falha'}</span></div>)}</div>
+          <div className="mt-3 grid grid-cols-4 gap-1.5">{(['pending','processing','failed','dead_letter'] as const).map((status)=><div key={status} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2 text-center"><b className="block text-sm text-zinc-100">{Number.isSafeInteger(recovery.stats[status])&&recovery.stats[status]>=0?recovery.stats[status]:'—'}</b><span className="text-[11px] uppercase text-zinc-600">{status === 'dead_letter' ? 'Bloqueados' : status==='pending'?'Pendentes':status==='processing'?'Em andamento':'Com falha'}</span></div>)}</div>
           {Number.isSafeInteger(recovery.stats.reconciled)&&recovery.stats.reconciled>0&&<p className="mt-3 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">{recovery.stats.reconciled} eventos históricos reconciliados por projeção comprovada. Não representam envios originais.</p>}
           {Number.isSafeInteger(recovery.stats.superseded)&&recovery.stats.superseded>0&&<p className="mt-3 rounded-xl bg-zinc-800/50 px-3 py-2 text-xs text-zinc-300">{recovery.stats.superseded} eventos logísticos históricos superados por estado terminal. Não confirmam envio original nem mensagem.</p>}
           <div className="mt-3 space-y-2">{recovery.issues.map((issue)=>{
@@ -446,7 +446,7 @@ export default function OperationalDiagnosticsPage() {
             const routeHref=issue.routeId&&routeIds.has(issue.routeId)?'/rotas/details?id='+encodeURIComponent(issue.routeId):null;
             const statusLabels:Record<string,string>={pending:'Pendente',processing:'Em processamento',failed:'Falha',dead_letter:'Bloqueado'};
             const eventLabels:Record<string,string>={'delivery.completed':'Conclusão do pedido','delivery.out_for_delivery':'Saída para entrega','delivery.next_stop':'Próxima parada','delivery.assigned':'Vínculo de rota'};
-            return <article key={issue.eventId} className="rounded-xl border border-zinc-800 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="block text-xs text-zinc-100">{eventLabels[issue.eventType]||'Evento de integração'}</b><span className="mt-1 block text-[11px] text-zinc-400">Tentativas: {Number.isSafeInteger(issue.attempts)&&issue.attempts>=0?issue.attempts:'Não informado'}</span></div><span className={'shrink-0 rounded-md px-2 py-1 text-[10px] font-bold '+(issue.status==='failed'||issue.status==='dead_letter'?'bg-rose-500/10 text-rose-300':'bg-amber-500/10 text-amber-300')}>{statusLabels[issue.status]||'Estado não verificado'}</span></div>
+            return <article key={issue.eventId} className="rounded-xl border border-zinc-800 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="block text-xs text-zinc-100">{eventLabels[issue.eventType]||'Evento de integração'}</b><span className="mt-1 block text-[11px] text-zinc-400">Tentativas: {Number.isSafeInteger(issue.attempts)&&issue.attempts>=0?issue.attempts:'Não informado'}</span></div><span className={'shrink-0 rounded-md px-2 py-1 text-[11px] font-bold '+(issue.status==='failed'||issue.status==='dead_letter'?'bg-rose-500/10 text-rose-300':'bg-amber-500/10 text-amber-300')}>{statusLabels[issue.status]||'Estado não verificado'}</span></div>
             <p className="mt-2 text-[11px] text-zinc-400">Atualização do evento: {dateTime(issue.updatedAt||issue.occurredAt)}</p>
             {issue.lastError&&<p className="mt-2 text-xs text-amber-200">Falha registrada. Confira a entidade antes de reprocessar.</p>}
             {orderHref&&<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(orderHref,true))} className="mt-2 flex min-h-11 w-full items-center justify-between rounded-xl border border-zinc-800 px-3 text-left text-xs font-bold text-sky-200">Conferir pedido <ChevronRight size={15}/></button>}
@@ -468,7 +468,7 @@ export default function OperationalDiagnosticsPage() {
           <b className="text-xs text-zinc-200">Próximas notificações neste aparelho</b>
           <div className="mt-2 space-y-2">
             {pendingPreview.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-3 text-[10px]">
+              <div key={item.id} className="flex items-center justify-between gap-3 text-[11px]">
                 <span className="min-w-0 truncate text-zinc-400">{item.title}</span>
                 <span className="shrink-0 text-zinc-600">{item.at ? dateTime(item.at) : 'sem horário'}</span>
               </div>
@@ -482,10 +482,10 @@ export default function OperationalDiagnosticsPage() {
           <article key={entry.id} className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3">
             <div className="flex items-center justify-between gap-2">
               <b className={entry.status === 'success' ? 'text-xs text-emerald-400' : 'text-xs text-red-400'}>{entry.status === 'success' ? 'Sincronização concluída' : 'Falha de sincronização'}</b>
-              <span className="text-[9px] text-zinc-600">{dateTime(entry.finishedAt)}</span>
+              <span className="text-[11px] text-zinc-600">{dateTime(entry.finishedAt)}</span>
             </div>
-            <p className="mt-1 text-[10px] text-zinc-500">{entry.totalDocuments} documentos · {(entry.durationMs / 1000).toFixed(1)}s</p>
-            <p className="mt-2 break-words text-[9px] leading-relaxed text-zinc-600">
+            <p className="mt-1 text-[11px] text-zinc-500">{entry.totalDocuments} documentos · {(entry.durationMs / 1000).toFixed(1)}s</p>
+            <p className="mt-2 break-words text-[11px] leading-relaxed text-zinc-600">
               {Object.entries(entry.collections).map(([name, count]) => `${name}: ${count}`).join(' · ') || entry.message || 'Sem contagem disponível.'}
             </p>
           </article>

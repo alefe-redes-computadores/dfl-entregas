@@ -132,7 +132,7 @@ export function FuelingForm({
           </div>
           <div>
             <p className="font-heading text-sm font-black text-zinc-100">Registro operacional</p>
-            <p className="mt-0.5 text-[10px] text-zinc-500">
+            <p className="mt-0.5 text-[11px] text-zinc-500">
               Valor e data são essenciais. Os demais campos melhoram os indicadores futuros.
             </p>
           </div>
@@ -298,7 +298,7 @@ export function FuelingForm({
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4">
         <div className="flex items-start gap-3">
           <Gauge size={17} className="mt-0.5 shrink-0 text-zinc-500" />
-          <p className="text-[10px] leading-relaxed text-zinc-600">
+          <p className="text-[11px] leading-relaxed text-zinc-600">
             Quilometragem e litros serão usados depois para estimar consumo e custo operacional,
             mas o sistema não inventará km/l quando a amostra não for suficiente.
           </p>

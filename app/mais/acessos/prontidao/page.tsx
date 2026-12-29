@@ -84,7 +84,7 @@ export default function StaffReadinessPage(){
         {(report.projectionHealth?.unsafe ?? 0)>0&&<p className="mt-2 rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-200">Bloqueio recomendado: revise as projeções suspeitas antes de liberar qualquer funcionário.</p>}
       </StaffPanel>
       <StaffPanel title="Portões de segurança" icon={LockKeyhole} tone="neutral" subtitle="Flags indicam configuração técnica — não comprovam autorização efetiva.">
-        <div className="mt-4 space-y-2">{flagNames.map(([label,key])=><div key={key} className="flex min-h-10 items-center justify-between gap-3 rounded-xl bg-zinc-950/45 px-3 py-2"><p className="text-xs text-zinc-300">{label}</p><span className={`shrink-0 text-[10px] font-black ${report.flags[key]?'text-amber-300':'text-zinc-500'}`}>{report.flags[key]?'Configurado':'Desligado'}</span></div>)}</div>
+        <div className="mt-4 space-y-2">{flagNames.map(([label,key])=><div key={key} className="flex min-h-10 items-center justify-between gap-3 rounded-xl bg-zinc-950/45 px-3 py-2"><p className="text-xs text-zinc-300">{label}</p><span className={`shrink-0 text-[11px] font-black ${report.flags[key]?'text-amber-300':'text-zinc-500'}`}>{report.flags[key]?'Configurado':'Desligado'}</span></div>)}</div>
         <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">As Rules de produção não são conferidas aqui. Confirme-as separadamente no painel da nuvem.</p>
       </StaffPanel>
       <section className="space-y-2">
@@ -97,10 +97,10 @@ export default function StaffReadinessPage(){
         {!visible.length&&report.accounts.length>0&&<StaffEmpty icon={ShieldCheck} title="Nenhuma conta neste filtro" subtitle="Você pode alternar para Todas. Os dados são uma amostra do servidor, não a auditoria integral da base."/>}
         {visible.map(account=><article key={account.uid} className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="flex items-start gap-3"><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[16px] ${(account.issues.length||Object.keys(account.projectionRisks||{}).length)?'bg-amber-500/10 text-amber-300':'bg-emerald-500/10 text-emerald-300'}`}><UsersRound size={19}/></span>
-            <div className="min-w-0 flex-1"><h3 className="truncate text-sm font-black">{account.name}</h3><p className="mt-1 text-[11px] text-zinc-400">{account.role} · {account.status}</p><p className="mt-1 font-mono text-[10px] text-zinc-500">UID {account.uid.slice(0,6)}…</p></div>
-            <span className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-black ${(account.issues.length||Object.keys(account.projectionRisks||{}).length)?'bg-amber-500/10 text-amber-300':'bg-emerald-500/10 text-emerald-300'}`}>{account.issues.length?`${account.issues.length} ${account.issues.length===1?'alerta':'alertas'}`:'Sem alertas locais'}</span></div>
+            <div className="min-w-0 flex-1"><h3 className="truncate text-sm font-black">{account.name}</h3><p className="mt-1 text-[11px] text-zinc-400">{account.role} · {account.status}</p><p className="mt-1 font-mono text-[11px] text-zinc-500">UID {account.uid.slice(0,6)}…</p></div>
+            <span className={`shrink-0 rounded-lg px-2 py-1 text-[11px] font-black ${(account.issues.length||Object.keys(account.projectionRisks||{}).length)?'bg-amber-500/10 text-amber-300':'bg-emerald-500/10 text-emerald-300'}`}>{account.issues.length?`${account.issues.length} ${account.issues.length===1?'alerta':'alertas'}`:'Sem alertas locais'}</span></div>
           <div className="mt-3 flex flex-wrap gap-1.5">{READINESS_SECTIONS.filter(k=>account.sections.includes(k)).map(section=>{
-            const Icon=sectionIcon[section];return <span key={section} className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] ${account.samples[section]?'border-sky-500/20 bg-sky-500/[.05] text-sky-300':'border-zinc-700 text-zinc-500'}`}><Icon size={12}/>{sectionName[section]} · {account.samples[section]?'amostra':'vazia'}</span>;
+            const Icon=sectionIcon[section];return <span key={section} className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] ${account.samples[section]?'border-sky-500/20 bg-sky-500/[.05] text-sky-300':'border-zinc-700 text-zinc-500'}`}><Icon size={12}/>{sectionName[section]} · {account.samples[section]?'amostra':'vazia'}</span>;
           })}</div>
           {Object.entries(account.projectionRisks||{}).length>0&&<div role="alert" className="mt-3 rounded-xl border border-rose-500/20 bg-rose-500/[.055] p-3">
             <p className="text-xs font-black text-rose-200">Revisar projeções do funcionário</p>
@@ -109,7 +109,7 @@ export default function StaffReadinessPage(){
           {!!account.issues.length&&<div className="mt-3 space-y-1.5 border-t border-zinc-800 pt-3">{account.issues.map(issue=><p key={issue} className="flex items-start gap-2 text-[11px] leading-relaxed text-amber-200"><AlertTriangle size={13} className="mt-0.5 shrink-0"/>{names[issue]}</p>)}</div>}
           <button type="button" onClick={()=>{staffTouch();router.push(`/mais/acessos/integridade?uid=${encodeURIComponent(account.uid)}`);}}
             className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-[16px] border border-sky-500/20 bg-sky-500/[.055] px-3 text-xs font-black text-sky-200 transition-colors active:bg-sky-500/15">
-            <span className="flex items-center gap-2"><SearchCheck size={15}/> Auditar projeções</span><span className="text-[10px] font-medium text-zinc-500">Verificação profunda</span>
+            <span className="flex items-center gap-2"><SearchCheck size={15}/> Auditar projeções</span><span className="text-[11px] font-medium text-zinc-500">Verificação profunda</span>
           </button>
         </article>)}
         {(report.accountsTruncated||report.requestsTruncated)&&<p className="rounded-xl border border-amber-500/25 bg-amber-500/[.055] p-3 text-xs text-amber-200">A amostra atingiu o limite. Os números não representam toda a base.</p>}

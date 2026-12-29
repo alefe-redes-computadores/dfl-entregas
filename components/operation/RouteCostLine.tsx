@@ -45,7 +45,7 @@ export function RouteCostLine({ deliveries, driver, hidden }: { deliveries: Deli
       {result >= 0 ? 'Taxas cobrem o custo, sobra' : 'Loja completa o custo em'}<span className={`tabular-nums ${result >= 0 ? 'text-emerald-300' : 'text-amber-300'}`}>{show(Math.abs(result))}</span></p>}
     {cost && (cost.perStop !== null || cost.meters !== null) && <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-800 pt-3">
       {cost.perStop !== null && <div><dt className="text-[11px] text-zinc-500">Custo por parada</dt><dd className="mt-1 text-base font-black tabular-nums text-zinc-100">{show(cost.perStop)}</dd></div>}
-      {cost.meters !== null && <div><dt className="text-[11px] text-zinc-500">Distância em linha reta</dt><dd className="mt-1 text-base font-black tabular-nums text-zinc-100">{(cost.meters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km</dd><dd className="text-[10px] text-zinc-600">O trajeto real é maior.</dd></div>}
+      {cost.meters !== null && <div><dt className="text-[11px] text-zinc-500">Distância em linha reta</dt><dd className="mt-1 text-base font-black tabular-nums text-zinc-100">{(cost.meters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km</dd><dd className="text-[11px] text-zinc-600">O trajeto real é maior.</dd></div>}
     </dl>}
   </section>;
 }

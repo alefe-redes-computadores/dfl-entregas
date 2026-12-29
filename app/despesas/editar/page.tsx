@@ -142,7 +142,7 @@ function LinkedUberExpenseEditor({expense}:{expense:OperationalExpense}){
     finally{lock.current=false;setSaving(false);}
   };
   return <div className="dfl-page">
-    <header className="flex items-center gap-3"><button type="button" onClick={()=>router.replace('/despesas')} className="dfl-icon-button" aria-label="Voltar"><ChevronLeft size={20}/></button><div><p className="text-[10px] font-black text-violet-400">Ajuste auditável</p><h1 className="font-heading text-xl font-black text-zinc-100">Frete vinculado à compra</h1></div></header>
+    <header className="flex items-center gap-3"><button type="button" onClick={()=>router.replace('/despesas')} className="dfl-icon-button" aria-label="Voltar"><ChevronLeft size={20}/></button><div><p className="text-[11px] font-black text-violet-400">Ajuste auditável</p><h1 className="font-heading text-xl font-black text-zinc-100">Frete vinculado à compra</h1></div></header>
     <section className="rounded-[24px] border border-violet-500/25 bg-zinc-900/55 p-4">
       <p className="text-sm font-bold text-zinc-200">{expense.description}</p><p className="mt-1 text-2xl font-black text-zinc-100">{currency(expense.amount)}</p><p className="mt-2 text-xs leading-relaxed text-zinc-400">O valor da corrida e o total da compra são corrigidos juntos. Itens, estoque, data e identidade do lançamento permanecem intactos.</p>
       <button type="button" onClick={()=>router.push(`/abastecimentos/detalhes?id=${encodeURIComponent(purchaseId)}`)} className="mt-3 min-h-11 w-full rounded-xl border border-zinc-800 text-xs font-black text-sky-300">Abrir compra de origem</button>
@@ -154,7 +154,7 @@ function LinkedUberExpenseEditor({expense}:{expense:OperationalExpense}){
       {supply&&Number.isFinite(numeric)&&numeric>0&&<div className="rounded-xl bg-zinc-950/70 p-3 text-xs text-zinc-300">Total da compra após correção: <b>{currency(supply.total_amount-expense.amount+numeric)}</b></div>}
       <button type="button" onClick={()=>void submit()} disabled={saving||stale||!Number.isFinite(numeric)||numeric<=0||Math.round(numeric*100)===Math.round(expense.amount*100)||reason.trim().length<3} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40"><Save size={17}/>{saving?'Corrigindo…':'Salvar correção'}</button>
     </section>}
-    {!!expense.freight_corrections?.length&&<details className="rounded-2xl border border-zinc-800 p-3"><summary className="cursor-pointer text-xs font-black text-zinc-300">Histórico de correções · {expense.freight_corrections.length}</summary><div className="mt-3 space-y-2">{[...expense.freight_corrections].reverse().map((item,i)=><article key={item.at+'-'+i} className="rounded-xl bg-zinc-900/60 p-3 text-xs text-zinc-400"><p className="font-bold text-zinc-200">{currency(item.previous_amount)} → {currency(item.next_amount)}</p><p className="mt-1 break-words">{item.reason}</p><p className="mt-1 text-[10px]">{new Date(item.at).toLocaleString('pt-BR')} · {item.actor_name||'Proprietário'}</p></article>)}</div></details>}
+    {!!expense.freight_corrections?.length&&<details className="rounded-2xl border border-zinc-800 p-3"><summary className="cursor-pointer text-xs font-black text-zinc-300">Histórico de correções · {expense.freight_corrections.length}</summary><div className="mt-3 space-y-2">{[...expense.freight_corrections].reverse().map((item,i)=><article key={item.at+'-'+i} className="rounded-xl bg-zinc-900/60 p-3 text-xs text-zinc-400"><p className="font-bold text-zinc-200">{currency(item.previous_amount)} → {currency(item.next_amount)}</p><p className="mt-1 break-words">{item.reason}</p><p className="mt-1 text-[11px]">{new Date(item.at).toLocaleString('pt-BR')} · {item.actor_name||'Proprietário'}</p></article>)}</div></details>}
   </div>;
 }
 
@@ -167,7 +167,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[9px] font-black text-zinc-600">
+      <span className="mb-1.5 block text-[11px] font-black text-zinc-600">
         {label}
       </span>
       {children}

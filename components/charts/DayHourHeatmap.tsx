@@ -20,10 +20,10 @@ export function DayHourHeatmap({ data, onDay, onHour }: { data: Heatmap; onDay: 
               <span className="sr-only">{count} {count === 1 ? 'pedido' : 'pedidos'} às {data.columns[index].label}</span>
             </td>)}
           </tr>)}
-          <tr><td />{data.columns.map(column => <th key={column.start} scope="col"><button type="button" aria-label={`Abrir pedidos das ${column.label}`} onClick={() => onHour(column.start)} className="min-h-9 w-full text-[10px] font-medium text-zinc-500">{column.label}</button></th>)}</tr>
+          <tr><td />{data.columns.map(column => <th key={column.start} scope="col"><button type="button" aria-label={`Abrir pedidos das ${column.label}`} onClick={() => onHour(column.start)} className="min-h-9 w-full text-[11px] font-medium text-zinc-500">{column.label}</button></th>)}</tr>
         </tbody>
       </table>
-      <p className="mb-3 flex items-center justify-between text-[10px] text-zinc-500">Menor movimento<span className="flex gap-1" aria-hidden="true">{LEVELS.map(level => <span key={level} className={`h-3 w-3 rounded ${level}`} />)}</span>Maior</p>
+      <p className="mb-3 flex items-center justify-between text-[11px] text-zinc-500">Menor movimento<span className="flex gap-1" aria-hidden="true">{LEVELS.map(level => <span key={level} className={`h-3 w-3 rounded ${level}`} />)}</span>Maior</p>
       {data.peak
         ? <ChartInsight title="Prepare sua equipe para o pico.">O maior movimento está {data.peak.label} ({data.peak.count} dos {data.total} registrados).</ChartInsight>
         : <ChartInsight>Ainda são poucos pedidos ({data.total}) para indicar um horário de pico.</ChartInsight>}
