@@ -1,3 +1,4 @@
+import { canonicalPersonLabels } from '@/lib/operation/text-identity';
 import { deliveryFeeSummary } from '@/lib/operation/delivery-fee';
 import type { Customer, Delivery, Route, StockSupply, Motoboy } from '@/types';
 import { neighborhoodForReport, preferredNeighborhoodLabels } from '@/lib/operation/neighborhood-intelligence';
@@ -473,9 +474,10 @@ function buildStockReport(
   });
 
   const purchaserMap = new Map<string, { count: number; revenue: number }>();
+  const purchaserLabel = canonicalPersonLabels(current.map(item => ({ id: item.purchaser_id, name: item.purchaser_name })));
   current.forEach((item) => {
     if (ownerUid && item.purchaser_id === ownerUid) return; // Exclude only verified owner from buyer ranking.
-    const key = item.purchaser_name?.trim() || 'Comprador não informado';
+    const key = purchaserLabel(item.purchaser_id, item.purchaser_name) || 'Comprador não informado';
     const bucket = purchaserMap.get(key) ?? { count: 0, revenue: 0 };
     purchaserMap.set(key, {
       count: bucket.count + 1,
@@ -622,6 +624,11 @@ export function buildReportModel(input: {
   // Grafias equivalentes do mesmo bairro formam uma só barra.
   const territory = preferredNeighborhoodLabels(normalized.map(delivery => delivery.neighborhood));
   for (const delivery of normalized) delivery.neighborhood = territory(delivery.neighborhood);
+  // Mesma pessoa escrita de formas diferentes (ou renomeada) é uma só barra, filtro e detalhe.
+  const motoboyLabel = canonicalPersonLabels(input.routes.map(route => ({ id: route.motoboy_id, name: route.motoboy_name })));
+  for (const delivery of normalized) {
+    if (delivery.route?.motoboy_name?.trim()) delivery.route = { ...delivery.route, motoboy_name: motoboyLabel(delivery.route.motoboy_id, delivery.route.motoboy_name) };
+  }
   const period = buildPeriod(input.periodKey, normalized, input.customRange);
   const undatedCount = normalized.filter((delivery) => !delivery.reportDate).length;
 

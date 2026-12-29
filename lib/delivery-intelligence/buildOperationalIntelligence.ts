@@ -1,5 +1,5 @@
 // lib/delivery-intelligence/buildOperationalIntelligence.ts
-import { neighborhoodForReport, neighborhoodKey as territoryKey } from '@/lib/operation/neighborhood-intelligence';
+import { neighborhoodForReport, neighborhoodKey as territoryKey, preferredNeighborhoodLabels } from '@/lib/operation/neighborhood-intelligence';
 import type { Customer, Delivery, Route, StockSupply } from '@/types';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isInternalOperationalCustomer, isInternalOperationalRoute } from '@/lib/operational-exclusions';
@@ -198,9 +198,12 @@ function geographyInsights(input: {
   if (withNeighborhood.length < input.minimumSample) return [];
 
   const buckets = new Map<string, { label: string; count: number }>();
+  // Mesma junção de grafias dos relatórios, para o Ligeiro e os gráficos dizerem o mesmo número.
+  const territory = preferredNeighborhoodLabels(withNeighborhood.map(item => item.neighborhood));
   withNeighborhood.forEach(({ neighborhood }) => {
-    const key = territoryKey(neighborhood);
-    const current = buckets.get(key) ?? { label: neighborhood, count: 0 };
+    const label = territory(neighborhood) || neighborhood;
+    const key = territoryKey(label);
+    const current = buckets.get(key) ?? { label, count: 0 };
     current.count += 1;
     buckets.set(key, current);
   });

@@ -44,6 +44,7 @@ import type { Delivery, IfoodPendingConfirmation } from '@/types';
 import { buildConfirmationIndexes } from '@/lib/ifood-confirmation-index';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { deliveryCustomerCharge, deliveryEconomicValue, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
+import { CompletionReceiptNote } from '@/components/customers/ReceiveLaterChoice';
 
 type QueueFilter = 'all' | IfoodConfirmationState;
 
@@ -1062,6 +1063,7 @@ export default function ConfirmacoesPage() {
 
                   {!resolved ? (
                     <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
+                      <div className="col-span-full empty:hidden"><CompletionReceiptNote deliveries={[item.delivery_id ? confirmationIndexes.deliveriesById.get(item.delivery_id) : undefined]} /></div>
                       <button
                         onClick={() =>
                           router.replace(

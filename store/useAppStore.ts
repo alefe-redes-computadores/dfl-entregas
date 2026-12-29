@@ -88,6 +88,7 @@ import { validOriginPoint } from '@/lib/store-origin';
 import { assertClassificationPatch } from '@/lib/operation/classification-correction';
 import { canMoveReceiptToPlatform, isPlatformManagedPayment, deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof, isCanonicalPlatformEncoding, completionReceiptPatch } from '@/lib/delivery-finance';
 import { applyReceipt, balanceCents, canReceiveLater, limitCheck, newDeferredPayment, receivedCents } from '@/lib/operation/receivables';
+import { textIdentityKey } from '@/lib/operation/text-identity';
 import { isSiteOrderAwaitingConfirmation, isSitePixAwaitingAdvance, SITE_PIX_HOLD_MESSAGE, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
 import { latestSyncDiagnostic, recordSyncDiagnostic } from '@/lib/sync-diagnostics';
 import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-attempt';
@@ -1939,7 +1940,7 @@ export const useAppStore = create<AppState>()(
       },
 
       addStockSupplier: async (supplier) => {
-        const normalize=(v:unknown)=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim().replace(/\s+/g,' ');
+        const normalize=textIdentityKey;
         if(get().stockSuppliers.some(existing=>existing.id!==supplier.id&&normalize(existing.name)===normalize(supplier.name)&&(!normalize(existing.address)||!normalize(supplier.address)||normalize(existing.address)===normalize(supplier.address))))throw Error('Já existe fornecedor com este nome. Revise o cadastro existente.');
         set((state) => ({ stockSuppliers: [...state.stockSuppliers, supplier].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) }));
         try { await setDoc(doc(db, 'stock_suppliers', supplier.id), sanitizeForFirebase(supplier)); }

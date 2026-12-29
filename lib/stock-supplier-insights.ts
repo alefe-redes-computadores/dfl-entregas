@@ -1,5 +1,5 @@
+import { textIdentityKey } from '@/lib/operation/text-identity';
 import type { StockSupply, StockSupplyItem } from '@/types';
-import { normalizeStockSearch } from '@/lib/stock-search';
 
 export type SupplierPriceSuggestion = { price: number; date: string };
 export type SupplierPurchaseInsights = {
@@ -25,7 +25,7 @@ export function supplierPurchaseInsights(
   supplierName: string,
   excludeSupplyId?: string,
 ): SupplierPurchaseInsights {
-  const name = normalizeStockSearch(supplierName);
+  const name = textIdentityKey(supplierName);
   const counts = new Map<string, number>();
   const latestPrices = new Map<string, SupplierPriceSuggestion>();
   const timestamps = new Map<string, number>();
@@ -34,7 +34,7 @@ export function supplierPurchaseInsights(
   for (const supply of supplies) {
     if (supply.id === excludeSupplyId || (supply.status !== 'recebido' && supply.status !== 'conferido')) continue;
     // Se existe ID de fornecedor, não misturar fornecedores pelo nome parecido.
-    if (supplierId ? supply.supplier_id !== supplierId : normalizeStockSearch(supply.supplier || '') !== name) continue;
+    if (supplierId ? supply.supplier_id !== supplierId : textIdentityKey(supply.supplier) !== name) continue;
     const time = Date.parse(supply.occurred_at);
     if (!Number.isFinite(time)) continue;
     for (const item of supply.items) {
@@ -84,7 +84,7 @@ export function productPurchaseComparison(input: {
     const time = Date.parse(supply.occurred_at);
     if (!Number.isFinite(time)) continue;
     const name = (supply.supplier || '').trim();
-    const supplierKey = supply.supplier_id || normalizeStockSearch(name);
+    const supplierKey = supply.supplier_id || textIdentityKey(name);
     if (!supplierKey) continue;
     for (const item of supply.items) {
       if (supplierPriceKey(item) !== key) continue;

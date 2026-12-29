@@ -1,3 +1,4 @@
+import { textIdentityKey } from '@/lib/operation/text-identity';
 import { amountBR } from '@/lib/format-money';
 import type { StockSupplier, StockSupply, StockSupplyItem } from '@/types';
 import type { StockMarketRow } from '@/lib/stock-market-list';
@@ -41,8 +42,7 @@ const DAY = 86400_000;
 const HISTORY_DAYS = 180;
 const STALE_DAYS = 45;
 const BRL = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
-const normal = (text: string) => String(text).normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+const normal = textIdentityKey;
 
 type Evidence = {
   supplierKey: string;

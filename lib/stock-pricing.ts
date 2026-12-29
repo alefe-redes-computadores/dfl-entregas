@@ -1,3 +1,4 @@
+import { textIdentityKey } from '@/lib/operation/text-identity';
 import type { StockProduct, StockSupplier, StockSupply } from '@/types';
 import { comparableBaseUnitCost } from '@/lib/stock-commercial-health';
 import { effectiveSupplyUnitCosts } from '@/lib/stock-effective-cost';
@@ -39,7 +40,7 @@ export function buildStockPriceInsights(
     const supplier = supplierNames.get(supply.supplier_id || '') || supply.supplier || 'Fornecedor não informado';
     const timestamp = new Date(supply.occurred_at || supply.created_at).getTime();
     if(!Number.isFinite(timestamp))continue;
-    const supplierKey=supply.supplier_id?'id:'+supply.supplier_id:supply.supplier?.trim()?'name:'+supply.supplier.trim().toLocaleLowerCase('pt-BR'):'';
+    const supplierKey=supply.supplier_id?'id:'+supply.supplier_id:supply.supplier?.trim()?'name:'+textIdentityKey(supply.supplier):'';
     const effective=effectiveSupplyUnitCosts(supply);
     for (const [index,item] of supply.items.entries()) {
       if (!item.stock_product_id || productsById.get(item.stock_product_id)?.unit!==item.unit) continue;

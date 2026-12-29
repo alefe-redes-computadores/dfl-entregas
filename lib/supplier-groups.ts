@@ -1,6 +1,7 @@
+import { textIdentityKey } from '@/lib/operation/text-identity';
 import type { StockSupplier, StockSupply } from '@/types';
 
-const norm = (text?: string) => (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim();
+const norm = textIdentityKey;
 
 export type SupplierGroup = { primary: StockSupplier; others: StockSupplier[] };
 
