@@ -53,3 +53,23 @@ Código de aplicação: `8b6c42cc4e62` (os commits seguintes são só documenta�
 7. Produto com saldo negativo ou baixo: um único aviso; reconciliar preserva o histórico.
 
 Limitações: a auditoria manual não informa texto, leitura nem avisos de cobrança; a revisão de avisos concorrentes foi nas telas tocadas. Sem APK novo, sem produção.
+
+## Par em laboratório: Entregas `7b9500eb3405` × Site `296d0c89e238` (29/12/2026)
+
+Cópias isoladas das duas revisões publicadas, banco e login emulados, dados fictícios. Não é homologação hospedada nem de aparelho.
+
+| Cenário | Resultado |
+|---|---|
+| D01 sem cobrança | passou: falha, pedido do cliente, loja confirma, nova rota, entregue; total R$ 29,00 |
+| D02 com taxa de R$ 5,00 | passou: proposta, aceite do cliente, entrega, taxa recebida à parte uma vez; pedido segue R$ 29,00 |
+| D02 recusa | passou: cliente vê "A loja não conseguiu confirmar", "Falar com a loja" e "Pedir de novo" |
+| D02 × D04 encerramento | passou: aceite na tela antiga recusado (404), sem cobrança |
+| D05 link reutilizável | passou: uso único, reemissão, dois aparelhos com o ensaio ligado, "Este link foi desativado" ao desligar |
+| Pix "já paguei" | passou: chega ao Entregas como aviso, sem marcar como pago |
+| Pix antecipado | passou: saída bloqueada até a confirmação; confirmar de novo não duplica |
+| Pix na entrega | passou: sai com cobrança pendente |
+| Troca do momento do Pix | passou: aceita antes da saída; recusada depois da saída e depois de confirmado |
+| Envio automático (falha, saída, conclusão) | passou sem o botão manual |
+| Pix "chave copiada" | **não chega na configuração atual da HML do Site**: falta `DFL_BOT_PIX_CONFIRMATION_V2_ENABLED=true`. Com a variável ligada no laboratório, chega. |
+
+Observação para o Site: na linha do tempo do cliente, "Aceito" e "Pronto" aparecem sem registro mesmo depois de o pedido avançar.
