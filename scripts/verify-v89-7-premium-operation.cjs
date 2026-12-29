@@ -5,6 +5,6 @@ assert(!card.includes('Pago no App'));assert(!card.includes('Pago App'));assert(
 assert(queue.includes('kindPriority'));assert(queue.includes('const counts=useMemo'));assert(queue.includes('new Set(tasks.map(task=>task.deliveryId)).size'));
 
 // Comunicação GOLD (27/12): prévia x registro é garantido pelo compositor compartilhado e por test-one-communication.
-const settlementText=require('node:fs').readFileSync('lib/operation/settlement-message.ts','utf8');assert(settlementText.includes('aguardando conferência')&&settlementText.includes('nada foi registrado nem quitado'));
+const settlementText=require('node:fs').readFileSync('lib/operation/settlement-message.ts','utf8');assert(settlementText.includes('Ainda é uma prévia')&&settlementText.includes('Nada foi registrado nem quitado'));
 
 console.log('V89.7 — cards, financeiro canônico, prioridades e acerto: OK');

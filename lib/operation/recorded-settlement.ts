@@ -55,8 +55,8 @@ export function recordedSettlementText(expense:OperationalExpense,name:string,da
  const open=!carried&&!settled&&expense.settlement_balance_disposition!=='zero';
  const carriedAmount=direction==='store_credit'?expense.settlement_store_credit:direction==='motoboy_credit'?expense.settlement_motoboy_credit:undefined;
  const notes=[
-  Array.isArray(expense.settlement_adjustments)?'':'Acréscimos e abatimentos não foram detalhados neste registro.',
-  carried||expense.settlement_carry_forward===false?'':'Este registro não informa se ficou saldo para depois.',
+  Array.isArray(expense.settlement_adjustments)?'':'Os acréscimos e descontos não foram detalhados neste acerto.',
+  carried||expense.settlement_carry_forward===false?'':'Este acerto não diz se ficou algum valor para depois.',
  ].filter(Boolean);
  return settlementMessageText({
   name:expense.motoboy_name?.trim()||name,date,

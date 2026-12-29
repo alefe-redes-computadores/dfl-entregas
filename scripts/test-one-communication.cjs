@@ -26,18 +26,18 @@ const receipt = {
 };
 const text = recorded.recordedSettlementText(receipt, 'Outro', '2026-12-26').replace(/ /g, ' ');
 for (const line of ['4 rotas · 17 paradas · 1 coleta', 'Diária: R$ 121,00', 'Pão de hambúrguer: + R$ 22,84', 'Sexta-feira: + R$ 96,00', 'Dinheiro: − R$ 64,00',
-  '*Valor líquido: R$ 175,84*', 'Quitação registrada pela loja', 'Recebido dos clientes: R$ 164,00', 'Troco registrado: R$ 46,60', 'Devolvido à loja: R$ 164,00'])
+  '*Sua diária: R$ 175,84*', 'Acerto quitado', 'Você recebeu dos clientes: R$ 164,00', 'Troco dado: R$ 46,60', 'Você entregou na loja: R$ 164,00'])
   assert.ok(text.includes(line), 'falta: ' + line);
 assert.doesNotMatch(text, /R\$ 0,00|Saldo anterior|bruto|Condição original|Coleta Rota 0|transfer|comprovante/i);
 assert.ok(text.split('\n').length <= 22, 'mensagem curta');
 
 // Pendência, saldo transportado e registro antigo dizem a verdade sem inventar.
 const open = recorded.recordedSettlementText({ ...receipt, settlement_balance_disposition: undefined, settlement_direction: 'store_credit', settlement_cash_balance: 12 }, 'x', '2026-12-26').replace(/ /g, ' ');
-assert.match(open, /Falta devolver à loja: R\$ 12,00/); assert.doesNotMatch(open, /Quitação/);
+assert.match(open, /Falta você entregar na loja: R\$ 12,00/); assert.doesNotMatch(open, /quitado/i);
 const carried = recorded.recordedSettlementText({ ...receipt, settlement_carry_forward: true, settlement_direction: 'motoboy_credit', settlement_motoboy_credit: 9, settlement_balance_disposition: undefined }, 'x', '2026-12-26').replace(/ /g, ' ');
-assert.match(carried, /próximo acerto: R\$ 9,00 a seu favor/); assert.doesNotMatch(carried, /Quitação/);
+assert.match(carried, /próximo acerto: R\$ 9,00 a seu favor/); assert.doesNotMatch(carried, /quitado/i);
 const legacy = recorded.recordedSettlementText({ id: 'l', amount: 80 }, 'Antigo', '2026-01-02').replace(/ /g, ' ');
-assert.match(legacy, /Valor registrado: R\$ 80,00/); assert.doesNotMatch(legacy, /Valor líquido|Composição do acerto|Quitação/); assert.match(legacy, /não foram detalhados/);
+assert.match(legacy, /Valor anotado: R\$ 80,00/); assert.doesNotMatch(legacy, /Sua diária|Como deu esse valor|quitado/i); assert.match(legacy, /não foram detalhados/);
 console.log('comunicação do acerto: OK');
 assert.equal(composer.settlementCountsLine({ routes: 2, stops: 5, orders: 7 }), '2 rotas · 5 paradas · 7 pedidos');
 assert.equal(composer.settlementCountsLine({ routes: 1, stops: 3, orders: 3 }), '1 rota · 3 paradas');

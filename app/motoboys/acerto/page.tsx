@@ -281,7 +281,7 @@ function Content(){
     return settlementMessageText({
       name:motoboy.name,date,preview:true,
       routes:data.completedRoutes,stops:data.physicalDeliveryCount,orders:data.orderCount,collections:collectionRows.length,
-      dailyFee:data.fee.amount,dailyFeeNote:data.includedCollectionIds.length?`${data.remunerableCount} serviços na regra, sem taxa duplicada`:undefined,
+      dailyFee:data.fee.amount,dailyFeeNote:data.includedCollectionIds.length?'As coletas já estão dentro da diária':undefined,
       entries:previewEntries(),net:data.liquidFee,excessDeductions:data.excessDeductions,
       priorStoreCredit:data.priorStoreCredit,priorRiderCredit:data.priorMotoboyCredit,
       priorDate:priorSettlement?.occurred_at?new Date(priorSettlement.occurred_at).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):undefined,
@@ -289,8 +289,8 @@ function Content(){
       cashNotes,
       due:data.settlementDirection==='store_credit'?{to:'store',amount:data.balance}:data.settlementDirection==='motoboy_credit'?{to:'rider',amount:data.balance}:undefined,
       notes:[
-        data.attemptVisitCount>0?`🔁 ${data.attemptVisitCount} ${data.attemptVisitCount===1?'tentativa remunerada':'tentativas remuneradas'} na diária`:'',
-        returns?`↩️ ${returns} ${returns===1?'retorno ainda não lançado':'retornos ainda não lançados'} · fora deste valor`:'',
+        data.attemptVisitCount>0?`🔁 ${data.attemptVisitCount} ${data.attemptVisitCount===1?'nova tentativa já está':'novas tentativas já estão'} na diária`:'',
+        returns?`↩️ ${returns} ${returns===1?'retorno ainda não entrou':'retornos ainda não entraram'} neste valor`:'',
       ].filter(Boolean),
     });
   };

@@ -47,41 +47,42 @@ export function settlementCountsLine(input: Pick<SettlementMessage, 'routes' | '
   ].filter(Boolean).join(' · ');
 }
 
+/** Conversa com quem entregou: primeiro o que interessa, depois a conta, sem termo de sistema. */
 export function settlementMessageText(input: SettlementMessage): string {
   const [year, month, day] = input.date.split('-');
   const counts = settlementCountsLine(input);
   const entries = (input.entries ?? []).filter(entry => present(entry.amount));
+  const before = input.priorDate ? ` (${input.priorDate})` : '';
   const composition = [
-    present(input.dailyFee) ? `Diária: ${money(input.dailyFee)}` : '',
-    present(input.dailyFee) && input.dailyFeeNote ? `_${input.dailyFeeNote}_` : '',
-    ...entries.map(entry => `${entry.label}: ${entry.direction === 'addition' ? '+' : '−'} ${money(entry.amount)}`),
-    present(input.priorStoreCredit) ? `Saldo anterior da loja${input.priorDate ? ` (${input.priorDate})` : ''}: ${money(input.priorStoreCredit)}` : '',
-    present(input.priorRiderCredit) ? `Saldo anterior a receber${input.priorDate ? ` (${input.priorDate})` : ''}: ${money(input.priorRiderCredit)}` : '',
-    present(input.excessDeductions) ? `Abatimentos além da diária: ${money(input.excessDeductions)}` : '',
+    present(input.dailyFee) ? `• Diária: ${money(input.dailyFee)}` : '',
+    present(input.dailyFee) && input.dailyFeeNote ? `  _${input.dailyFeeNote}_` : '',
+    ...entries.map(entry => `• ${entry.label}: ${entry.direction === 'addition' ? '+' : '−'} ${money(entry.amount)}`),
+    present(input.priorStoreCredit) ? `• Ficou de antes para a loja${before}: ${money(input.priorStoreCredit)}` : '',
+    present(input.priorRiderCredit) ? `• Ficou de antes para você${before}: ${money(input.priorRiderCredit)}` : '',
+    present(input.excessDeductions) ? `• Descontos que passaram da diária: ${money(input.excessDeductions)}` : '',
   ].filter(Boolean);
   const cash = [
-    present(input.cashReceived) ? `Recebido dos clientes: ${money(input.cashReceived)}` : '',
-    present(input.cashChange) ? `Troco registrado: ${money(input.cashChange)}` : '',
-    present(input.cashReturned) ? `Devolvido à loja: ${money(input.cashReturned)}` : '',
-    present(input.cashKept) ? `Ficou com você: ${money(input.cashKept)}` : '',
-    ...(input.cashNotes ?? []),
+    present(input.cashReceived) ? `• Você recebeu dos clientes: ${money(input.cashReceived)}` : '',
+    present(input.cashChange) ? `• Troco dado: ${money(input.cashChange)}` : '',
+    present(input.cashReturned) ? `• Você entregou na loja: ${money(input.cashReturned)}` : '',
+    present(input.cashKept) ? `• Ficou com você: ${money(input.cashKept)}` : '',
+    ...(input.cashNotes ?? []).map(note => `• ${note}`),
   ].filter(Boolean);
   const status = [
-    input.due && present(input.due.amount) ? (input.due.to === 'store' ? `*Falta devolver à loja: ${money(input.due.amount)}*` : `*A loja ainda paga: ${money(input.due.amount)}*`) : '',
-    input.carried && present(input.carried.amount) ? `Fica para o próximo acerto: ${money(input.carried.amount)} ${input.carried.from === 'store' ? 'da loja com você' : 'a seu favor'}` : '',
-    input.settled ? '✓ Quitação registrada pela loja' : '',
+    input.due && present(input.due.amount) ? (input.due.to === 'store' ? `👉 *Falta você entregar na loja: ${money(input.due.amount)}*` : `👉 *A loja ainda vai te pagar: ${money(input.due.amount)}*`) : '',
+    input.carried && present(input.carried.amount) ? `👉 Fica para o próximo acerto: ${money(input.carried.amount)} ${input.carried.from === 'store' ? 'que você deve à loja' : 'a seu favor'}` : '',
+    input.settled ? '✅ Acerto quitado' : '',
   ].filter(Boolean);
   return formatOperationalDriverMessage([
-    `🧾 *Acerto da diária – DFL*${input.preview ? ' · aguardando conferência' : ''}`,
-    `${input.name} · ${day}/${month}/${year}`,
-    counts,
+    `Oi, ${input.name.trim()}! Segue seu acerto de *${day}/${month}/${year}* 👇`,
+    counts ? `🛵 ${counts}` : '',
     '',
-    ...(composition.length ? ['*Composição do acerto*', ...composition, ''] : []),
-    present(input.net) || input.net === 0 ? `*Valor líquido: ${money(input.net as number)}*` : present(input.recordedAmount) ? `*Valor registrado: ${money(input.recordedAmount)}*` : '',
+    present(input.net) || input.net === 0 ? `💰 *Sua diária: ${money(input.net as number)}*` : present(input.recordedAmount) ? `💰 *Valor anotado: ${money(input.recordedAmount)}*` : '',
     ...status,
     '',
-    ...(cash.length ? ['*Conferência de caixa*', ...cash, ''] : []),
+    ...(composition.length ? ['*Como deu esse valor*', ...composition, ''] : []),
+    ...(cash.length ? ['*Dinheiro das entregas*', ...cash, ''] : []),
     ...(input.notes?.length ? [...input.notes, ''] : []),
-    input.preview ? '_Prévia: nada foi registrado nem quitado._' : `_Obrigado pelo trabalho, ${input.name.split(' ')[0]}!_`,
+    input.preview ? '⏳ _Ainda é uma prévia: a loja vai conferir. Nada foi registrado nem quitado._' : 'Obrigado pelo trabalho! 🙌',
   ]);
 }
