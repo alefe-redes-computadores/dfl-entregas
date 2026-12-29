@@ -27,3 +27,14 @@ export function summarizeStopFinance(deliveries: readonly Delivery[]) {
     ...(redeliveryFeeCents ? { redeliveryFeeTotal: redeliveryFeeCents / 100 } : {}),
     hasDifferentCustomerCharge: Math.abs(economicTotal - customerTotal) >= 0.005 };
 }
+
+/** O que já saiu da cobrança numa parada: recebido pela loja e administrado pela plataforma. */
+export function summarizeStopSettled(deliveries: readonly Delivery[]) {
+  let receivedTotal = 0, receivedCount = 0, platformTotal = 0, platformCount = 0;
+  for (const delivery of deliveries) {
+    const payment = deriveDeliveryPaymentState(delivery);
+    if (payment === 'paid') { receivedTotal += deliveryCustomerCharge(delivery); receivedCount++; }
+    else if (payment === 'platform_managed') { platformTotal += deliveryEconomicValue(delivery); platformCount++; }
+  }
+  return { receivedTotal, receivedCount, platformTotal, platformCount };
+}

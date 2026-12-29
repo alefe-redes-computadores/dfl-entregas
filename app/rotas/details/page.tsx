@@ -37,6 +37,9 @@ import { routeStageSignals } from '@/lib/operation/contextual-signals';
 import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { routeOutstandingPayment } from '@/lib/operation/routeCollection';
 import { groupDeliveriesByStop, type DeliveryStopGroup } from '@/lib/route-stops';
+import { StopFinanceLine } from '@/components/home/StopFinanceLine';
+import { deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
+import { redeliveryCardNote } from '@/lib/operation/redelivery-card';
 import { routeOperationalDateKey } from '@/lib/operational-time';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
@@ -467,7 +470,7 @@ export default function RouteDetailsPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-black text-zinc-200">
-                      Parada {index + 1}
+                      {stop.deliveries.every(item => item.customer_id === main.customer_id) ? deliveryCustomerDisplayName(main, getCustomerById(main.customer_id)?.name) : `Parada ${index + 1}`}
                       {stop.deliveries.length > 1 && (
                         <span className="ml-2 text-[11px] font-semibold text-zinc-500">
                           {stop.deliveries.length} {stop.deliveries.length===1?'pedido':'pedidos'}
@@ -478,6 +481,8 @@ export default function RouteDetailsPage() {
                       <MapPin size={10} className="mr-1 inline" />
                       {main.address_string || 'Endereço não informado'}
                     </p>
+                    {!allDone && <div className="mt-1"><StopFinanceLine deliveries={stop.deliveries} privacy={isPrivacyMode} /></div>}
+                    {stop.pending.map(item => redeliveryCardNote(item, Boolean(routeStartedAt))).filter(Boolean).slice(0, 1).map(note => <p key="retry" data-redelivery-note className="mt-1 text-[11px] font-semibold text-amber-300">{note!.title}{note!.location ? ' · localização atualizada' : ''}</p>)}
                   </div>
                   {allDone ? (
                     <CheckCircle2 size={18} className="shrink-0 text-emerald-400" aria-label="Parada concluída" />

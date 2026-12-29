@@ -57,7 +57,8 @@ import { Ban, Share2, History,
   X,
   MoreHorizontal,
   ChefHat,
-  RotateCcw, Shuffle } from 'lucide-react';
+  RotateCcw, Shuffle, Route as RouteIcon } from 'lucide-react';
+import { groupDeliveriesByStop } from '@/lib/route-stops';
 import { deliveryAttemptTimeline, retryAttemptLabel } from '@/lib/delivery-attempts';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { deliveryMessageText } from '@/lib/whatsapp';
@@ -149,6 +150,13 @@ function DeliveryDetailsContent() {
     state.customers.find((item) => item.id === delivery?.customer_id),
   );
   const allDeliveries = useAppStore(state=>state.deliveries);
+  const previousOrders = delivery?.customer_id ? allDeliveries.filter(item => item.customer_id === delivery.customer_id && item.id !== delivery.id && item.developer_test !== true).length : 0;
+  const routeStop = (() => {
+    if (!delivery?.route_id) return null;
+    const stops = groupDeliveriesByStop(allDeliveries.filter(item => item.route_id === delivery.route_id && !isCancelledSiteDelivery(item) && !isAwaitingRedelivery(item)));
+    const index = stops.findIndex(stop => stop.deliveries.some(item => item.id === delivery.id));
+    return index < 0 ? null : { position: index + 1, total: stops.length };
+  })();
   const stockProducts=useAppStore(state=>state.stockProducts);
   const beverageProducts=useMemo(()=>new Set(stockProducts.map(product=>product.id)),[stockProducts]);
   const beverageLinks=useMemo(()=>reconcileBeverageCatalogLinks(delivery?.drinks||'',delivery?.drinks_catalog_links),[delivery?.drinks,delivery?.drinks_catalog_links]);
@@ -638,7 +646,7 @@ function DeliveryDetailsContent() {
 
       {logistics&&!cancelled&&!delivery.completed&&orderTab==='pedido'&&<LocationStatusCard key={delivery.id} delivery={delivery} customer={customer} onSaveOrder={link=>updateDelivery(delivery.id,{maps_link:link})} onSaveCustomer={customer&&isTrackingOwner&&!isOperationalCustomer(customer)?patch=>useAppStore.getState().updateCustomer(customer.id,patch):undefined}/>}
       {!cancelled&&siteDivergence(delivery)&&<div data-ligeiro-divergence className="rounded-2xl bg-sky-500/[.05] px-3"><LigeiroNote domain="rotas" text={siteDivergence(delivery)!}/></div>}
-      {!cancelled&&!delivery.completed&&operationalAttentionTasks([delivery]).some(task=>task.kind==='pix_pending')&&<div data-ligeiro-pix className="rounded-2xl bg-emerald-500/[.05] px-3"><LigeiroNote domain="financeiro" text={`Pix a conferir · ${pixPriorityReason(delivery,route).toLowerCase()}. Confirme somente após verificar o recebimento.`}/></div>}
+      {mode==='external_delivery'&&!cancelled&&!delivery.completed&&operationalAttentionTasks([delivery]).some(task=>task.kind==='pix_pending')&&<div data-ligeiro-pix className="rounded-2xl bg-emerald-500/[.05] px-3"><LigeiroNote domain="financeiro" text={`Pix a conferir · ${pixPriorityReason(delivery,route).toLowerCase()}. Confirme somente após verificar o recebimento.`}/></div>}
 
       {cancelled && (
         <section className="rounded-2xl border border-red-500/30 bg-red-500/[.06] p-4">
@@ -794,8 +802,6 @@ function DeliveryDetailsContent() {
 
       <OrderDetailPane tab="pedido" active={orderTab}>
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
-        {/* Sem cadastro, o nome já está no título da ficha. */}
-        {customer && <InfoRow icon={UserRound} label="Cliente" value={name} avatar={<ProfileAvatar value={customer.avatar} />} onClick={() => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true))} />}
         <InfoRow icon={Phone} label="Contato do pedido" value={maskContact(delivery.phone)} />
 
         {logistics && (
@@ -806,7 +812,7 @@ function DeliveryDetailsContent() {
           />
         )}
 
-        {logistics && (()=>{const confidence=addressConfidence(delivery,useAppStore.getState().deliveries);return confidence?<p data-dfl-address-confidence className="px-1 text-xs text-emerald-300">{addressConfidenceText(confidence)}</p>:null;})()}
+        {logistics && (()=>{const confidence=addressConfidence(delivery,useAppStore.getState().deliveries);return confidence?<div data-dfl-address-confidence className="px-4 pb-3"><LigeiroNote domain="clientes" text={`Destino recorrente. ${addressConfidenceText(confidence)}.`} /></div>:null;})()}
 
         {!logistics && (
           <InfoRow
@@ -1075,12 +1081,16 @@ function DeliveryDetailsContent() {
       </nav>
       <OrderDetailPane tab="pedido" active={orderTab}>
 
-      <section className="empty:hidden overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
+      {(customer || logistics) && <h2 className="px-1 text-xs font-semibold text-zinc-400">Relacionamentos</h2>}
+      <section aria-label="Relacionamentos" data-dfl-order-relations className="empty:hidden overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
+        {/* Sem cadastro, o nome já está no título da ficha. */}
+        {customer && <InfoRow icon={UserRound} label="Cliente" value={name} detail={previousOrders ? `${previousOrders} ${previousOrders === 1 ? 'outro pedido' : 'outros pedidos'} no histórico` : undefined} avatar={<ProfileAvatar value={customer.avatar} />} onClick={() => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true))} />}
         {logistics && (
           <InfoRow
-            icon={Bike}
+            icon={RouteIcon}
             label="Rota"
             value={route?.name || 'Rota não encontrada'}
+            detail={routeStop ? `Parada ${routeStop.position} de ${routeStop.total}` : undefined}
             onClick={route ? () => router.push(withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}${dateSuffix}`,true)) : undefined}
           />
         )}
@@ -1206,12 +1216,14 @@ function InfoRow({
   icon: Icon,
   label,
   value,
+  detail,
   avatar,
   onClick,
 }: {
   icon: typeof MapPin;
   label: string;
   value: string;
+  detail?: string;
   avatar?: ReactNode;
   onClick?: () => void;
 }) {
@@ -1225,6 +1237,7 @@ function InfoRow({
         <p className="mt-1 break-words text-sm font-semibold leading-relaxed text-zinc-200">
           {value}
         </p>
+        {detail && <p className="mt-0.5 text-[11px] font-medium text-zinc-500">{detail}</p>}
       </div>
       {onClick && <ChevronRight size={16} className="ml-auto mt-2 shrink-0 text-sky-300" />}
     </>);

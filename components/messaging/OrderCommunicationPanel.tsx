@@ -7,10 +7,10 @@ import {OrderContactCorrectionSheet} from '@/components/messaging/OrderContactCo
 import {maskContact,orderRecipient} from '@/lib/operation/order-contact-scope';
 import {LigeiroNote} from '@/components/assistant/LigeiroNote';
 import {isCancelledSiteDelivery} from '@/lib/integration/site-order';
-import {MessageCircle,ChevronRight,ChevronDown,ShieldCheck,History,Phone,RefreshCw,Clock3,CheckCircle2,AlertTriangle} from 'lucide-react';
+import {MessageCircle,ClipboardList,Bike,ChevronRight,ChevronDown,ShieldCheck,History,Phone,RefreshCw,Clock3,CheckCircle2,AlertTriangle} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import type {Delivery} from '@/types';
-import {orderAuditKind,orderConsent,parseRelayHistory,projectMessageHistory,userMessageLabel,userMessageSummary,type HistoryMessage,type RelayHistory,type UserMessageLabel} from '@/lib/operation/message-history';
+import {orderAuditKind,orderConsent,parseRelayHistory,projectMessageHistory,groupedMessageHistory,messageDay,userMessageLabel,userMessageSummary,type HistoryMessage,type RelayHistory,type UserMessageLabel} from '@/lib/operation/message-history';
 import {parseOrderAudit,type R75AuditView} from '@/lib/integration/messagingAuditPolicyR75';
 import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import {readOwnerDiagnostic,useLiveHealth} from '@/lib/operation/client/live-health-client';
@@ -23,14 +23,19 @@ const COUNTERS:readonly UserMessageLabel[]=['Aguardando','Enviada','Entregue','S
 
 const STATE_HELP:Record<UserMessageLabel,string>={Aguardando:'Está na fila e ainda não saiu.',Enviada:'O provedor aceitou a mensagem. A chegada ao aparelho não é informada.',Entregue:'A chegada ao aparelho foi comprovada.',Superada:'Outra informação substituiu este aviso.',Suprimida:'A fila não enviou este aviso.','Falha':'O envio falhou.','Sem confirmação':'O resultado deste envio não foi confirmado.'};
 
+// V10: o desenho diz do que se trata; a cor diz a situação.
+const subjectIcon=(type:string)=>type.startsWith('delivery.')?Bike:type.startsWith('order.')?ClipboardList:MessageCircle;
+const dayTitle=(day:string)=>{if(day==='undated')return 'Sem horário';const today=messageDay(new Date().toISOString()),yesterday=messageDay(new Date(Date.now()-86_400_000).toISOString());return day===today?'Hoje':day===yesterday?'Ontem':day.split('-').reverse().slice(0,2).join('/');};
+const hour=(at:string|null)=>at&&Number.isFinite(Date.parse(at))?new Date(at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}):'Horário não aferido';
+
 function MessageRow({row,recipient}:{row:HistoryMessage;recipient:string}){
- const label=userMessageLabel(row),Icon=row.state==='uncertain'||row.conflict?AlertTriangle:row.state==='accepted'||row.state==='delivered'||row.state==='read'?CheckCircle2:row.state==='queued'||row.state==='requested'?Clock3:MessageCircle;
+ const label=userMessageLabel(row),Icon=subjectIcon(row.eventType);
  const doubtful=label==='Sem confirmação'||label==='Falha';
  return <li className="rounded-xl bg-zinc-950/50">
   <details className="group">
    <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 px-3 py-2">
     <Icon size={17} className={'shrink-0 '+labelTone[label]} aria-hidden="true"/>
-    <span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-100">{row.title}</strong><span className="block text-[11px] text-zinc-500">WhatsApp · {when(row.queuedAt)}</span></span>
+    <span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-100">{row.title}</strong><span className="block text-[11px] text-zinc-500">WhatsApp · {hour(row.queuedAt)}</span></span>
     <span className={'shrink-0 text-[11px] font-bold '+labelTone[label]}>{label}</span>
     <ChevronDown size={14} className="shrink-0 text-zinc-500 transition-transform group-open:rotate-180" aria-hidden="true"/>
    </summary>
@@ -101,7 +106,8 @@ export function OrderCommunicationPanel({delivery}:{delivery:Delivery}){
       {rows.length>0&&<div role="group" aria-label="Resumo das mensagens ao cliente" className="flex flex-wrap gap-1.5">
        {COUNTERS.filter(label=>summary[label]>0||label==='Aguardando'||label==='Enviada'||label==='Entregue').map(label=><div key={label} className="min-w-0 flex-1 basis-[28%] rounded-xl bg-zinc-950/50 px-2 py-2 text-center"><b className={'block text-base tabular-nums '+labelTone[label]}>{summary[label]}</b><span className="block truncate text-[11px] text-zinc-500">{label}</span></div>)}
       </div>}
-      <ul aria-label="Mensagens do pedido" className="space-y-1.5">{rows.slice(0,6).map(row=><MessageRow key={row.key} row={row} recipient={maskContact(delivery.phone)}/>)}
+      {groupedMessageHistory(rows.slice(0,6)).map(([day,list])=><div key={day} className="space-y-1.5"><h3 className="px-1 text-[11px] font-semibold text-zinc-500">{dayTitle(day)}</h3><ul aria-label={`Mensagens · ${dayTitle(day)}`} className="space-y-1.5">{list.map(row=><MessageRow key={row.key} row={row} recipient={maskContact(delivery.phone)}/>)}</ul></div>)}
+      <ul aria-label="Mensagens do pedido" className="space-y-1.5">
        {stages.map(([type,title,reached])=><li key={type} className="flex min-h-12 items-center gap-2.5 rounded-xl border border-zinc-800/70 px-3 py-2"><Clock3 size={17} className="shrink-0 text-zinc-500" aria-hidden="true"/><span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-200">{title}</strong><span className="block text-[11px] text-zinc-500">{reached?'Nenhum envio retornado nesta consulta':'Aguardando etapa do pedido'}</span></span></li>)}
       </ul>
       {!rows.length&&<p className="px-1 text-xs text-zinc-400">Nenhum registro retornado nesta consulta. Isso não comprova ausência de mensagens.</p>}

@@ -51,6 +51,7 @@ import { pendingOperationalStopDeliveries } from '@/lib/delivery-stop-pending';
 import { CompletionReceiptNote, ReceiveLaterChoice, receiveLaterPatch, type ReceiveChoice } from '@/components/customers/ReceiveLaterChoice';
 import { deliveryPaymentStateLabel, deriveDeliveryPaymentState, platformPaymentLabel, isPlatformManagedPayment, deliveryCustomerCharge, deliveryEconomicValue, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import { summarizeStopFinance } from '@/lib/delivery-stop-finance';
+import { StopFinanceLine } from '@/components/home/StopFinanceLine';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { ownerContextLabel } from '@/lib/owner-order-context';
 import { deliveryCommercialNumber, deliveryChannel, deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
@@ -113,7 +114,6 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   }, [stopDeliveries, delivery]);
   const groupedToCollect = groupedPaymentRows.toCollect;
   const groupedPixPending = groupedPaymentRows.pixPending;
-  const groupedCollectValue = groupedFinance.collectTotal;
   const groupedCodes = groupedDeliveries.map((item) => orderConfirmationCode(item.confirmation_code));
   // O atalho coletivo só existe se TODOS os pedidos são iFood e possuem o MESMO
   // código válido. Um pedido sem código não pode herdar o do vizinho.
@@ -1078,6 +1078,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         </button>
                       )}
                     </div>
+                    <div className="mb-2"><StopFinanceLine deliveries={groupedDeliveries} privacy={isPrivacyMode}/></div>
                     <div className="space-y-1.5">
                       {groupedDeliveries.map((item, index) => {
                         const itemCustomer = getCustomerById(item.customer_id);
@@ -1089,9 +1090,12 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                           <div key={item.id} data-card-order-row="true" onClick={event=>{if(!isCardBackground(event))return;event.stopPropagation();openOrderDetails(item.id);}} className="flex flex-wrap items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/55 p-3">
                             <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-black", item.completed ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-300")}>{item.completed ? '✓' : index + 1}</span>
                             <div className="min-w-0 flex-1">
-                              <p className="break-words text-xs font-black text-zinc-100">
+                              <div className="flex items-start justify-between gap-2">
+                              <p className="min-w-0 break-words text-xs font-black text-zinc-100">
                                 {deliveryCustomerDisplayName(item,itemCustomer?.name)}
                               </p>
+                                <span className="shrink-0 text-xs font-black tabular-nums text-zinc-100">{isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(charge)}`}</span>
+                              </div>
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="font-mono text-[11px] font-black text-zinc-200">#{deliveryCommercialNumber(item) || '—'}</span>
                                 {item.ifood_id && <span className="truncate font-mono text-[11px] text-zinc-500">ID {item.ifood_id}</span>}
@@ -1102,13 +1106,14 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                                 {item.drinks?.trim() ? ` · ${item.drinks.trim()}` : ''}
                               </p>
                               {(item.site_pix_informed_at||item.site_pix_key_copied_at)&&itemPayment==='pending'&&<p className="mt-1 text-[11px] font-bold text-amber-200">{item.site_pix_informed_at?'Cliente avisou que pagou':'Chave Pix copiada'} · conferir</p>}
-                              <Link href={`/entregas/details?id=${encodeURIComponent(item.id)}${operationalDateQuery}`} onClick={event=>event.stopPropagation()} className="mt-2 inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-sky-500/25 px-2 text-[11px] font-bold text-sky-200">Ver pedido</Link>
-                            </div>
-                            <span className="shrink-0 text-[11px] font-black text-emerald-400">{isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(charge)}`}</span>
+                              <div className="mt-2 flex items-center gap-2">
+                              <Link href={`/entregas/details?id=${encodeURIComponent(item.id)}${operationalDateQuery}`} onClick={event=>event.stopPropagation()} className="mr-auto inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-sky-500/25 px-2 text-[11px] font-bold text-sky-200">Ver pedido</Link>
                             <button type="button" data-no-card-swipe="true" disabled={copyBusy} aria-label={`Copiar pedido individual de ${itemCustomer?.name || item.customer_name || 'cliente'}`} title="Copiar somente este pedido" onClick={(event)=>{event.stopPropagation();void copyIndividualOrder(item,itemCustomer?.name || item.customer_name);}} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-emerald-500/25 bg-emerald-500/[.07] text-emerald-300 disabled:opacity-35"><Copy size={13}/></button>
                             <Link href={withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(item.id)}${operationalDateQuery}`)} onClick={(event) => {event.stopPropagation();event.preventDefault();router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(item.id)}${operationalDateQuery}`,true));}} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400" title="Editar este pedido">
                               <Pencil size={11} />
                             </Link>
+                              </div>
+                            </div>
                           </div>
                         );
                       })}
@@ -1174,11 +1179,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   <div className="mt-1 flex flex-col gap-1 border-t border-zinc-800/50 pt-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       {isGroupedStop ? (
-                        groupedFinance.collectCount > 0
-                          ? <span className="truncate text-[11px] font-bold text-amber-300">{groupedFinance.collectCount} cobrar · {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(groupedCollectValue)}`}</span>
-                          : groupedFinance.pendingCount > 0
-                            ? <span className="truncate text-[11px] font-bold text-violet-300">{groupedFinance.pendingCount} Pix a receber</span>
-                            : <span className="text-[11px] font-bold text-emerald-300">{groupedDeliveries.some(isPlatformManagedPayment) ? 'Sem cobrança na entrega' : 'Pago'}</span>
+                        <StopFinanceLine deliveries={groupedDeliveries} privacy={isPrivacyMode}/>
                       ) : paymentState === 'platform_managed' ? (
                         <span className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold text-sky-300"><ShoppingBag size={11} className="shrink-0"/>{platformPaymentLabel(delivery)} · não cobrar</span>
                       ) : paymentState === 'paid' ? (
