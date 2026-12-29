@@ -78,8 +78,9 @@ jobs:
         run: node scripts/pre-apk.cjs
   chromium:
     runs-on: ubuntu-24.04
-    # Five viewport passes plus archive upload exceeded the former 20-minute budget.
-    timeout-minutes: 40
+    # Five viewport passes plus archive upload exceeded the former 20-minute budget;
+    # the R19 sweep of the uncertified routes pushed it past 40.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
