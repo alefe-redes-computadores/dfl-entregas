@@ -58,10 +58,17 @@ export function openOrdersAtAddress(input:{address:string;dayKey:string;routes:r
  * o que silencia é conclusão, baixa operacional, cancelamento, rota ou retorno à loja.
  * A espera conta do aceite (Site) ou do horário agendado já vencido; senão, do registro. */
 export const UNROUTED_ATTENTION_MINUTES=20;
+const awaitsRoute=(d:Delivery,nowMs:number)=>!(d.route_id||d.completed||d.operational_dismissed_at||d.developer_test||d.return_to_store||isCancelledSiteDelivery(d)||!isDeliveryFulfillment(d))&&!(d.scheduled_for&&Date.parse(d.scheduled_for)>nowMs);
+/** V18 — o que já espera rota e, se houver, o bairro que concentra mais de um pedido. */
+export function waitingForRoute(list:readonly Delivery[],neighborhoodOf:(d:Delivery)=>string|undefined,nowMs:number){
+  const waiting=list.filter(d=>awaitsRoute(d,nowMs)),groups=new Map<string,number>();
+  for(const d of waiting){const name=neighborhoodOf(d)?.trim();if(name)groups.set(name,(groups.get(name)||0)+1);}
+  const [neighborhood,together]=[...groups].sort((a,b)=>b[1]-a[1])[0]||['',0];
+  return {count:waiting.length,neighborhood:together>1?neighborhood:'',together:together>1?together:0};
+}
 export function unroutedMinutes(d:Delivery,nowMs:number):number|null{
-  if(d.route_id||d.completed||d.operational_dismissed_at||d.developer_test||d.return_to_store||isCancelledSiteDelivery(d)||!isDeliveryFulfillment(d))return null;
+  if(!awaitsRoute(d,nowMs))return null;
   const due=d.scheduled_for?Date.parse(d.scheduled_for):NaN;
-  if(due>nowMs)return null;
   const registered=Date.parse((d.source_system==='dfl_site'&&d.site_order_accepted_at)||d.created_at||d.createdAt||'');
   const since=Number.isFinite(due)?Math.max(due,Number.isFinite(registered)?registered:due):registered;
   const minutes=Math.floor((nowMs-since)/60_000);

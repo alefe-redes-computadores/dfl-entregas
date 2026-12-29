@@ -24,3 +24,16 @@ Nada foi publicado em HML nem em produção; não há APK novo.
 | V14 | implementado, aguardando certificação | Abas Cliente/Integração, linha que abre com destinatário e situação. O texto da mensagem e a "falha" confirmada não são informados pela fonte atual, então não são exibidos; o reenvio segue só pela revisão do servidor. |
 | V15 | implementado, aguardando certificação | Bloco da última baixa automática na ficha do produto; com saldo negativo, um único aviso com "Conferir estoque". |
 | Pix (E04) | implementado, aguardando certificação | Sem antecipação é recebido na entrega; o Entregas passa a aceitar o aviso "já paguei" do Site (`order.pix_payment_informed`), sem confirmar pagamento. |
+
+## Atualização: retomada da engenharia (mandato "Immediate Execution Resumption")
+
+| Item | Estado | Observação |
+|---|---|---|
+| V08 paradas agrupadas | implementado, aguardando certificação | A cobrar, Pix a receber, recebido e plataforma separados (`StopFinanceLine`); linhas da parada reorganizadas. |
+| V09 ficha do pedido | implementado, aguardando certificação | Relacionamentos (cliente, rota com posição, motoboy) e destino recorrente pelo Ligeiro. |
+| V10 mensagens | implementado, aguardando certificação | Por dia e com ícone do assunto. A fonte manual não informa avisos de cobrança, texto nem leitura; nada disso é exibido. |
+| V12 ficha da rota | implementado, aguardando certificação | Nome, cobrança e nova tentativa em cada parada; totais seguem no painel financeiro. |
+| V18 criação de rota | implementado, aguardando certificação | Entregas sem rota e concentração por bairro. A rota real é criada sem escolher entregas, então não há contador de selecionadas. |
+| V19 a V22 | atendidos pelas peças acima | Card com conferência de Pix, ficha com destino recorrente, paradas com nova tentativa, mensagens com aviso de incerteza. |
+| V23 reconciliação | implementado, aguardando certificação | `/estoque/reconciliar` com pedido de origem, contagem física e ajuste. |
+| C01–C12 | parcial | Removidos o aviso de Pix duplicado na ficha e o segundo aviso de estoque baixo no produto. Os demais seguem para o roteiro Muse. |

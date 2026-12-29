@@ -12,6 +12,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronRight, Sparkles, Route as RouteIcon, Zap } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { dateKey, routeOperationalDateKey,isSyntheticOperationalRoute } from '@/lib/operational-time';
+import {LigeiroNote} from '@/components/assistant/LigeiroNote';
+import {waitingForRoute} from '@/lib/operation/ligeiro-signals';
 import {suggestNextRouteName,sameRouteSequence,RouteSequenceConflict} from '@/lib/operation/next-route-name';
 import {currentOpenShift} from '@/lib/operation/shift-context';
 import { useAppStore } from '@/store/useAppStore';
@@ -38,6 +40,8 @@ export default function NovaRotaPage() {
   const addRoute = useAppStore((state) => state.addRoute);
   const motoboys = useAppStore((state) => state.motoboys);
   const allRoutes = useAppStore((state) => state.routes);
+  const allDeliveries = useAppStore((state) => state.deliveries);
+  const customers = useAppStore((state) => state.customers);
   const routeOrderingMode = useAppStore((state) => state.storeSettings.routeOrderingMode === 'smart' ? 'smart' : 'manual');
   const [orderingChoice,setOrderingChoice]=useState<RouteOrderingMode|null>(null);
   const orderingMode=orderingChoice??routeOrderingMode;
@@ -212,6 +216,13 @@ export default function NovaRotaPage() {
           onChange={setChangeMoney}
         />
 
+        {(()=>{
+          // Uma manifestação do Ligeiro por vez: o aviso de rota já aberta tem prioridade.
+          if(selectedRider&&selectedOpen.length>0)return null;
+          const waiting=waitingForRoute(allDeliveries,d=>customers.find(c=>c.id===d.customer_id)?.neighborhood,Date.now());
+          if(!waiting.count)return null;
+          return <div data-ligeiro-waiting><LigeiroNote domain="rotas" text={`${waiting.count} ${waiting.count===1?'entrega aguardando':'entregas aguardando'} rota.${waiting.together?` ${waiting.together} no bairro ${waiting.neighborhood}: vale irem juntas.`:''}`}/></div>;
+        })()}
         <RouteOrderingChoice value={orderingMode} storeDefault={routeOrderingMode} onChange={setOrderingChoice}/>
         <button type="submit" disabled={isSavingRoute} className={ROUTE_SUBMIT_CLASS}>
           {isSavingRoute ? 'Criando rota...' : 'Criar rota'}
