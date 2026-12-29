@@ -1,5 +1,5 @@
 import { setOperationRegion } from '@/lib/operation-region';
-import { STALE_RECOVERED_MESSAGE, dropConfirmedAbsent, incrementalSince, isStaleRecordError, openIdsToVerify, unionById } from '@/lib/operation/open-set-reconciliation';
+import { STALE_RECOVERED_MESSAGE, dropConfirmedAbsent, incrementalSince, isStaleRecordError, transferAlreadyApplied, withReadableMessage, openIdsToVerify, unionById } from '@/lib/operation/open-set-reconciliation';
 import {transitionShift,normalizeShiftRoster,currentOpenShift,shiftForNewRecord,assertSameOpenShift,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
 import { readStockProduct } from '@/lib/stock';
 import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
@@ -24,7 +24,7 @@ import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
 import { isLocalSafeSitePatch, isOfflineFailure } from '@/lib/operation/siteLocalFirst';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
-import { beginOperationalWrite, finishOperationalWrite } from '@/lib/operation/operational-write-journal';
+import { beginOperationalWrite, finishOperationalWrite, observeOperationalWrite } from '@/lib/operation/operational-write-journal';
 import { confirmCriticalWrite, confirmsDeparture, confirmsSiteCompletion, newCriticalAttemptId, CriticalWriteUnverified } from '@/lib/operation/critical-write-confirmation';
 import { changedRouteOrderDocuments, routeSequenceValue, nextRouteInsertionIndex, routeHasProtectedOrder } from '@/lib/operation/route-sparse-order';
 import {parseRouteSequence,routeSequenceClaimKey,routeSequenceClaimNames,reserveRouteSequence} from '@/lib/operation/next-route-name';
@@ -2837,6 +2837,7 @@ export const useAppStore = create<AppState>()(
               assertAssociationStartState(from,remoteFrom);if(remoteTo)assertAssociationStartState(to,remoteTo);
               const remotes = snapshots.map(s => s.exists() ? { ...s.data(), id: s.id } as Delivery : null);
               if (remotes.some(d => !d)) throw new Error('Um pedido desapareceu do servidor. Sincronize.');
+              if (transferAlreadyApplied(remotes as Delivery[], operationId, destinationId)) return new Map((remotes as Delivery[]).map(d => [d.id, d]));
               assertRouteStopTransfer({
                 selectedId: deliveryId, members: remotes as Delivery[],
                 allSource: remotes as Delivery[], from: remoteFrom, to: remoteTo,
@@ -5266,6 +5267,14 @@ export const useAppStore = create<AppState>()(
 // Busca, mapas e validação leem o município da mesma configuração.
 useAppStore.subscribe(state => setOperationRegion(state.storeSettings.operationCity, state.storeSettings.operationUf));
 
+/** R19 — mudança de rota interrompida (app fechado, rede caída) deixa recibo: vira aviso, nunca sumiço. */
+for (const name of ['moveRouteStop', 'updateRoute', 'deleteRoute', 'closeRoute'] as const) {
+  const action = useAppStore.getState()[name] as (...args: unknown[]) => Promise<unknown>;
+  useAppStore.setState({
+    [name]: (...args: unknown[]) => observeOperationalWrite('route_change', useAppStore.getState().user?.uid, () => action(...args)),
+  } as Partial<AppState>);
+}
+
 /** R19 — recusa por cópia velha se resolve sozinha: relê o servidor e pede um novo toque.
  * Nenhuma gravação é repetida automaticamente. */
 for (const name of ['updateDelivery', 'moveRouteStop', 'updateRoute', 'deleteRoute', 'closeRoute', 'setRouteDepartureReady', 'startRoute'] as const) {
@@ -5274,7 +5283,7 @@ for (const name of ['updateDelivery', 'moveRouteStop', 'updateRoute', 'deleteRou
     [name]: async (...args: unknown[]) => {
       try { return await action(...args); }
       catch (error) {
-        if (!isStaleRecordError(error)) throw error;
+        if (!isStaleRecordError(error)) throw withReadableMessage(error);
         await useAppStore.getState().initData();
         if (useAppStore.getState().syncError) throw error;
         throw new Error(STALE_RECOVERED_MESSAGE);

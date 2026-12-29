@@ -45,3 +45,21 @@ export function isStaleRecordError(error: unknown): boolean {
 }
 
 export const STALE_RECOVERED_MESSAGE = 'Este aparelho estava desatualizado. Já atualizei com o servidor: confira e toque novamente.';
+
+/** A transação repetiu depois de o servidor já ter aplicado: todos no destino, com o recibo desta mesma operação. */
+export function transferAlreadyApplied(remotes: readonly { route_id?: string; route_transfer_audit?: readonly { operation_id: string }[] }[], operationId: string, destinationId: string): boolean {
+  return remotes.length > 0 && remotes.every(d => (d.route_id || '') === destinationId && Boolean(d.route_transfer_audit?.some(e => e.operation_id === operationId)));
+}
+
+/** Falha técnica do servidor (texto em inglês) vira frase de gente, sem perder o código. */
+export function withReadableMessage(error: unknown): unknown {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code !== 'string') return error;
+  const known: Record<string, string> = {
+    unavailable: 'Sem resposta do servidor. Confira a internet e veja se a mudança aparece antes de repetir.',
+    'deadline-exceeded': 'O servidor demorou a responder. Confira se a mudança aparece antes de repetir.',
+    aborted: 'Outra alteração aconteceu ao mesmo tempo. Confira e toque novamente.',
+  };
+  const message = known[code.replace(/^firestore\//, '')];
+  return message ? Object.assign(new Error(message), { code }) : error;
+}

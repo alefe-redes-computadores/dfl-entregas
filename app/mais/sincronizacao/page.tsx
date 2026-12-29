@@ -7,7 +7,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { readWriteJournal, WRITE_JOURNAL_EVENT, writeJournalSummary, type WriteKind, type WriteReceipt, type WriteStatus } from '@/lib/operation/operational-write-journal';
 
 /** V71: o que foi gravado neste aparelho e até onde a confirmação chegou. Lê o diário local; não reenvia nada. */
-const KIND: Record<WriteKind, string> = { delivery: 'Cadastro de entrega', route_order: 'Ordem de rota', purchase: 'Compra', stock_movement: 'Movimentação de estoque', stock_integration: 'Entrada de compra no estoque', route_departure: 'Saída de rota', delivery_completion: 'Baixa de entrega' };
+const KIND: Record<WriteKind, string> = { delivery: 'Cadastro de entrega', route_order: 'Ordem de rota', route_change: 'Mudança na rota', purchase: 'Compra', stock_movement: 'Movimentação de estoque', stock_integration: 'Entrada de compra no estoque', route_departure: 'Saída de rota', delivery_completion: 'Baixa de entrega' };
 const STATUS: Record<WriteStatus, { label: string; tone: string; icon: typeof Clock3 }> = {
   pending: { label: 'Enviando · aguardando o servidor', tone: 'text-sky-300', icon: RefreshCw },
   unverified: { label: 'Sem confirmação · confira no histórico', tone: 'text-amber-300', icon: TriangleAlert },

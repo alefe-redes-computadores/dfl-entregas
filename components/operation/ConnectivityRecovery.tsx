@@ -9,8 +9,11 @@ import { useServerQueuePending } from '@/hooks/useServerQueuePending';
 import { LOCAL_SNAPSHOT_EVENT, localSnapshotProblem, type LocalSnapshotProblem } from '@/lib/store/operationalPersistStorage';
 import { toast } from '@/lib/operational-toast';
 import { supersededRecovery } from '@/lib/operation/operational-sync-attempt';
+import { waitForPendingWrites } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { serverQueueDrained } from '@/lib/operation/server-queue';
 
-const KIND_LABEL:Record<WriteKind,string>={delivery:'Pedido',route_order:'Ordem da rota',purchase:'Compra',stock_movement:'Movimentação de estoque',stock_integration:'Baixa de estoque',route_departure:'Saída de rota',delivery_completion:'Conclusão de entrega'};
+const KIND_LABEL:Record<WriteKind,string>={delivery:'Pedido',route_order:'Ordem da rota',route_change:'Mudança na rota',purchase:'Compra',stock_movement:'Movimentação de estoque',stock_integration:'Baixa de estoque',route_departure:'Saída de rota',delivery_completion:'Conclusão de entrega'};
 const clock=(at:string)=>new Date(at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 
 /** Nenhum listener Firestore nem polling. Banner não afirma que dados foram enviados. */
@@ -116,7 +119,7 @@ export function ConnectivityRecovery() {
           <p className="rounded-lg bg-zinc-950/40 p-2"><strong className="block text-amber-200">Espera a internet</strong>Confirmar gravações, Site e mensagens.</p>
         </div>}
         {!online&&<button type="button" onClick={()=>{if(navigator.onLine===false)toast.error('Ainda sem conexão.');else window.dispatchEvent(new Event('online'));}} className="mt-1 min-h-11 text-[11px] font-bold text-amber-100 underline underline-offset-2">Tentar novamente</button>}
-        {online&&unverified>0&&<button type="button" data-review-writes disabled={reviewing} onClick={async()=>{setReviewing(true);try{await useAppStore.getState().initData();const now=useAppStore.getState();if(now.syncError||now.isSyncing)toast.error('Ainda não consegui atualizar. Tente novamente.');else{acknowledgeUnverifiedWrites(owner);toast.success('Dados atualizados com o servidor. Confira a rota ou o pedido.');}}finally{setReviewing(false);}}} className="mt-1 min-h-11 text-[11px] font-bold text-amber-100 underline underline-offset-2 disabled:opacity-50">{reviewing?'Atualizando…':'Atualizar e encerrar o aviso'}</button>}
+        {online&&unverified>0&&<button type="button" data-review-writes disabled={reviewing} onClick={async()=>{setReviewing(true);try{await useAppStore.getState().initData();const now=useAppStore.getState();if(now.syncError||now.isSyncing)toast.error('Ainda não consegui atualizar. Tente novamente.');else if(!await serverQueueDrained(()=>waitForPendingWrites(db)))toast.error('Ainda há alterações esperando o servidor. Deixe o app aberto com internet e toque de novo.');else{acknowledgeUnverifiedWrites(owner);toast.success('Dados atualizados com o servidor. Confira a rota ou o pedido.');}}finally{setReviewing(false);}}} className="mt-1 min-h-11 text-[11px] font-bold text-amber-100 underline underline-offset-2 disabled:opacity-50">{reviewing?'Atualizando…':'Atualizar e encerrar o aviso'}</button>}
         {open.length>0&&<details data-ligeiro-sync className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-[11px] font-bold text-amber-100">Ver o que falta confirmar</summary>
           <ul className="space-y-1 pb-1">{open.slice(-6).map(entry=><li key={entry.token} className="flex justify-between gap-3 text-[11px] text-amber-200/90"><span className="min-w-0">{KIND_LABEL[entry.kind]} · {clock(entry.at)}</span><span className="shrink-0 font-semibold">{entry.status==='pending'?'Aguardando':'Conferir'}</span></li>)}</ul>
         </details>}

@@ -36,3 +36,11 @@ export function createServerQueueWatcher(input: {
   };
   return { check: () => { void check(); }, stop: () => { stopped = true; } };
 }
+
+/** Uma resposta só para quem precisa encerrar um aviso: a fila chegou ao servidor dentro do prazo? */
+export async function serverQueueDrained(wait: () => Promise<void>, timeoutMs = 8000): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<boolean>(done => { timer = setTimeout(() => done(false), timeoutMs); });
+  try { return await Promise.race([wait().then(() => true, () => false), expired]); }
+  finally { clearTimeout(timer); }
+}
