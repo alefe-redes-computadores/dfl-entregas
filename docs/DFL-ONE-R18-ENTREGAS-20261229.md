@@ -29,3 +29,34 @@ Com código e teste na PR (fora desta lista): recebimento posterior por cliente,
 | DS08 teclado e fonte | Conferido em navegador (26/12) | Aparelho Android físico |
 | Entradas exatas do Muse (R13-II §01) | Aberto | Não recebidas |
 | Homologação hospedada D01–D05 e Pix; homologação física do APK | Pendente | Muse e dono |
+
+## Certificação em laboratório das duas versões publicadas (29/12, ~02:30–03:40)
+
+Entregas `526845419f5f` × Site `0769ba27d9d5`, compilações locais, emuladores, dados fictícios, telas reais no navegador. Nenhuma mensagem real; produção intocada.
+
+| Jornada | Resultado |
+|---|---|
+| Comunicação automática | Saída, falha, retorno e conclusão chegaram ao Site sem o botão manual |
+| D01 sem taxa | Falha → cliente pede → loja confirma → reinsere em rota nova → cliente vê "Saiu para entrega" → entregue, total R$ 29,00 |
+| D02 com taxa | Proposta R$ 5,00 → aceite → pedido segue R$ 29,00 e a taxa fica à parte → recebimento registrado uma vez, em dinheiro |
+| D02 recusa | Cliente vê "A loja não conseguiu confirmar", com "Falar com a loja" e "Pedir de novo" |
+| D02 × D04 | Loja encerra com a tela do cliente aberta → aceite recusado (404), sem cobrança; pedido não aparece como cancelado |
+| D05 link | O mesmo link reabre várias vezes; revogado, mostra "Este link foi desativado"; os outros links seguem valendo |
+| Pix antecipado | Saída bloqueada com aviso; confirmado, sai; confirmar de novo não duplica |
+| Pix na entrega | Sai com cobrança pendente |
+| Troca do momento do Pix | Nos dois sentidos; recusada depois da saída e depois do pagamento confirmado |
+
+Limites: o aceite pelo botão do Google e o aparelho Android físico não são exercitados no laboratório.
+
+Para quem for homologar:
+- "Reinserir na rota selecionada" só lista rotas abertas reais, diferentes da atual; as rotas fictícias dos cenários não entram. Crie a rota a partir de um pedido novo.
+- A taxa aceita é registrada no detalhe do pedido, em "Registrar recebimento", depois da entrega.
+- O valor do momento do Pix no contrato é `antecipado` ou `entrega`.
+
+Observação para o Site (não altera o Entregas): depois que a loja encerra o retorno, o link mostra só "A entrega precisa de atenção", sem o botão "Falar com a loja".
+
+## APK desta candidata
+- Compilação 766 (`main.yml`, execução 52433811704), commit `526845419f5f28da0d6eb4e81021d187f9c809dc`, concluída com sucesso.
+- Perfil: servidor `https://dfl-entregas.vercel.app`, Epoch1 ligado, Pix em dinheiro do Site ligado. **Usa dados de produção nos testes físicos.**
+- Assinatura estável conferida no registro da compilação: SHA-256 `23EC9C8D…6130CFB`.
+- Artefato: `DFL-Entregas-766-526845419f5f…` (id 18106909882). Substitui a 765.
