@@ -2,6 +2,7 @@
 import { resolveDestination } from '@/lib/operation/destination-authority';
 import { writeClipboardText } from '@/lib/native/clipboard';
 import { agreementLine } from '@/lib/integration/site-order';
+import { PixReceiptCheck } from '@/components/operation/PixReceiptCheck';
 import { amountBR } from '@/lib/format-money';
 import { DeliveryOriginBadge } from '@/components/deliveries/DeliveryOriginBadge';
 
@@ -1182,14 +1183,13 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                       ) : paymentState === 'paid' ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300"><CheckCircle2 size={11}/> Pago</span>
                       ) : delivery.payment_method === 'pix' && paymentState === 'pending' ? null : (
-                        <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold', payment.className.split(' ')[0])}><PaymentIcon size={11} className="shrink-0"/>{paymentState === 'pending' ? 'Pix pendente' : payment.label === 'Dinheiro' ? 'Cobrar dinheiro' : delivery.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão'}</span>
+                        <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold', payment.className.split(' ')[0])}><PaymentIcon size={11} className="shrink-0"/>{paymentState === 'pending' ? (delivery.site_pix_key_copied_at ? 'Pix pendente · chave copiada' : 'Pix pendente') : payment.label === 'Dinheiro' ? 'Cobrar dinheiro' : delivery.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão'}</span>
                       )}
                       {!!groupedFinance.redeliveryFeeTotal && <span className="shrink-0 text-[11px] font-bold text-amber-200">Taxa de nova entrega {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(groupedFinance.redeliveryFeeTotal)}`}</span>}
                       {!isGroupedStop && cashChange > 0 && !isPrivacyMode && <span className="shrink-0 text-[11px] font-semibold tabular-nums text-zinc-300">Troco R$ {amountBR(cashChange)} · recebe R$ {amountBR(cashTendered)}</span>}
                       {!isGroupedStop && delivery.drinks && <span className="truncate text-[11px] text-sky-300"><CupSoda size={11} className="mr-1 inline"/>{delivery.drinks}</span>}
                       {isNeighbor && <span className="shrink-0 text-[11px] font-bold text-sky-400">Próxima {neighborPosition || 1}/{neighborTotal || 2}</span>}
                     </div>
-                    {!isGroupedStop&&delivery.payment_method==='pix'&&paymentState==='pending'&&<button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-2.5 text-xs font-semibold text-amber-200"><span>{delivery.site_pix_key_copied_at?'Chave Pix copiada · conferir':'Conferir Pix pendente'}</span><QrCode size={14}/></button>}
                     <div className="flex min-w-0 flex-wrap items-stretch gap-1.5" aria-label="Ações rápidas da parada">
                       {canManageStop && Boolean(routeStartedAt(route)) ? (
                         <button
@@ -1328,7 +1328,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     </span>
                   )}
                 </div>
-                {delivery.payment_method==='pix'&&paymentState==='pending'&&<button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 text-xs font-bold text-amber-200"><QrCode size={15}/>{delivery.site_pix_key_copied_at?'Chave Pix copiada · conferir':'Conferir Pix pendente'}</button>}
+                <PixReceiptCheck delivery={delivery} privacy={isPrivacyMode}/>
                 {delivery.completed && delivery.payment_method!=='pix' && hasDirectPaymentPending(delivery) && deliveryCustomerCharge(delivery) > 0 && (
                   <button
                     type="button"

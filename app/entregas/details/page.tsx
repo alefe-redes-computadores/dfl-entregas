@@ -12,6 +12,7 @@ import { writeClipboardText } from '@/lib/native/clipboard';
 import { agreementLine } from '@/lib/integration/site-order';
 import { operationalAttentionTasks } from '@/lib/operational-attention';
 import { pixPriorityReason, siteDivergence } from '@/lib/operation/ligeiro-signals';
+import { PixReceiptCheck } from '@/components/operation/PixReceiptCheck';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { LocationStatusCard } from '@/components/deliveries/LocationStatusCard';
 import {kickManualPixConfirmation,kickSitePixConfirmation} from '@/lib/integration/client/r76KitchenKick';
@@ -165,11 +166,8 @@ function DeliveryDetailsContent() {
     (state) => state.ifoodPendingConfirmations,
   );
   const [orderTabRaw,setOrderTab]=useState<OrderDetailTab>('pedido');
-  const [pixConfirmOpen,setPixConfirmOpen]=useState(false);
   const [moreOpen,setMoreOpen]=useState(false);
-  const [pixConfirmBusy,setPixConfirmBusy]=useState(false);
   const [pixSiteSyncBusy,setPixSiteSyncBusy]=useState(false);
-  const pixConfirmLock=useRef(false);
   const [pixRecoveryBusy,setPixRecoveryBusy]=useState(false);
   const [pixRecoveryOpen,setPixRecoveryOpen]=useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -271,21 +269,6 @@ function DeliveryDetailsContent() {
   if(retryDecided)historyRows.set('retry-decided',{key:'retry-decided',label:retryRequest?.status==='declined'?'Loja recusou a nova tentativa':'Loja confirmou a nova tentativa',at:retryDecided,Icon:CheckCircle2,tone:'text-emerald-300',detail:''});
   (delivery.destination_history||[]).forEach((item,index)=>{const at=firstValidTimestamp(item.at);if(at)historyRows.set('destination-'+index,{key:'destination-'+index,label:'Localização ou referência atualizada',at,Icon:RotateCcw,tone:'text-sky-300',detail:item.source==='site'?'Enviada pelo cliente no Site':item.source==='ligacao'?'Informada por ligação':item.source==='whatsapp'?'Informada pelo WhatsApp':'Informada ao operador'});});
   const chronologicalHistory=[...historyRows.values()].sort((a,b)=>a.at.getTime()-b.at.getTime()||a.key.localeCompare(b.key));
-
-  const canConfirmPix=mode!=='external_delivery'&&!delivery.receipt_authority&&isTrackingOwner&&!cancelled&&delivery.payment_method==='pix'&&!paymentConfirmed&&!delivery.payment_splits?.length&&Number.isFinite(customerCharge)&&customerCharge>0&&(delivery.source_system==='dfl_site'||(!delivery.external_order_id&&!delivery.operational_dismissed_at&&!delivery.developer_test&&!delivery.owner_order_context));
-  const canRequestPixNotice=delivery.source_system==='dfl_site'||(!delivery.completed&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode));
-  const confirmPixReceipt=async()=>{
-    if(!canConfirmPix||pixConfirmLock.current)return;
-    pixConfirmLock.current=true;setPixConfirmBusy(true);
-    try{
-      const requestNotice=canRequestPixNotice;
-      const latest=useAppStore.getState().deliveries.find(d=>d.id===delivery.id);
-      if(!latest||latest.fulfillment_mode==='external_delivery'||latest.updated_at!==delivery.updated_at||latest.payment_method!=='pix'||deriveDeliveryPaymentState(latest)==='paid'||isCancelledSiteDelivery(latest)||latest.payment_splits?.length){setPixConfirmOpen(false);toast.warning('O pedido mudou. Confira os dados atualizados antes de confirmar.');return;}
-      await updateDelivery(delivery.id,{is_paid:true,payment_state:'paid',pix_confirmation_notify_requested:requestNotice});
-      setPixConfirmOpen(false);toast.success('Pix registrado. Confira a sincronização e o aviso na auditoria.');
-    }catch(error){toast.error('Não foi possível registrar o Pix.',{description:error instanceof Error?error.message:'Confira o estado do pedido antes de tentar novamente.'});}
-    finally{pixConfirmLock.current=false;setPixConfirmBusy(false);}
-  };
 
   const paymentIcon =
     delivery.payment_method === 'dinheiro'
@@ -749,7 +732,7 @@ function DeliveryDetailsContent() {
         <p className={'flex items-center gap-2 text-sm font-black '+(paymentConfirmed?'text-emerald-300':'text-[#D9BE84]')}><QrCode size={17}/>{paymentConfirmed?'Pix confirmado · não cobrar':'Pix aguardando conferência'}<span className="ml-auto tabular-nums">{money(customerCharge)}</span></p>
         {delivery.site_pix_key_copied_at&&<p className="mt-1 text-xs text-zinc-300">Chave Pix copiada · {dateTime(delivery.site_pix_key_copied_at)}. Não comprova pagamento.</p>}
         {isTrackingOwner&&delivery.source_system==='dfl_site'&&paymentConfirmed&&delivery.site_payment_confirmed_at&&<><p className="mt-2 text-xs text-zinc-400">Pagamento registrado. Se o Site ainda estiver pendente, sincronize a confirmação já gravada, sem cobrar ou registrar de novo.</p><button type="button" disabled={pixSiteSyncBusy} onClick={async()=>{if(pixSiteSyncBusy)return;setPixSiteSyncBusy(true);try{const result=await kickSitePixConfirmation(delivery.id);if(result.ok&&result.status==='confirmed')toast.success('Confirmação financeira sincronizada com o Site.');else toast.warning('Sincronização ainda não comprovada. O pagamento continua registrado.');}catch{toast.warning('Sincronização indisponível. O pagamento foi preservado.');}finally{setPixSiteSyncBusy(false);}}} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.06] px-3 text-xs font-bold text-sky-200">{pixSiteSyncBusy?<Loader2 size={15} className="animate-spin"/>:<CheckCheck size={15}/>} {pixSiteSyncBusy?'Sincronizando…':'Conferir sincronização com o Site'}</button></>}
-        {canConfirmPix&&(!pixConfirmOpen?<button type="button" onClick={()=>setPixConfirmOpen(true)} className="mt-3 min-h-11 w-full rounded-xl bg-[#BE9C52] px-3 text-xs font-black text-zinc-950 active:bg-[#A8873F]">Conferir pagamento</button>:<div className="mt-3 space-y-3"><p className="text-xs text-zinc-300">Confirme somente após verificar o crédito de {money(customerCharge)} na conta.</p>{canRequestPixNotice&&<p className="text-xs text-zinc-400">O aviso segue a autorização já registrada no pedido.</p>}<div className="grid grid-cols-2 gap-2"><button type="button" disabled={pixConfirmBusy} onClick={()=>setPixConfirmOpen(false)} className="min-h-11 rounded-xl border border-zinc-700 text-xs">Cancelar</button><button type="button" disabled={pixConfirmBusy} onClick={()=>void confirmPixReceipt()} className="min-h-11 rounded-xl bg-emerald-500 px-2 text-xs font-black text-zinc-950">{pixConfirmBusy?'Registrando…':'Confirmar recebimento'}</button></div></div>)}
+        <div className="mt-3 empty:mt-0"><PixReceiptCheck delivery={delivery}/></div>
       </section>}
 
       </OrderDetailPane>

@@ -19,8 +19,13 @@ assert.ok(center.includes("'ifood-code':missingCodeDeliveries")&&center.includes
 
 const pixDetails=read('app/entregas/details/page.tsx'),pixCard=read('components/home/DeliveryCard.tsx');
 assert.equal(ts.createSourceFile('details.tsx',pixDetails,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX).parseDiagnostics.length,0);
-for(const part of ['Chave Pix copiada','Não comprova pagamento','Confirmar recebimento','const requestNotice=canRequestPixNotice','latest.updated_at!==delivery.updated_at','await updateDelivery(delivery.id,{is_paid:true,payment_state:','pixConfirmLock.current','!delivery.payment_splits?.length'])assert.ok(pixDetails.includes(part),part);
-assert.ok(pixCard.includes('Chave Pix copiada · conferir')&&pixCard.includes('Conferir Pix pendente'));
+// R19 E04: a conferência vive num componente único, usado na ficha e no card expandido.
+const pixCheck=read('components/operation/PixReceiptCheck.tsx'),pixRule=read('lib/operation/pix-receipt.ts');
+for(const part of ['Chave Pix copiada','Não comprova pagamento'])assert.ok(pixDetails.includes(part),part);
+for(const part of ['Confirmar recebimento','const requestNotice = canRequestPixNotice','latest.updated_at !== delivery.updated_at','await updateDelivery(delivery.id,{is_paid:true,payment_state:','lock.current','latest.payment_splits?.length','Chave Pix copiada · conferir'])assert.ok(pixCheck.includes(part),part);
+assert.ok(pixRule.includes('!delivery.payment_splits?.length')&&pixRule.includes('isTrackingOwner'));
+assert.ok(pixDetails.includes('<PixReceiptCheck')&&pixCard.includes('<PixReceiptCheck'),'mesma autoridade nas duas superfícies');
+assert.ok(pixCard.includes('Pix pendente · chave copiada'),'o card compacto informa a chave copiada');
 
 const pixEdit=read('app/entregas/editar/page.tsx');
 const {requestEditedPixNotice}=require('./helpers/load-residual-pure.cjs').loadPure('lib/delivery-finance.ts');
@@ -29,8 +34,8 @@ for(const explicit of [false,true])for(const siteOwned of [false,true])for(const
  const actual=requestEditedPixNotice({explicit,siteOwned,manualConsent,cashConversion,conversionNotice});
  assert.equal(actual,explicit&&(siteOwned||(manualConsent&&(!cashConversion||conversionNotice))));
 }
-assert.ok(pixDetails.includes("delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true"));
-for(const ui of [pixEdit,pixDetails]){assert.ok(!ui.includes('setPixNotify')&&!ui.includes('canNotifyPixConfirmation()'),'sem segundo opt-in nem bloqueio da baixa por consulta de mensageria');}
+assert.ok(pixRule.includes('delivery.notify_whatsapp === true && delivery.manual_messaging_opt_in_v1 === true'));
+for(const ui of [pixEdit,pixDetails,pixCheck]){assert.ok(!ui.includes('setPixNotify')&&!ui.includes('canNotifyPixConfirmation()'),'sem segundo opt-in nem bloqueio da baixa por consulta de mensageria');}
 
 assert.ok(!home.includes('stockBelowMinimum')&&!home.includes('Conferir reposição antes de iniciar a operação'),'no duplicate stock banner in empty Home');
 assert.ok(alerts.includes('Conferir estoque')&&alerts.includes('Adiar 1h')&&alerts.includes('Reativar alerta de estoque'),'stock actions remain in central');
