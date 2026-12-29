@@ -86,3 +86,32 @@ Observação para o Site: na linha do tempo do cliente, "Aceito" e "Pronto" apar
 | Centro de Homologação do Site com as variáveis `DFL_BOT_*` | **recusa preparar cenários** (`PRODUCTIVE_INTEGRATION_CONFIGURED`) |
 
 No pedido `site_a458eaf8b2ae` o "Pronto" não foi marcado (o roteiro só aceitou e pôs em preparo).
+
+## Espelho Pix entre as homologações (mandato "Controlled HML Pix Convergence", 29/12/2026)
+
+**Causa.** A proteção da HML do Entregas recusava todo o acesso quando existia `DFL_BOT_PIX_SYNC_ENABLED`, e a conta
+de teste não tinha caminho no servidor para enviar a confirmação Pix.
+
+**Correção.** `lib/tracking/hml/policy.ts` aceita só `DFL_BOT_PIX_SYNC_ENABLED="true"` e só com
+`DFL_SITE_INTEGRATION_URL` exatamente igual ao endereço de eventos do Site de homologação. As outras integrações,
+inclusive `DFL_BOT_PIX_CONFIRMATION_V2_ENABLED`, continuam fechando o acesso; Pix manual (que gera mensagem) nunca
+sai por este caminho. A conta de teste envia a confirmação já gravada pelo encaminhamento restrito
+(`/api/internal/hml-relay`) e só vê "sincronizada" com o recibo do Site.
+
+**Laboratório** (Entregas `226cb017` × Site `8d57d1ec`, Site sem nenhuma `DFL_BOT_*`, pedidos fictícios):
+
+| Caso | Resultado |
+| --- | --- |
+| Confirmar no Entregas → Site pago → retorno ao Entregas | passou |
+| Repetir a sincronização e confirmar de novo no Admin do Site | passou, sem segunda baixa (`changed:false`) |
+| Site fora do ar na confirmação, depois "Conferir sincronização" | passou na terceira tentativa |
+| Admin do Site confirma com o Entregas fora, Entregas confirma depois | passou; a prova do Admin não foi sobrescrita |
+| "Chave copiada" e "Já fiz o Pix" (toques repetidos) | chegaram e não marcaram pago |
+| Preparar cenários do Site e acesso da conta de teste no Entregas | passaram |
+
+Não conferido por captura: o aviso amarelo de "sincronização ainda não confirmada" no momento da falha (há teste da
+rota). No caso da corrida, o reenvio Site → Entregas do aviso do Admin ficou na fila do Site com falha 502 da queda
+simulada; o reenvio é do Site.
+
+**Retorno.** Candidata anterior: `7b9500eb` (`dpl_5xG8tmjEq6k4ZUN6TVzcF9JhE6Q2`). Para desligar só o espelho:
+`DFL_BOT_PIX_SYNC_ENABLED=false` e publicar de novo.
