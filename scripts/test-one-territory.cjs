@@ -32,6 +32,18 @@ const customers = [{ id: '1', neighborhood: 'Jardim' }, { id: '2', neighborhood:
 const before = JSON.stringify(customers), audit = auditNeighborhoods(customers);
 assert.ok(audit.some(group => group.label === 'Bairro incompleto' && group.suggestedCanonical === null));
 assert.equal(JSON.stringify(customers), before, 'registro original preservado');
+// Sujeira de importação não divide o bairro (caso real: "Jardim Quebec •").
+same(['Jardim Quebec', 'Jardim Quebec •', '• Jardim Quebec', 'Jardim Quebec -', 'Jardim Quebec 📍', 'Jardin Quebec', 'Jardim Quebec - Patos de Minas', 'Jardim Quebec, Patos de Minas - MG', 'Bairro: Jardim Quebec']);
+same(['Alto Caiçaras •', 'Alto Caiçaras']); distinct(['Ipanema 2 •', 'Ipanema 3']); assert.equal(report('Brasil'), 'Brasil');
+const merged = preferredNeighborhoodLabels(['Alto da Serra', 'Alto da Serra', 'Alto Serra', 'Santa Terezinha •', 'Santa Terezinha']);
+assert.equal(merged('Alto Serra'), 'Alto da Serra'); assert.equal(merged('Santa Terezinha •'), 'Santa Terezinha');
+// Sem o tipo e com erro de digitação, só quando a resposta é única.
+const smart = preferredNeighborhoodLabels(['Jardim Quebec', 'Quebex', 'Jardim Quebek', 'Residencial Gramado', 'Gramado', 'Guanabara', 'Guanabara', 'Guanabra',
+  'Jardim América', 'Vila América', 'América', 'Bela Vista', 'Bela Vista', 'Boa Vista', 'Ipanema 2', 'Ipanema 3', 'Ipanema 3']);
+for (const value of ['Quebex', 'Jardim Quebek']) assert.equal(smart(value), 'Jardim Quebec', value);
+assert.equal(smart('Gramado'), 'Residencial Gramado'); assert.equal(smart('Guanabra'), 'Guanabara');
+assert.equal(smart('América'), 'América', 'duas opções: não adivinha');
+assert.equal(smart('Boa Vista'), 'Boa Vista'); assert.equal(smart('Ipanema 2'), 'Ipanema 2');
 console.log('ONE territory PASS');
 
 // RI14: cobertura da saúde fecha com o total; nada some em silêncio.

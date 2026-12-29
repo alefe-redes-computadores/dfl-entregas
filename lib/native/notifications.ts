@@ -939,7 +939,7 @@ export async function notifyStockThresholdChanges(
       : (alertable.length === 1 ? 'Estoque no nível de reposição' : `${alertable.length} produtos precisam de reposição`);
     const body = zero.length
       ? `${names}${rest}. Reponha o estoque antes que afete a operação.`
-      : `${names}${rest} atingiu${alertable.length === 1 ? '' : 'ram'} o nível mínimo cadastrado.`;
+      : `${names}${rest} ${alertable.length === 1 ? 'atingiu' : 'atingiram'} o nível mínimo cadastrado.`;
     const key = `stock-threshold:${alertable
       .map((item) => `${item.product.id}:${item.level}`)
       .sort().join('|')}`;

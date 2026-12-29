@@ -31,8 +31,20 @@ const fold = (raw: string): string => String(raw || '').normalize('NFD')
   .replace(/\s+/g, ' ').trim();
 const cleaned = (s: string) => s.trim().replace(/\s+/g, ' ');
 
+/** Sujeira de importação (marcadores, emojis, símbolos nas pontas, cidade/UF/CEP no fim) não cria outro bairro. */
+function withoutNoise(raw: string, city: string): string {
+  const text = String(raw || '').normalize('NFC')
+    .replace(/[\p{Extended_Pictographic}\p{Cf}\uFE0F]/gu, '')
+    .replace(/[•·●▪■◦‣*|_~"“”<>\[\]{}#=+]+/g, ' ')
+    .replace(/^[\s\-–—\/:;,.!?]+|[\s\-–—\/:;,!?]+$/g, '');
+  const parts = text.split(/(\s+[-–—\/]\s+|\s*,\s*)/);
+  const tail = (part: string) => [city, 'mg', 'minas gerais', 'brasil'].includes(fold(part)) || /^(?:cep\s*)?\d{5}-?\d{3}$/.test(fold(part));
+  while (parts.length > 2 && tail(parts[parts.length - 1])) parts.splice(-2);
+  return cleaned(parts.join(''));
+}
+
 const PREFIXES: Record<string, string> = {
-  jd: 'jardim', jdm: 'jardim', jard: 'jardim', vl: 'vila', pq: 'parque', pque: 'parque', pqe: 'parque',
+  jardin: 'jardim', jd: 'jardim', jdm: 'jardim', jard: 'jardim', vl: 'vila', pq: 'parque', pque: 'parque', pqe: 'parque',
   res: 'residencial', resid: 'residencial', cj: 'conjunto', conj: 'conjunto', lot: 'loteamento', lotm: 'loteamento', br: 'bairro', b: 'bairro',
 };
 const GENERIC = new Set(['jardim', 'vila', 'parque', 'residencial', 'bairro', 'conjunto', 'loteamento', 'setor', 'cidade', 'alto', 'novo', 'nova']);
@@ -92,17 +104,18 @@ function candidatesFor(name: string, city: string): string[] {
 export function resolveNeighborhood(input: string | null | undefined, cityName: string = operationRegion().city): NeighborhoodResolution {
   const original = cleaned(String(input || ''));
   const city = fold(cityName || operationRegion().city);
-  const name = territoryName(original);
+  const readable = withoutNoise(original, city);
+  const name = territoryName(readable);
   const base = { input: original, canonical: null, candidates: [] as string[], reviewRequired: true, incomplete: false };
   if (!name) return { ...base, display: 'Sem bairro', confidence: 'unknown', key: '' };
-  if (GENERIC.has(name)) return { ...base, display: original, confidence: 'unknown', key: '', incomplete: true };
+  if (GENERIC.has(name)) return { ...base, display: readable, confidence: 'unknown', key: '', incomplete: true };
   // Etapas/loteamentos numerados podem ser territórios diferentes; preservar.
-  if (numericStage(name)) return { ...base, display: original, confidence: 'unknown', key: `${city}|${name}` };
+  if (numericStage(name)) return { ...base, display: readable, confidence: 'unknown', key: `${city}|${name}` };
   const mapped = byName.get(`${city}|${name}`) || bySkeleton.get(`${city}|${skeleton(name)}`);
-  if (mapped) return { ...base, display: mapped, canonical: mapped, confidence: fold(original) === fold(mapped) ? 'exact' : 'verified_alias', reviewRequired: false, key: `${city}|${territoryName(mapped)}` };
+  if (mapped) return { ...base, display: mapped, canonical: mapped, confidence: fold(readable) === fold(mapped) ? 'exact' : 'verified_alias', reviewRequired: false, key: `${city}|${territoryName(mapped)}` };
   // 'Fátima' isolado não é inequívoco: não transformar em N. Sra. de Fátima.
   const suggestion = name === 'fatima' ? ['Nossa Senhora de Fátima'] : candidatesFor(name, city);
-  return { ...base, display: presentable(original), confidence: suggestion.length ? 'suggestion' : 'unknown', candidates: suggestion, key: `${city}|${name}` };
+  return { ...base, display: presentable(readable), confidence: suggestion.length ? 'suggestion' : 'unknown', candidates: suggestion, key: `${city}|${name}` };
 }
 
 /** Identidade para agrupar e comparar. Vazia quando não há bairro utilizável. */
@@ -114,17 +127,62 @@ export function neighborhoodForReport(input: string | null | undefined, city?: s
   return result.input && !result.incomplete ? result.display : null;
 }
 
-/** Um só rótulo por identidade: entre grafias equivalentes, vence a acentuada. */
+/** Só para análises: ignora "de/da/do" e letra dobrada. A identidade gravada (locais) não muda. */
+const analysisKey = (key: string): string => {
+  if (!key || numericStage(key.split('|')[1] || '')) return key;
+  const [city, name] = key.split('|');
+  return `${city}|${skeleton(name.replace(/(?<= )(?:de|da|do|das|dos) /g, ''))}`;
+};
+
+const TYPES = /^(?:jardim|vila|parque|residencial|conjunto|loteamento|setor) /;
+
+/** Um só rótulo por bairro nas análises. Junta, sem adivinhar quando há duas opções:
+ * grafias equivalentes; nome sem "Jardim/Vila…" quando só existe um com aquele nome; e erro de
+ * digitação de um nome conhecido (do catálogo ou mais usado). O cadastro não é alterado. */
 export function preferredNeighborhoodLabels(values: readonly (string | null | undefined)[]): (value: string | null | undefined) => string | null {
   const accents = (s: string) => s.normalize('NFD').length - s.length;
-  const best = new Map<string, string>();
+  const groups = new Map<string, { city: string; name: string; labels: Map<string, number>; count: number; known: boolean }>();
   for (const value of values) {
-    const { key, display } = resolveNeighborhood(value);
+    const { key, display, canonical } = resolveNeighborhood(value);
     if (!key) continue;
-    const current = best.get(key);
-    if (current === undefined || accents(display) > accents(current) || (accents(display) === accents(current) && display.localeCompare(current, 'pt-BR') < 0)) best.set(key, display);
+    const id = analysisKey(key), [city, name] = id.split('|');
+    const group = groups.get(id) || { city, name, labels: new Map<string, number>(), count: 0, known: false };
+    group.labels.set(display, (group.labels.get(display) || 0) + 1);
+    group.count += 1;
+    group.known ||= Boolean(canonical);
+    groups.set(id, group);
   }
-  return value => best.get(neighborhoodKey(value)) ?? null;
+  const moved = new Map<string, string>();
+  const merge = (from: string, to: string) => {
+    groups.get(to)!.count += groups.get(from)!.count; // o nome do destino prevalece
+    moved.set(from, to);
+    groups.delete(from);
+  };
+  // Sem o tipo: "Alto Caiçaras" e "Residencial Alto Caiçaras".
+  for (const [id, group] of [...groups]) {
+    if (TYPES.test(group.name) || numericStage(group.name)) continue;
+    const full = [...groups].filter(([, other]) => other.city === group.city && other.name.replace(TYPES, '') === group.name && TYPES.test(other.name));
+    if (full.length === 1) merge(id, full[0][0]);
+  }
+  // Erro de digitação: só do menos usado para um único nome conhecido ou mais usado.
+  for (const [id, group] of [...groups].sort((a, b) => a[1].count - b[1].count)) {
+    if (group.known || numericStage(group.name)) continue;
+    const near = [...groups].filter(([otherId, other]) => {
+      if (otherId === id || other.city !== group.city || numericStage(other.name) || !(other.known || other.count > group.count)) return false;
+      const bare = !TYPES.test(group.name), [a, b] = bare ? [group.name, other.name.replace(TYPES, '')] : [group.name, other.name];
+      if (!bare && a.split(' ')[0] !== b.split(' ')[0]) return false;
+      const size = Math.min(a.length, b.length);
+      return size >= 6 && editDistance(a, b) <= (size >= 12 ? 2 : 1);
+    });
+    if (near.length === 1) merge(id, near[0][0]);
+  }
+  const best = new Map([...groups].map(([id, group]) => [id, [...group.labels].sort((a, b) =>
+    accents(b[0]) - accents(a[0]) || b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'))[0][0]]));
+  return value => {
+    let id = analysisKey(neighborhoodKey(value));
+    while (moved.has(id)) id = moved.get(id)!;
+    return best.get(id) ?? null;
+  };
 }
 
 export type NeighborhoodAuditGroup = {

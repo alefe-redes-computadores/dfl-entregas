@@ -268,7 +268,7 @@ function routeInsights(
     severity: 'attention',
     confidence: confidenceFromSample(valid.length, minimumSample),
     title: 'Há rota bem acima da duração típica',
-    summary: `${anomalous.length} rota${anomalous.length === 1 ? '' : 's'} ficou${anomalous.length === 1 ? '' : 'ram'} acima do limite contextual da amostra.`,
+    summary: anomalous.length === 1 ? '1 rota demorou bem mais que o normal para esse tipo de percurso.' : `${anomalous.length} rotas demoraram bem mais que o normal para esse tipo de percurso.`,
     explanation:
       'O limite usa a mediana das rotas confiáveis e uma margem conservadora. Isso sinaliza contexto para investigar — trânsito, espera, distância ou cadastro — e não culpa o motoboy.',
     sampleSize: valid.length,
