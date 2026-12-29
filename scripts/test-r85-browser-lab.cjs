@@ -2304,7 +2304,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await screen.getByText(/Separar embalagens/).first().waitFor();
       await capture('cx17-pickup',units,true);
       await visit('/clientes/duplicados');
-      await screen.getByRole('button',{name:'Ver todos os casos',exact:true}).click();
+      await screen.getByRole('button',{name:/^Ver todos os casos/}).click();
       await screen.getByRole('button',{name:'Comparar cadastros',exact:true}).first().click();
       await screen.getByText('PRINCIPAL',{exact:true}).first().waitFor();
       await capture('ci02-review',screen.getByRole('heading',{name:'Revisar clientes'}),true);

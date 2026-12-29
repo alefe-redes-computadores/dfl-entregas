@@ -108,3 +108,22 @@ Vale esta tabela sobre a lista de "itens antigos" acima. Os desenhos de DS e V n
 | Reinserção em rota (HOLD do parecer em par) | Causa reproduzida e corrigida: comparação do retorno dependia da ordem dos campos | Repetir a jornada na homologação |
 
 Parciais informadas pelo parecer: D01–D05 individual e Pix bilateral completo. 524 suítes e tipos sem erro. HML e APK só depois do novo mandato.
+
+## Controle de convergência terminal (29/12) — matriz dos mandatos
+Situação: **feito** (no ramo, com teste), **parcial**, **não feito**, **aguarda dono**. A HML segue em `526845419f5f` e não foi trocada.
+
+| Mandato | Situação | Evidência | O que falta |
+|---|---|---|---|
+| R18 P0-01 (produção) | parcial | correção no ramo | parecer de diff mínimo para a `main`; sem merge |
+| R18 P0-02 retorno | feito | `e4e98801`, teste de concorrência | repetir a jornada na HML |
+| R18 P0-03 D01–D05 bilateral | parcial | laboratório no par `526845419f5f` × `0769ba27` | par hospedado com os SHAs novos |
+| A01 normalização | parcial | normalização de bairros nos relatórios | tela para revisar os casos ambíguos |
+| A02 abertura e movimento | não feito nesta rodada | medição de 25/12 (ver acima) | medir candidata × HML, a frio e a quente; aparelho físico |
+| A03 identidade de clientes e Início | parcial | V01–V03 no app; emulador e laboratório | demais telas na auditoria visual |
+| A03.1 jornada guiada | feito para unificação | `DuplicateGuide.tsx`; capturas v02–v05 | V04–V06 aguardam aprovação visual |
+| A03.2 contexto relacional | parcial | unificação e central | Fornecedores, Produtos, Estoque, Compras, Despesas, Equipe, Pedidos, Rotas, Acertos; V07 aguarda aprovação |
+| A03.3 / Constituição Q01–Q12 | parcial | `test-one-quality-gates.cjs`, inventário `quality-coverage.json`, AGENTS.md | Q02 sem comparação automática de imagem; Q07 sem gate; 33 telas sem certificação visual |
+| Identidade em PDF e mensagens | parcial | relatórios em PDF e mensagem do acerto | demais mensagens |
+| DS23, L09, V31, L23 | feito / preparo (L23) | commits de 29/12 | L23 depende do BOT |
+
+Perfis de APK: **766** (`526845419f5f`) usa o servidor e os dados de **produção**. Não há APK do perfil isolado de homologação nem APK da candidata nova.
