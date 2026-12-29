@@ -25,7 +25,8 @@ Com código e teste na PR (fora desta lista): recebimento posterior por cliente,
 | L09 mesma visita | Só o aviso | Agrupar muda a remuneração por parada: decisão do dono |
 | DS20 confirmar entrega iFood | Parcial | Digitar o código não confirma no iFood; exige integração com o iFood |
 | DS23 cancelar pedido manual | Parcial | A operação "Cancelar" manual não existe; é regra de negócio a definir |
-| DS60, DS61, DS65, V41, V43–V46, V66, V71 | Parcial no caderno de 24/12 | Não reconferidos contra o desenho nesta rodada |
+| DS60, DS61, DS65 | O comportamento existe (tela do pedido, 29/12: pedido original e nova entrega separados; faixa de homologação com versão e compilação) | Confronto com o desenho: as imagens não estão no repositório |
+| V31, V31B Nova entrega | Marcadas como parciais no caderno de 23/12 | Não reconferidas contra o desenho nesta rodada |
 | DS08 teclado e fonte | Conferido em navegador (26/12) | Aparelho Android físico |
 | Entradas exatas do Muse (R13-II §01) | Aberto | Não recebidas |
 | Homologação hospedada D01–D05 e Pix; homologação física do APK | Pendente | Muse e dono |
@@ -60,3 +61,5 @@ Observação para o Site (não altera o Entregas): depois que a loja encerra o r
 - Perfil: servidor `https://dfl-entregas.vercel.app`, Epoch1 ligado, Pix em dinheiro do Site ligado. **Usa dados de produção nos testes físicos.**
 - Assinatura estável conferida no registro da compilação: SHA-256 `23EC9C8D…6130CFB`.
 - Artefato: `DFL-Entregas-766-526845419f5f…` (id 18106909882). Substitui a 765.
+
+Correção (29/12): V41, V43–V46, V66 e V71 constam no caderno como implementados e conferidos em tela de 390 px em 25/12; não são pendência de implementação (aguardam certificação independente).
