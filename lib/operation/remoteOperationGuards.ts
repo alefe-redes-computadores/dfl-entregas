@@ -54,7 +54,7 @@ export function isDeliveryRevisionOnlyAdvance(local: Delivery & {is_expanded?:bo
 /** EF01: avisos que o Site grava no pedido (andamento, aceite, chave Pix copiada) e marcas de
  * sincronização. Nenhum muda valor, pagamento, itens, endereço, rota ou cancelamento. */
 const SITE_NOTICE_FIELDS = ['site_order_status','site_order_timeline','site_order_accepted_at','site_order_status_updated_at',
-  'site_order_last_event_id','site_order_last_event_at','site_pix_key_copied_at','analytics_sync_pending','analytics_synced_at',
+  'site_order_last_event_id','site_order_last_event_at','site_pix_key_copied_at','site_pix_informed_at','analytics_sync_pending','analytics_synced_at',
   'analytics_sync_requested_at','analytics_ack_event_id','analytics_ack_source_revision'] as const;
 export function isSiteNoticeOnlyAdvance(local: Delivery & {is_expanded?:boolean},remote:Delivery & {is_expanded?:boolean}):boolean {
   if (local.source_system !== 'dfl_site' || isCancelledSiteDelivery(remote)) return false;

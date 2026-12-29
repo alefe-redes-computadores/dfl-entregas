@@ -691,3 +691,19 @@ QUALITY BY CONSTRUCTION.
 
 GO — CONTINUE UNTIL DONE.
 ```
+
+---
+
+## Referências recuperadas (recebidas em 29/12/2026, depois das anteriores)
+
+Complementos cumulativos, não uma nova rodada. Preservar o já implementado, os laboratórios, as funções aprovadas, a Home aprovada e as autoridades operacionais e financeiras. Reconciliar com E01–E38 e C01–C12; concluir as pendências já reconhecidas antes da candidata terminal; manter a PR #33 e os limites de publicação.
+
+E27 — Identidade oficial do Ligeiro. Preservar nome, personalidade, linguagem, identidade visual e integração. Sem assistentes paralelos.
+
+E28 — Cores semânticas. Os desenhos GOLD são referência de composição, hierarquia, comportamento e experiência; as cores ilustrativas não substituem as autoridades do app (canais de origem, estados operacionais e financeiros, gravidade, modalidades e entidades, tokens dos temas claro e escuro).
+
+E29 — Consistência de linguagem, nomenclatura, ícones, tipografia e composição. Ligeiro sem manifestação redundante: ao aprimorar um alerta, substituí-lo preservando significado, gravidade, estado e resolução. Preservar campos e funções reais não desenhados e propagar os padrões.
+
+V14 — Mensagens do pedido: cabeçalho com pedido e cliente; abas Cliente e Integração; cada mensagem em uma linha (assunto, canal, hora, situação); a que falhou expande com destinatário, texto, observação do Ligeiro ("confira se a informação continua válida antes de reenviar") e "Conferir e reenviar". O Ligeiro contextualiza a ocorrência, sem outro alerta.
+
+V15 — Baixa automática de estoque: produto, "Movimentação automática", saldo anterior · venda · saldo atual, "Baixa registrada" (venda preservada no histórico) e, com saldo negativo, uma observação do Ligeiro com "Conferir estoque".

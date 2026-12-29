@@ -16,3 +16,12 @@
 | E27–E29, V14, V15 | não recebidos | — |
 
 Nada foi publicado em HML nem em produção; não há APK novo.
+
+## Atualização: referências recuperadas (E27–E29, V14, V15)
+
+| Item | Estado | Observação |
+|---|---|---|
+| E27/E28/E29 | aplicado nas telas tocadas | Ligeiro único; cores do app, não as do desenho; observação substitui o alerta em vez de somar. |
+| V14 | implementado, aguardando certificação | Abas Cliente/Integração, linha que abre com destinatário e situação. O texto da mensagem e a "falha" confirmada não são informados pela fonte atual, então não são exibidos; o reenvio segue só pela revisão do servidor. |
+| V15 | implementado, aguardando certificação | Bloco da última baixa automática na ficha do produto; com saldo negativo, um único aviso com "Conferir estoque". |
+| Pix (E04) | implementado, aguardando certificação | Sem antecipação é recebido na entrega; o Entregas passa a aceitar o aviso "já paguei" do Site (`order.pix_payment_informed`), sem confirmar pagamento. |

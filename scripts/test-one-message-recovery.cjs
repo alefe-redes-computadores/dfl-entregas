@@ -32,5 +32,11 @@ const kick=load('lib/integration/client/manualMessagingKick.ts',{'@/lib/native/c
  assert.ok(card.includes('Autorizar envio')&&card.includes('Resultado desconhecido'));
  const panel=fs.readFileSync('components/messaging/OrderCommunicationPanel.tsx','utf8');
  assert.ok(panel.includes('<MessageRecoveryCard')&&panel.includes('Tentar novamente')&&panel.includes('Pedido e autorização preservados.'));
+ // V14: cliente e integração separados; envio sem confirmação não ganha botão de reenvio.
+ assert.ok(panel.includes('role="tablist"')&&panel.includes("'Integração'")&&panel.includes('Não dá para confirmar que esta mensagem chegou'));
+ assert.ok(!panel.includes('kickBotRecovery'),'reenvio só pela revisão do servidor');
+ // V15: a baixa automática só aparece enquanto explica o saldo atual.
+ const deduction=fs.readFileSync('components/stock/AutomaticDeductionCard.tsx','utf8');
+ assert.ok(deduction.includes('latest.balance_after === product.current_quantity')&&deduction.includes('isBeverageAutoReceipt'));
  console.log('ONE message recovery PASS');
 })().catch(error=>{console.error(error);process.exit(1);});

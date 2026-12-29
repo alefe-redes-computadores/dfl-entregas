@@ -604,6 +604,7 @@ export interface Delivery {
   pix_confirmation_notify_requested?: boolean;
   manual_pix_confirmed_at?: string;
   site_pix_key_copied_at?: string;
+  site_pix_informed_at?: string;
   site_payment_confirmed_at?: string;
   site_payment_confirmation_event_id?: string;
   /** FIN01: immutable local payment conversion evidence; Site ACK is separate. */

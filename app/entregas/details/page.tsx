@@ -100,7 +100,7 @@ import { r76KitchenPlan } from '@/lib/integration/r76KitchenPolicy';
 import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy';
 import { detailActionState } from '@/lib/operation/detail-action-state';
 import { ReceiveLaterChoice, receiveLaterPatch, type ReceiveChoice } from '@/components/customers/ReceiveLaterChoice';
-import { isPlatformManagedPayment, deriveDeliveryPaymentState, platformPaymentLabel } from '@/lib/delivery-finance';
+import { isPlatformManagedPayment, deriveDeliveryPaymentState, platformPaymentLabel, deliveryPaymentStateLabel } from '@/lib/delivery-finance';
 import { receiptPaymentLabel } from '@/lib/settlement-receipt-presentation';
 import { OrderFinanceSummary } from '@/components/operation/OrderFinanceSummary';
 import { ObservationQuickEdit } from '@/components/deliveries/ObservationQuickEdit';
@@ -249,6 +249,7 @@ function DeliveryDetailsContent() {
   recordHistory('prep','Início do preparo',Clock3,'text-amber-300',delivery.preparation_started_at);
   recordHistory('ready',mode==='pickup'?'Pronto para retirada':'Pedido pronto',PackageCheck,'text-violet-300',delivery.pickup_ready_at,delivery.preparation_ready_at);
   recordHistory('copy','Chave Pix copiada',Copy,'text-cyan-300',delivery.site_pix_key_copied_at);
+  recordHistory('informed','Cliente avisou que pagou',QrCode,'text-amber-300',delivery.site_pix_informed_at);
   recordHistory('paid','Pix confirmado',QrCode,'text-emerald-300',delivery.site_payment_confirmed_at,delivery.manual_pix_confirmed_at);
   if(logistics&&route)recordHistory('route','Saiu para entrega',Bike,'text-sky-300',routeStartedAt(route));
   if(delivery.completed&&!cancelled)recordHistory('done',delivery.return_handover?'Concluído após retorno · '+delivery.return_handover.reason:'Pedido concluído',CheckCircle2,'text-emerald-300',delivery.completed_at);
@@ -728,9 +729,10 @@ function DeliveryDetailsContent() {
       {isTrackingOwner&&<OrderCommunicationPanel key={delivery.id} delivery={delivery}/>}
       </OrderDetailPane>
       <OrderDetailPane tab="pedido" active={orderTab}>
-      {mode!=='external_delivery'&&!cancelled&&delivery.payment_method==='pix'&&(!paymentConfirmed||Boolean(delivery.site_pix_key_copied_at)||(isTrackingOwner&&delivery.source_system==='dfl_site'&&Boolean(delivery.site_payment_confirmed_at)))&&<section aria-label="Conferência Pix" className={'rounded-2xl border p-3.5 '+(paymentConfirmed?'border-emerald-500/25 bg-emerald-500/[.05]':'border-[#BE9C52]/60 bg-[#BE9C52]/[.08]')}>
-        <p className={'flex items-center gap-2 text-sm font-black '+(paymentConfirmed?'text-emerald-300':'text-[#D9BE84]')}><QrCode size={17}/>{paymentConfirmed?'Pix confirmado · não cobrar':'Pix aguardando conferência'}<span className="ml-auto tabular-nums">{money(customerCharge)}</span></p>
+      {mode!=='external_delivery'&&!cancelled&&delivery.payment_method==='pix'&&(!paymentConfirmed||Boolean(delivery.site_pix_key_copied_at||delivery.site_pix_informed_at)||(isTrackingOwner&&delivery.source_system==='dfl_site'&&Boolean(delivery.site_payment_confirmed_at)))&&<section aria-label="Conferência Pix" className={'rounded-2xl border p-3.5 '+(paymentConfirmed?'border-emerald-500/25 bg-emerald-500/[.05]':'border-[#BE9C52]/60 bg-[#BE9C52]/[.08]')}>
+        <p className={'flex items-center gap-2 text-sm font-black '+(paymentConfirmed?'text-emerald-300':'text-[#D9BE84]')}><QrCode size={17}/>{paymentConfirmed?'Pix confirmado · não cobrar':delivery.site_pix_informed_at||delivery.site_pix_key_copied_at?'Pix aguardando conferência':deliveryPaymentStateLabel(delivery)}<span className="ml-auto tabular-nums">{money(customerCharge)}</span></p>
         {delivery.site_pix_key_copied_at&&<p className="mt-1 text-xs text-zinc-300">Chave Pix copiada · {dateTime(delivery.site_pix_key_copied_at)}. Não comprova pagamento.</p>}
+        {delivery.site_pix_informed_at&&<p className="mt-1 text-xs text-zinc-300">Cliente avisou que pagou · {dateTime(delivery.site_pix_informed_at)}. Confira o crédito antes de confirmar.</p>}
         {isTrackingOwner&&delivery.source_system==='dfl_site'&&paymentConfirmed&&delivery.site_payment_confirmed_at&&<><p className="mt-2 text-xs text-zinc-400">Pagamento registrado. Se o Site ainda estiver pendente, sincronize a confirmação já gravada, sem cobrar ou registrar de novo.</p><button type="button" disabled={pixSiteSyncBusy} onClick={async()=>{if(pixSiteSyncBusy)return;setPixSiteSyncBusy(true);try{const result=await kickSitePixConfirmation(delivery.id);if(result.ok&&result.status==='confirmed')toast.success('Confirmação financeira sincronizada com o Site.');else toast.warning('Sincronização ainda não comprovada. O pagamento continua registrado.');}catch{toast.warning('Sincronização indisponível. O pagamento foi preservado.');}finally{setPixSiteSyncBusy(false);}}} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.06] px-3 text-xs font-bold text-sky-200">{pixSiteSyncBusy?<Loader2 size={15} className="animate-spin"/>:<CheckCheck size={15}/>} {pixSiteSyncBusy?'Sincronizando…':'Conferir sincronização com o Site'}</button></>}
         <div className="mt-3 empty:mt-0"><PixReceiptCheck delivery={delivery}/></div>
       </section>}

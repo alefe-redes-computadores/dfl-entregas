@@ -5,6 +5,7 @@ import {MessageRecoveryCard} from '@/components/messaging/MessageRecoveryCard';
 import {isSuperadminUid} from '@/lib/access/roles';
 import {OrderContactCorrectionSheet} from '@/components/messaging/OrderContactCorrectionSheet';
 import {maskContact,orderRecipient} from '@/lib/operation/order-contact-scope';
+import {LigeiroNote} from '@/components/assistant/LigeiroNote';
 import {isCancelledSiteDelivery} from '@/lib/integration/site-order';
 import {MessageCircle,ChevronRight,ChevronDown,ShieldCheck,History,Phone,RefreshCw,Clock3,CheckCircle2,AlertTriangle} from 'lucide-react';
 import {useRouter} from 'next/navigation';
@@ -20,12 +21,25 @@ const when=(at:string|null)=>at&&Number.isFinite(Date.parse(at))?new Date(at).to
 const labelTone:Record<UserMessageLabel,string>={Aguardando:'text-sky-300',Enviada:'text-sky-300',Entregue:'text-emerald-300',Superada:'text-zinc-300',Suprimida:'text-zinc-400','Falha':'text-rose-300','Sem confirmação':'text-amber-300'};
 const COUNTERS:readonly UserMessageLabel[]=['Aguardando','Enviada','Entregue','Superada','Falha','Sem confirmação'];
 
-function MessageRow({row}:{row:HistoryMessage}){
+const STATE_HELP:Record<UserMessageLabel,string>={Aguardando:'Está na fila e ainda não saiu.',Enviada:'O provedor aceitou a mensagem. A chegada ao aparelho não é informada.',Entregue:'A chegada ao aparelho foi comprovada.',Superada:'Outra informação substituiu este aviso.',Suprimida:'A fila não enviou este aviso.','Falha':'O envio falhou.','Sem confirmação':'O resultado deste envio não foi confirmado.'};
+
+function MessageRow({row,recipient}:{row:HistoryMessage;recipient:string}){
  const label=userMessageLabel(row),Icon=row.state==='uncertain'||row.conflict?AlertTriangle:row.state==='accepted'||row.state==='delivered'||row.state==='read'?CheckCircle2:row.state==='queued'||row.state==='requested'?Clock3:MessageCircle;
- return <li className="flex min-h-12 items-center gap-2.5 rounded-xl bg-zinc-950/50 px-3 py-2">
-  <Icon size={17} className={'shrink-0 '+labelTone[label]} aria-hidden="true"/>
-  <span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-100">{row.title}</strong><span className="block text-[11px] text-zinc-500">{when(row.queuedAt)}{row.conflict?' · evidências conflitantes':''}</span></span>
-  <span className={'shrink-0 text-[11px] font-bold '+labelTone[label]}>{label}</span>
+ const doubtful=label==='Sem confirmação'||label==='Falha';
+ return <li className="rounded-xl bg-zinc-950/50">
+  <details className="group">
+   <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 px-3 py-2">
+    <Icon size={17} className={'shrink-0 '+labelTone[label]} aria-hidden="true"/>
+    <span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-100">{row.title}</strong><span className="block text-[11px] text-zinc-500">WhatsApp · {when(row.queuedAt)}</span></span>
+    <span className={'shrink-0 text-[11px] font-bold '+labelTone[label]}>{label}</span>
+    <ChevronDown size={14} className="shrink-0 text-zinc-500 transition-transform group-open:rotate-180" aria-hidden="true"/>
+   </summary>
+   <div className="space-y-1 border-t border-zinc-800 px-3 py-2 text-[11px] leading-relaxed text-zinc-400">
+    <p>Destinatário: <span className="text-zinc-200">{recipient}</span></p>
+    {row.conflict&&<p className="text-amber-200">Há registros diferentes para o mesmo aviso.</p>}
+    {doubtful?<LigeiroNote domain="clientes" text="Não dá para confirmar que esta mensagem chegou. Confira a conversa no WhatsApp antes de avisar de novo."/>:<p>{STATE_HELP[label]}</p>}
+   </div>
+  </details>
  </li>;
 }
 
@@ -33,6 +47,8 @@ export function OrderCommunicationPanel({delivery}:{delivery:Delivery}){
  const router=useRouter(),health=useLiveHealth(),kind=orderAuditKind(delivery),uid=useAppStore(s=>s.user?.uid);
  const channel=health.rows.find(r=>r.id==='whatsapp');
  const [correction,setCorrection]=useState(false);
+ // V14: avisos ao cliente e troca entre sistemas são assuntos diferentes.
+ const [tab,setTab]=useState<'cliente'|'integracao'>(kind==='site_relay'?'integracao':'cliente');
  const [result,setResult]=useState<Result|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false),lock=useRef(false);
  const inspect=async()=>{
   if(lock.current||kind==='unsupported'||!uid)return;
@@ -67,6 +83,10 @@ export function OrderCommunicationPanel({delivery}:{delivery:Delivery}){
    :kind==='unsupported'
    ?<p className="rounded-xl bg-zinc-950/60 p-3 text-xs text-zinc-400">Esta origem ou identidade ainda não possui auditoria de mensagens vinculada no Entregas.</p>
    :<section aria-label="Mensagens ao cliente" className="space-y-2">
+    <div role="tablist" aria-label="Tipo de comunicação" className="flex gap-1.5">{([['cliente','Cliente'],['integracao','Integração']] as const).map(([value,label])=><button type="button" role="tab" key={value} aria-selected={tab===value} onClick={()=>setTab(value)} className={'min-h-11 rounded-xl px-4 text-xs font-bold '+(tab===value?'bg-zinc-800 text-zinc-50':'text-zinc-400')}>{label}</button>)}</div>
+    {tab==='cliente'&&kind==='site_relay'&&<p className="rounded-xl border border-zinc-800 p-3 text-xs leading-relaxed text-zinc-400">As mensagens ao cliente deste pedido saem pelo Site e não são consultadas aqui.</p>}
+    {tab==='integracao'&&kind==='manual'&&<p className="rounded-xl border border-zinc-800 p-3 text-xs leading-relaxed text-zinc-400">Pedido lançado aqui no app: não há troca de avisos com o Site.</p>}
+    {(tab==='cliente')===(kind==='manual')&&<>
     <MessageRecoveryCard delivery={delivery} onFixPhone={()=>setCorrection(true)} onSent={()=>void inspect()}/>
     {error&&<div role="alert" className="rounded-2xl border border-amber-500/20 bg-amber-500/[.06] p-3">
      <p className="flex items-center gap-2 text-sm font-black text-amber-200"><AlertTriangle size={17} aria-hidden="true"/>Não foi possível consultar</p>
@@ -81,13 +101,14 @@ export function OrderCommunicationPanel({delivery}:{delivery:Delivery}){
       {rows.length>0&&<div role="group" aria-label="Resumo das mensagens ao cliente" className="flex flex-wrap gap-1.5">
        {COUNTERS.filter(label=>summary[label]>0||label==='Aguardando'||label==='Enviada'||label==='Entregue').map(label=><div key={label} className="min-w-0 flex-1 basis-[28%] rounded-xl bg-zinc-950/50 px-2 py-2 text-center"><b className={'block text-base tabular-nums '+labelTone[label]}>{summary[label]}</b><span className="block truncate text-[11px] text-zinc-500">{label}</span></div>)}
       </div>}
-      <ul aria-label="Mensagens do pedido" className="space-y-1.5">{rows.slice(0,6).map(row=><MessageRow key={row.key} row={row}/>)}
+      <ul aria-label="Mensagens do pedido" className="space-y-1.5">{rows.slice(0,6).map(row=><MessageRow key={row.key} row={row} recipient={maskContact(delivery.phone)}/>)}
        {stages.map(([type,title,reached])=><li key={type} className="flex min-h-12 items-center gap-2.5 rounded-xl border border-zinc-800/70 px-3 py-2"><Clock3 size={17} className="shrink-0 text-zinc-500" aria-hidden="true"/><span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-200">{title}</strong><span className="block text-[11px] text-zinc-500">{reached?'Nenhum envio retornado nesta consulta':'Aguardando etapa do pedido'}</span></span></li>)}
       </ul>
       {!rows.length&&<p className="px-1 text-xs text-zinc-400">Nenhum registro retornado nesta consulta. Isso não comprova ausência de mensagens.</p>}
       <p className="text-[11px] leading-relaxed text-zinc-500">Consulta de {when(result.audit.checkedAt)}. {result.audit.sampleLimited?'Amostra limitada; histórico não integral. ':''}Entrega e leitura só aparecem quando comprovadas pela fonte.</p>
      </>)}
     {result?.kind==='site_relay'&&<div className="space-y-1.5"><p className="text-[11px] font-bold text-sky-200">Eventos Entregas → Site</p>{result.rows.length?<ul className="space-y-1.5">{result.rows.slice(0,6).map(r=><li key={r.key} className="flex min-h-12 items-center gap-2.5 rounded-xl bg-zinc-950/50 px-3 py-2"><span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-100">{r.event}</strong><span className="block text-[11px] text-zinc-500">{when(r.at)}{r.conflict?' · evidências conflitantes':''}</span></span><span className="shrink-0 text-[11px] font-bold text-sky-300">{r.state}</span></li>)}</ul>:<p className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-400">Nenhum evento retornado nesta consulta.</p>}</div>}
+    </>}
     <button type="button" onClick={()=>router.push(historyHref)} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.06] px-3 text-left text-xs font-bold text-sky-200"><History size={17}/><span className="flex-1">Histórico de comunicação<small className="mt-0.5 block font-normal text-zinc-400">{kind==='site_relay'?'Avisos e confirmações disponíveis':'Envios, tentativas e confirmações'}</small></span><ChevronRight size={16}/></button>
    </section>}
 

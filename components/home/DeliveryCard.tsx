@@ -1101,7 +1101,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                                 {paymentLabel}
                                 {item.drinks?.trim() ? ` · ${item.drinks.trim()}` : ''}
                               </p>
-                              {item.site_pix_key_copied_at&&itemPayment==='pending'&&<p className="mt-1 text-[11px] font-bold text-amber-200">Chave Pix copiada · conferir</p>}
+                              {(item.site_pix_informed_at||item.site_pix_key_copied_at)&&itemPayment==='pending'&&<p className="mt-1 text-[11px] font-bold text-amber-200">{item.site_pix_informed_at?'Cliente avisou que pagou':'Chave Pix copiada'} · conferir</p>}
                               <Link href={`/entregas/details?id=${encodeURIComponent(item.id)}${operationalDateQuery}`} onClick={event=>event.stopPropagation()} className="mt-2 inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-sky-500/25 px-2 text-[11px] font-bold text-sky-200">Ver pedido</Link>
                             </div>
                             <span className="shrink-0 text-[11px] font-black text-emerald-400">{isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(charge)}`}</span>
@@ -1184,7 +1184,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                       ) : paymentState === 'paid' ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300"><CheckCircle2 size={11}/> Pago</span>
                       ) : delivery.payment_method === 'pix' && paymentState === 'pending' ? (
-                        <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold', isSitePixAwaitingAdvance(delivery) ? 'text-amber-300' : 'text-emerald-300')}><QrCode size={11} className="shrink-0"/>{paymentStateLabel}{delivery.site_pix_key_copied_at ? ' · chave copiada' : deliveryCustomerCharge(delivery) > 0 && !delivery.completed && !delivery.deferred_payment ? ` · ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(deliveryCustomerCharge(delivery))}`}` : ''}</span>
+                        <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold', isSitePixAwaitingAdvance(delivery) ? 'text-amber-300' : 'text-emerald-300')}><QrCode size={11} className="shrink-0"/>{paymentStateLabel}{delivery.site_pix_informed_at ? ' · cliente avisou' : delivery.site_pix_key_copied_at ? ' · chave copiada' : deliveryCustomerCharge(delivery) > 0 && !delivery.completed && !delivery.deferred_payment ? ` · ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(deliveryCustomerCharge(delivery))}`}` : ''}</span>
                       ) : (
                         <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold', payment.className.split(' ')[0])}><PaymentIcon size={11} className="shrink-0"/>{paymentState === 'pending' ? 'Pagamento pendente' : payment.label === 'Dinheiro' ? 'Cobrar dinheiro' : delivery.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão'}</span>
                       )}

@@ -114,6 +114,7 @@ const tests=[
   'scripts/test-one-driver-collection-20261221.cjs',
   'scripts/test-one-operational-convergence.cjs',
   'scripts/test-one-order-roundtrip.cjs',
+  'scripts/test-site-pix-signals.cjs',
   'scripts/test-one-reverse-relay.cjs',
   'scripts/test-one-stock-convergence.cjs',
   'scripts/test-one-channel-identity.cjs',

@@ -18,7 +18,7 @@ const mocks={'server-only':{},'node:crypto':crypto,'firebase-admin/firestore':{T
  './admin':{adminDb},'@/lib/analytics/server/projector':{projectOrderById:async()=>{}},
  './messagingFastLane':{drainMessagingIntentFastLane:async()=>({attempted:false})},'./relay':{drainIntegrationOutboxEvent:async()=>({sent:1})}};
 Object.assign(mocks,{'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)},after:()=>{}},
- '@/lib/integration/server/sitePixCopy':{},'@/lib/integration/server/sitePixConfirmation':{},'@/lib/integration/server/contactCorrection':{}
+ '@/lib/integration/server/sitePixCopy':{isSitePixSignal:()=>false},'@/lib/integration/server/sitePixConfirmation':{},'@/lib/integration/server/contactCorrection':{}
  });
 const cache=new Map();
 function load(file){
