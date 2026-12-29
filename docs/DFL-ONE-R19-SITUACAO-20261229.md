@@ -73,3 +73,16 @@ Cópias isoladas das duas revisões publicadas, banco e login emulados, dados fi
 | Pix "chave copiada" | **não chega na configuração atual da HML do Site**: falta `DFL_BOT_PIX_CONFIRMATION_V2_ENABLED=true`. Com a variável ligada no laboratório, chega. |
 
 Observação para o Site: na linha do tempo do cliente, "Aceito" e "Pronto" aparecem sem registro mesmo depois de o pedido avançar.
+
+## Par em laboratório com a candidata do Site `fe9f63dfe49b` (29/12/2026)
+
+| Cenário | Resultado |
+|---|---|
+| Pix "chave copiada" e "já paguei" | passou, um evento de cada mesmo com dois toques; a cópia chega com e sem as variáveis `DFL_BOT_*` no Site |
+| Confirmação pelo Admin do Site | passou: Entregas marca pago; segunda confirmação devolve `changed:false` |
+| Confirmação pelo Entregas | **não chega ao Site na configuração atual**: o Entregas não tem `DFL_BOT_PIX_SYNC_ENABLED`; o aviso fica pendente e a tela oferece "Conferir sincronização com o Site" |
+| Mesma variável no Entregas | **a proteção da homologação recusa o acesso inteiro** ("variável de envio real ou banco produtivo ativa") |
+| Linha do tempo (Admin do Site: aceito, em preparo, pronto) | com `DFL_BOT_ACCEPTANCE_SYNC_ENABLED=1` no Site, "Aceito" confirmado e "Pronto" como etapa atual |
+| Centro de Homologação do Site com as variáveis `DFL_BOT_*` | **recusa preparar cenários** (`PRODUCTIVE_INTEGRATION_CONFIGURED`) |
+
+No pedido `site_a458eaf8b2ae` o "Pronto" não foi marcado (o roteiro só aceitou e pôs em preparo).
