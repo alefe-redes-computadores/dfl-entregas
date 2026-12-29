@@ -148,7 +148,7 @@ async function main(){
   const context={drafts,canonicalizeOperationalAddress,cleanStreet:canonicalizeOperationalAddress(street,'Centro').address,
     crypto:globalThis.crypto,origin:'ifood',fulfillmentMode:'delivery',routeId:batchRoute.id,now:stamp,
     parseMoney:Number,explicitBrazilPhone:()=>'',resolvedMapsLink:'',cleanObservation:'',selectedCustomerId:'',
-    temporaryCustomerId:'',stopSource:null,placeSelection:null,excludeFromReports:false,excludeCustomerMetrics:false,
+    temporaryCustomerId:'',addressComplement:'',addressReference:'',stopSource:null,placeSelection:null,excludeFromReports:false,excludeCustomerMetrics:false,
     isUrgent:false,platformManaged:true,externalCourier:true,storeReceipt:false,platformPaymentRecord:()=>({is_paid:true,payment_method:'pix'}),
     recordActionLatency:()=>{},deliveryImportDocumentId:identity.deliveryImportDocumentId,
     reconcileBeverageCatalogLinks:()=>[],ownerOrderContext:null,
