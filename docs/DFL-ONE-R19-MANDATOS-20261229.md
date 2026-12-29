@@ -1,4 +1,6 @@
-# Mandatos do proprietário R19 — E01 a E26 (29/12/2026)
+# Mandatos do proprietário R19 — E01 a E38 (29/12/2026)
+
+Atualização: chegaram também V18–V23 e E30–E38. E27–E29 são citados mas não chegaram; V14 e V15 também não.
 
 Texto como recebido. Referências visuais vieram como capturas na conversa; não são versionadas aqui (uma delas é tela real com dado de cliente). O proprietário avisou que ainda enviará o resto do mandato e as últimas imagens.
 
@@ -376,6 +378,169 @@ QUALITY BY CONSTRUCTION.
 ZERO FUNCTIONAL LOSS.
 ZERO FALSE GREEN.
 ZERO DATA LOSS.
+
+GO — CONTINUE UNTIL DONE.
+```
+
+---
+
+```
+ONE GUARDIAN R19 — DFL ENTREGAS
+
+LIGEIRO — ABSOLUTE PROACTIVE CONTEXTUAL INTELLIGENCE
+
+Determinação complementar cumulativa aos mandatos E01–E29.
+
+E30 — Referências GOLD do Ligeiro
+
+Adotar as referências complementares:
+
+- V18 — Criação de rota.
+- V19 — Card expandido e pagamento.
+- V20 — Ficha do pedido e inteligência relacional.
+- V21 — Acompanhamento operacional da rota.
+- V22 — Comunicação inteligente.
+- V23 — Reconciliação assistida de estoque.
+
+Preservar a identidade oficial do Ligeiro, sua iconografia, linguagem, componentes e autoridade cromática semântica.
+
+Os desenhos constituem referências mínimas, não limites de atuação.
+
+E31 — Autonomia investigativa e evolutiva
+
+Reafirma-se expressamente a autonomia técnica anteriormente concedida ao executor.
+
+Investigar todas as superfícies do aplicativo nas quais o Ligeiro possa acrescentar valor operacional, contextual, relacional, preventivo ou decisório.
+
+O executor está autorizado a identificar, projetar, implementar e certificar manifestações adicionais pertinentes, sem depender de novos desenhos ou determinações individuais do Guardian.
+
+Não aguardar que a autoridade soberana identifique cada oportunidade.
+
+Não restringir a evolução às telas explicitamente desenhadas.
+
+E32 — Inteligência por construção
+
+Durante a evolução de qualquer jornada, avaliar sistematicamente:
+
+- Quais informações relacionadas podem contribuir para a decisão?
+- Existem divergências ou impedimentos detectáveis?
+- Existe oportunidade legítima de prevenção?
+- O contexto histórico pode ajudar?
+- Existe uma ação operacional que possa ser oferecida?
+- O Ligeiro pode reduzir navegação ou esforço desnecessário?
+
+Quando houver benefício concreto, incorporar a inteligência contextual utilizando os mecanismos compartilhados.
+
+Quando não houver benefício, preservar a simplicidade da interface.
+
+E33 — Inteligência proporcional e semântica
+
+Não transformar a presença do Ligeiro em obrigação visual indiscriminada.
+
+Utilizar manifestações proporcionais à relevância da informação:
+
+- Indicadores compactos.
+- Recomendações contextuais.
+- Cards de inteligência.
+- Expansões explicativas.
+- Jornadas guiadas.
+- Ações de resolução.
+
+Preservar as cores semânticas oficiais de cada domínio e estado.
+
+Não criar uma identidade paralela para o assistente.
+
+E34 — Autoridade operacional
+
+O Ligeiro deverá consumir as autoridades canônicas de dados e operações.
+
+Não duplicar cálculos, contratos financeiros, regras de estoque, mecanismos de roteamento ou comunicação.
+
+Não apresentar inferências como fatos confirmados.
+
+Não inventar informações ou recomendações para preencher espaços.
+
+Não executar decisões sensíveis sem as confirmações e permissões pertinentes.
+
+E35 — Governança permanente
+
+Incorporar os princípios de inteligência contextual à governança existente.
+
+Toda nova superfície ou evolução relevante deverá considerar a aplicabilidade do Ligeiro.
+
+Estabelecer mecanismos verificáveis de prevenção de regressões, preservação funcional, consistência semântica e reutilização.
+
+Não considerar suficiente a simples presença visual de um card do Ligeiro.
+
+Certificar a utilidade, fundamentação, ação contextual e integridade das informações.
+
+E36 — Continuidade controlada
+
+Preservar a candidata atual e os laboratórios válidos.
+
+Incorporar as determinações cumulativamente na próxima candidata quando necessário.
+
+Manter o PR #33 e a continuidade integral da engenharia.
+
+Preservar a Home anteriormente aprovada.
+
+Não remover funcionalidades ausentes nos desenhos.
+
+Não ampliar autorizações de publicação existentes.
+
+Entregar evidências das manifestações implementadas, das oportunidades investigadas e das decisões fundamentadas de aplicação ou não aplicação.
+
+ABSOLUTE LIGEIRO IDENTITY.
+ABSOLUTE CONTEXTUAL INTELLIGENCE.
+ABSOLUTE RELATIONAL EXPERIENCE.
+CONTINUOUS QUALITY ENFORCEMENT.
+QUALITY BY CONSTRUCTION.
+ZERO FUNCTIONAL LOSS.
+ZERO FALSE GREEN.
+ZERO DATA LOSS.
+
+GO — CONTINUE UNTIL DONE.
+```
+
+---
+
+```
+ONE GUARDIAN R19 — DFL ENTREGAS
+
+GOLD REFERENCES — INTELLIGENT ADAPTATION & AUTONOMY
+
+E37 — Interpretação cumulativa das referências GOLD
+
+Os desenhos V06–V23 constituem referências evolutivas e complementares, não especificações rígidas ou independentes.
+
+Interpretar o conjunto integralmente, reconciliando as referências anteriores com as determinações posteriores.
+
+A ausência do Ligeiro, de campos, ações, relações ou funcionalidades em determinado desenho não representa determinação de exclusão.
+
+O executor está expressamente autorizado a aprimorar, combinar, adaptar e superar os desenhos apresentados, desde que preserve:
+
+- Identidade visual oficial.
+- Cores semânticas.
+- Funcionalidades existentes.
+- Autoridades canônicas.
+- Hierarquia operacional.
+- Experiência relacional.
+- Progressive Disclosure.
+- Desempenho e integridade dos dados.
+
+E38 — Extrapolação autônoma
+
+Aplicar retroativamente os princípios de inteligência contextual do Ligeiro às referências anteriores e às demais superfícies pertinentes.
+
+Não aguardar novos desenhos para identificar oportunidades de evolução.
+
+Não reproduzir mecanicamente interfaces quando houver uma solução superior, fundamentada e consistente com a linguagem visual oficial.
+
+Preservar a Home anteriormente aprovada.
+
+A autonomia anteriormente concedida permanece integralmente vigente, dentro dos limites operacionais e de publicação estabelecidos.
+
+Os desenhos representam o piso de qualidade, não o teto de excelência.
 
 GO — CONTINUE UNTIL DONE.
 ```
