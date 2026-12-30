@@ -255,9 +255,9 @@ export default function RelatoriosPage() {
           />
           {(driver || revenueWhy) && <div data-ligeiro-band className="col-span-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.055] px-3.5 pb-1.5 pt-1">{driver && <LigeiroNote domain="financeiro" text={`${driver.title}: ${driver.message}`} action={driver.action} onAction={() => setActiveTab('operacao')} />}{revenueWhy && (driver ? <p className="pb-1.5 text-[11px] leading-relaxed text-zinc-300">{revenueWhy}</p> : <LigeiroNote domain="financeiro" text={revenueWhy} />)}</div>}
           <SummaryCard
-            title="Clientes novos"
+            title={periodKey==='all'?'Clientes atendidos':'Clientes novos'}
             value={model.metrics.newCustomerCount}
-            subtitle="Primeiro pedido real no período"
+            subtitle={periodKey==='all'?'Com pelo menos um pedido':'Primeiro pedido real no período'}
             icon={<UserRound size={20} />}
             accentColor="blue"
           />

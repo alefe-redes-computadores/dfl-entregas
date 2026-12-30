@@ -15,6 +15,7 @@ const tint: Record<string, string> = {
   Concluído: 'border-emerald-500/20 bg-emerald-500/[.07] text-emerald-300',
   Pendente: 'border-amber-500/20 bg-amber-500/[.07] text-amber-300',
   Cancelado: 'border-red-500/20 bg-red-500/[.07] text-red-300',
+  Encerrado: 'border-zinc-700 bg-zinc-800/40 text-zinc-300',
   iFood: 'border-red-500/20 bg-red-500/[.07] text-red-300',
   '99Food': 'border-amber-500/20 bg-amber-500/[.07] text-amber-300',
   Keeta: 'border-keeta/20 bg-keeta/[.07] text-keeta-soft',
@@ -25,7 +26,7 @@ const tint: Record<string, string> = {
 
 export function ReportOrderPulse({statuses, origins, onStatus, onOrigin, hideOrigins}: Props) {
   const [showOrigins, setShowOrigins] = useState(false);
-  const order = ['Pendente','Concluído','Cancelado'];
+  const order = ['Pendente','Concluído','Cancelado', ...(statuses.some(item => item.key === 'Encerrado') ? ['Encerrado'] : [])];
   const byStatus = new Map(statuses.map((item): [string, ReportBucket] => [item.key, item]));
   const total = statuses.reduce((sum, b) => sum + b.count, 0);
   return <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-3.5" aria-label="Resumo navegável dos pedidos">
@@ -33,7 +34,7 @@ export function ReportOrderPulse({statuses, origins, onStatus, onOrigin, hideOri
       <div><h2 className="flex items-center gap-2 text-sm font-black text-zinc-100"><PackageCheck size={16} className="text-amber-300"/>Situação dos pedidos</h2>
         <p className="mt-0.5 text-[11px] text-zinc-500">{total} {total===1?'pedido':'pedidos'} no período · toque para ver quais são</p></div>
     </div>
-    <div className="mt-3 grid grid-cols-3 gap-1.5">
+    <div className={`mt-3 grid gap-1.5 ${order.length===4?'grid-cols-4':'grid-cols-3'}`}>
       {order.map(key => {
         const value = byStatus.get(key)?.count || 0;
         return <button key={key} type="button" disabled={!value} onClick={()=>onStatus(key)} aria-label={`Ver ${value} ${value===1?'pedido':'pedidos'} ${key.toLowerCase()}`} className={`min-w-0 rounded-xl border px-2 py-3 text-center disabled:opacity-35 ${tint[key]}`}>

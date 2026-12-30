@@ -63,7 +63,7 @@ import { groupDeliveriesByStop } from '@/lib/route-stops';
 import { deliveryAttemptTimeline, retryAttemptLabel } from '@/lib/delivery-attempts';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { deliveryMessageText } from '@/lib/whatsapp';
-import { toast } from '@/lib/operational-toast';
+import { operationalErrorExplanation, readableError, toast } from '@/lib/operational-toast';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
@@ -560,8 +560,7 @@ function DeliveryDetailsContent() {
     } catch (error) {
       void vibrate(ImpactStyle.Heavy);
       toast.error('Não foi possível concluir o pedido.', {
-        description: error instanceof Error && error.message === SITE_PIX_HOLD_MESSAGE
-          ? SITE_PIX_HOLD_MESSAGE : 'O estado anterior foi restaurado. Tente novamente.',
+        description: readableError(error, operationalErrorExplanation(error)),
       });
     } finally {
       completionLock.current = false;

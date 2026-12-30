@@ -119,6 +119,10 @@ export function assertRemoteDeliveryTransition(
   if (remote.route_id !== local.route_id || Boolean(remote.completed) !== Boolean(local.completed)) {
     throw new Error('Este pedido mudou de rota ou situação em outro aparelho. Atualize antes de continuar.');
   }
+  // Baixa recusada porque o Site confirmou o Pix com a tela aberta: dizer o motivo, para não cobrar de novo.
+  if (updated.completed === true && remote.site_payment_confirmed_at && !local.site_payment_confirmed_at) {
+    throw new Error('O Site confirmou o Pix deste pedido agora. Confira o pagamento e dê a baixa de novo, sem cobrar.');
+  }
   if (remote.updated_at && local.updated_at && remote.updated_at !== local.updated_at) {
     throw new Error('Este pedido foi atualizado em outro aparelho. Sincronize antes de salvar.');
   }
