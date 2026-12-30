@@ -20,7 +20,7 @@ export function TeamPerformance({ rows, periodLabel, onSelect }: { rows: TeamRow
       {TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={`min-h-10 flex-1 rounded-xl text-xs font-bold ${tab === key ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-500'}`}>{label}</button>)}
     </div>
     {!shown.length ? <p className="py-6 text-center text-xs text-zinc-500">{tab === 'time' ? 'Nenhuma rota com duração confiável neste período.' : 'Nenhuma entrega concluída por motoboy neste período.'}</p>
-      : <ul className="mt-2 space-y-1">{shown.map((row, index) => <li key={row.name}>
+      : <ul className="mt-2 space-y-1">{shown.map((row, index) => <li key={`${row.name}-${index}`}>
         <button type="button" onClick={() => onSelect(row.name)} className="block min-h-12 w-full py-1.5 text-left">
           <span className="flex items-baseline justify-between gap-3"><span className="min-w-0 break-words text-xs font-bold text-zinc-200">{row.name}</span><strong className="shrink-0 text-sm font-black tabular-nums text-zinc-50">{tab === 'time' ? `${value(row)} min` : value(row)}</strong></span>
           <span className="mt-1.5 block"><Meter ratio={top ? (value(row) as number) / top : 0} tone={SERIES_TONES[index % SERIES_TONES.length]} /></span>

@@ -28,10 +28,15 @@ function Content() {
   const physical = valid ? parseStockQuantityInput(raw) : null;
   const delta = physical === null ? null : Number((physical - product.current_quantity).toFixed(4));
   const negative = product.current_quantity < 0;
+  const safeTime = (value?: string) => { const parsed = Date.parse(value || ''); return Number.isFinite(parsed) ? parsed : 0; };
   const origin = movements
     .filter(m => m.product_id === product.id && isBeverageAutoReceipt(m) && m.type === 'saida' && (m.balance_after ?? 0) < 0)
-    .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at))[0];
-  const originOrder = origin?.source_delivery_ids?.[0];
+    .sort((a, b) => safeTime(b.occurred_at) - safeTime(a.occurred_at))[0];
+  const originOrders = (origin?.source_delivery_ids ?? []).filter(Boolean);
+  const originOrder = originOrders[0];
+  const originDate = origin && safeTime(origin.occurred_at) > 0
+    ? new Date(safeTime(origin.occurred_at)).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+    : null;
 
   const confirm = async () => {
     if (busy || physical === null) return;
@@ -53,6 +58,17 @@ function Content() {
     </div>
     <LigeiroNote domain="estoque" text={negative ? 'Uma venda foi registrada sem saldo suficiente. A movimentação foi preservada; confira a quantidade física para reconciliar.' : 'Confira a quantidade na prateleira. Só a diferença vira uma nova movimentação.'}
       action={originOrder ? 'Ver o pedido que deixou o saldo negativo' : undefined} onAction={originOrder ? () => router.push(`/entregas/details?id=${encodeURIComponent(originOrder)}`) : undefined} />
+    {negative && origin && <PremiumCard className="space-y-2 p-4">
+      <p className="text-xs font-bold text-zinc-200">Origem da divergência</p>
+      <p className="text-xs text-zinc-400">
+        {originDate ? `${originDate} · ` : ''}Baixa de <span className="font-bold tabular-nums text-zinc-200">{formatStockQuantity(origin.quantity, product.unit)}</span>
+        {typeof origin.balance_after === 'number' ? <> · saldo após a baixa: <span className="font-bold tabular-nums text-amber-300">{formatStockQuantity(origin.balance_after, product.unit)}</span></> : null}
+      </p>
+      {originOrders.length > 1 && <div className="flex flex-wrap gap-2 pt-1">
+        {originOrders.map((orderId, idx) => <button key={`${orderId}-${idx}`} type="button" onClick={() => router.push(`/entregas/details?id=${encodeURIComponent(orderId)}`)}
+          className="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-zinc-200 hover:border-amber-300/40">Pedido {orderId.slice(-8).toUpperCase()}</button>)}
+      </div>}
+    </PremiumCard>}
     <PremiumCard className="space-y-3 p-4">
       <label className="block text-xs text-zinc-400">Quantidade física conferida ({product.unit})
         <input inputMode="decimal" value={raw} placeholder="–" onChange={e => setRaw(e.target.value.slice(0, 24))} aria-invalid={raw !== '' && !valid}
