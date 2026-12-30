@@ -534,3 +534,4 @@ Produção NÃO elegível. Sem deploy, sem APK novo, sem HML nova.
 - E04 Ligeiro (`filter is not a function` em DDABFC5C): não reproduzido por leitura; precisa da pilha do erro.
 - Lista de baixas antigas (autorizada, somente leitura): `scripts/relatorio-pix-sem-confirmacao.cjs`. Ainda não executada: este ambiente não tem credencial do banco.
 - Contrato bilateral do Pix testado em memória (Entregas 85c8ea53 x Site 5b4d5ba9): pago e sem duplicar. Aberto no Site: com `DFL_BOT_PIX_CONFIRMATION_V2_ENABLED` desligada, confirmação posterior do Admin faz o aviso ser recusado. Não substitui o laboratório com os dois apps rodando.
+- Confirmação financeira desvinculada do BOT (envio da fila e disparo na hora não exigem `DFL_BOT_PIX_SYNC_ENABLED`); o aviso ao cliente segue na chave do BOT; a proteção de isolamento da HML não mudou. Substitui o item anterior sobre conferir essa chave na produção.

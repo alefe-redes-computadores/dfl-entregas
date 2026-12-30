@@ -103,7 +103,9 @@ function eligible(
   if(analytics ? !revisionedNativeAnalytics(data) : !REVERSE_EVENT_TYPES.has(String(data.event_type)))return false;
   if(data.event_type==='delivery.payment_confirmed'){
     const p=data.payload as Record<string,unknown>|undefined;
-    if(p?.manualPixV1===true?process.env.DFL_BOT_PIX_CONFIRMATION_V2_ENABLED!=='true':process.env.DFL_BOT_PIX_SYNC_ENABLED!=='true')return false;
+    // A confirmação financeira do pedido do Site não depende do BOT (regra soberana do Pix, 30/12).
+    // Só o Pix manual, que vira aviso ao cliente, continua atrás da chave do BOT.
+    if(p?.manualPixV1===true&&process.env.DFL_BOT_PIX_CONFIRMATION_V2_ENABLED!=='true')return false;
   }
   if (data.status === 'pending') return true;
   if (data.status === 'failed') {

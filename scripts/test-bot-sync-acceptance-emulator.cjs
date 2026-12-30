@@ -71,11 +71,10 @@ function event(id,type,status,at,extra={}){
  assert.equal((await ref.get()).data().is_paid,true);assert.equal((await outbox.get()).data().payload.amountCents,5000);
  const relay=load('lib/integration/server/reverseOutboxRepository.ts');
  process.env.DFL_BOT_PIX_SYNC_ENABLED='false';
- assert.equal((await relay.claimReverseOutboxByEventId({eventId:record.event_id,workerId:'off',lockMs:60000})).kind,'not_claimed');
- process.env.DFL_BOT_PIX_SYNC_ENABLED='true';
+ // Regra do Pix (30/12): chave do BOT desligada não segura a confirmação financeira.
  const claims=await Promise.all(['one','two'].map(workerId=>relay.claimReverseOutboxByEventId({eventId:record.event_id,workerId,lockMs:60000})));
  assert.equal(claims.filter(x=>x.kind==='claimed').length,1);
  assert.equal(claims.find(x=>x.kind==='claimed').item.event.event_type,'delivery.payment_confirmed');
- console.log('BOT PIX FIRESTORE PASS: same-transaction payment/outbox, competing commits, OFF gate and competing actual reverse relay claims.');
+ console.log('BOT PIX FIRESTORE PASS: same-transaction payment/outbox, competing commits, independent from BOT flag and competing actual reverse relay claims.');
  console.log('BOT SYNC-01 FIRESTORE PASS: acceptance creates identity, retry, checkout replay, delayed acceptance without status regression, no duplicate customer.');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>deleteApp(app));

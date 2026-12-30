@@ -28,5 +28,8 @@ const now = '2026-12-30T13:00:00.000Z';
   assert.equal(finance.sitePixConfirmedByCompletion({ ...order, payment_method: 'dinheiro' }), false);
   const store = fs.readFileSync(path.join(root, 'store/useAppStore.ts'), 'utf8');
   assert.ok(store.includes('if(autoReceipt&&sitePixConfirmedByCompletion({...deliveryToUpdate,...updatedData}))confirmingSitePix=true;'), 'a baixa precisa gerar o evento');
+  const relay = fs.readFileSync(path.join(root, 'lib/integration/server/reverseOutboxRepository.ts'), 'utf8');
+  const route = fs.readFileSync(path.join(root, 'app/api/integration/site-pix-sync/route.ts'), 'utf8');
+  assert.ok(!relay.includes('DFL_BOT_PIX_SYNC_ENABLED') && !route.includes('DFL_BOT_PIX_SYNC_ENABLED'), 'confirmação financeira não depende do BOT');
   console.log('R22 Pix na baixa: recebido e avisado ao Site PASS');
 })().catch(error => { console.error(error); process.exit(1); });
