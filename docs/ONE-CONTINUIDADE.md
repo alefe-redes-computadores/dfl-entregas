@@ -475,3 +475,31 @@ Conteúdo certificado no CI: `e7edde8a`. Inclui conferência em lista com revis�
 ## Parecer Muse sobre 2ab7438 (27/12/2026)
 E01–E08 em `DFL-ONE-ADENDO-R15-AUTORIDADE-20261227.md`. Abertos: E06 (decisão sobre a conta de teste ler a
 previsão), E07 (certificação com o Site), tela de Relatórios em E01.
+
+## 30/12/2026 — R19 convergência operacional final (descongelada por autorização do proprietário)
+
+Substitui o congelamento registrado acima. 810295f8 e o APK B771 ficam como referência de recuperação.
+
+Decisão expressa do proprietário: Site/Admin e Entregas podem ambos marcar saída e conclusão, convergindo num estado canônico.
+
+| Item | Estado | Observação |
+|---|---|---|
+| C01 retorno aberto | implementado, aguardando certificação | resposta `outcome: pending` / `RETURN_OPEN`; evento gravado, não aplicado |
+| C02 saída e conclusão do Site | implementado, aguardando certificação | ficha diz o que se sabe; nenhuma rota ou posição é criada |
+| C03 confirmação por pedido | implementado, aguardando certificação | resposta `applied/already_applied/pending/stale/refused`; envio manual nomeia cada pedido e não declara sucesso sem envio |
+| C04 link privado de pedido do Site (HML) | implementado, aguardando certificação | sem depender do ensaio D05 |
+| C05 marca de teste | recepção implementada | `payload.hmlSynthetic`, ignorada fora da homologação; o envio é do Site |
+| C10 troco na ficha | implementado, aguardando certificação | mesma conta do caixa da rota |
+| C11 previsão velha ou vencida | implementado, aguardando certificação | dito na Home |
+| C12 alerta do Ligeiro | implementado, aguardando certificação | baixa vinda do Site não vira "Site sem confirmação" |
+| C13 rotas antigas | já atendido | a tarefa da Home abre as rotas abertas daquele dia |
+
+BOT: a publicação no Supabase ficou com o executor do Site. Gates locais: 533 suítes e telas a 390 px em laboratório. Sem merge nem produção.
+
+Cenários para o Muse (dados fictícios, par novo Site × Entregas):
+1. Retorno aberto → marcar Finalizado no Site: Entregas não conclui, avisa e responde pendente; resolver o retorno e conferir as duas linhas do tempo.
+2. "Saiu para Entrega" pelo Admin sem rota: a ficha diz "Saída informada pelo Site", sem posição.
+3. Perder a resposta de uma baixa, sincronizar de novo: um único registro, sem segunda baixa; o aviso nomeia o pedido.
+4. Pedido do Site → emitir link privado (Pedido → Histórico e acompanhamento) → visitante → retorno → nova tentativa → encerramento → revogação.
+5. Dinheiro com troco: ficha e conferência de saída mostram o mesmo valor.
+

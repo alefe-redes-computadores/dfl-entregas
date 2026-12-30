@@ -27,4 +27,5 @@ assert(fs.readFileSync('app/api/integration/events/route.ts','utf8').includes("o
 const home=fs.readFileSync('components/home/BeforeOpening.tsx','utf8');
 assert(home.includes('data-home-rain-expired')&&home.includes(', desatualizada.'),'previsão velha ou vencida é dita na Home');
 assert(fs.readFileSync('lib/operation/ligeiro-signals.ts','utf8').includes("operational_completion_source!=='dfl_site')return 'Entrega concluída aqui"),'baixa vinda do Site não vira alerta de Site sem confirmação');
+assert(persist.includes("hmlSynthetic === true && hmlBuildEnabled(")&&(persist.match(/\.\.\.syntheticMark\(event\.payload\)/g)||[]).length===2,'marca de teste só na homologação, na criação e na atualização');
 console.log('R19 autoridade compartilhada: aviso fiel, resposta por evento e envio com evidência');

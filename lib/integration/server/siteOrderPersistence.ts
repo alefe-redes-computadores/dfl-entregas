@@ -1,4 +1,5 @@
 import 'server-only';
+import { hmlBuildEnabled } from '@/lib/tracking/hml/policy';
 import { unresolvedReturn } from '@/lib/operation/returned-handover';
 import { createHash } from 'node:crypto';
 import { siteGuestIdentityEvidence, siteCustomerExistingEvidenceMatch } from '@/lib/integration/site-guest-identity';
@@ -493,7 +494,7 @@ export async function consumeDflSiteOrderCreatedPersisted(
       tx.create(customerRef, firestoreData(customer));
     }
 
-    tx.create(deliveryRef, firestoreData(delivery));
+    tx.create(deliveryRef, firestoreData({ ...delivery, ...syntheticMark(event.payload) }));
 
     if (!orderIdentity) {
       tx.create(
@@ -602,6 +603,11 @@ function incomingWins(
   if (incoming.time !== current.time) return incoming.time > current.time;
   return incoming.eventId.localeCompare(current.eventId) > 0;
 }
+
+/** C05: marca de pedido de teste vinda do Site. Só vale no ambiente de homologação; em produção é ignorada. */
+const syntheticMark = (payload: unknown): { hmlSynthetic?: true } =>
+  (payload as { hmlSynthetic?: unknown }).hmlSynthetic === true && hmlBuildEnabled(process.env as Record<string, string | undefined>)
+    ? { hmlSynthetic: true } : {};
 
 /** Status comercial que afirma algo sobre a rua: saída ou conclusão. */
 const siteClaimsLogistics = (status: string) => /saiu|final|conclu|entregue|retirad/.test(
@@ -886,6 +892,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           site_order_coupon: typeof event.payload.cupom === 'string' && event.payload.cupom.trim() ? event.payload.cupom.trim() : null,
           site_order_reward_id: typeof event.payload.rewardId === 'string' && event.payload.rewardId.trim() ? event.payload.rewardId.trim() : null,
           site_order_commercial: commercial,
+          ...syntheticMark(event.payload),
           ...(incomingPixMoment ? { site_pix_moment: incomingPixMoment } : {}),
           ...(newRevision&&!siteCancelled?{site_commercial_revision_ref:revision}:{}),
           ...(!siteCancelled&&!siteFinalized&&!delivery.completed ? preparationReviewForChange(delivery,commercial,newRevision&&revision?revision.eventId:event.event_id,incoming.timestamp,newRevision) ?? {} : {}),
