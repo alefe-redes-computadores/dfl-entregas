@@ -147,16 +147,18 @@ export default function RouteDetailsPage() {
   const departureReady = isRouteDepartureReady(route, deliveries);
   const departureNeedsReview = routeDepartureNeedsReview(route, deliveries);
   const changeDepartureReady = async (ready: boolean,signature?:string) => {
-    if (busy) return;
-    if(ready&&!signature){setDepartureChecklistOpen(true);return;}
+    if (busy) return false;
+    if(ready&&!signature){setDepartureChecklistOpen(true);return false;}
     setBusy(true);
     try {
-      if (!ready && !await confirmOperationalAction({title:'Voltar à montagem',description:'A saída real da rota não será alterada.',confirmLabel:'Voltar à montagem',danger:true})) return;
+      if (!ready && !await confirmOperationalAction({title:'Voltar à montagem',description:'A saída real da rota não será alterada.',confirmLabel:'Voltar à montagem',danger:true})) return false;
       await setRouteDepartureReady(route.id, ready,signature);
       if(ready)setDepartureChecklistOpen(false);
       toast.success(ready ? 'Rota conferida e pronta para sair.' : 'Rota voltou para montagem.');
+      return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível confirmar a rota.');
+      return false;
     } finally { setBusy(false); }
   };
   const submitStopTransfer = async (stop: DeliveryStopGroup, targetRouteId: string) => {
@@ -252,7 +254,7 @@ export default function RouteDetailsPage() {
   };
 
   const confirmStartRoute = async (signature:string) => {
-    if (busy) return;
+    if (busy) return false;
 
     setBusy(true);
 
@@ -264,12 +266,14 @@ export default function RouteDetailsPage() {
         description:
           'Checklist conferido e horário real de saída registrado.',
       });
+      return true;
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
           : 'Não foi possível iniciar a rota.',
       );
+      return false;
     } finally {
       setBusy(false);
     }
@@ -643,13 +647,14 @@ export default function RouteDetailsPage() {
           onConfirm={confirmStartRoute}
           onPrepare={signature=>changeDepartureReady(true,signature)}
           onSavePartial={async(expected,receipts)=>{
-            if(busy)return;
+            if(busy)return false;
             setBusy(true);
             try{
               await saveRouteDepartureTaskDraft(route.id,expected,receipts);
               setDepartureChecklistOpen(false);
               toast.success('Conferência parcial salva. A rota continua em montagem.');
-            }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível salvar a conferência.');}
+              return true;
+            }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível salvar a conferência.');return false;}
             finally{setBusy(false);}
           }}
         />

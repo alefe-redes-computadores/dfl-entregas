@@ -31,6 +31,7 @@ vm.runInNewContext(helperJs,{
       return {isCancelledSiteDelivery:d=>
         d.site_order_status==='Cancelado' ||
         Boolean(d.operational_dismissed_at)};
+    if(id==='./return-to-store')return require('./helpers/load-residual-pure.cjs').loadPure('lib/operation/return-to-store.ts');
     if(id==='./remoteOperationGuards'){
       // R19: o mesmo helper verdadeiro de avisos do Site usado na conferência de saída.
       const guards={exports:{}};

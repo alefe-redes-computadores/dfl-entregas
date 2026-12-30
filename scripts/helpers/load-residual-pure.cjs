@@ -5,7 +5,7 @@ const allowed=new Set([
  'lib/operation-region.ts','lib/operation/order-composition.ts','lib/operation/site-addon-groups.ts',
  'lib/operational-address.ts','lib/ifood-order-parser.ts','lib/keeta-order.ts',
  'lib/operation/delivery-import-identity.ts','lib/operation/marketplace-text-parser.ts','lib/operation/order-field-reader.ts','lib/ifood-parser-quality.ts',
- 'lib/operation/route-departure-readiness.ts','lib/operation/remoteOperationGuards.ts','lib/operation/returned-handover.ts','lib/integration/site-order.ts',
+ 'lib/operation/route-departure-readiness.ts','lib/operation/return-to-store.ts','lib/operation/remoteOperationGuards.ts','lib/operation/returned-handover.ts','lib/integration/site-order.ts',
  'lib/integration/contracts.ts','lib/integration/site-combo-unit-guard.ts',
  'lib/operation/beverage-normalization.ts','lib/store/guardedEntityUpdate.ts',
  'lib/operation/site-order-presentation.ts','lib/operation/route-sparse-order.ts','lib/delivery-finance.ts'

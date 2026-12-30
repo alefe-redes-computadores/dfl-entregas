@@ -16,6 +16,7 @@ new Function('require','module','exports',ts.transpileModule(
 ).outputText)((id)=>{
  if(id==='@/lib/integration/site-order')return {isCancelledSiteDelivery:delivery=>delivery.site_order_status==='Cancelado'||Boolean(delivery.operational_dismissed_at)};
  if(id==='./remoteOperationGuards')return siteNoticeGuards;
+ if(id==='./return-to-store')return require('./helpers/load-residual-pure.cjs').loadPure('lib/operation/return-to-store.ts');
  throw Error('R266 unexpected dependency: '+id);
 },mod,mod.exports);
 const h=mod.exports;
@@ -148,13 +149,13 @@ const pre=read('scripts/pre-apk.cjs');
 const types=read('types/index.ts');
 for(const field of ['departure_ready_at','departure_ready_signature','departure_ready_revision','departure_ready_revoked_at'])ok(types.includes(field),'route model field '+field);
 ok(store.includes("setRouteDepartureReady: async (routeId, ready, expectedSignature) =>"),'single store action with signature from checked draft');
-ok(store.includes("await queueEntityWrite('routes', routeId, async () =>")&&store.includes('getDocsFromServer(query(collection(db,\'deliveries\'),where(\'route_id\',\'==\',routeId)))')&&store.includes('reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance)'),'server scoped reads and transactional write serialized');
+ok(store.includes("await queueEntityWrite('routes', routeId, async () =>")&&store.includes('getDocsFromServer(query(collection(db,\'deliveries\'),where(\'route_id\',\'==\',routeId)))')&&store.includes('reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance,reason=>'),'server scoped reads and transactional write serialized');
 ok(store.includes("if ((remote.updated_at || null) !== expectedUpdate)"),'stale route guard');
 ok(store.includes("!isRouteDepartureReady(current, routeDeliveries)"),'dispatch guard after ready becomes stale');
 ok(store.includes("const actorUid=get().user?.uid;")&&store.includes("if (!actorUid) throw new Error('Faça login antes de confirmar a rota.');")&&store.includes('syncOwnerStillCurrent(actorUid,get().user?.uid)'),'requires authenticated operator and retains account guard');
 ok(!store.includes('notifyRouteReady'),'no new message trigger');
 ok(store.includes('saveRouteDepartureTaskDraft: async(routeId,expected,receipts)')&&store.includes('partialDeparturePatch(remote,remoteItems,expected,receipts,nextEntityRevision(remote.updated_at??null))'),'partial save reads current route and deliveries in transaction');
-ok(departureUi.includes('draftVersion.current=departureDraftVersion(route)')&&departureUi.includes('await onSavePartial(draftVersion.current,partialReceipts)')&&departureUi.includes('Salvar conferência parcial'),'first edit captures CAS and explicit action submits only receipts');
+ok(departureUi.includes('currentDraftVersion=departureDraftVersion(route)')&&departureUi.includes('onSavePartial(currentDraftVersion,partialReceipts)')&&departureUi.includes('Salvar conferência parcial'),'explicit save uses current route CAS plus revalidated task receipts');
 ok(ui.includes('await saveRouteDepartureTaskDraft(route.id,expected,receipts)')&&home.includes('await saveRouteDepartureTaskDraft(route.id,expected,receipts)'),'both operational entry points persist partial receipts');
 
 ok(ui.includes('Conferir e iniciar rota')&&!ui.includes('Marcar rota pronta para sair'),'details has one departure entry point');
@@ -213,7 +214,7 @@ eq(revisionOnly(route,{...revised,motoboy_id:'m2'}),false,'courier changed');
 eq(revisionOnly(route,{...revised,started_at:'2026-11-05T11:05:00Z'}),false,'already departed');
 eq(revisionOnly(route,{...revised,...h.routeMembershipPatch(route,revised.updated_at)}),false,'membership changed');
 eq(h.routeDepartureSignature(revised,members),sig,'route revision alone does not invalidate checklist');
-ok(store.includes('if(!isRevisionOnlyAdvance(current,remote))throw new RouteDepartureConflict()'),'strict dispatch exception');
+ok(store.includes("if(!departureRouteRevisionOnly(current,remote,isRevisionOnlyAdvance))throw new RouteDepartureConflict('route_revision')"),'strict dispatch exception');
 
 ok(!departureUi.includes("label:'Bebidas · unidades'")&&!departureUi.includes("label:'Trocos'")&&departureUi.includes("key==='beverages'&&<div hidden={!expanded}")&&departureUi.includes("key==='cash'&&<div hidden={!expanded}")&&departureUi.includes('{drinks.length > 0 && (')&&departureUi.includes('(cashFlow.cashOrders.length > 0 || routeCash > 0) && ('),'one checklist, no duplicate beverage/cash summary, facts attached only to relevant tasks');
 ok(departureUi.includes("beverages:beverageReview.unknown.length>0,cash:routeCashShortage>0")&&departureUi.includes("openTasks[key]??Boolean(needsAttention[key])")&&departureUi.includes('Atenção antes da saída'),'critical facts remain visible');

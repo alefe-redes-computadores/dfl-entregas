@@ -4,6 +4,8 @@ const fs=require('fs');
 const tests=[
   'scripts/test-financial-epoch1-policy.cjs',
   'scripts/test-dv35-departure-task-signatures.cjs',
+  'scripts/test-terminal-causal-departure.cjs',
+  'scripts/test-r26-operational-integrity.cjs',
   'scripts/test-financial-cache-archive.cjs',
   'scripts/test-gold-temporal-viewport-feedback.cjs','scripts/test-no-native-controls.cjs',
 'scripts/test-ord-v2-open-routes.cjs','scripts/test-one-ds23-cancelamento.cjs','scripts/test-one-l09-mesma-visita.cjs','scripts/test-one-l23-respostas-bot.cjs','scripts/test-one-retorno-reinsercao.cjs',

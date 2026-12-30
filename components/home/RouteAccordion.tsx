@@ -436,7 +436,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   }, [previewInput]);
 
   const confirmStartRoute = async (signature:string) => {
-    if (actionBusy) return;
+    if (actionBusy) return false;
     setActionBusy(true);
     const startedMs = Date.now();
     try {
@@ -450,9 +450,11 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       toast.success('Rota iniciada.', { description: latencyMs >= 4000
         ? `Checklist salvo após ${(latencyMs / 1000).toFixed(1).replace('.', ',')} s de confirmação.`
         : 'Checklist conferido e horário real de saída registrado.' });
+      return true;
     } catch (error) {
       recordActionLatency('route_start', Date.now() - startedMs, 'failed');
       toast.error(error instanceof Error ? error.message : 'Não foi possível iniciar a rota.');
+      return false;
     } finally { setActionBusy(false); }
   };
 
@@ -489,17 +491,19 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   };
 
   const handleDepartureReady = async (ready: boolean,signature?:string) => {
-    if (actionBusy) return;
-    if(ready&&!signature){setDepartureChecklistOpen(true);return;}
+    if (actionBusy) return false;
+    if(ready&&!signature){setDepartureChecklistOpen(true);return false;}
     setActionBusy(true);
     try {
-      if (!ready && !await confirmOperationalAction({title:'Voltar à montagem',description:'Desfazer a conferência da rota? A saída física não será registrada por esta ação.',confirmLabel:'Voltar à montagem',danger:true})) return;
+      if (!ready && !await confirmOperationalAction({title:'Voltar à montagem',description:'Desfazer a conferência da rota? A saída física não será registrada por esta ação.',confirmLabel:'Voltar à montagem',danger:true})) return false;
       await setRouteDepartureReady(route.id, ready,signature);
       if(ready)setDepartureChecklistOpen(false);
       await safeRouteHaptic(true);
       toast.success(ready ? 'Rota pronta para sair.' : 'Rota voltou à montagem.');
+      return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível confirmar prontidão.');
+      return false;
     } finally { setActionBusy(false); }
   };
 
@@ -1113,13 +1117,14 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           onConfirm={confirmStartRoute}
           onPrepare={signature=>handleDepartureReady(true,signature)}
           onSavePartial={async(expected,receipts)=>{
-            if(actionBusy)return;
+            if(actionBusy)return false;
             setActionBusy(true);
             try{
               await saveRouteDepartureTaskDraft(route.id,expected,receipts);
               setDepartureChecklistOpen(false);
               toast.success('Conferência parcial salva. A rota continua em montagem.');
-            }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível salvar a conferência.');}
+              return true;
+            }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível salvar a conferência.');return false;}
             finally{setActionBusy(false);}
           }}
         />

@@ -7,7 +7,8 @@ const action = src.slice(src.indexOf('const handleCompletionAction'));
 const undo = action.slice(0, action.indexOf("if ((mode === 'pickup'"));
 assert.ok(/setIsUndoing\(true\)[\s\S]*completed: false[\s\S]*setIsUndoing\(false\)/.test(undo), 'só o desfazer marca o estado');
 assert.strictEqual(src.split('setIsUndoing(true)').length, 2);
-// "A rota foi atualizada" na conferência só vale para mudança de fora, nunca para a gravação da própria saída.
+// Regressão: a própria gravação/refresh não bloqueia o draft por carimbo antigo;
+// somente fatos modificados exigem nova conferência e o salvamento usa o CAS atual.
 const check = fs.readFileSync(require('node:path').join(__dirname, '../components/routes/RouteDepartureChecklist.tsx'), 'utf8');
-assert.ok(/const draftStale=!busy&&submitMode===null&&!route\.started_at&&!route\.departure_time&&draftVersion\.current!==null/.test(check), 'aviso de rota atualizada ignora a própria gravação');
+assert.ok(check.includes('matchingDepartureTasks(taskFingerprints,draft??savedTaskReceipts,taskKeys)')&&check.includes('onSavePartial(currentDraftVersion,partialReceipts)')&&!check.includes('draftVersion.current'), 'a própria gravação não bloqueia o progresso válido; o CAS atual protege novo salvamento');
 console.log('ok r19 completion label');

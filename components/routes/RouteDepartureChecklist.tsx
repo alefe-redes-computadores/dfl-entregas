@@ -31,6 +31,8 @@ import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
 import { departureManifest,departureTaskKeys,pendingPreparationReviews,departureTaskFingerprints,matchingDepartureTasks,taskContextFingerprint,departureDraftVersion,requiresContextualDepartureInstructions,type DepartureDraftVersion,type DepartureTaskReceipts } from '@/lib/operation/route-departure-readiness';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { deliverySplitStatus } from '@/lib/delivery-payment-split';
+import { APP_VARIANT } from '@/lib/app-variant';
+import { departureLocalDraftKey,readDepartureLocalDraft,writeDepartureLocalDraft,submitDepartureDraft } from '@/lib/operation/departure-local-draft';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 
 type Props = {
@@ -41,12 +43,18 @@ type Props = {
   ifoodConfirmationMode?: 'store' | 'motoboy';
   busy?: boolean;
   onClose: () => void;
-  onConfirm: (signature:string) => void | Promise<void>;
-  onPrepare?: (signature:string) => void | Promise<void>;
-  onSavePartial?: (expected:DepartureDraftVersion, receipts:DepartureTaskReceipts) => void | Promise<void>;
+  onConfirm: (signature:string) => Promise<boolean>;
+  onPrepare?: (signature:string) => Promise<boolean>;
+  onSavePartial?: (expected:DepartureDraftVersion, receipts:DepartureTaskReceipts) => Promise<boolean>;
 };
 
-export function RouteDepartureChecklist({
+export function RouteDepartureChecklist(props:Props) {
+  const uid=useAppStore(state=>state.user?.uid);
+  const project=process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  const storageKey=departureLocalDraftKey(project?APP_VARIANT+':'+project:undefined,uid,props.route);
+  return <ScopedDepartureChecklist key={storageKey??'no-draft'} {...props} draftStorageKey={storageKey}/>;
+}
+function ScopedDepartureChecklist({
   route,
   deliveries:allDeliveries,
   getCustomerById,
@@ -57,32 +65,21 @@ export function RouteDepartureChecklist({
   onConfirm,
   onPrepare,
   onSavePartial,
-}: Props) {
+  draftStorageKey,
+}: Props & {draftStorageKey:string|null}) {
   const { active: deliveries, signature, ready } = useMemo(
     () => departureManifest(route, allDeliveries), [route, allDeliveries],
   );
-  const draftStorageKey = `dfl-departure-draft-v1:${route.id}`;
   const readStoredDraft = (): DepartureTaskReceipts | null => {
-    if (typeof window === 'undefined' || !route.id || route.status !== 'aberta' || route.started_at || route.departure_time) return null;
-    try {
-      const raw = window.sessionStorage.getItem(draftStorageKey);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as unknown;
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-      const allowed = new Set(['packages', 'beverages', 'card', 'cash', 'instructions']);
-      const clean: DepartureTaskReceipts = {};
-      for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-        if (allowed.has(k) && typeof v === 'string' && v.length > 0) clean[k as keyof DepartureTaskReceipts] = v;
-      }
-      return Object.keys(clean).length ? clean : null;
-    } catch { return null; }
+    if(typeof window==='undefined'||route.status!=='aberta'||route.started_at||route.departure_time)return null;
+    try{return readDepartureLocalDraft(window.localStorage,draftStorageKey);}catch{return null;}
   };
-  const clearStoredDraft = () => {
-    if (typeof window === 'undefined') return;
-    try { window.sessionStorage.removeItem(draftStorageKey); } catch { /* ignore storage errors */ }
+  const persistDraft=(value:DepartureTaskReceipts|null)=>{
+    if(typeof window==='undefined')return;
+    try{writeDepartureLocalDraft(window.localStorage,draftStorageKey,value);}catch{/* storage disabled */}
   };
-  const [draft,setDraft]=useState<DepartureTaskReceipts|null>(()=>readStoredDraft());
-  const draftVersion=useRef<DepartureDraftVersion|null>(null);
+  const clearStoredDraft=()=>persistDraft(null);
+  const [draft,setDraft]=useState<DepartureTaskReceipts|null>(readStoredDraft);
   const panelRef=useRef<HTMLDivElement>(null),closeRef=useRef<HTMLButtonElement>(null);
   const submitFlight=useRef(false);
   const [openTasks,setOpenTasks]=useState<Record<string,boolean>>({});
@@ -194,11 +191,14 @@ export function RouteDepartureChecklist({
   // Require contextual instructions again whenever these need independent verification.
   const contextualInstructions=requiresContextualDepartureInstructions(deliveries);
   if(contextualInstructions){
-    taskFingerprints.instructions+=taskContextFingerprint([ifoodConfirmationMode,checklist.map(item=>[item.id,item.missingAddress]),deliveries.map(d=>getCustomerById(d.customer_id)?.address??null)]);
+    taskFingerprints.instructions+=taskContextFingerprint([ifoodConfirmationMode,
+      checklist.map(item=>[item.id,item.missingAddress]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),
+      deliveries.map(d=>[d.id,getCustomerById(d.customer_id)?.address??null]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
   }
-  const savedTaskReceipts=route.departure_task_receipts??(ready?taskFingerprints:null);
+  const savedTaskReceipts=route.departure_task_receipts??(ready?{...taskFingerprints,...(contextualInstructions?{instructions:undefined}:{})}:null);
   const checked=matchingDepartureTasks(taskFingerprints,draft??savedTaskReceipts,taskKeys);
-  const reviewKeys=!ready&&savedTaskReceipts?taskKeys.filter(key=>savedTaskReceipts[key]!==taskFingerprints[key]):[];
+  const reviewSource=draft??savedTaskReceipts;
+  const reviewKeys=!ready&&reviewSource?taskKeys.filter(key=>reviewSource[key]!==undefined&&reviewSource[key]!==taskFingerprints[key]):[];
   const pendingChanged=reviewKeys.filter(key=>!checked.includes(key));
   const done=taskKeys.filter(k=>checked.includes(k)).length;
   const complete=Boolean(route.status==='aberta'&&!route.started_at&&!route.departure_time&&signature&&taskKeys.length&&done===taskKeys.length);
@@ -207,8 +207,8 @@ export function RouteDepartureChecklist({
     submitFlight.current=true;
     setSubmitMode(prepare?'prepare':'depart');
     try{
-      if(prepare&&onPrepare){await onPrepare(signature);clearStoredDraft();}
-      else if(!prepare){await onConfirm(signature);clearStoredDraft();}
+      if(prepare&&onPrepare)await submitDepartureDraft(()=>onPrepare(signature),()=>{if(!contextualInstructions)clearStoredDraft();});
+      else if(!prepare)await submitDepartureDraft(()=>onConfirm(signature),clearStoredDraft);
     }
     finally{submitFlight.current=false;setSubmitMode(null);}
   };
@@ -216,17 +216,17 @@ export function RouteDepartureChecklist({
   const partialReceipts:DepartureTaskReceipts={};
   for(const key of checked)if(key!=='instructions'||!contextualInstructions)partialReceipts[key]=taskFingerprints[key];
   const currentDraftVersion=departureDraftVersion(route);
-  // A gravação da própria saída ou conferência não é uma mudança vinda de fora.
-  const draftStale=!busy&&submitMode===null&&!route.started_at&&!route.departure_time&&draftVersion.current!==null&&(draftVersion.current.updated_at!==currentDraftVersion.updated_at||draftVersion.current.ready_revision!==currentDraftVersion.ready_revision);
   const partialChanged=Object.keys({...partialReceipts,...savedTaskReceipts}).some(key=>
     partialReceipts[key as keyof DepartureTaskReceipts]!==savedTaskReceipts?.[key as keyof DepartureTaskReceipts]);
-  const canSavePartial=Boolean(onSavePartial&&!revisionInFlight&&draft&&partialChanged&&!draftStale&&taskKeys.length&&
+  const canSavePartial=Boolean(onSavePartial&&!revisionInFlight&&draft&&partialChanged&&taskKeys.length&&
     route.status==='aberta'&&!route.started_at&&!route.departure_time);
   const submitPartial=async()=>{
-    if(busy||submitFlight.current||!canSavePartial||!onSavePartial||!draftVersion.current)return;
+    if(busy||submitFlight.current||!canSavePartial||!onSavePartial)return;
     submitFlight.current=true;
     setSubmitMode('partial');
-    try{await onSavePartial(draftVersion.current,partialReceipts);clearStoredDraft();}
+    try{await submitDepartureDraft(()=>onSavePartial(currentDraftVersion,partialReceipts),()=>{
+      if(!contextualInstructions||!checked.includes('instructions'))clearStoredDraft();
+    });}
     finally{submitFlight.current=false;setSubmitMode(null);}
   };
 
@@ -317,18 +317,10 @@ export function RouteDepartureChecklist({
             const expanded=hasDetail[key]&&(openTasks[key]??Boolean(needsAttention[key]));
             return <div key={key} className="border-b border-zinc-800 last:border-b-0"><div className="flex items-center"><button type="button" role="checkbox" aria-checked={marked} disabled={busy}
               onClick={()=>{
-                if(!draftVersion.current)draftVersion.current=departureDraftVersion(route);
                 setDraft(previous=>{
                 const next:{[K in typeof key]?:string}={...(previous??savedTaskReceipts??{})};
                 if(marked)delete next[key];else next[key]=taskFingerprints[key];
-                if(typeof window!=='undefined'){
-                  try{
-                    const persistable={...next};
-                    if(contextualInstructions)delete persistable.instructions;
-                    if(Object.keys(persistable).length)window.sessionStorage.setItem(draftStorageKey,JSON.stringify(persistable));
-                    else window.sessionStorage.removeItem(draftStorageKey);
-                  }catch{/* ignore storage errors */}
-                }
+                persistDraft(next);
                 return next;
               });}}
               className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">
@@ -503,7 +495,6 @@ export function RouteDepartureChecklist({
         {onPrepare&&(!onSavePartial||complete)&&<button type="button" disabled={busy||!complete||pixHold.length>0} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
         {!complete&&onSavePartial&&<>
           {contextualInstructions&&checked.includes('instructions')&&<p className="mt-1 text-xs text-zinc-300">Destinos com dados externos serão conferidos novamente ao reabrir.</p>}
-          {draftStale&&<p role="status" className="mt-1 text-xs text-amber-300">A rota foi atualizada. Reabra a conferência para salvar o progresso.</p>}
           <button type="button" disabled={busy||!canSavePartial} onClick={()=>void submitPartial()} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência parcial</button>
         </>}
         {busy && (

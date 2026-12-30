@@ -56,9 +56,20 @@ assert.equal(isRevisionOnlyAdvance(localWithUndefined, { ...remoteOmitted, drink
 assert.equal(isRevisionOnlyAdvance(localWithUndefined, { ...remoteOmitted, value: 41.00 }), false, 'material value change must remain rejected');
 assert.equal(isRevisionOnlyAdvance(localWithUndefined, { ...remoteOmitted, updated_at: '2026-12-30T18:59:59.000Z' }), false, 'older server revision must remain rejected');
 
-const checklistUi = fs.readFileSync(path.join(__dirname, '..', 'components/routes/RouteDepartureChecklist.tsx'), 'utf8');
-assert.match(checklistUi, /dfl-departure-draft-v1:/, 'checklist must persist checked task fingerprints across conflict refresh/reload');
-assert.match(checklistUi, /if\(contextualInstructions\)delete persistable\.instructions;/, 'contextual external instructions must not be persisted');
-assert.match(checklistUi, /await onConfirm\(signature\);clearStoredDraft\(\);/, 'confirm must clear stored draft on success');
+const draft = load('lib/operation/departure-local-draft.ts');
+const route = { id:'r1',status:'aberta' };
+const key = draft.departureLocalDraftKey('hml:test','operator',route);
+const storage = new Map();
+const browser = { getItem:k=>storage.get(k)??null, setItem:(k,v)=>storage.set(k,v), removeItem:k=>storage.delete(k) };
+const receipts = { instructions:'one-task-v2-1234567890abcdef' };
+draft.writeDepartureLocalDraft(browser,key,receipts);
+assert.deepEqual(draft.readDepartureLocalDraft(browser,key),receipts,'contextual fingerprint stays device-only');
+assert.equal(draft.readDepartureLocalDraft(browser,draft.departureLocalDraftKey('hml:test','other',route)),null);
+(async()=>{
+  assert.equal(await draft.submitDepartureDraft(async()=>false,()=>draft.writeDepartureLocalDraft(browser,key,null)),false);
+  assert.deepEqual(draft.readDepartureLocalDraft(browser,key),receipts,'failed callback persists progress');
+  assert.equal(await draft.submitDepartureDraft(async()=>true,()=>draft.writeDepartureLocalDraft(browser,key,null)),true);
+  assert.equal(draft.readDepartureLocalDraft(browser,key),null);
+})().catch(e=>{console.error(e);process.exitCode=1;});
 
 console.log('R26 ENTREGAS INTEGRITY PASS: E01 safe localeCompare sort, E02 unknown stock value != R$ 0, B01/B03 monotonic route ready revision, undefined-key CAS parity, checklist draft preservation.');

@@ -117,7 +117,7 @@ import {
   stockExitExceeds,
 } from '@/lib/stock-precision';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { isRouteDepartureReady, pendingPreparationReviews, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,membershipReceipt,RouteDepartureConflict,recoverRouteDepartureConflict,reconcileDepartureSignature,departureTaskFingerprints,assertDepartureDraftVersion,partialDeparturePatch,type DepartureDraftVersion,type DepartureTaskReceipts } from '@/lib/operation/route-departure-readiness';
+import { isRouteDepartureReady, pendingPreparationReviews, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,membershipReceipt,RouteDepartureConflict,recoverRouteDepartureConflict,reconcileDepartureSignature,departureRevisionOnly,departureRouteRevisionOnly,departureAckProjection,departureTaskFingerprints,assertDepartureDraftVersion,partialDeparturePatch,type DepartureDraftVersion,type DepartureTaskReceipts } from '@/lib/operation/route-departure-readiness';
 import { assertSiteRouteAllocation, siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { activeRouteDeliveries, canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { groupStockSupplyItems, planStockSupplyLedger } from '@/lib/stock-supply-ledger';
@@ -1422,12 +1422,16 @@ export const useAppStore = create<AppState>()(
             const fields=partialDeparturePatch(remote,remoteItems,expected,receipts,nextEntityRevision(remote.updated_at??null));
             if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
             tx.update(ref,sanitizeForFirebase(fields));
-            return fields;
+            return {...remote,...fields};
           });
         }).catch(error=>recoverRouteDepartureConflict({error,refresh:()=>get().initData(),stillCurrent:()=>syncOwnerStillCurrent(actorUid,get().user?.uid),syncing:()=>get().isSyncing,syncFailed:()=>get().syncError}));
         if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou após a conferência. Consulte a rota na conta original.');
-        set(state=>({routes:state.routes.map(r=>r.id===routeId&&(r.updated_at??null)===expected.updated_at&&
-          (r.departure_ready_revision??0)===expected.ready_revision?{...r,...patch}:r)}));
+        set(state=>({routes:state.routes.map(r=>r.id===routeId&&
+          (r.updated_at??null)===expected.updated_at&&(r.departure_ready_revision??0)===expected.ready_revision?patch:r)}));
+        const projected=get().routes.find(r=>r.id===routeId);
+        if(!projected||projected.departure_ready_revision!==patch.departure_ready_revision||
+          !sameData(projected.departure_task_receipts,patch.departure_task_receipts))
+          throw Error('Conferência gravada, mas a rota recebeu outra atualização. Confira o estado atual antes de repetir.');
       },
 
       setRouteDepartureReady: async (routeId, ready, expectedSignature) => {
@@ -1465,17 +1469,18 @@ export const useAppStore = create<AppState>()(
           let confirmedTaskReceipts:Route["departure_task_receipts"]=null;
           if(ready){
             const remoteItems=remoteRows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
-            confirmedSignature=reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance);
-            if(!confirmedSignature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isSitePixAwaitingAdvance(d)||isFutureScheduledDelivery(d))))throw new RouteDepartureConflict();
+            confirmedSignature=reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance,reason=>{throw new RouteDepartureConflict(reason);});
+            if(!confirmedSignature)throw new RouteDepartureConflict('manifest');
+            if(routeDepartureActiveDeliveries(remote,remoteItems).some(d=>isSiteOrderAwaitingConfirmation(d)||isSitePixAwaitingAdvance(d)||isFutureScheduledDelivery(d)))throw new RouteDepartureConflict('blocked');
             confirmedTaskReceipts=departureTaskFingerprints(remote,remoteItems);
-            confirmedMemberRevisions=confirmedSignature===signature?[]:remoteItems.filter(row=>{const before=items.find(d=>d.id===row.id);return before&&(isDeliveryRevisionOnlyAdvance(before,row)||observedWithSiteNotices(before,row)!==before);});
+            confirmedMemberRevisions=confirmedSignature===signature?[]:remoteItems.filter(row=>{const before=items.find(d=>d.id===row.id);return before&&(departureRevisionOnly(before,row,isDeliveryRevisionOnlyAdvance));});
           }
           if (remote.status !== 'aberta' || routeStartedAt(remote)) {
-            throw new RouteDepartureConflict();
+            throw new RouteDepartureConflict('route_state');
           }
           if ((remote.updated_at || null) !== expectedUpdate) {
             // Revocation remains strict; unchanged confirmation may reconcile.
-            if (!ready || !isRevisionOnlyAdvance(current, remote)) throw new RouteDepartureConflict();
+            if (!ready || !departureRouteRevisionOnly(current,remote,isRevisionOnlyAdvance)) throw new RouteDepartureConflict('route_revision');
           }
           const revision = nextEntityRevision(remote.updated_at ?? null);
           const fields: Partial<Route> = {
@@ -1491,16 +1496,21 @@ export const useAppStore = create<AppState>()(
           };
           if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
           tx.update(ref, sanitizeForFirebase(fields));
-          return fields;
+          return {...remote,...fields};
           });
         }).catch(error=>recoverRouteDepartureConflict({error,refresh:()=>get().initData(),stillCurrent:()=>syncOwnerStillCurrent(actorUid,get().user?.uid),syncing:()=>get().isSyncing,syncFailed:()=>get().syncError}));
         if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou após a conferência. Consulte a rota na conta original.');
         const observedById=new Map(items.map(row=>[row.id,row] as const));
         const confirmedById=new Map(confirmedMemberRevisions.map(row=>[row.id,row] as const));
         set(state => ({
-          routes: state.routes.map(r => r.id === routeId && (r.updated_at||null)===expectedUpdate ? { ...r, ...patch } : r),
+          routes: state.routes.map(r => r.id === routeId && (r.updated_at||null)===expectedUpdate ? patch : r),
           deliveries:confirmedById.size?state.deliveries.map(row=>row===observedById.get(row.id)&&confirmedById.has(row.id)?{...confirmedById.get(row.id)!,is_expanded:row.is_expanded}:row):state.deliveries
         }));
+        const projected=get().routes.find(r=>r.id===routeId);
+        if(!projected||projected.departure_ready_revision!==patch.departure_ready_revision||
+          projected.departure_ready_signature!==patch.departure_ready_signature||
+          projected.departure_ready_at!==patch.departure_ready_at)
+          throw Error('Conferência gravada, mas a rota recebeu outra atualização. Confira o estado atual antes de repetir.');
       },
 
       startRoute: async (routeId, expectedSignature) => {
@@ -1511,7 +1521,9 @@ export const useAppStore = create<AppState>()(
           throw new Error('Este agrupador operacional não é uma rota real. Vincule os pedidos a uma rota antes de iniciar.');
         }
         if (current.status === 'fechada') throw new Error('Reabra a rota antes de iniciá-la.');
-        const routeDeliveries = get().deliveries.filter((delivery) => delivery.route_id === routeId && !isCancelledSiteDelivery(delivery));
+        const routeDeliveries = routeStartedAt(current)
+          ? get().deliveries.filter(delivery=>delivery.route_id===routeId&&!isCancelledSiteDelivery(delivery))
+          : routeDepartureActiveDeliveries(current,get().deliveries);
         if (routeDeliveries.length === 0) throw new Error('Adicione pelo menos uma entrega antes de iniciar a rota.');
         if (routeDeliveries.some(isSiteOrderAwaitingConfirmation)) throw new Error('Há pedido do Site aguardando confirmação da loja. Confirme no Admin antes de iniciar a rota.');
         if (!routeStartedAt(current) && routeDeliveries.some(isSitePixAwaitingAdvance)) throw new Error(SITE_PIX_HOLD_MESSAGE);
@@ -1565,14 +1577,15 @@ export const useAppStore = create<AppState>()(
               const [routeSnap,...rows]=await Promise.all([tx.get(ref),...memberRefs.map(r=>tx.get(r))]);
               if(!routeSnap.exists())throw Error('Rota não encontrada no servidor.');
               const remote={...routeSnap.data(),id:routeSnap.id} as Route;
-              if(remote.status!=='aberta'||routeStartedAt(remote))throw new RouteDepartureConflict();
+              if(remote.status!=='aberta'||routeStartedAt(remote))throw new RouteDepartureConflict('route_state');
               try{assertEntityRevision(remote,current.updated_at??null);}catch{
                 // Membership revisions and other material changes still conflict.
-                if(!isRevisionOnlyAdvance(current,remote))throw new RouteDepartureConflict();
+                if(!departureRouteRevisionOnly(current,remote,isRevisionOnlyAdvance))throw new RouteDepartureConflict('route_revision');
               }
               const remoteItems=rows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
-              const confirmedSignature=reconcileDepartureSignature(remote,routeDeliveries,remoteItems,signature,isDeliveryRevisionOnlyAdvance);
-              if(!confirmedSignature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isSitePixAwaitingAdvance(d)||isFutureScheduledDelivery(d))))throw new RouteDepartureConflict();
+              const confirmedSignature=reconcileDepartureSignature(remote,routeDeliveries,remoteItems,signature,isDeliveryRevisionOnlyAdvance,reason=>{throw new RouteDepartureConflict(reason);});
+              if(!confirmedSignature)throw new RouteDepartureConflict('manifest');
+              if(routeDepartureActiveDeliveries(remote,remoteItems).some(d=>isSiteOrderAwaitingConfirmation(d)||isSitePixAwaitingAdvance(d)||isFutureScheduledDelivery(d)))throw new RouteDepartureConflict('blocked');
               committedDepartureSignature=confirmedSignature;
               if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
               const now=new Date().toISOString();
@@ -1593,8 +1606,25 @@ export const useAppStore = create<AppState>()(
           departureConfirmed=true;
           finishOperationalWrite(actor.uid,departureReceipt,'confirmed');
           if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou após a confirmação. Consulte a rota na conta original.');
-          set(state=>({routes:state.routes.map(r=>r.id===routeId&&r.updated_at===current.updated_at?saved:r)}));
-          if(saved.status!=='aberta')return;
+          const projectAck=(ack:Route,verifiedRead=false)=>set(state=>({routes:state.routes.map(r=>r.id===routeId?(departureAckProjection(r,ack,verifiedRead?current:undefined,isRevisionOnlyAdvance)??r):r)}));
+          projectAck(saved);
+          const hasAck=()=>{const r=get().routes.find(row=>row.id===routeId);return Boolean(r&&r.departure_operation_id===departureAttempt&&r.started_at===saved.started_at&&r.departure_time===saved.departure_time&&r.started_by_uid===saved.started_by_uid&&r.departure_ready_signature===saved.departure_ready_signature);};
+          if(!hasAck()){
+            // A newer local document cannot erase or overwrite an ACK. Read
+            // the authoritative document once, never repeat this departure.
+            const snap=await getDocFromServer(doc(db,'routes',routeId)).catch(()=>null);
+            if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou após a confirmação. Consulte a rota na conta original.');
+            if(snap?.exists()&&!snap.metadata.hasPendingWrites){
+              const latest={...snap.data(),id:snap.id} as Route;
+              if(latest.departure_operation_id===departureAttempt&&latest.started_at===saved.started_at&&latest.departure_time===saved.departure_time)projectAck(latest,true);
+            }
+          }
+          // The transaction ACK is authoritative for the departure and its
+          // once-only side effects, even if local convergence needs refresh.
+          if(saved.status!=='aberta'){
+            if(!hasAck())throw Error('Saída confirmada no servidor; atualização local pendente. Sincronize a rota, sem repetir a saída.');
+            return;
+          }
 
           void kickSiteRoute(routeId, {
               reason: 'route_started',
@@ -1622,6 +1652,7 @@ export const useAppStore = create<AppState>()(
           const stops = groupDeliveriesByStop(routeDeliveries).length;
           void notifyRouteStarted(routeId, current.name || 'Rota', current.motoboy_name || '', startedByName, stops, routeDeliveries.length, get().storeSettings.notificationPreferences);
           void scheduleRouteDurationReminder(saved, get().storeSettings.notificationPreferences,get().storeSettings);
+          if(!hasAck())throw Error('Saída confirmada no servidor; atualização local pendente. Sincronize a rota, sem repetir a saída.');
         } catch (error) {
           // No optimistic departure to roll back: the real start is only projected after ACK.
           if(!departureConfirmed)finishOperationalWrite(actor.uid,departureReceipt,error instanceof CriticalWriteUnverified?'unverified':'failed');
