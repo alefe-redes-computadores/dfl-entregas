@@ -532,3 +532,5 @@ Produção NÃO elegível. Sem deploy, sem APK novo, sem HML nova.
 - E02 isolamento: o contador de "não fictícios" é do Centro do Site e cobre `Pedidos` e `Cupons`. Hipótese não comprovada: pedidos feitos no checkout da HML não recebem a marca.
 - E03 contadores, E05 link de visitante, E06 BOT, E07 Android, E08 regressões: não iniciados neste mandato.
 - E04 Ligeiro (`filter is not a function` em DDABFC5C): não reproduzido por leitura; precisa da pilha do erro.
+- Lista de baixas antigas (autorizada, somente leitura): `scripts/relatorio-pix-sem-confirmacao.cjs`. Ainda não executada: este ambiente não tem credencial do banco.
+- Contrato bilateral do Pix testado em memória (Entregas 85c8ea53 x Site 5b4d5ba9): pago e sem duplicar. Aberto no Site: com `DFL_BOT_PIX_CONFIRMATION_V2_ENABLED` desligada, confirmação posterior do Admin faz o aviso ser recusado. Não substitui o laboratório com os dois apps rodando.
