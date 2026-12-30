@@ -21,6 +21,7 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 - **Destino do APK:** servidor e Firebase de **produção**. Certificação bilateral com o Site HML é pela **web HML do Entregas**, não pelo APK.
 - **Link privado:** Pedido → Histórico e acompanhamento → Emitir link privado.
 - **Site publicado pelo outro executor:** `62140699d82c`. Laboratório local parcial com este par (só nova tentativa sem taxa): link do visitante atualiza sozinho (pedido e confirmação). **Divergência no Site:** em "Meus pedidos", depois da nova tentativa confirmada e reinserida, o cartão ainda diz "Peça uma nova tentativa abaixo" junto de "Nova tentativa confirmada" (até nova saída). Dado: `redelivery.status=confirmed` com `deliveryTrackingEvent=delivery.failed`; regra em `src/lib/deliveryTracking.ts` do Site. Não corrigido aqui.
+- **10:09 UTC — substitui o Site acima:** a HML do Site passou a `d978c336fbfc` (`/api/health` conferido), com correção do cartão de "Meus pedidos" informada pelo executor do Site; não reexercitada aqui. Contrato entre os apps sem mudança. Par vigente para o Muse: Entregas `810295f88207` × Site `d978c336fbfc`.
 - **Não repetido neste par:** taxa, encerramento com link aberto, Pix, D01–D05 completos. Aguardam o Muse.
 - Sem merge e sem produção até autorização do dono. Nova intervenção só com falha concreta.
 
