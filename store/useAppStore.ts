@@ -3248,8 +3248,7 @@ export const useAppStore = create<AppState>()(
         let recoveredCompletion:Delivery|undefined;
         let recoveredCustomer:Customer|null|undefined;
         const completionReceipt=completionAttempt?beginOperationalWrite('delivery_completion',state.user?.uid):null;
-        const conflictSnapshot:{delivery?:Delivery}={};
-        const received:{notices?:Partial<Delivery>}={};
+        const conflictSnapshot:{delivery?:Delivery;notices?:Partial<Delivery>}={};
         const customerLinkChanged = updatedData.customer_id !== undefined && updatedData.customer_id !== deliveryToUpdate.customer_id;
         const criticalOperation = (deliveryToUpdate.source_system==='dfl_site'&&!isLocalSafeSitePatch(updatedData)) || isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
         const criticalQueuedAt = Date.now();
@@ -3348,7 +3347,7 @@ export const useAppStore = create<AppState>()(
                  }else{
                    assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); if(remoteDelivery)assertEntityRevision(remoteDelivery,revisionAfterSiteNotices(deliveryToUpdate,remoteDelivery,expectedUpdatedAt));
                    const observed=remoteDelivery?observedWithSiteNotices(deliveryToUpdate,remoteDelivery):deliveryToUpdate;
-                   received.notices=observed!==deliveryToUpdate?siteNoticeFields(observed):undefined;
+                   conflictSnapshot.notices=observed!==deliveryToUpdate?siteNoticeFields(observed):undefined;
                  }
                }
               catch (error) {
@@ -3381,9 +3380,7 @@ export const useAppStore = create<AppState>()(
               // Alteração explícita de contato já passou pela guarda acima.
               // Métricas nunca escrevem em aliases ou recriam cadastros removidos.
               return !customerRef||projectionCustomerActive;
-            }).then(applied=>{customerProjectionApplied=applied;
-              if(received.notices)set(current=>({deliveries:current.deliveries.map(d=>d.id===id?{...d,...received.notices}:d)}));
-            });
+            }).then(applied=>{customerProjectionApplied=applied;});
             const commitWithConfirmation=()=>completionAttempt?confirmCriticalWrite<void>({
               persist:commitCritical,
               stillCurrent:()=>syncOwnerStillCurrent(state.user?.uid,get().user?.uid),
@@ -3407,6 +3404,9 @@ export const useAppStore = create<AppState>()(
                 ? queueEntityWrite('customers', customer.id, commitWithConfirmation)
                 : commitWithConfirmation()
             );
+          // R19: o andamento que o Site gravou e a transação aceitou passa a valer também no aparelho.
+          if(conflictSnapshot.notices&&syncOwnerStillCurrent(state.user?.uid,get().user?.uid))
+            set(current=>({deliveries:current.deliveries.map(d=>d.id===id?{...d,...conflictSnapshot.notices}:d)}));
           if(routeChanged&&syncOwnerStillCurrent(state.user?.uid,get().user?.uid)){
             try { set(current=>({routes:membership.apply(current.routes)})); }
             catch { void get().initData().catch(()=>undefined); }
@@ -3418,7 +3418,7 @@ export const useAppStore = create<AppState>()(
           finishOperationalWrite(state.user?.uid,completionReceipt,'confirmed');
           if(criticalOperation&&!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou após a confirmação. Consulte o pedido na conta original.');
           // Confirmado: aplica agora, sem passar por cima de uma revisão mais nova já recebida.
-          if(awaitsServer)set(current=>({deliveries:current.deliveries.map(d=>d.id===id&&d.updated_at===deliveryToUpdate.updated_at?{...nextDelivery,...received.notices}:d)}));
+          if(awaitsServer)set(current=>({deliveries:current.deliveries.map(d=>d.id===id&&d.updated_at===deliveryToUpdate.updated_at?{...nextDelivery,...conflictSnapshot.notices}:d)}));
           if(recoveredCompletion){
             const authoritative=mergeDeliveriesPreservingExpansion([recoveredCompletion],[deliveryToUpdate])[0];
             set(current=>({
