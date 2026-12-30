@@ -555,3 +555,10 @@ Produção NÃO elegível. Sem deploy, sem APK novo, sem HML nova.
 8. E08: regressões ampliadas não iniciadas.
 
 **Ordem de publicação:** fechar itens acima → CI verde no HEAD → compatibilidade com o HEAD do Site e ordem/rollback das regras (`docs/DFL-ONE-R19-CONVERGENCIA-MUSE-20261229.md`, no repositório do Site) → autorização → produção pelo Vercel MCP → APK do mesmo SHA → Muse em produção controlada.
+
+## R22 — publicação na HML (30/12/2026, autorizada pelo proprietário)
+- Certificado: `31edc615`, todos os checks obrigatórios verdes (chromium, firestore-emulator, search-and-regression, build estático, hml-tracking-gate).
+- A HML só constrói commit com `[hml]` (o pedido direto do SHA foi cancelado pela regra de build). Este commit muda apenas este documento; o código publicado é o de `31edc615`.
+- Compatibilidade com o Site `83d9182a` (no ar como `b8718349`, segundo o executor do Site): contrato do Pix em memória, confirma uma vez, sem duplicar, BOT ligado e desligado, inclusive confirmação posterior do Admin. Não é laboratório com os dois apps.
+- Volta da HML: deployment `dpl_7XrW2PfLsD1HhQ5VGEqRwbPxQs8y` (`9e82f7a8`).
+- Sem merge, produção, reenvio de Pix antigos, alteração financeira retroativa ou mensagens reais. Pendências: as da seção "passagem de bastão" acima, inalteradas.
