@@ -61,12 +61,37 @@ export function RouteDepartureChecklist({
   const { active: deliveries, signature, ready } = useMemo(
     () => departureManifest(route, allDeliveries), [route, allDeliveries],
   );
-  const [draft,setDraft]=useState<DepartureTaskReceipts|null>(null);
+  const draftStorageKey = `dfl-departure-draft-v1:${route.id}`;
+  const readStoredDraft = (): DepartureTaskReceipts | null => {
+    if (typeof window === 'undefined' || !route.id || route.status !== 'aberta' || route.started_at || route.departure_time) return null;
+    try {
+      const raw = window.sessionStorage.getItem(draftStorageKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      const allowed = new Set(['packages', 'beverages', 'card', 'cash', 'instructions']);
+      const clean: DepartureTaskReceipts = {};
+      for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+        if (allowed.has(k) && typeof v === 'string' && v.length > 0) clean[k as keyof DepartureTaskReceipts] = v;
+      }
+      return Object.keys(clean).length ? clean : null;
+    } catch { return null; }
+  };
+  const clearStoredDraft = () => {
+    if (typeof window === 'undefined') return;
+    try { window.sessionStorage.removeItem(draftStorageKey); } catch { /* ignore storage errors */ }
+  };
+  const [draft,setDraft]=useState<DepartureTaskReceipts|null>(()=>readStoredDraft());
   const draftVersion=useRef<DepartureDraftVersion|null>(null);
   const panelRef=useRef<HTMLDivElement>(null),closeRef=useRef<HTMLButtonElement>(null);
   const submitFlight=useRef(false);
   const [openTasks,setOpenTasks]=useState<Record<string,boolean>>({});
   const [submitMode,setSubmitMode]=useState<'prepare'|'depart'|'partial'|null>(null);
+
+  useEffect(() => {
+    if (route.status !== 'aberta' || route.started_at || route.departure_time) clearStoredDraft();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.status, route.started_at, route.departure_time, draftStorageKey]);
 
   const router=useRouter();
   const kitchenReviews=pendingPreparationReviews(deliveries);
@@ -182,7 +207,8 @@ export function RouteDepartureChecklist({
     submitFlight.current=true;
     setSubmitMode(prepare?'prepare':'depart');
     try{
-      if(prepare&&onPrepare)await onPrepare(signature);else if(!prepare)await onConfirm(signature);
+      if(prepare&&onPrepare){await onPrepare(signature);clearStoredDraft();}
+      else if(!prepare){await onConfirm(signature);clearStoredDraft();}
     }
     finally{submitFlight.current=false;setSubmitMode(null);}
   };
@@ -200,7 +226,7 @@ export function RouteDepartureChecklist({
     if(busy||submitFlight.current||!canSavePartial||!onSavePartial||!draftVersion.current)return;
     submitFlight.current=true;
     setSubmitMode('partial');
-    try{await onSavePartial(draftVersion.current,partialReceipts);}
+    try{await onSavePartial(draftVersion.current,partialReceipts);clearStoredDraft();}
     finally{submitFlight.current=false;setSubmitMode(null);}
   };
 
@@ -295,6 +321,14 @@ export function RouteDepartureChecklist({
                 setDraft(previous=>{
                 const next:{[K in typeof key]?:string}={...(previous??savedTaskReceipts??{})};
                 if(marked)delete next[key];else next[key]=taskFingerprints[key];
+                if(typeof window!=='undefined'){
+                  try{
+                    const persistable={...next};
+                    if(contextualInstructions)delete persistable.instructions;
+                    if(Object.keys(persistable).length)window.sessionStorage.setItem(draftStorageKey,JSON.stringify(persistable));
+                    else window.sessionStorage.removeItem(draftStorageKey);
+                  }catch{/* ignore storage errors */}
+                }
                 return next;
               });}}
               className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">

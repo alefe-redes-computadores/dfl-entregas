@@ -47,4 +47,18 @@ assert.match(fnBody, /const revision = nextEntityRevision\(remote\.updated_at \?
 assert.match(fnBody, /updated_at: revision,/, 'setRouteDepartureReady must persist monotonic revision');
 assert.doesNotMatch(fnBody, /Date\.parse\(remote\.updated_at \|\| ''\) >= Date\.parse\(now\)/, 'must not reject valid revision-only advance due to clock skew');
 
-console.log('R26 ENTREGAS INTEGRITY PASS: E01 safe localeCompare sort, E02 unknown stock value != R$ 0, B01/B03 monotonic route ready revision.');
+// 4. R26 CAS undefined-key parity & checklist draft preservation.
+const { isRevisionOnlyAdvance } = load('lib/operation/remoteOperationGuards.ts');
+const localWithUndefined = { id: 'd1', updated_at: '2026-12-30T19:00:00.000Z', value: 40.99, drinks: undefined, nested: { a: 1, b: undefined } };
+const remoteOmitted = { id: 'd1', updated_at: '2026-12-30T19:00:01.000Z', value: 40.99, nested: { a: 1 } };
+assert.equal(isRevisionOnlyAdvance(localWithUndefined, remoteOmitted), true, 'undefined key omitted by Firestore must not cause false CAS conflict');
+assert.equal(isRevisionOnlyAdvance(localWithUndefined, { ...remoteOmitted, drinks: null }), false, 'null vs undefined must remain distinguishable');
+assert.equal(isRevisionOnlyAdvance(localWithUndefined, { ...remoteOmitted, value: 41.00 }), false, 'material value change must remain rejected');
+assert.equal(isRevisionOnlyAdvance(localWithUndefined, { ...remoteOmitted, updated_at: '2026-12-30T18:59:59.000Z' }), false, 'older server revision must remain rejected');
+
+const checklistUi = fs.readFileSync(path.join(__dirname, '..', 'components/routes/RouteDepartureChecklist.tsx'), 'utf8');
+assert.match(checklistUi, /dfl-departure-draft-v1:/, 'checklist must persist checked task fingerprints across conflict refresh/reload');
+assert.match(checklistUi, /if\(contextualInstructions\)delete persistable\.instructions;/, 'contextual external instructions must not be persisted');
+assert.match(checklistUi, /await onConfirm\(signature\);clearStoredDraft\(\);/, 'confirm must clear stored draft on success');
+
+console.log('R26 ENTREGAS INTEGRITY PASS: E01 safe localeCompare sort, E02 unknown stock value != R$ 0, B01/B03 monotonic route ready revision, undefined-key CAS parity, checklist draft preservation.');

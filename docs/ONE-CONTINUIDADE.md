@@ -617,3 +617,12 @@ Achado vizinho comprovado: gráfico compartilhado Formas de pagamento exibia 44%
 ### Delegações ao Muse e dependências externas
 - **Não aferido (requer Muse autenticado / navegador / aparelho físico):** D01–D05 e E01–E05 hospedados, sessão visitante externa + autoupdate + revogação de link privado, crash intermitente DDABFC5C (sem stack nova; busca canônica e colisão preservadas), inspeção visual GOLD, laboratório bilateral hospedado Site × Entregas, confirmação do SHA servido em `/api/system/release` e `/api/health`.
 - **Dependência externa / produção:** identificação do evento histórico desistido do BOT e das 5 falhas históricas do diário (aparelho/perfil original); publicação produtiva de `/api/weather` + `WEATHER_API_KEY`; 7 variáveis `DFL_HML_*` para APK HML; B773 segue intermediária (sem novo APK/merge/deploy produtivo).
+
+## R26 — Fechamento causal de rota/CAS e diagnóstico `#05C2AF9E` (30/12/2026)
+
+- **Conflito de saída e perda do checklist (4/4 → 0/4):**
+  - `lib/operation/remoteOperationGuards.ts` (`isRevisionOnlyAdvance`): ignorar apenas chaves próprias com valor `undefined` (que `sanitizeForFirebase` omite no Firestore), eliminando falsos conflitos CAS sem relaxar `null`, `false`, `0`, mudanças materiais ou revisões mais antigas.
+  - `components/routes/RouteDepartureChecklist.tsx`: persistir fingerprints de tarefas verificadas em `sessionStorage` (`dfl-departure-draft-v1:<routeId>`, omitindo `instructions` contextuais externas), revalidados contra `taskFingerprints` vivos e limpos após confirmar/preparar/salvar parcial ou sair da montagem.
+  - Cobertura adicionada em `scripts/test-r26-operational-integrity.cjs`; validado com `test-r19-site-notice-departure`, `test-v112-r95-remote-authority` (5952 casos), `test-r266-route-departure` (119 casos) e `test-dv35-departure-task-signatures`.
+- **Evidência `#05C2AF9E` (`site_81fc98ec1d7fcaa4206328f786d2cefd05c2af9e`):** nos logs de runtime do Vercel do Site HML, todos os 4 eventos (`created`, `commercial-acceptance-v1`, `status-1798659207970`, `status-1798659223652`) retornaram **HTTP `201` (`alreadyAcknowledged: false`)** do Entregas. Não é evento não entregue nem recusado com 4xx/5xx. Como `siteOrderPersistence.ts:958` retorna HTTP `201` mesmo com `outcome: 'refused' / 'stale_revision'`, resta ler o recibo `integration_inbox` de `status-1798659223652` no Firestore do Entregas antes de alterar qualquer regra de ordenação ou autoridade bilateral.
+- **HOLD mantido:** sem merge, sem produção, sem APK novo.

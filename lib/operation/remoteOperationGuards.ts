@@ -33,7 +33,10 @@ export function isRevisionOnlyAdvance(local: {updated_at?: unknown}, remote: {up
       if (!plain(a) || !plain(b)) return false;
     }
     if (Object.getOwnPropertySymbols(a).length || Object.getOwnPropertySymbols(b).length) return false;
-    const keys = (v: object) => Object.keys(v).filter(k => !root || k !== 'updated_at').sort();
+    const keys = (v: object) => {
+      const record = v as Record<string, unknown>;
+      return Object.keys(record).filter(k => (!root || k !== 'updated_at') && record[k] !== undefined).sort();
+    };
     const ka = keys(a), kb = keys(b);
     if (ka.length !== kb.length || ka.some((k, i) => k !== kb[i])) return false;
     const av = a as Record<string, unknown>, bv = b as Record<string, unknown>;
