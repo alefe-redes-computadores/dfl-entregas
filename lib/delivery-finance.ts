@@ -279,6 +279,15 @@ export function completionReceiptPatch(delivery: Delivery, at: string): Partial<
   return { is_paid: true, payment_state: 'paid', completion_receipt_at: at };
 }
 
+/** A baixa de um Pix na entrega de pedido do Site confirma o recebimento: o aviso ao Site segue a mesma
+ * autoridade da confirmação explícita (registro atômico, sem duplicar, com nova tentativa até o retorno).
+ * Só quando o pedido sustenta esse registro; o antecipado é barrado antes, em completionReceiptPatch. */
+export function sitePixConfirmedByCompletion(delivery: Delivery): boolean {
+  if (delivery.source_system !== 'dfl_site' || delivery.payment_method !== 'pix' || delivery.payment_splits?.length) return false;
+  const cents = Math.round(Number(delivery.customer_charge ?? delivery.value) * 100);
+  return Boolean(delivery.external_order_id) && Number.isSafeInteger(cents) && cents > 0 && sitePixCommerciallyCompatible(delivery);
+}
+
 /** O que ficou com o entregador na porta. A baixa automática da conclusão não apaga o dinheiro que ele
  * precisa devolver; confirmação explícita anterior e "receber depois" não passam pela mão dele. */
 export function courierCustodyState(delivery: Delivery): DeliveryPaymentState {

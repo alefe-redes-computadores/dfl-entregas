@@ -87,7 +87,7 @@ import { deliveryStopKey, expandStopOrder, groupDeliveriesByStop, keepPinnedStop
 import { rollbackRouteOrderFields, withRouteOrderWriteLock } from '@/lib/route-order-write-guard';
 import { validOriginPoint } from '@/lib/store-origin';
 import { assertClassificationPatch } from '@/lib/operation/classification-correction';
-import { canMoveReceiptToPlatform, isPlatformManagedPayment, deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof, isCanonicalPlatformEncoding, completionReceiptPatch } from '@/lib/delivery-finance';
+import { canMoveReceiptToPlatform, isPlatformManagedPayment, deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof, isCanonicalPlatformEncoding, completionReceiptPatch, sitePixConfirmedByCompletion } from '@/lib/delivery-finance';
 import { applyReceipt, balanceCents, canReceiveLater, limitCheck, newDeferredPayment, receivedCents } from '@/lib/operation/receivables';
 import { textIdentityKey } from '@/lib/operation/text-identity';
 import { isSiteOrderAwaitingConfirmation, isSitePixAwaitingAdvance, SITE_PIX_HOLD_MESSAGE, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
@@ -3017,7 +3017,7 @@ export const useAppStore = create<AppState>()(
         }
 
         const now = new Date().toISOString();
-        const confirmingSitePix=deliveryToUpdate.source_system==='dfl_site'&&updatedData.is_paid===true&&
+        let confirmingSitePix=deliveryToUpdate.source_system==='dfl_site'&&updatedData.is_paid===true&&
           deliveryToUpdate.is_paid!==true&&(updatedData.payment_method??deliveryToUpdate.payment_method)==='pix'&&
           !(updatedData.payment_splits??deliveryToUpdate.payment_splits)?.length;
         const confirmingManualPix=isManualPixConfirmationTransition(deliveryToUpdate,updatedData);
@@ -3142,6 +3142,8 @@ export const useAppStore = create<AppState>()(
         }
         const completingNow=updatedData.completed===true&&deliveryToUpdate.completed!==true;
         const autoReceipt=completingNow?completionReceiptPatch({...deliveryToUpdate,...updatedData},now):null;
+        // Regra soberana do Pix: na entrega, a própria baixa confirma o recebimento e o Site é avisado.
+        if(autoReceipt&&sitePixConfirmedByCompletion({...deliveryToUpdate,...updatedData}))confirmingSitePix=true;
         const undoingAutoReceipt=updatedData.completed===false&&deliveryToUpdate.completed===true&&Boolean(deliveryToUpdate.completion_receipt_at)&&
           !deliveryToUpdate.manual_pix_confirmed_at&&!deliveryToUpdate.site_payment_confirmed_at;
         const clearingAutoReceipt=undoingAutoReceipt||(updatedData.is_paid===false&&Boolean(deliveryToUpdate.completion_receipt_at));
