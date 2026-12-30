@@ -15,6 +15,15 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 | Suíte local antes do APK | `node scripts/pre-apk.cjs` (não roda `tsc`; rodar à parte) |
 | Laboratório de navegador | `scripts/test-r85-browser-lab.cjs` (variáveis no próprio arquivo; CI `chromium`) |
 
+## Estado em 30/12/2026 — R19 congelada para certificação bilateral (Guardian "Release Freeze")
+- **Candidata Entregas (não substituir):** `810295f88207b790cfd238cebe30deb2b3c38965`, publicada na HML web (`/api/system/release` conferido 09:44 UTC). Checks verdes.
+- **APK B771:** execução `52665451852` sobre o mesmo SHA; `com.dfl.entregas`, versionCode 771; sha256 `6223689adf698b2679f3d766258129e43aa182fedc34c621e0c38bb480e5bba4`; certificado SHA-256 `23ec9c8d…30cfb`, igual ao do B768.
+- **Destino do APK:** servidor e Firebase de **produção**. Certificação bilateral com o Site HML é pela **web HML do Entregas**, não pelo APK.
+- **Link privado:** Pedido → Histórico e acompanhamento → Emitir link privado.
+- **Site publicado pelo outro executor:** `62140699d82c`. Laboratório local parcial com este par (só nova tentativa sem taxa): link do visitante atualiza sozinho (pedido e confirmação). **Divergência no Site:** em "Meus pedidos", depois da nova tentativa confirmada e reinserida, o cartão ainda diz "Peça uma nova tentativa abaixo" junto de "Nova tentativa confirmada" (até nova saída). Dado: `redelivery.status=confirmed` com `deliveryTrackingEvent=delivery.failed`; regra em `src/lib/deliveryTracking.ts` do Site. Não corrigido aqui.
+- **Não repetido neste par:** taxa, encerramento com link aberto, Pix, D01–D05 completos. Aguardam o Muse.
+- Sem merge e sem produção até autorização do dono. Nova intervenção só com falha concreta.
+
 ## Estado em 29/12/2026 — R18: identidade de clientes e qualidade contínua (ramo, não publicado)
 - Feito no ramo: unificação guiada (V02/V03), Início com loja fechada (V01), relatórios em PDF e mensagem do acerto, gate `scripts/test-one-quality-gates.cjs`.
 - Pendentes: aprovação visual de V04–V07; desempenho de abertura (A02); auditoria visual das demais telas (`sem-certificacao-visual` em `scripts/lib/quality-coverage.json`); contexto relacional nas outras entidades; demais mensagens; D01–D05 hospedado; parecer de diff mínimo para produção; APK novo.
