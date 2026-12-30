@@ -537,3 +537,21 @@ Produção NÃO elegível. Sem deploy, sem APK novo, sem HML nova.
 - Confirmação financeira desvinculada do BOT (envio da fila e disparo na hora não exigem `DFL_BOT_PIX_SYNC_ENABLED`); o aviso ao cliente segue na chave do BOT; a proteção de isolamento da HML não mudou. Substitui o item anterior sobre conferir essa chave na produção.
 - E02, informado pelo executor do Site (30/12, não conferido por este executor): os 4 "não fictícios" são Pedidos sem marca, de conta de teste, na base de homologação; causa provável, anteriores à marca (Site 8b5067e); sem evidência de contaminação produtiva. Nada apagado nem remarcado (Site e70419d5).
 - Mandato "R22 Absolute Terminal Execution" (30/12): relatório de Pix antigo agora separa sem evento, pendente, falha, enviado sem conferir no Site e desconhecido, e recusa ambientes diferentes. E04 continua não reproduzido (busca, respostas e alertas não quebram com campos de pedido malformados); a tela de erro passa a mostrar a pilha para localizá-lo na próxima ocorrência.
+
+## R22 — passagem de bastão (30/12/2026)
+
+**HEAD:** o desta branch (`claude/epic-fermat-is4y8s`, PR #33); último código em `9e51fb28`. Nada publicado na HML nem em produção; nenhum APK neste mandato (B773 segue intermediário). **Produção não elegível.**
+
+**Feito no código:** Pix na entrega avisa o Site na baixa; confirmação financeira sem depender de chave do BOT; relatório somente leitura de baixas antigas corrigido; tela de erro mostra a pilha. Local: 536 suítes e `tsc`. CI: conferir o do HEAD.
+
+**Falta:**
+1. E01: laboratório com os dois apps (concorrência, resposta perdida, offline, caso de R$ 19,00 genérico).
+2. E02: rodar o relatório com credenciais (não há neste ambiente); decisão do proprietário sobre regularizar.
+3. E03: contadores 4×7 e 24×25, retornos sem código, duplicidades, falsos zeros — faltam os recortes e telas do Muse.
+4. E04: Ligeiro não reproduzido; precisa da pilha (a próxima candidata a mostra em "Detalhe técnico").
+5. E05: link de visitante não emitido na HML — causa não estabelecida; emissão depende de `DFL_TRACKING_GATE1_ACTIVE` e `DFL_TRACKING_CUSTOMER_ACCESS_CERTIFIED`; D01–D05/E01–E05 sem certificação.
+6. E06: evento desistido (falta o identificador) e prova do agendador em produção.
+7. E07: clima só funciona em produção após publicar `/api/weather` e ter `WEATHER_API_KEY`; APK HML parado por 7 variáveis `DFL_HML_*` ausentes no GitHub.
+8. E08: regressões ampliadas não iniciadas.
+
+**Ordem de publicação:** fechar itens acima → CI verde no HEAD → compatibilidade com o HEAD do Site e ordem/rollback das regras (`docs/DFL-ONE-R19-CONVERGENCIA-MUSE-20261229.md`, no repositório do Site) → autorização → produção pelo Vercel MCP → APK do mesmo SHA → Muse em produção controlada.
