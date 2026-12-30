@@ -61,3 +61,14 @@ cobertas pela bateria e pela certificação anterior do mesmo dia.
 3. Para o Site (outro executor): depois do encerramento sem entrega, a tela antiga do cliente responde com
    "Não consegui confirmar o envio"; só ao recarregar a oferta some.
 4. Produção: sem publicação nem merge sem autorização do dono.
+
+## Fechamento (30/12, depois da primeira publicação)
+
+Jornadas repetidas em laboratório com o Site 4f6d169c05f0, pelas quais surgiram mais dois defeitos, corrigidos e cobertos por `scripts/test-r19-completion-label.cjs`:
+
+- Baixa ainda salvando (sem internet) exibia "Desfazendo conclusão…" no botão. Agora "Salvando…"; "Desfazendo" só ao desfazer.
+- A conferência mostrava "A rota foi atualizada. Reabra a conferência…" por um instante sobre a gravação da própria saída. O aviso agora vale só para mudança vinda de fora.
+
+Certificado em laboratório: saída com andamento do Site chegando; falha, reinserção e nova saída; conclusão com internet e sem internet com reconexão; mudança por outro aparelho (avisa, não sai, nova tentativa funciona); saída sem internet (não grava, nova tentativa funciona). Bateria: 532 suítes. Não houve produção; faltam homologação hospedada e no aparelho.
+
+O SHA publicado é conferido em `/api/system/release`; o APK é o da compilação disparada sobre ele.

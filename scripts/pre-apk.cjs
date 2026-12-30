@@ -238,6 +238,7 @@ const tests=[
   'scripts/test-v112-r93-write-order.cjs',
   'scripts/test-r19-sync-authority.cjs',
   'scripts/test-r19-future-opening.cjs',
+  'scripts/test-r19-completion-label.cjs',
   'scripts/test-r19-site-notice-departure.cjs',
   'scripts/test-v112-r92-snapshot-integrity.cjs',
   'scripts/test-v112-r91-sync-resilience.cjs',

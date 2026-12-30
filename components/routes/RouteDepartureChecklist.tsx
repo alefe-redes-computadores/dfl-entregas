@@ -190,7 +190,8 @@ export function RouteDepartureChecklist({
   const partialReceipts:DepartureTaskReceipts={};
   for(const key of checked)if(key!=='instructions'||!contextualInstructions)partialReceipts[key]=taskFingerprints[key];
   const currentDraftVersion=departureDraftVersion(route);
-  const draftStale=draftVersion.current!==null&&(draftVersion.current.updated_at!==currentDraftVersion.updated_at||draftVersion.current.ready_revision!==currentDraftVersion.ready_revision);
+  // A gravação da própria saída ou conferência não é uma mudança vinda de fora.
+  const draftStale=!busy&&submitMode===null&&!route.started_at&&!route.departure_time&&draftVersion.current!==null&&(draftVersion.current.updated_at!==currentDraftVersion.updated_at||draftVersion.current.ready_revision!==currentDraftVersion.ready_revision);
   const partialChanged=Object.keys({...partialReceipts,...savedTaskReceipts}).some(key=>
     partialReceipts[key as keyof DepartureTaskReceipts]!==savedTaskReceipts?.[key as keyof DepartureTaskReceipts]);
   const canSavePartial=Boolean(onSavePartial&&!revisionInFlight&&draft&&partialChanged&&!draftStale&&taskKeys.length&&

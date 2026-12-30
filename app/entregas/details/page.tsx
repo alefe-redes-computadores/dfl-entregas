@@ -179,6 +179,7 @@ function DeliveryDetailsContent() {
   const [pixRecoveryBusy,setPixRecoveryBusy]=useState(false);
   const [pixRecoveryOpen,setPixRecoveryOpen]=useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
+  const [isUndoing, setIsUndoing] = useState(false);
   const [receiveChoice, setReceiveChoice] = useState<ReceiveChoice>('now');
   const [isMarkingReady, setIsMarkingReady] = useState(false);
   const [isMarkingKitchen, setIsMarkingKitchen] = useState(false);
@@ -597,6 +598,7 @@ function DeliveryDetailsContent() {
 
       completionLock.current = true;
       setIsCompleting(true);
+      setIsUndoing(true);
       try {
         await updateDelivery(delivery.id, { completed: false });
         toast.success('Baixa desfeita.');
@@ -605,6 +607,7 @@ function DeliveryDetailsContent() {
       } finally {
         completionLock.current = false;
         setIsCompleting(false);
+        setIsUndoing(false);
       }
       return;
     }
@@ -1024,7 +1027,7 @@ function DeliveryDetailsContent() {
               </div>
               <button type="button" onClick={handleCompletionAction} disabled={isCompleting || routeIsClosed} aria-label="Desfazer conclusão"
                 className="min-h-11 shrink-0 rounded-xl px-3 text-xs font-bold text-zinc-400 active:bg-zinc-800 disabled:opacity-40">
-                {isCompleting ? 'Desfazendo conclusão…' : 'Desfazer'}
+                {isUndoing ? 'Desfazendo conclusão…' : isCompleting ? 'Salvando…' : 'Desfazer'}
               </button>
             </div>
             {routeIsClosed && <p className="mt-2 text-[11px] text-zinc-500">Reabra a rota para desfazer a baixa.</p>}
