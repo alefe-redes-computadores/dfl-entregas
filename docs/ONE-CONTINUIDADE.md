@@ -502,4 +502,3 @@ Cenários para o Muse (dados fictícios, par novo Site × Entregas):
 3. Perder a resposta de uma baixa, sincronizar de novo: um único registro, sem segunda baixa; o aviso nomeia o pedido.
 4. Pedido do Site → emitir link privado (Pedido → Histórico e acompanhamento) → visitante → retorno → nova tentativa → encerramento → revogação.
 5. Dinheiro com troco: ficha e conferência de saída mostram o mesmo valor.
-
