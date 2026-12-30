@@ -312,3 +312,11 @@ WeatherAPI.com (https://www.weatherapi.com/docs/), plano gratuito (100 mil consu
 - Preencher só o vazio; preservar o que existe; nunca substituir em silêncio; divergência real é mostrada para o operador decidir; pendências são calculadas sobre o pedido consolidado, conforme a modalidade; campo ausente no texto não significa campo ausente no pedido.
 - Apresentação compacta: identificado, preservado, divergências e pendências (`ImportOutcome`), com o preservado recolhido.
 - Gate: `scripts/test-r15-contextual-import.cjs` falha se uma tela de `app/` ou `components/` ler pedido sem consolidar. Certificar cada entrada; um parser aprovado não encerra o requisito.
+
+## Regra soberana do Pix (determinação do proprietário, 30/12/2026)
+Vale para Entregas e Site e substitui leitura anterior conflitante.
+1. Pix antecipado: confirmação antes da saída; confirmado, nunca é reconfirmado na rota nem na baixa.
+2. Pix na entrega: sem confirmação antecipada; a baixa autorizada vale como confirmação do recebimento, sem ação extra do operador.
+3. O Site recebe o recebimento imediatamente; offline ou falha, o evento é guardado e retentado até a confirmação técnica, sem duplicar.
+4. Cancelamento, retorno ou tentativa frustrada não confirmam pagamento.
+Proteção: `scripts/test-r22-pix-baixa.cjs`.

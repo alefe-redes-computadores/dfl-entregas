@@ -525,3 +525,10 @@ Contrato novo para o Site: `POST /api/integration/reports/site-summary` (assinad
 Complemento vinculante: a candidata HML e o APK atual são intermediários; a produção exige o conjunto completo, após homologação conjunta. Distinguir defeito, limitação da HML, dependência de configuração produtiva, não implementado e não certificado. Indisponível não vira zero, e mostrar indisponível não substitui implementar.
 
 Estado conhecido: clima na produção depende de publicar `/api/weather` (configuração produtiva); baixa na 1ª tentativa não reproduzida (não certificado); D01–D05/E01–E05, sincronização offline e itens do §7 não reconferidos nesta rodada (não certificado); o resumo para o Site é novo (aguarda uso real pelo Site).
+
+## R22 — Convergência final para produção (30/12/2026, franquia em 97%)
+Produção NÃO elegível. Sem deploy, sem APK novo, sem HML nova.
+- E01 Pix: a baixa de Pix na entrega passa a avisar o Site (`test-r22-pix-baixa`, bateria 535/535). Falta: laboratório bilateral; conferir `DFL_BOT_PIX_SYNC_ENABLED` no ambiente produtivo (sem ele o aviso fica na fila); conciliar baixas anteriores sem aviso (decisão do proprietário, altera o Site).
+- E02 isolamento: o contador de "não fictícios" é do Centro do Site e cobre `Pedidos` e `Cupons`. Hipótese não comprovada: pedidos feitos no checkout da HML não recebem a marca.
+- E03 contadores, E05 link de visitante, E06 BOT, E07 Android, E08 regressões: não iniciados neste mandato.
+- E04 Ligeiro (`filter is not a function` em DDABFC5C): não reproduzido por leitura; precisa da pilha do erro.
