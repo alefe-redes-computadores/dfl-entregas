@@ -484,9 +484,9 @@ Decisão expressa do proprietário: Site/Admin e Entregas podem ambos marcar sa�
 
 | Item | Estado | Observação |
 |---|---|---|
-| C01 retorno aberto | implementado, aguardando certificação | resposta `outcome: pending` / `RETURN_OPEN`; evento gravado, não aplicado |
+| C01 retorno aberto | implementado, aguardando certificação | resposta `outcome: refused` / `outcome_reason: return_open`; evento gravado, não aplicado. Com `returnResolution` da mesma tentativa, conclui |
 | C02 saída e conclusão do Site | implementado, aguardando certificação | ficha diz o que se sabe; nenhuma rota ou posição é criada |
-| C03 confirmação por pedido | implementado, aguardando certificação | resposta `applied/already_applied/pending/stale/refused`; envio manual nomeia cada pedido e não declara sucesso sem envio |
+| C03 confirmação por pedido | implementado, aguardando certificação | resposta `applied/already_applied/pending/refused` (contrato fechado com o Site); envio manual nomeia cada pedido e não declara sucesso sem envio |
 | C04 link privado de pedido do Site (HML) | implementado, aguardando certificação | sem depender do ensaio D05 |
 | C05 marca de teste | recepção implementada | `payload.hmlSynthetic`, ignorada fora da homologação; o envio é do Site |
 | C10 troco na ficha | implementado, aguardando certificação | mesma conta do caixa da rota |

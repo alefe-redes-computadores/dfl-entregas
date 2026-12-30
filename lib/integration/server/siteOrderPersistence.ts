@@ -559,7 +559,7 @@ export interface PersistedSiteOrderUpdatedResult {
   customer_id: string;
   site_order_status: string;
   outcome: SiteEventOutcome;
-  reason?: 'RETURN_OPEN';
+  outcome_reason?: SiteOutcomeReason;
 }
 
 function eventClock(event: DflSiteOrderUpdatedEvent) {
@@ -613,9 +613,10 @@ const syntheticMark = (payload: unknown): { hmlSynthetic?: true } =>
 const siteClaimsLogistics = (status: string) => /saiu|final|conclu|entregue|retirad/.test(
   String(status || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
 
-export type SiteEventOutcome = 'applied' | 'already_applied' | 'pending' | 'stale';
-/** Aditivo ao aceite (`ok`/`accepted`): recebido não é o mesmo que aplicado. */
-const siteEventOutcome = (outcome: SiteEventOutcome) => ({ outcome, ...(outcome === 'pending' ? { reason: 'RETURN_OPEN' as const } : {}) });
+export type SiteEventOutcome = 'applied' | 'already_applied' | 'pending' | 'refused';
+export type SiteOutcomeReason = 'return_open' | 'stale_revision';
+/** Aditivo ao aceite (`ok`/`accepted`): recebido não é o mesmo que aplicado. Recusa não pede reenvio. */
+const siteEventOutcome = (outcome: SiteEventOutcome, reason?: SiteOutcomeReason) => ({ outcome, ...(reason ? { outcome_reason: reason } : {}) });
 
 export async function consumeDflSiteOrderUpdatedPersisted(
   rawEvent: unknown,
@@ -674,13 +675,12 @@ export async function consumeDflSiteOrderUpdatedPersisted(
         receipt.local_entity_id === deliveryRef.id &&
         delivery
       ) {
-        const held = receipt as IntegrationInboxReceipt & { pending_reason?: string; pending_attempt_id?: string };
-        const stillOpen = held.pending_reason === 'RETURN_OPEN' && unresolvedReturn(delivery) &&
-          delivery.return_to_store?.attempt_id === held.pending_attempt_id;
+        const held = receipt;
         return {
           already_processed: true,
           stale_ignored: false,
-          ...siteEventOutcome(stillOpen ? 'pending' : receipt.processing_outcome === 'ignored_stale' ? 'stale' : 'already_applied'),
+          ...(held.pending_reason === 'RETURN_OPEN' && !delivery.completed ? siteEventOutcome('refused', 'return_open')
+            : receipt.processing_outcome === 'ignored_stale' ? siteEventOutcome('refused', 'stale_revision') : siteEventOutcome('already_applied')),
           event_id: event.event_id,
           delivery_id: delivery.id,
           customer_id: delivery.customer_id,
@@ -799,6 +799,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
         updated_at:now}));
     }
 
+    let returnResolvedBySite = false;
     if (applyIncoming) {
       // Financial confirmation and logistics use different clocks. Late commercial
       // events cannot restore a cash collection after the local paid conversion.
@@ -828,6 +829,10 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       const siteFinalized =
         normalizedIncomingStatus.includes('final') ||
         normalizedIncomingStatus.includes('conclu');
+      // Contrato R19: com a tentativa que voltou identificada, a afirmação da loja no Site conclui; nunca cria rota nem GPS.
+    const resolution = event.payload.returnResolution;
+    returnResolvedBySite = applyIncoming && siteFinalized && unresolvedReturn(delivery) &&
+      resolution?.kind === 'delivered_new_attempt' && resolution.attemptId === delivery.return_to_store!.attempt_id;
       // Pedido que já saiu não passa a exigir Pix antecipado: o Site pode ainda não saber da saída.
       let incomingPixMoment=sitePixMoment(event.payload.pixMoment);
       if(incomingPixMoment==='antecipado'&&delivery.site_pix_moment!=='antecipado'&&delivery.route_id){
@@ -863,7 +868,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           // posição etc.), mas não bloqueia a baixa de um pedido já finalizado
           // pelo sistema de origem.
           // Pedido parado na loja: a finalização do Site não apaga o retorno; fica registrada para conferência.
-          ...(siteFinalized && unresolvedReturn(delivery) ? {
+          ...(siteFinalized && unresolvedReturn(delivery) && !returnResolvedBySite ? {
             site_finalized_while_returned: { attempt_id: delivery.return_to_store!.attempt_id, at: event.payload.statusUpdatedAt || now },
           } : {}),
           ...(siteFinalized && !delivery.completed && !unresolvedReturn(delivery) ? {
@@ -893,6 +898,11 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           site_order_reward_id: typeof event.payload.rewardId === 'string' && event.payload.rewardId.trim() ? event.payload.rewardId.trim() : null,
           site_order_commercial: commercial,
           ...syntheticMark(event.payload),
+          ...(returnResolvedBySite ? {
+            completed: true, completed_at: resolution!.at || now,
+            operational_completion_source: 'dfl_site', operational_completion_pending_route: false,
+            return_handover: { attempt_id: delivery.return_to_store!.attempt_id, reason: 'Nova tentativa entregue, informada pelo Site', at: resolution!.at || now, by: 'dfl_site_admin' },
+          } : {}),
           ...(incomingPixMoment ? { site_pix_moment: incomingPixMoment } : {}),
           ...(newRevision&&!siteCancelled?{site_commercial_revision_ref:revision}:{}),
           ...(!siteCancelled&&!siteFinalized&&!delivery.completed ? preparationReviewForChange(delivery,commercial,newRevision&&revision?revision.eventId:event.event_id,incoming.timestamp,newRevision) ?? {} : {}),
@@ -912,7 +922,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
 
     // Saída ou conclusão vinda do Site com o pedido parado na loja não se aplica sozinha.
     // O evento fica gravado e a resposta diz que está pendente de quem resolve o retorno.
-    const returnOpen = applyIncoming && unresolvedReturn(delivery) && siteClaimsLogistics(event.payload.status);
+    const returnOpen = applyIncoming && unresolvedReturn(delivery) && !returnResolvedBySite && siteClaimsLogistics(event.payload.status);
     const applied = applyIncoming || applyAcceptance || statusOnlyMirror;
 
     const receipt = {
@@ -943,7 +953,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
     return {
       already_processed: false,
       stale_ignored: !applied,
-      ...siteEventOutcome(returnOpen ? 'pending' : applied ? 'applied' : 'stale'),
+      ...(returnOpen ? siteEventOutcome('refused', 'return_open') : applied ? siteEventOutcome('applied') : siteEventOutcome('refused', 'stale_revision')),
       event_id: event.event_id,
       delivery_id: delivery.id,
       customer_id: delivery.customer_id,

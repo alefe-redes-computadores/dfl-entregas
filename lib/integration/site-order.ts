@@ -35,6 +35,10 @@ export interface DflSiteDeliverySnapshotV1 {
 
 export interface DflSiteOrderEventPayloadV1 {
   commercialRevisionRef?: {revision:number;eventId:string};
+  /** Só homologação: marca de pedido de teste (C05). */
+  hmlSynthetic?: boolean;
+  /** A loja afirma no Site que, depois do retorno `attemptId`, houve nova tentativa entregue. */
+  returnResolution?: { kind: 'delivered_new_attempt'; attemptId: string | null; at: string };
   orderId: string;
   sourceSystem: 'dfl_site';
   orderSchemaVersion: number;

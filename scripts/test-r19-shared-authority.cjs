@@ -22,7 +22,7 @@ assert.match(relayNote({ok:false,orders:[{id:'a',confirmed:true},{id:'b',confirm
 assert.match(relayNote({ok:false},true,label),/não confirmou/);
 assert.match(relayNote(null,false,label),/não respondeu/);
 const persist=fs.readFileSync('lib/integration/server/siteOrderPersistence.ts','utf8');
-assert(persist.includes("pending_reason: 'RETURN_OPEN'")&&persist.includes("returnOpen ? 'pending' : applied ? 'applied' : 'stale'")&&persist.includes("'already_applied'"),'resposta distingue aplicado, repetido, pendente e antigo');
+assert(persist.includes("pending_reason: 'RETURN_OPEN'")&&persist.includes("siteEventOutcome('refused', 'return_open')")&&persist.includes("siteEventOutcome('refused', 'stale_revision')")&&persist.includes("resolution.attemptId === delivery.return_to_store!.attempt_id")&&persist.includes("'already_applied'"),'resposta distingue aplicado, repetido, pendente e antigo');
 assert(fs.readFileSync('app/api/integration/events/route.ts','utf8').includes("outcome: 'refused'"));
 const home=fs.readFileSync('components/home/BeforeOpening.tsx','utf8');
 assert(home.includes('data-home-rain-expired')&&home.includes(', desatualizada.'),'previsão velha ou vencida é dita na Home');
