@@ -1,0 +1,27 @@
+// Autoridade compartilhada Site/Admin × Entregas: aviso fiel ao que se sabe, resposta por evento e envio com evidência por pedido.
+const assert=require('assert'),fs=require('fs'),ts=require('typescript');
+const load=(file,deps={})=>{const mod={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(mod,mod.exports,n=>deps[n]);return mod.exports;};
+const handover=load('lib/operation/returned-handover.ts');
+const {siteLogisticsNotice}=load('lib/operation/site-logistics.ts',{'./returned-handover':handover});
+const base={source_system:'dfl_site',completed:false};
+const out={...base,site_order_status:'Saiu para Entrega'};
+assert.match(siteLogisticsNotice(out,false,false),/Saída informada pelo Site\. Nenhuma rota/);
+assert.equal(siteLogisticsNotice(out,true,false),null,'com rota iniciada a tela já diz');
+assert.equal(siteLogisticsNotice({...out,source_system:'manual'},false,false),null);
+assert.match(siteLogisticsNotice({...base,completed:true,operational_completion_source:'dfl_site'},false,false),/concluída pelo Site\. Nenhum recebimento/);
+assert.equal(siteLogisticsNotice({...base,completed:true,operational_completion_source:'dfl_entregas'},false,false),null);
+const back={...out,route_id:'r1',return_to_store:{attempt_id:'a1',route_id:'r1'}};
+assert.match(siteLogisticsNotice(back,false,false),/retorno ainda está aberto/);
+assert.match(siteLogisticsNotice({...back,site_order_status:'Finalizado',site_finalized_while_returned:{attempt_id:'a1'}},false,false),/voltou para a loja/);
+assert.equal(siteLogisticsNotice({...out,site_order_status:'Cancelado'},false,false),null);
+const {relayNote}=load('lib/integration/client/relayNote.ts');
+const label=id=>({a:'Ana',b:'Bia'}[id]||'um pedido');
+assert.equal(relayNote({ok:true,orders:[]},true,label),'Nada novo para enviar ao Site agora.','zero envios não é sucesso');
+assert.equal(relayNote({ok:true,orders:[{id:'a',confirmed:true}]},true,label),'Site confirmou: Ana.');
+assert.match(relayNote({ok:false,orders:[{id:'a',confirmed:true},{id:'b',confirmed:false}]},true,label),/não confirmou: Bia\. Confirmado: Ana/);
+assert.match(relayNote({ok:false},true,label),/não confirmou/);
+assert.match(relayNote(null,false,label),/não respondeu/);
+const persist=fs.readFileSync('lib/integration/server/siteOrderPersistence.ts','utf8');
+assert(persist.includes("pending_reason: 'RETURN_OPEN'")&&persist.includes("returnOpen ? 'pending' : applied ? 'applied' : 'stale'")&&persist.includes("'already_applied'"),'resposta distingue aplicado, repetido, pendente e antigo');
+assert(fs.readFileSync('app/api/integration/events/route.ts','utf8').includes("outcome: 'refused'"));
+console.log('R19 autoridade compartilhada: aviso fiel, resposta por evento e envio com evidência');

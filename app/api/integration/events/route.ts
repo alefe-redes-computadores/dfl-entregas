@@ -20,7 +20,7 @@ export async function GET() {
 function errorResponse(error: unknown, status = 400) {
   const message = error instanceof Error ? error.message : 'Falha de integração.';
   console.error('[integration/inbound]', message);
-  return NextResponse.json({ ok: false, error: message.slice(0, 300) }, { status });
+  return NextResponse.json({ ok: false, outcome: 'refused', error: message.slice(0, 300) }, { status });
 }
 
 export async function POST(request: NextRequest) {

@@ -43,7 +43,7 @@ for (const s of p.SCENARIOS) {
   ok(core.validateStrictPublicProjection(proj), `projeção estrita ${s.id}`);
   ok(!JSON.stringify(proj).includes('Cliente Fictício') && !JSON.stringify(proj).includes('Rua Fict'), `sem dado privado ${s.id}`);
 }
-const c = p.buildCapabilities(); ok(c.mode === 'MANUAL' && Object.keys(c.event_modes).length === 0 && c.eligible_origins.join() === 'manual', 'sem avisos WhatsApp');
+const c = p.buildCapabilities(); ok(c.mode === 'MANUAL' && Object.keys(c.event_modes).length === 0 && c.eligible_origins.join() === 'manual,dfl_site', 'sem avisos WhatsApp');
 const rt = fs.readFileSync('app/api/internal/hml-tracking/route.ts', 'utf8');
 ok(core.mayIssueNewTrackingGrant(p.buildDelivery('saiu', now)) && !core.mayIssueNewTrackingGrant({ ...p.buildDelivery('saiu', now), ...p.advancePatch(p.buildDelivery('saiu', now), now) }), 'só o encerrado perde a emissão');
 ok(/ORDER_CLOSED', reason: CLOSED_ORDER_REASON/.test(rt) && /restaurar cenários/i.test(p.CLOSED_ORDER_REASON) && p.STAGE_LABEL.entregue === 'Encerrado', 'R17-E02: recusa explicada pelo estado real');
@@ -53,7 +53,7 @@ ok(/notFound\(\)/.test(fs.readFileSync('app/hml/page.tsx', 'utf8')), 'página 40
 const sec = fs.readFileSync('lib/tracking/gate1/security.ts', 'utf8'); ok(/hmlOwnerAllowed/.test(sec) && /isSuperadminUid\(user\.uid\)/.test(sec), 'superadmin preservado');
 ok(!('link_policy' in c) && rt.includes('link_policy: null') && rt.includes("action === 'd05_on'"), 'D05 nasce desligada; só liga por ação explícita na HML');
 ok(rt.indexOf('!hmlBuildEnabled(env())') < rt.indexOf("'d05_on'") && rt.indexOf('await authorizedOwner(') < rt.indexOf("'d05_on'"), 'D05 atrás de 404 e autenticação');
-ok(rt.includes("'dfl_site'] : buildCapabilities().eligible_origins") && p.buildCapabilities().mode === 'MANUAL', 'pedido do Site só entra durante o ensaio D05, sem automático');
+ok(rt.includes('eligible_origins: buildCapabilities().eligible_origins') && p.buildCapabilities().mode === 'MANUAL', 'pedido do Site emite link manual na HML (C04), sem automático');
 ok(/if \(!on\) \{[\s\S]*where\('tenant_id', '==', HML_TENANT\)[\s\S]*revokeGrant\(/.test(rt), 'desligar o ensaio D05 revoga os links reutilizáveis já emitidos');
 // Transições de estado: avançar é determinístico, idempotente e gera o status público esperado em cada passo.
 const walk = (scn, steps) => { let d = { id: p.scenarioDeliveryId(scn), ...p.buildDelivery(scn, now) }; const out = [];

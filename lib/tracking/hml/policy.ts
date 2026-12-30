@@ -103,7 +103,7 @@ export const validScenario = (v: unknown): v is ScenarioId => SCENARIOS.some(s =
 
 export function buildCapabilities() {
   return { mode: 'MANUAL', kill_switch: false, public_tracking: true, issue_tracking_link: true,
-    show_courier: true, show_position: false, eligible_origins: ['manual'],
+    show_courier: true, show_position: false, eligible_origins: ['manual', 'dfl_site'],
     event_modes: {}, // nenhum aviso (WhatsApp) em nenhum evento
     [HML_MARK]: true };
 }

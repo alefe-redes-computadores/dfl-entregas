@@ -35,7 +35,8 @@ export async function POST(req: NextRequest) {
     const pixPending = pixOn ? (await adminDb.collection('integration_outbox').where('event_type', '==', 'delivery.payment_confirmed').limit(100).get()).docs
       .map(doc => doc.data()).filter(e => e.source_system === 'dfl_entregas' && e.status !== 'sent' && e.status !== 'dead_letter' && String(e.event_id).startsWith('pix-entregas-v1-'))
       .map(e => String(e.event_id)) : [];
-    const relay = await drainReverseIntegrationEventIds([...reconciliation.eventIds, ...pixPending]);
+    // recoverTerminalObligation: baixa que o Site já confirmou deixa de aparecer como pendente, sem reenvio.
+    const relay = await drainReverseIntegrationEventIds([...reconciliation.eventIds, ...pixPending], { recoverTerminalObligation: true });
     // Quem perguntou por um pedido só ouve "confirmado" com o recibo do Site gravado.
     let asked = '';
     try { asked = decodeURIComponent(req.headers.get('x-dfl-pix-delivery') || ''); } catch { asked = ''; }
@@ -45,6 +46,15 @@ export async function POST(req: NextRequest) {
         .map(doc => doc.data()).filter(e => e.event_type === 'delivery.payment_confirmed' && String(e.event_id).startsWith('pix-entregas-v1-')) : [];
       pix = !pixOn ? 'off' : events.length && events.every(e => e.status === 'sent') ? 'confirmed' : 'pending';
     }
-    return json({ ok: reconciliation.ok && relay.ok, sent: relay.sent, failed: relay.failed, pending: relay.unsettled, ...(pix ? { pix } : {}) });
+    // Evidência por pedido: o número sozinho não diz qual pedido o Site confirmou.
+    const orders = new Map<string, boolean>();
+    for (const item of relay.results) {
+      if (!item.claimed && item.ok) continue; // confirmado antes; não é evidência desta vez
+      const data = (await adminDb.collection('integration_outbox').doc(encodeURIComponent(item.eventId)).get()).data();
+      const id = typeof data?.entity_id === 'string' ? data.entity_id : '';
+      if (id) orders.set(id, item.ok && orders.get(id) !== false);
+    }
+    return json({ ok: reconciliation.ok && relay.ok, sent: relay.sent, failed: relay.failed, pending: relay.unsettled,
+      orders: Array.from(orders, ([id, confirmed]) => ({ id, confirmed })), ...(pix ? { pix } : {}) });
   } catch { return json({ ok: false, code: 'UNAVAILABLE' }, 503); }
 }

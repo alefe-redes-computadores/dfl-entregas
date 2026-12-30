@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useAppStore } from '@/store/useAppStore';
 import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
 import { acceptedRedeliveryFeeCents, receiveRedeliveryFee, redeliveryFeeDueCents, type RedeliveryFeeMethod } from '@/lib/delivery-finance';
+import { orderCashChange } from '@/lib/route-cash-flow';
 import type { Delivery } from '@/types';
 
 const brl = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -22,6 +23,8 @@ export function OrderFinanceSummary({ delivery, amount, confirmed, status, note 
   const [busy, setBusy] = useState(false);
   const accepted = acceptedRedeliveryFeeCents(delivery), due = redeliveryFeeDueCents(delivery);
   const receipt = accepted && !due ? (delivery.redelivery_fee_receipts || []).find(item => item.attempt_id === delivery.redelivery_request?.attempt_id) : undefined;
+  // Troco à vista na ficha: não é preciso abrir a edição para saber quanto levar.
+  const cash = !confirmed && !delivery.completed ? orderCashChange(delivery) : null;
   const receive = async (method: RedeliveryFeeMethod, label: string) => {
     if (busy) return;
     setBusy(true);
@@ -44,6 +47,10 @@ export function OrderFinanceSummary({ delivery, amount, confirmed, status, note 
       </div>
       <div className={`min-w-0 max-w-[55%] text-right text-sm font-bold ${confirmed ? 'text-emerald-300' : 'text-zinc-200'}`}>{status}{confirmed && due > 0 && <p className="mt-1 text-xs font-normal text-zinc-400">Não cobrar o pedido novamente</p>}</div>
     </div>
+    {cash && <p data-dfl-change-line className="mt-3 flex items-center justify-between gap-3 border-t border-zinc-800 pt-3 text-sm text-zinc-300">
+      <span className="flex min-w-0 items-center gap-2"><Banknote size={16} className="shrink-0 text-amber-300" aria-hidden="true"/>Cliente paga com {brl(Math.round(cash.tendered * 100))}</span>
+      <span className="shrink-0 font-black tabular-nums text-amber-200">Troco {brl(Math.round(cash.change * 100))}</span>
+    </p>}
     {accepted > 0 && <div className="mt-3 border-t border-zinc-800 pt-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

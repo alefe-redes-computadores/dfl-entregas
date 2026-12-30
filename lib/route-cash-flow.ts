@@ -1,5 +1,5 @@
 import type { Delivery } from '@/types';
-import { deliveryCustomerCharge, courierCustodyState } from '@/lib/delivery-finance';
+import { deliveryCustomerCharge, courierCustodyState, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { countsForCourier } from '@/lib/operation/order-cancellation';
 
 /** R110 P5: apenas uma divisao integralmente validada pode determinar o dinheiro fisico. */
@@ -45,6 +45,17 @@ const safeMoney = (value: unknown) => {
  * O caixa físico esperado na volta NÃO é simplesmente a soma das vendas:
  * bag inicial + dinheiro recebido - troco devolvido em espécie.
  */
+/** Troco pedido neste pedido, na mesma conta do caixa da rota. `null` quando não há troco a levar. */
+export function orderCashChange(delivery: Delivery): { tendered: number; change: number } | null {
+  if (deriveDeliveryPaymentState(delivery) !== 'collect_on_delivery') return null;
+  const split = delivery.payment_splits?.length ? cashPaymentPart(delivery) : null;
+  if (delivery.payment_splits?.length ? !split : delivery.payment_method !== 'dinheiro') return null;
+  const charge = split ? split.charge : deliveryCustomerCharge(delivery);
+  const tendered = split ? split.tendered : safeMoney(delivery.change_for);
+  const change = Math.round(tendered * 100) - Math.round(charge * 100);
+  return charge > 0 && change > 0 ? { tendered, change: change / 100 } : null;
+}
+
 export type RouteCashChangePolicy = 'reuse_previous_receipts' | 'initial_fund_only';
 
 export function routeCashFlow(deliveries: Delivery[], initialCashInput = 0, changePolicy: RouteCashChangePolicy = 'reuse_previous_receipts') {

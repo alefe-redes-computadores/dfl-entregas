@@ -557,6 +557,8 @@ export interface PersistedSiteOrderUpdatedResult {
   delivery_id: string;
   customer_id: string;
   site_order_status: string;
+  outcome: SiteEventOutcome;
+  reason?: 'RETURN_OPEN';
 }
 
 function eventClock(event: DflSiteOrderUpdatedEvent) {
@@ -600,6 +602,14 @@ function incomingWins(
   if (incoming.time !== current.time) return incoming.time > current.time;
   return incoming.eventId.localeCompare(current.eventId) > 0;
 }
+
+/** Status comercial que afirma algo sobre a rua: saída ou conclusão. */
+const siteClaimsLogistics = (status: string) => /saiu|final|conclu|entregue|retirad/.test(
+  String(status || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+
+export type SiteEventOutcome = 'applied' | 'already_applied' | 'pending' | 'stale';
+/** Aditivo ao aceite (`ok`/`accepted`): recebido não é o mesmo que aplicado. */
+const siteEventOutcome = (outcome: SiteEventOutcome) => ({ outcome, ...(outcome === 'pending' ? { reason: 'RETURN_OPEN' as const } : {}) });
 
 export async function consumeDflSiteOrderUpdatedPersisted(
   rawEvent: unknown,
@@ -658,9 +668,13 @@ export async function consumeDflSiteOrderUpdatedPersisted(
         receipt.local_entity_id === deliveryRef.id &&
         delivery
       ) {
+        const held = receipt as IntegrationInboxReceipt & { pending_reason?: string; pending_attempt_id?: string };
+        const stillOpen = held.pending_reason === 'RETURN_OPEN' && unresolvedReturn(delivery) &&
+          delivery.return_to_store?.attempt_id === held.pending_attempt_id;
         return {
           already_processed: true,
           stale_ignored: false,
+          ...siteEventOutcome(stillOpen ? 'pending' : receipt.processing_outcome === 'ignored_stale' ? 'stale' : 'already_applied'),
           event_id: event.event_id,
           delivery_id: delivery.id,
           customer_id: delivery.customer_id,
@@ -889,6 +903,11 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       );
     }
 
+    // Saída ou conclusão vinda do Site com o pedido parado na loja não se aplica sozinha.
+    // O evento fica gravado e a resposta diz que está pendente de quem resolve o retorno.
+    const returnOpen = applyIncoming && unresolvedReturn(delivery) && siteClaimsLogistics(event.payload.status);
+    const applied = applyIncoming || applyAcceptance || statusOnlyMirror;
+
     const receipt = {
       event_id: event.event_id,
       event_type: event.event_type,
@@ -903,7 +922,8 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       local_entity_type: 'delivery' as const,
       local_entity_id: delivery.id,
       updated_at: now,
-      processing_outcome: applyIncoming || applyAcceptance || statusOnlyMirror ? 'applied' : 'ignored_stale',
+      processing_outcome: applied ? 'applied' : 'ignored_stale',
+      ...(returnOpen ? { pending_reason: 'RETURN_OPEN', pending_attempt_id: delivery.return_to_store!.attempt_id } : {}),
       incoming_event_at: incoming.timestamp,
       ...(current ? { previous_event_at: current.timestamp } : {}),
       ...(current?.eventId
@@ -915,7 +935,8 @@ export async function consumeDflSiteOrderUpdatedPersisted(
 
     return {
       already_processed: false,
-      stale_ignored: !applyIncoming && !applyAcceptance && !statusOnlyMirror,
+      stale_ignored: !applied,
+      ...siteEventOutcome(returnOpen ? 'pending' : applied ? 'applied' : 'stale'),
       event_id: event.event_id,
       delivery_id: delivery.id,
       customer_id: delivery.customer_id,

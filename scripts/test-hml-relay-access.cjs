@@ -22,7 +22,7 @@ assert(route.includes('if (!hmlBuildEnabled(env)) return')&&route.includes("coll
      adminAuth:{verifyIdToken:async(token,checkRevoked)=>{world.checkRevoked=checkRevoked;if(token!=='bom')throw Error('token');return{uid:world.uid,email:'Teste@Exemplo.com'};}},
      adminDb:{collection:name=>({doc:id=>({get:async()=>{const data=world.db[name+'/'+id];return{exists:data!==undefined,data:()=>data};}}),where:(field,op,value)=>({limit:()=>({get:async()=>({docs:(name==='integration_outbox'?world.outbox||[]:[]).filter(e=>e[field]===value).map(e=>({data:()=>({...e})}))})})})})}},
    '@/lib/integration/server/reverseReconciler':{reconcileReverseTrackingOutbox:async(o)=>{world.reconcile.push(o);return{ok:true,eventIds:['e1']};}},
-   '@/lib/integration/server/reverseRelay':{drainReverseIntegrationEventIds:async(ids)=>{world.drained.push(ids);for(const e of world.outbox||[])if(ids.includes(e.event_id))e.status=world.siteDown?'failed':'sent';return{ok:true,sent:ids.length,failed:0,unsettled:0};}},
+   '@/lib/integration/server/reverseRelay':{drainReverseIntegrationEventIds:async(ids)=>{world.drained.push(ids);for(const e of world.outbox||[])if(ids.includes(e.event_id))e.status=world.siteDown?'failed':'sent';return{ok:true,sent:ids.length,failed:0,unsettled:0,results:ids.map(eventId=>({eventId,claimed:true,ok:!world.siteDown}))};}},
    '@/lib/integration/site-order':{isSiteDeliveryId:v=>typeof v==='string'&&v.startsWith('site-order-v1__')},
    '@/lib/tracking/hml/policy':m.exports};
   new Function('module','exports','require','process',ts.transpileModule(route,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(mod,mod.exports,name=>{if(!(name in fake))throw Error('import inesperado '+name);return fake[name];},{env:world.env});
@@ -31,7 +31,7 @@ assert(route.includes('if (!hmlBuildEnabled(env)) return')&&route.includes("coll
   const res=await load(world)({headers:{get:name=>name==='x-dfl-pix-delivery'?(world.pixHeader||null):token?'Bearer '+token:''}});return{status:res.status,body:res.body,world};};
  const ran=r=>r.world.reconcile.length+r.world.drained.length;
  const good=await call();
- assert.equal(good.status,200);assert.equal(good.world.checkRevoked,true,'sessão revogada ou conta desativada é recusada');
+ assert.equal(good.status,200);assert(Array.isArray(good.body.orders),'evidência por pedido');assert.equal(good.world.checkRevoked,true,'sessão revogada ou conta desativada é recusada');
  assert.deepEqual({...good.world.reconcile[0]},{tracking:true,recovery:false,analytics:false,activeLimit:40},'escopo mínimo: só acompanhamento');
  for(const [label,result,status] of [
   ['produção',await call({env:{...env,DFL_HML_TRACKING_ENABLED:''}}),404],['sem sessão',await call({},''),401],['sessão inválida',await call({},'ruim'),401],

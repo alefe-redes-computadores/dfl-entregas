@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Send } from 'lucide-react';
 import { auth } from '@/lib/firebase';
 import { isHmlOperator } from '@/lib/access/roles';
+import { relayNote } from '@/lib/integration/client/relayNote';
+import { useAppStore } from '@/store/useAppStore';
 
 /** Visível apenas para a conta de teste na homologação (inerte em produção e no APK). */
 export function HmlRelayButton({ uid }: { uid: string | undefined }) {
@@ -14,7 +16,8 @@ export function HmlRelayButton({ uid }: { uid: string | undefined }) {
       const token = await auth.currentUser?.getIdToken();
       const response = await fetch('/api/internal/hml-relay', { method: 'POST', headers: { authorization: 'Bearer ' + token }, cache: 'no-store' });
       const body = await response.json().catch(() => null);
-      setState({ busy: false, note: response.ok && body?.ok ? `Site de homologação atualizado (${body.sent} envio${body.sent === 1 ? '' : 's'}).` : 'O Site de homologação não confirmou. Tente de novo.' });
+      const deliveries = useAppStore.getState().deliveries;
+      setState({ busy: false, note: relayNote(body, response.ok, id => deliveries.find(d => d.id === id)?.customer_name || 'um pedido') });
     } catch { setState({ busy: false, note: 'Sem conexão com a homologação.' }); }
   };
   return <section className="space-y-2">

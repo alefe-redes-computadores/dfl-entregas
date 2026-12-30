@@ -95,8 +95,8 @@ export async function POST(req: NextRequest) {
         if (reason) return json({ ok: false, code: 'TRACKING_NOT_READY', reason }, 409);
       }
       await adminDb.collection('tracking_capabilities_v1').doc(HML_TENANT).set({ link_policy: on ? 'reusable_v1' : null,
-        // O ensaio conjunto usa pedido do Site; o modo segue MANUAL (nenhum envio automático).
-        eligible_origins: on ? [...buildCapabilities().eligible_origins, 'dfl_site'] : buildCapabilities().eligible_origins }, { merge: true });
+        // Pedido do Site já é elegível nos dois estados; o ensaio só muda a política do link.
+        eligible_origins: buildCapabilities().eligible_origins }, { merge: true });
       // Desligar encerra também o que já foi emitido: a troca do link não consulta a capacidade.
       let revoked = 0;
       if (!on) {

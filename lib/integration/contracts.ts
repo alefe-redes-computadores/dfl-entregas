@@ -117,6 +117,11 @@ export interface IntegrationInboxReceipt {
   local_entity_type?: IntegrationEntityType;
   local_entity_id?: string;
 
+  processing_outcome?: 'applied' | 'ignored_stale' | string;
+  /** Recebido e gravado, mas aguardando decisão local (ex.: retorno aberto). */
+  pending_reason?: string;
+  pending_attempt_id?: string;
+
   last_error?: string;
 
   updated_at: string;

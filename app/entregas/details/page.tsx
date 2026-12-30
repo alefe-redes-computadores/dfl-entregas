@@ -1,5 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
+import { siteLogisticsNotice } from '@/lib/operation/site-logistics';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { resolveDestination } from '@/lib/operation/destination-authority';
 import { reallocationTargets } from '@/lib/operation/reallocation';
@@ -311,6 +312,7 @@ function DeliveryDetailsContent() {
   // Pedido que voltou está na loja: a ficha leva ao retorno, sem sugerir a baixa como próximo passo.
   const returnedToStore = !cancelled && isAwaitingRedelivery(delivery);
   const operationalStartedAt = route ? routeStartedAt(route) : '';
+  const siteNotice = siteLogisticsNotice(delivery, Boolean(operationalStartedAt), mode === 'pickup');
   const routeNotStarted =
     logistics && (!route || (route.status === 'aberta' && !operationalStartedAt));
   // R303: um CTA contextual, preservando as duas autoridades de prontidão.
@@ -690,8 +692,9 @@ function DeliveryDetailsContent() {
         </div>
         {/* Etapa comercial só informa enquanto o pedido está aberto; depois de concluído ela contradiz a operação. */}
         {channel === 'site' && !cancelled && !delivery.completed && delivery.site_order_status && (
-          <p className="text-xs text-zinc-400" aria-label="Preparo comercial informado pelo Site">No Site: <strong className="text-zinc-100">{siteStatusLabel(delivery.site_order_status)}</strong>{!operationalStartedAt && ' · a saída da rota é registrada aqui'}</p>
+          <p className="text-xs text-zinc-400" aria-label="Preparo comercial informado pelo Site">No Site: <strong className="text-zinc-100">{siteStatusLabel(delivery.site_order_status)}</strong></p>
         )}
+        {!cancelled && siteNotice && <p role="status" data-dfl-site-notice className="mt-1 text-xs text-sky-200">{siteNotice}</p>}
         <LearnedDestinationCard delivery={delivery} customer={customer}/>
         <OrderFinanceSummary delivery={delivery} confirmed={paymentConfirmed && !cancelled}
           amount={cancelled ? money(0) : money(customerCharge)}
@@ -957,7 +960,7 @@ function DeliveryDetailsContent() {
         <p className="flex items-center gap-2 text-sm font-black text-amber-200"><RotateCcw size={18} aria-hidden="true"/>Este pedido voltou para a loja</p>
         <p className="mt-1 text-xs text-zinc-400">{deliveryAttemptLabel(delivery.return_to_store!.reason)} · {dateTime(delivery.return_to_store!.at)}</p>
         <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-black text-zinc-950 active:scale-[0.99]">Resolver retorno<ChevronRight size={17} aria-hidden="true"/></button>
-        {delivery.site_finalized_while_returned?.attempt_id===delivery.return_to_store!.attempt_id && <p role="status" className="mt-2 text-xs text-sky-200">O Site marcou este pedido como finalizado. Confira antes de concluir.</p>}
+        {siteNotice && <p role="status" data-dfl-site-notice className="mt-2 text-xs text-sky-200">{siteNotice}</p>}
         <button type="button" aria-expanded={handoverOpen} onClick={()=>{setHandoverOpen(value=>!value);setHandoverReason('');}} disabled={isCompleting} className="mt-2 min-h-11 w-full rounded-xl px-3 text-xs font-bold text-zinc-400 active:bg-zinc-800 disabled:opacity-40">O cliente já recebeu este pedido</button>
         {handoverOpen && <div className="mt-1 space-y-2">
           <p className="text-xs text-zinc-400">Como o pedido chegou ao cliente?</p>
