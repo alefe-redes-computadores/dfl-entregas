@@ -598,3 +598,22 @@ PR #33 / `claude/epic-fermat-is4y8s`; baseline imutável `466014623842e5eac73ac2
 HML build `dpl_92L3y83WwscnKRS8uddvQw7tHyDC`; selo exibido ca7b7d6, perfil Muse, dados fictícios. Preview do projeto produtivo `dpl_9J9YnUfa4AhVSpz5wNrRkCRHCGpD` CANCELED, sem deploy produtivo. Busca DDABFC5C mostra a referência curta, um resultado direto e cliente vinculado; submit abre a ficha com o mesmo Pix e conclusão. Sem crash nessa rodada; causa do erro original continua não comprovada. Relatórios hoje: comercial 9=5+4, DFL 6=5+1; últimos sete dias: comercial 36=12+23+1, DFL 23=11+11+1. Confirma correção dos denominadores no ambiente hospedado.
 
 Achado vizinho comprovado: gráfico compartilhado Formas de pagamento exibia 44%+44%+11%=99% para contagens 4/4/1. Origem 56+44 e logística 67+33 já fechavam. Promovida distribuição por maiores restos a autoridade comum (`percentage-allocation.ts`), utilizada nos gráficos compartilhados/legado, origem e resumo executivo; gráfico truncado mantém denominador da população inteira, sem redistribuir categorias omitidas. Fixture 4/4/1 passa em 45/44/11, outras distribuições e subconjunto testados. Seis suítes dirigidas de relatório, inteligência e R24, TypeScript e diff aprovados. Não alegar que os testes da candidata anterior validam este ajuste visual até confirmar SHA servido.
+
+## R25 — Sucessão bilateral Gemini (30/12/2026)
+
+**Estado:** Entrega de engenharia concluída na PR #33 (`claude/epic-fermat-is4y8s`), em conjunto com Site PR #188 (`claude/dazzling-brown-nhjuyu`, HEAD `b8718349b77b59a5a90d068514565686534cc2bc`). **HOLD** até homologação independente do Muse e autorização soberana para produção.
+
+### Correção causal de CI (Entregas)
+- O job `firestore-emulator` da execução `52795802655` (HEAD `fef383a1`) falhava com `Error: unexpected dependency firebase-admin/app in lib/integration/server/admin.ts` ao carregar `siteTerminalAuthority.ts` (adicionado na R24) via stub de módulos em `scripts/test-bot-sync-acceptance-emulator.cjs`.
+- A mesma lacuna existia em `scripts/test-customer-identity-360-emulator.cjs`.
+- Correção mínima e exata: incluído `siteTerminalAuthority` na regex do stub `./admin` nos dois scripts.
+
+### Verificações executadas localmente (R25)
+- **Entregas:** `tsc --noEmit` PASS; 19 suítes dirigidas PASS (`test-r24-causal-report-search`, `test-r18-terminal-sync`, `test-d05-reusable-link`, `test-r16-counter-authority`, `test-one-report-analytics`, `test-r299-relatorios-p4`, `test-r22-pix-baixa`, `test-r23-site-departure`, `test-one-communication`, `test-one-receivables`, `test-one-platform-paid`, `test-one-ifood-prepaid`, `test-classification-correction`, `test-one-route-strategies`, `test-muse-p0-isolation`, `test-muse-p0-finance`, `test-muse-p0-import`, `test-stock-relational-integrity`, `test-one-quality-gates`).
+- **Site (`b8718349`):** `tsc --noEmit` PASS; 20 suítes dirigidas PASS (relatórios/acertos, retentativas, relay, Pix bilateral/BOT, R19 convergência Muse, R22 bloqueadores/guarda operacional, worker receipt, contact correction).
+- **Contrato bilateral `site-summary` (em memória com código real dos dois repos):** `buildSiteSummary` (Entregas) → `readEntregasSummary` (Site) PASS (completo, parcial/nulo preservado como `"não informado"`, sem PII, `all: true` sem recorte de 92 dias).
+- **Observação de ambiente:** as URLs HML (`https://dfl-entregas-tracking-hml.vercel.app` e `https://dfl-site-tracking-hml.vercel.app`) retornaram HTTP 302 (protegidas por Vercel Authentication) para `curl` não autenticado; o status de deploy é conferido via GitHub checks e a confirmação de `/api/system/release` e `/api/health` fica com o Muse autenticado.
+
+### Delegações ao Muse e dependências externas
+- **Não aferido (requer Muse autenticado / navegador / aparelho físico):** D01–D05 e E01–E05 hospedados, sessão visitante externa + autoupdate + revogação de link privado, crash intermitente DDABFC5C (sem stack nova; busca canônica e colisão preservadas), inspeção visual GOLD, laboratório bilateral hospedado Site × Entregas, confirmação do SHA servido em `/api/system/release` e `/api/health`.
+- **Dependência externa / produção:** identificação do evento histórico desistido do BOT e das 5 falhas históricas do diário (aparelho/perfil original); publicação produtiva de `/api/weather` + `WEATHER_API_KEY`; 7 variáveis `DFL_HML_*` para APK HML; B773 segue intermediária (sem novo APK/merge/deploy produtivo).

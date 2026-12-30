@@ -17,7 +17,7 @@ function load(file){
  const req=id=>{
    if(id==='server-only')return {};
    if(id==='node:crypto')return require(id);
-   if(id==='./admin'&&/\/(?:siteOrderPersistence|sitePixConfirmation|reverseOutboxRepository)\.ts$/.test(file))return {adminDb:db};
+   if(id==='./admin'&&/\/(?:siteOrderPersistence|sitePixConfirmation|reverseOutboxRepository|siteTerminalAuthority)\.ts$/.test(file))return {adminDb:db};
    if(id==='firebase-admin/firestore')return require(id);
    const base=id.startsWith('@/')?path.resolve(id.slice(2)):id.startsWith('.')?path.resolve(path.dirname(file),id):null;
    if(base){for(const p of [base,base+'.ts',path.join(base,'index.ts')])if(fs.existsSync(p)&&fs.statSync(p).isFile())return load(p);}
