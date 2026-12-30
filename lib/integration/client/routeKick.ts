@@ -99,9 +99,15 @@ export async function kickSiteRoute(
   if(!user)throw new RouteKickFailure('Sessão indisponível para sincronizar a rota.');
   const assertCurrent=()=>{if(auth.currentUser!==user)throw new RouteKickFailure('A sessão mudou. Consulte a integração na conta original.');};
 
-  const hml = await hmlRelayKick();
-  if (hml === true) return { ok: true, routeId: safeRouteId, reason: options.reason };
-  if (hml === false) throw new Error(lastError);
+  // Homologação: outro envio em andamento deixa o evento pendente por um instante; só avisar se continuar.
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    assertCurrent();
+    const hml = await hmlRelayKick();
+    if (hml === null) break;
+    if (hml) return { ok: true, routeId: safeRouteId, reason: options.reason };
+    if (attempt + 1 >= maxAttempts) throw new Error(lastError);
+    await new Promise(resolve => setTimeout(resolve, retryDelayMs * (attempt + 1)));
+  }
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     assertCurrent();
