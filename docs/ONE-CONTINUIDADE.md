@@ -502,3 +502,5 @@ Cenários para o Muse (dados fictícios, par novo Site × Entregas):
 3. Perder a resposta de uma baixa, sincronizar de novo: um único registro, sem segunda baixa; o aviso nomeia o pedido.
 4. Pedido do Site → emitir link privado (Pedido → Histórico e acompanhamento) → visitante → retorno → nova tentativa → encerramento → revogação.
 5. Dinheiro com troco: ficha e conferência de saída mostram o mesmo valor.
+
+Fechamento de 30/12: HML cae8f49eff80 conferida em /api/system/release; APK 772 (mesmo SHA, assinatura 23ec9c8d…, SHA-256 ff93c0a0…) enviado ao proprietário. Par em laboratório com o Site 8b5067e7a604 passou: retorno → "Finalizado" no Admin → conclusão no Entregas sem marcar pago, resposta `applied` no Site e marca de teste nos dois lados. Link privado de pedido do Site: a configuração gravada na HML só inclui essa origem depois de "Preparar / restaurar cenários" (ou ligar/desligar o D05) em /hml. BOT publicado pela sessão do Site com retentativa desligada (informado por ela, não conferido aqui).
