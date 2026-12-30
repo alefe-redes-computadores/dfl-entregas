@@ -35,3 +35,8 @@ export const buildReturnHandover = (current: Returned, reason: string, by: strin
   if (!unresolvedReturn(current) || !validReturnHandover(handover, handover.attempt_id)) throw new Error('Informe o motivo para concluir um pedido que voltou.');
   return handover;
 };
+
+/** A loja marcou a saída pelo Site: o pedido continua operável aqui (caixa, rota e baixa). */
+export const siteDeparted = (d: Parameters<typeof unresolvedReturn>[0] & { source_system?: string; completed?: boolean; fulfillment_mode?: string | null; site_order_status?: string | null }) =>
+  d.source_system === 'dfl_site' && d.completed !== true && d.fulfillment_mode !== 'pickup' &&
+  /saiu/i.test(String(d.site_order_status || '')) && !unresolvedReturn(d);

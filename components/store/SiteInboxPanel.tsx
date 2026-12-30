@@ -36,8 +36,9 @@ const tones = {confirmar:'text-amber-300 border-amber-500/20 bg-amber-500/[.06]'
 const amount = (value:number) => (Number.isFinite(value)?Math.max(0,value):0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 
 // R160_SITE_ACTIONS: orientacao de operacao, nunca autoridade comercial ou de despacho.
-const siteStep = (state: Extract<SiteInboxState, 'confirmar'|'pronto'|'aguardar_agenda'|'revisar'>, duplicate?: boolean) => {
+const siteStep = (state: Extract<SiteInboxState, 'confirmar'|'pronto'|'aguardar_agenda'|'revisar'>, duplicate?: boolean, departed?: boolean) => {
   if (duplicate) return { title: 'Revisar duplicidade', hint: 'Existem registros relacionados ao mesmo pedido. Resolva a divergência antes de alocar.', action: 'Conferir no Admin do Site' };
+  if (departed && state === 'pronto') return { title: 'Saiu pelo Site', hint: 'A loja marcou a saída no Site. Escolha uma rota ou conclua pela ficha.', action: 'Escolher rota' };
   switch (state) {
     case 'confirmar': return { title: 'Aguardando aprovação comercial', hint: 'A decisão comercial acontece no Site. Nenhuma rota pode sair antes da aprovação.', action: 'Conferir aprovação no Site' };
     case 'aguardar_agenda': return { title: 'Agendado para mais tarde', hint: 'Pedido aprovado, mas ainda protegido pelo horário. Planejamento antecipado não é despacho.', action: 'Consultar agendamento no Site' };
@@ -323,14 +324,15 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
     {!shown.length?<PremiumEmptyState icon={<CheckCircle2 size={20}/>} title={search||filter!=='all'?'Nenhum pedido nesta seleção':'Nenhum pedido ativo'} description="Pedidos liberados pelo Site aparecem aqui sozinhos."/>:null}
     {shown.map(({delivery,state,duplicate}:SiteRow)=>{
       const expanded=editing===delivery.id;
-      const step=siteStep(state,duplicate);
+      const departed=/saiu/i.test(delivery.site_order_status||'');
+      const step=siteStep(state,duplicate,departed);
       const possibleManual=matchesBySite.get(delivery.id)||[];
       const requiresManualReview=!duplicate&&possibleManual.length>0&&!independentOrders.includes(delivery.id);
       const reviewHints=siteReviewHints(delivery);
       const scheduleNotice=sitePreparationReminder(delivery,clock,sitePreparationLeadMinutes);
       return <article key={delivery.id} className="relative scroll-mt-28 overflow-hidden rounded-[20px] border border-zinc-800 bg-zinc-900/55 p-3.5 pl-4 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-sky-400">
         <button type="button" aria-label={'Abrir pedido '+siteOrderDisplayReference(delivery)} onClick={()=>router.push('/entregas/details?id='+encodeURIComponent(delivery.id))} className="block w-full text-left">
-          <div className="flex items-start gap-2.5"><DeliveryOriginBadge channel="site"/><div className="min-w-0 flex-1"><p className="text-[11px] font-semibold text-sky-300">{siteOrderDisplayReference(delivery)}</p><p className="mt-0.5 text-[11px] text-zinc-400">Referência operacional · {siteHistoryCompactId(delivery)}</p><h3 className="mt-1 break-words text-sm font-black text-zinc-100">{delivery.customer_name||'Cliente do Site'}</h3><p className={'mt-1 text-[11px] font-bold '+(state==='pronto'?'text-emerald-300':'text-amber-200')}>{duplicate?'Possível pedido duplicado':captions[state]}</p></div><div className="shrink-0 text-right"><p className="text-sm font-black text-zinc-100">{Number.isFinite(delivery.customer_charge??delivery.value)?amount(Number(delivery.customer_charge??delivery.value)):'Valor a conferir'}</p><p className={'mt-1 text-[11px] '+(delivery.is_paid===true?'text-emerald-300':'text-zinc-400')}>{delivery.is_paid===true?'Pago':delivery.is_paid===false?'Não confirmado como pago':'Pagamento a conferir'}</p></div></div>
+          <div className="flex items-start gap-2.5"><DeliveryOriginBadge channel="site"/><div className="min-w-0 flex-1"><p className="text-[11px] font-semibold text-sky-300">{siteOrderDisplayReference(delivery)}</p><p className="mt-0.5 text-[11px] text-zinc-400">Referência operacional · {siteHistoryCompactId(delivery)}</p><h3 className="mt-1 break-words text-sm font-black text-zinc-100">{delivery.customer_name||'Cliente do Site'}</h3><p className={'mt-1 text-[11px] font-bold '+(state==='pronto'?'text-emerald-300':'text-amber-200')}>{duplicate?'Possível pedido duplicado':departed&&state==='pronto'?'Saiu pelo Site':captions[state]}</p></div><div className="shrink-0 text-right"><p className="text-sm font-black text-zinc-100">{Number.isFinite(delivery.customer_charge??delivery.value)?amount(Number(delivery.customer_charge??delivery.value)):'Valor a conferir'}</p><p className={'mt-1 text-[11px] '+(delivery.is_paid===true?'text-emerald-300':'text-zinc-400')}>{delivery.is_paid===true?'Pago':delivery.is_paid===false?'Não confirmado como pago':'Pagamento a conferir'}</p></div></div>
           <p className="mt-3 flex items-start gap-2 break-words text-xs text-zinc-300"><MapPin size={15} className="mt-0.5 shrink-0 text-zinc-400"/>{delivery.address_string||'Endereço não informado'}</p>
           <p className="mt-1 pl-6 text-[11px] text-zinc-500">Entrega própria</p>
           {delivery.observation&&<p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-zinc-950/60 p-2.5 text-xs text-amber-100">{delivery.observation}</p>}

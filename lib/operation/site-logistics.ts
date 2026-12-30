@@ -1,4 +1,5 @@
-import { unresolvedReturn } from './returned-handover';
+import { siteDeparted, unresolvedReturn } from './returned-handover';
+import { routeStartedAt } from '@/lib/operational-time';
 
 /** Saída ou conclusão informadas pelo Site/Admin (autonomia compartilhada).
  * Descreve o que se sabe: nunca cria rota, posição de motoboy nem confirmação física. */
@@ -23,4 +24,13 @@ export function siteLogisticsNotice(d: Value, routeStarted: boolean, pickup: boo
   if (!pickup && !routeStarted && /saiu/.test(plain(d.site_order_status)))
     return 'Saída informada pelo Site. Nenhuma rota foi iniciada aqui, então não há posição do motoboy.';
   return null;
+}
+
+type Departed = Parameters<typeof siteDeparted>[0] & { route_id?: string | null };
+/** Baixa sem exigir rota iniciada: a saída já foi dada pelo Site. Sem rota, ou em rota aberta ainda
+ * não iniciada aqui; rota fechada ou ausente continua bloqueando. Nenhuma rota é criada. */
+export function concludesOnSiteDeparture(d: Departed, route: ({ status?: string } & Parameters<typeof routeStartedAt>[0]) | null | undefined): boolean {
+  if (!siteDeparted(d)) return false;
+  if (!d.route_id?.trim()) return true;
+  return Boolean(route && route.status === 'aberta' && !routeStartedAt(route));
 }

@@ -1,6 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
-import { siteLogisticsNotice } from '@/lib/operation/site-logistics';
+import { siteLogisticsNotice, concludesOnSiteDeparture } from '@/lib/operation/site-logistics';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { resolveDestination } from '@/lib/operation/destination-authority';
 import { reallocationTargets } from '@/lib/operation/reallocation';
@@ -327,7 +327,9 @@ function DeliveryDetailsContent() {
   const canManageKitchen = !cancelled && !delivery.completed &&
     (mode === 'pickup' || mode === 'counter' || mode === 'delivery' || (mode==='external_delivery'&&['ifood','food99','keeta'].includes(String(delivery.origin)))) && !operationalStartedAt && !delivery.pickup_ready_at &&
     !(delivery.source_system === 'dfl_site' && /cancel|finaliz|saiu/.test(siteKitchenStatus));
+  const siteDeparture = concludesOnSiteDeparture(delivery, route);
   const actionState = detailActionState({
+    siteDeparture,
     pickup: mode === 'pickup', completed: delivery.completed === true, cancelled,
     ready: Boolean(delivery.pickup_ready_at), canMarkReady: canSetReady,
     logistics, routeAvailable: Boolean(route),
@@ -620,15 +622,15 @@ function DeliveryDetailsContent() {
     }
 
     if (logistics) {
-      if (!route) {
+      if (!route && !siteDeparture) {
         toast.error('Esta entrega não possui uma rota válida.');
         return;
       }
-      if (route.status === 'fechada') {
+      if (route?.status === 'fechada') {
         toast.error('A rota está fechada. Reabra-a antes de dar baixa.');
         return;
       }
-      if (!routeStartedAt(route)) {
+      if (!siteDeparture && !routeStartedAt(route!)) {
         toast.error('Inicie a rota antes de dar baixa nesta entrega.');
         return;
       }

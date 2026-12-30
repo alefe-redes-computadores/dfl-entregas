@@ -1,4 +1,4 @@
-import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE } from './returned-handover';
+import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE, siteDeparted } from './returned-handover';
 import type { Delivery, MotoboyAdjustment, Route } from '@/types';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 
@@ -141,7 +141,7 @@ export function assertRemoteDeliveryTransition(
   if (completionBlockedByReturn(remote, updated)) {
     throw new Error(RETURN_BLOCK_MESSAGE);
   }
-  if (updated.completed === true && requiresRoute && route && !route.started_at && !route.departure_time) {
+  if (updated.completed === true && requiresRoute && route && !route.started_at && !route.departure_time && !siteDeparted(remote)) {
     throw new Error('A rota ainda não foi iniciada no servidor. Aguarde ou sincronize.');
   }
 }

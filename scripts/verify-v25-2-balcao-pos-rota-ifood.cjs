@@ -17,7 +17,7 @@ ok(execute.includes('await updateDelivery(delivery.id, payload)'),
   'retorno só ocorre depois da persistência da baixa');
 ok(execute.includes("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');") && execute.indexOf('await updateDelivery(delivery.id, payload)') < execute.indexOf("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');"),
   'navegação contextual não antecede a gravação');
-ok(details.includes("if (logistics) {") && details.includes("if (!route) {"),
+ok(details.includes("if (logistics) {") && details.includes("if (!route && !siteDeparture) {"),
   'validação de rota continua restrita às entregas logísticas');
 
 console.log('\n=== PÓS-ROTA IFOOD ===');

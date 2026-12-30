@@ -6,6 +6,8 @@ export function detailActionState(input: {
   pickup: boolean; completed: boolean; cancelled: boolean;
   ready: boolean; canMarkReady: boolean; logistics: boolean;
   routeAvailable: boolean; routeStarted: boolean; routeClosed: boolean;
+  /** Saída dada pelo Site: conclui sem rota iniciada aqui. */
+  siteDeparture?: boolean;
 }): DetailActionState {
   if (input.cancelled) return 'cancelled';
   if (input.completed) return 'completed';
@@ -14,6 +16,7 @@ export function detailActionState(input: {
     return input.canMarkReady ? 'pickup_prepare' : 'pickup_wait';
   }
   if (input.logistics) {
+    if (input.siteDeparture) return 'delivery_complete';
     if (!input.routeAvailable || !input.routeStarted || input.routeClosed) return 'route_blocked';
     return 'delivery_complete';
   }

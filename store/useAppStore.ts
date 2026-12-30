@@ -99,6 +99,7 @@ import { deliveriesForRouteIndexed, findByIdIndexed } from '@/lib/operation/coll
 import { assertPreparationReviewTransition, assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, sameData, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance, isSiteNoticeOnlyAdvance, observedWithSiteNotices, siteNoticeFields, revisionAfterSiteNotices } from '@/lib/operation/remoteOperationGuards';
 import { redispatchNeedsAcceptance } from '@/lib/operation/redelivery-request';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { concludesOnSiteDeparture } from '@/lib/operation/site-logistics';
 import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE } from '@/lib/operation/returned-handover';
 import { assertRouteStopTransfer, appendRouteTransferAudit, type StopTransferAudit } from '@/lib/operation/route-stop-transfer-policy';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -3057,7 +3058,8 @@ export const useAppStore = create<AppState>()(
             : nextRouteInsertionIndex(targetIndexes.length?Math.max(...targetIndexes):-1)
           : undefined;
 
-        if (isCompleting && isDeliveryFulfillment(deliveryToUpdate)) {
+        if (isCompleting && isDeliveryFulfillment(deliveryToUpdate) &&
+            !(!routeChanged && concludesOnSiteDeparture(deliveryToUpdate, state.routes.find(route => route.id === deliveryToUpdate.route_id)))) {
           const operationalRouteId = nextRouteId?.trim();
 
           if (!operationalRouteId || isSyntheticOperationalRoute(operationalRouteId)) {
