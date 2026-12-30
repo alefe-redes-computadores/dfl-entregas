@@ -113,7 +113,7 @@ function SuppliersContent() {
   return <div className="dfl-page gap-3">
     {supplierId&&selected
       ?<PageHeader title="Fornecedor" to="/estoque/fornecedores" action={<button type="button" onClick={()=>openEdit(selected)} disabled={busy||archivingId===selected.id} aria-label={`Editar ${selected.name}`} className="grid h-11 w-11 place-items-center rounded-xl text-zinc-200"><Edit3 size={19}/></button>}/>
-      :<PageHeader title="Fornecedores" subtitle={`${activeCount} locais ativos`} to="/estoque" action={<button type="button" onClick={openNew} disabled={busy} aria-label="Cadastrar fornecedor" className="grid h-11 w-11 place-items-center rounded-full bg-amber-500 text-zinc-950 active:scale-95 disabled:opacity-50"><Plus size={20}/></button>}/>}
+      :<PageHeader title="Fornecedores" subtitle={`${activeCount} ${activeCount===1?'local ativo':'locais ativos'}`} to="/estoque" action={<button type="button" onClick={openNew} disabled={busy} aria-label="Cadastrar fornecedor" className="grid h-11 w-11 place-items-center rounded-full bg-amber-500 text-zinc-950 active:scale-95 disabled:opacity-50"><Plus size={20}/></button>}/>}
     {supplierId?null:<div className="mb-4 flex items-center gap-2"><div className="relative min-w-0 flex-1">
       <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar fornecedor" aria-label="Buscar fornecedor" className="min-h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900 pl-12 pr-4 text-zinc-100 outline-none focus:border-amber-500" />

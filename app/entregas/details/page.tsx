@@ -694,7 +694,7 @@ function DeliveryDetailsContent() {
         {channel === 'site' && !cancelled && !delivery.completed && delivery.site_order_status && (
           <p className="text-xs text-zinc-400" aria-label="Preparo comercial informado pelo Site">No Site: <strong className="text-zinc-100">{siteStatusLabel(delivery.site_order_status)}</strong></p>
         )}
-        {!cancelled && siteNotice && <p role="status" data-dfl-site-notice className="mt-1 text-xs text-sky-200">{siteNotice}</p>}
+        {!cancelled && !returnedToStore && siteNotice && <p role="status" data-dfl-site-notice className="mt-1 text-xs text-sky-200">{siteNotice}</p>}
         <LearnedDestinationCard delivery={delivery} customer={customer}/>
         <OrderFinanceSummary delivery={delivery} confirmed={paymentConfirmed && !cancelled}
           amount={cancelled ? money(0) : money(customerCharge)}

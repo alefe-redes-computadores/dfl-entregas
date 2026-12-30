@@ -286,7 +286,7 @@ export default function RoutesPage() {
               })()}
             </p>
 
-            {state === 'finalizadas' && <p className="mt-0.5 text-[11px] text-zinc-500">{completed}/{linked.length} {linked.length===1?'pedido concluído':'pedidos concluídos'} · {stops} {stops===1?'parada':'paradas'}</p>}
+            {state === 'finalizadas' && <p className="mt-0.5 text-[11px] text-zinc-500">{linked.length===0?'Nenhum pedido ficou nesta rota':<>{completed}/{linked.length} {linked.length===1?'pedido concluído':'pedidos concluídos'} · {stops} {stops===1?'parada':'paradas'}</>}</p>}
             {state !== 'finalizadas' && <div className="mt-3">
               <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
                 <span className="text-zinc-400">{stops} parada{stops === 1 ? "" : "s"} · {completed}/{linked.length} {linked.length===1?'pedido':'pedidos'}</span>
