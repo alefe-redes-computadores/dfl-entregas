@@ -504,3 +504,17 @@ Cenários para o Muse (dados fictícios, par novo Site × Entregas):
 5. Dinheiro com troco: ficha e conferência de saída mostram o mesmo valor.
 
 Fechamento de 30/12: HML cae8f49eff80 conferida em /api/system/release; APK 772 (mesmo SHA, assinatura 23ec9c8d…, SHA-256 ff93c0a0…) enviado ao proprietário. Par em laboratório com o Site 8b5067e7a604 passou: retorno → "Finalizado" no Admin → conclusão no Entregas sem marcar pago, resposta `applied` no Site e marca de teste nos dois lados. Link privado de pedido do Site: a configuração gravada na HML só inclui essa origem depois de "Preparar / restaurar cenários" (ou ligar/desligar o D05) em /hml. BOT publicado pela sessão do Site com retentativa desligada (informado por ela, não conferido aqui).
+
+## R23 — Convergência terminal (30/12/2026)
+
+Base: HOLD R20 (par Site de119625 × Entregas cae8f49e). Candidata nova: cfcd86a2.
+
+| Item | Situação | Evidência |
+|---|---|---|
+| Saída marcada pelo Site travava Caixa e ficha (#DDABFC5C) | corrigido; aguarda homologação | `test-r23-site-departure`; laboratório com Site de119625: saída → ficha → baixa na 1ª tentativa → Site "Finalizado" (applied). Nenhuma rota criada |
+| Baixa que falha na 1ª tentativa (histórico) | não reproduzida | A ficha trocava o motivo por "Tente novamente"; agora mostra o motivo, e Pix confirmado pelo Site durante a tela aberta tem aviso próprio |
+| Relatórios 24 × 25 | causa provável corrigida | Pedido dispensado contava como "Pendente" e não como "em aberto"; agora "Encerrado". Período/filtro do Muse não registrados |
+| 19 "clientes novos" | regra conferida | Em "todo o período" todo cliente atendido é "novo"; o cartão passa a dizer "Clientes atendidos" |
+| Site "dados das Entregas ainda não chegaram" | aberto | Depende de identificar com o Site o campo/evento lido |
+| Clima no APK de produção | impedimento externo | `/api/weather` só existe na produção após publicação autorizada |
+
