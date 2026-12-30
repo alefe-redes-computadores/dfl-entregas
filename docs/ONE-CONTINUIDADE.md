@@ -517,3 +517,5 @@ Base: HOLD R20 (par Site de119625 × Entregas cae8f49e). Candidata nova: cfcd86a
 | 19 "clientes novos" | regra conferida | Em "todo o período" todo cliente atendido é "novo"; o cartão passa a dizer "Clientes atendidos" |
 | Site "dados das Entregas ainda não chegaram" | aberto | Depende de identificar com o Site o campo/evento lido |
 | Clima no APK de produção | impedimento externo | `/api/weather` só existe na produção após publicação autorizada |
+
+Contrato novo para o Site: `POST /api/integration/reports/site-summary` (assinado, só leitura, sem dado de cliente; desconhecido = null). Recebimentos por forma, diárias separadas e pendência de acerto ainda saem como null.

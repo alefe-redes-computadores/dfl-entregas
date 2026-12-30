@@ -27,4 +27,15 @@ assert.match(fs.readFileSync(path.join(root, 'app/entregas/details/page.tsx'), '
 const { reportOrderStatus } = require('../lib/reports/report-order-status.ts');
 assert.equal(reportOrderStatus({ completed: false, operational_dismissed_at: '2026-01-01' }), 'Encerrado', 'dispensado não é pendente (24 x 25)');
 assert.equal(reportOrderStatus({ completed: true, operational_dismissed_at: '2026-01-01' }), 'Concluído');
+const { buildSiteSummary, summaryRange } = require('../lib/reports/siteSummary.ts');
+assert.equal(summaryRange({ from: '2026-12-30', to: '2026-12-29' }), null);
+const route = { id: 'r1', motoboy_id: 'm1', motoboy_name: 'Ana', status: 'fechada', departure_time: '2026-12-30T21:00:00Z', created_at: '2026-12-30T21:00:00Z' };
+const done = { id: 'd1', route_id: 'r1', completed: true, fulfillment_mode: 'delivery', value: 30, created_at: '2026-12-30T21:00:00Z', customer_id: 'c', customer_name: 'Sigiloso', address_string: 'Rua X' };
+const open = buildSiteSummary({ from: '2026-12-30', to: '2026-12-30', deliveries: [done], routes: [route], customers: [], motoboys: [{ id: 'm1', name: 'Ana' }], expenses: [] });
+assert.equal(open.totals.deliveries, 1);
+assert.equal(open.drivers[0].settled, false);
+assert.equal(open.drivers[0].payCents, null, 'sem acerto, remuneração é desconhecida e não zero');
+assert.equal(open.totals.driverPayCents, null);
+assert.equal(open.totals.feesCents, null, 'taxa não informada não vira zero');
+assert.ok(!JSON.stringify(open).includes('Sigiloso') && !JSON.stringify(open).includes('Rua X'), 'sem dados de cliente');
 console.log('R23 saída do Site: caixa, rota e baixa PASS');
