@@ -162,7 +162,7 @@ export function departureStopRisks(input:{orders:readonly Delivery[];history:rea
 export function siteDivergence(d:Delivery):string|null{
   if(d.source_system!=='dfl_site'||isCancelledSiteDelivery(d))return null;
   if(d.site_commercial_revision_fence)return 'O Site está revisando este pedido. A saída fica bloqueada até a revisão chegar ou ser cancelada no Site.';
-  if(d.completed&&d.site_completion_sync_pending)return 'Entrega concluída aqui; o Site ainda não confirmou o recebimento.';
+  if(d.completed&&d.site_completion_sync_pending&&d.operational_completion_source!=='dfl_site')return 'Entrega concluída aqui; o Site ainda não confirmou o recebimento.';
   return null;
 }
 

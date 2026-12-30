@@ -10,7 +10,7 @@ import { splitOpenRoutes } from '@/lib/operation/open-routes';
 import { weekdayMovement } from '@/lib/operation/weekday-movement';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { currentOpenShift } from '@/lib/operation/shift-context';
-import { shiftRainChance } from '@/lib/weather/contract';
+import { shiftRainChance, weatherFreshness } from '@/lib/weather/contract';
 import { useWeather } from '@/components/home/WeatherCard';
 import { pendingStockPurchases } from '@/lib/operation/stock-pending-entries';
 import { customerReviewCases, readDismissedReviews } from '@/lib/customer-review-cases';
@@ -70,6 +70,8 @@ export function BeforeOpening({ date }: { date?: string } = {}) {
   const program = future ? dayProgram(settings, date!) : null;
   const dateText = future ? new Date(`${date}T12:00:00-03:00`).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit' }).replace(/^./, c => c.toUpperCase()) : '';
   const rain = weather.data?.status === 'ok' && nextOpening ? shiftRainChance(weather.data.report, weather.data.stale, nextOpening.from, nextOpening.to, now) : null;
+  // Leitura velha não orienta em silêncio: a Home diz quando a previsão envelheceu ou venceu.
+  const reading = weather.data?.status === 'ok' ? { state: weatherFreshness(weather.data.report, weather.data.stale, now), at: new Date(weather.data.report.fetchedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) } : null;
   const holiday = settings.holidaysOverrides?.[dateKey(new Date(now))];
   const reason = !day?.active ? (holiday ? 'Sem atendimento nesta data' : 'Hoje não há atendimento') : next ? 'Antes do horário de atendimento' : 'Fora do horário de atendimento';
 
@@ -98,7 +100,8 @@ export function BeforeOpening({ date }: { date?: string } = {}) {
     </section>
     <div className="px-1"><p className="flex items-center gap-2 text-sm font-semibold text-sky-300"><Zap size={17} aria-hidden="true" />Ligeiro</p>
       <p className="mt-1 pl-[25px] text-sm leading-relaxed text-zinc-200">Aproveite o período sem atendimento para revisar pendências e preparar a próxima operação.</p>
-      {rain !== null && <p data-home-rain className="mt-2 flex items-start gap-2 pl-[25px] text-sm leading-relaxed text-sky-200"><CloudRain size={16} className="mt-0.5 shrink-0" aria-hidden="true" />Pode chover no {future ? 'expediente desta data' : 'próximo expediente'} ({rain}% de chance). Vale rever o prazo informado e a equipe.</p>}</div>
+      {rain !== null && <p data-home-rain className="mt-2 flex items-start gap-2 pl-[25px] text-sm leading-relaxed text-sky-200"><CloudRain size={16} className="mt-0.5 shrink-0" aria-hidden="true" />Pode chover no {future ? 'expediente desta data' : 'próximo expediente'} ({rain}% de chance). Vale rever o prazo informado e a equipe.{reading?.state === 'outdated' ? <span className="text-amber-300"> Leitura das {reading.at}, desatualizada.</span> : null}</p>}
+      {reading?.state === 'expired' && nextOpening && <p data-home-rain-expired role="status" className="mt-2 pl-[25px] text-xs text-zinc-500">Previsão do tempo vencida: a última leitura é das {reading.at}.</p>}</div>
     {!future && movement && <section aria-label="Movimento habitual" className="rounded-2xl bg-emerald-500/[.06] p-4">
       <p className="flex items-center justify-between gap-2 text-xs font-semibold text-emerald-300"><span className="flex items-center gap-1.5"><Zap size={15} aria-hidden="true" />Ligeiro</span><span className="text-zinc-500">Antes de abrir</span></p>
       <h2 className="mt-3 text-base font-bold text-zinc-100">Prepare-se para o movimento de hoje</h2>

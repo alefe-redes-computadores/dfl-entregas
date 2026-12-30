@@ -24,4 +24,7 @@ assert.match(relayNote(null,false,label),/não respondeu/);
 const persist=fs.readFileSync('lib/integration/server/siteOrderPersistence.ts','utf8');
 assert(persist.includes("pending_reason: 'RETURN_OPEN'")&&persist.includes("returnOpen ? 'pending' : applied ? 'applied' : 'stale'")&&persist.includes("'already_applied'"),'resposta distingue aplicado, repetido, pendente e antigo');
 assert(fs.readFileSync('app/api/integration/events/route.ts','utf8').includes("outcome: 'refused'"));
+const home=fs.readFileSync('components/home/BeforeOpening.tsx','utf8');
+assert(home.includes('data-home-rain-expired')&&home.includes(', desatualizada.'),'previsão velha ou vencida é dita na Home');
+assert(fs.readFileSync('lib/operation/ligeiro-signals.ts','utf8').includes("operational_completion_source!=='dfl_site')return 'Entrega concluída aqui"),'baixa vinda do Site não vira alerta de Site sem confirmação');
 console.log('R19 autoridade compartilhada: aviso fiel, resposta por evento e envio com evidência');
