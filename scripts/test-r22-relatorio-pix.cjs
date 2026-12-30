@@ -1,0 +1,16 @@
+const assert = require('node:assert'), fs = require('fs');
+const { classify, environmentOf } = require('./relatorio-pix-sem-confirmacao.cjs');
+const d = { id: 'x', source_system: 'dfl_site', external_order_id: 'A1', payment_method: 'pix', completed: true, is_paid: true, value: 19, completion_receipt_at: 't' };
+assert.equal(classify(d, []).evento, 'nenhum');
+assert.equal(classify(d, []).valor, '19.00');
+assert.equal(classify(d, [], { isPaid: false }).site, 'a_receber');
+assert.equal(classify(d, [], { paymentStatus: 'paid' }), null);
+assert.equal(classify({ ...d, is_paid: false }, []), null);
+assert.equal(classify({ ...d, payment_method: 'dinheiro' }, []), null);
+assert.equal(classify({ ...d, site_payment_confirmed_at: 't' }, []), null);
+assert.equal(classify(d, [{ event_type: 'delivery.payment_confirmed', entity_id: 'x', status: 'pending' }], { isPaid: false }).evento, 'pending');
+assert.equal(environmentOf('dfl-painel'), 'PRODUCAO');
+assert.equal(environmentOf('dfl-finance'), 'HML');
+const source = fs.readFileSync(require.resolve('./relatorio-pix-sem-confirmacao.cjs'), 'utf8');
+assert.ok(!/\.(set|update|delete|create|add|batch|runTransaction)\(/.test(source), 'relatório é somente leitura');
+console.log('R22 relatório de Pix sem confirmação: somente leitura PASS');

@@ -11,6 +11,7 @@ const tests=[
 'scripts/test-classification-correction.cjs','scripts/test-cleared-fields-persist.cjs','scripts/test-footer-and-batch-wording.cjs','scripts/test-terminal-import-gold.cjs','scripts/test-r19-shared-authority.cjs','scripts/test-hml-relay-access.cjs','scripts/test-r85-search-recent.cjs','scripts/test-r85-customer-history360.cjs','scripts/test-r85-site-kitchen-sync.cjs','scripts/test-r85-contact-correction.cjs','scripts/test-r85-phone-authority.cjs','scripts/test-bot-sync-manual-authority.cjs','scripts/test-entregas-r58-whatsapp-default.cjs','scripts/test-r310-pickup-ux-items.cjs','scripts/test-ent-r70-manual-tracking.cjs','scripts/test-ord-v2-supplier-groups.cjs','scripts/test-ord-v2-stock-zero.cjs','scripts/test-ord-v2-people.cjs','scripts/test-site-store-bridge.cjs','scripts/test-site-fetch.cjs','scripts/test-vf65-diagnostic-run.cjs',
 'scripts/test-r23-site-departure.cjs',
 'scripts/test-r22-pix-baixa.cjs',
+'scripts/test-r22-relatorio-pix.cjs',
   'scripts/test-r18-terminal-sync.cjs',
   'scripts/test-r85-stock-freight.cjs',
   'scripts/test-ent-r80-fechamento-funcional.cjs',
