@@ -25,6 +25,7 @@ console.log('ONE report analytics PASS');
 // Relatório executivo: fatos do período, desconhecido declarado, nada de zero inventado.
 const analytics = load('lib/reports/analytics.ts', { './report-order-status': { reportOrderStatus: () => 'Concluído' } });
 const { buildExecutiveReport, executiveReportLines } = load('lib/reports/executive.ts', {
+  './percentage-allocation': load('lib/reports/percentage-allocation.ts', {}),
   './analytics': analytics, './report-order-status': { reportOrderStatus: () => 'Concluído' },
   '@/lib/delivery-finance': { deliveryEconomicValue: item => item.value, isPlatformManagedPayment: item => item.receipt_authority === 'platform' },
 });

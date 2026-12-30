@@ -2,6 +2,7 @@
 // distribution, and directed local search through the palette's pure inputs.
 const a=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
 const {buildReportModel}=load('lib/reports/buildReportModel.ts');
+const {allocateWholePercentages}=load('lib/reports/percentage-allocation.ts');
 const {commercialOriginPercentages,groupCommercialOriginRows}=load('lib/reports/commercial-origin-chart.ts');
 const {searchAssistantSnapshotPremium,relatedAssistantRecords,visibleAssistantResults,resolveAssistantEnter}=load('lib/operation/assistant-search-premium.ts');
 const {ligeiroAnswer}=load('lib/operation/ligeiro-answers.ts');
@@ -34,6 +35,18 @@ a.equal([...commercialOriginPercentages(rows.slice().reverse())].sort().toString
 const {direct,others}=groupCommercialOriginRows(rows);
 a.equal([...direct,...others].reduce((n,row)=>n+pct.get(row.origin),0),100);
 a.equal(commercialOriginPercentages([{origin:'site',count:0,total:0}]).get('site'),0);
+const paymentPopulation=[{key:'pix',value:4},{key:'unknown',value:4},{key:'cash',value:1}];
+const paymentPct=allocateWholePercentages(paymentPopulation);
+a.equal([...paymentPct.values()].reduce((sum,p)=>sum+p,0),100);
+a.deepEqual([...paymentPct.values()].sort((a,b)=>a-b),[11,44,45]);
+a.equal(paymentPct.get('pix')+paymentPct.get('unknown'),89,'visible categories do not acquire the omitted share');
+a.equal(allocateWholePercentages([{key:'a',value:0},{key:'b',value:NaN}]).get('a'),0);
+a.deepEqual([...allocateWholePercentages([{key:'a',value:0.01},{key:'b',value:0.02},{key:'c',value:0.03}]).values()].sort((a,b)=>a-b),[17,33,50]);
+for(let n=1;n<=30;n++){
+ const population=Array.from({length:n},(_,i)=>({key:String(i),value:i+1}));
+ a.equal([...allocateWholePercentages(population).values()].reduce((sum,v)=>sum+v,0),100);
+}
+
 const delivery=mk('site-synthetic-DDABFC5C',{order_id:'site_fixture-DDABFC5C',source_system:'dfl_site',external_order_id:'site_fixture-DDABFC5C',site_order_status:'Finalizado',completed_at:at,operational_completion_source:'dfl_site',route_id:'r-old'});
 const snapshot={deliveries:[delivery],customers:[{id:'client',name:'Cliente sintético'}],routes:[{id:'r-old',name:'Rota anterior',motoboy_name:'Entregador sintético',status:'aberta',operational_date:'2026-12-29'}],products:[],motoboys:[]};
 const attention=ligeiroAttention({...snapshot,dateKey:'2026-12-30',supplies:[],movements:[]});

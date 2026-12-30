@@ -1,4 +1,5 @@
 import type { ReportBucket } from './types';
+import { allocateWholePercentages } from './percentage-allocation';
 
 /** Every report origin contributes to participation, including unregistered ones. */
 export function commercialOriginChartRows(buckets: readonly ReportBucket[]) {
@@ -17,15 +18,5 @@ export function groupCommercialOriginRows(rows:readonly CommercialOriginRow[]){
 /** Largest remainder on the atomized channels. The parent is the sum of
  * its displayed children, never an independently rounded percentage. */
 export function commercialOriginPercentages(rows: readonly CommercialOriginRow[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const row of rows) counts.set(row.origin, (counts.get(row.origin) ?? 0) + Math.max(0, row.count || 0));
-  const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
-  if (!total) return new Map([...counts].map(([key]) => [key, 0]));
-  const portions = [...counts].map(([key, count]) => ({
-    key, floor: Math.floor(count * 100 / total), remainder: (count * 100) % total,
-  }));
-  let missing = 100 - portions.reduce((sum, row) => sum + row.floor, 0);
-  portions.sort((a, b) => b.remainder - a.remainder || a.key.localeCompare(b.key));
-  for (const portion of portions) if (missing > 0) { portion.floor++; missing--; }
-  return new Map(portions.map(row => [row.key, row.floor]));
+  return allocateWholePercentages(rows.map(row => ({ key: row.origin, value: row.count })));
 }

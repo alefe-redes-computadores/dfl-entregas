@@ -1,5 +1,6 @@
 'use client';
 
+import { allocateWholePercentages } from '@/lib/reports/percentage-allocation';
 import { amountBR } from '@/lib/format-money';
 import { useEffect, useState } from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
@@ -18,6 +19,7 @@ export function PaymentChart({ data }: PaymentChartProps) {
   if (!mounted || data.length === 0) return null;
 
   // Cores padronizadas: [0] Pix = Verde, [1] Dinheiro = Amarelo, [2] Cartão = Azul
+  const percentages = allocateWholePercentages(data.map(row => ({ key: row.method, value: row.count })));
   const COLORS = ['#10b981', '#f59e0b', '#3b82f6', '#8b5cf6', '#ec4899'];
 
   const CustomTooltip = ({ active, payload }: any) => {
@@ -58,7 +60,7 @@ export function PaymentChart({ data }: PaymentChartProps) {
             outerRadius={isExpanded ? 110 : 65}
             paddingAngle={5}
             animationDuration={1500}
-            label={({ method, percent }) => `${method} ${(percent * 100).toFixed(0)}%`} 
+            label={({ method }) => `${method} ${percentages.get(method) ?? 0}%`}
             labelLine={false}
             // CORRIGIDO: Removido o fill global cinza para o texto assumir as cores das fatias
             style={{ fontSize: '11px', fontWeight: 'bold' }} 

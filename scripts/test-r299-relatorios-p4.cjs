@@ -40,7 +40,7 @@ ok(types.includes("'Keeta' | 'Site' | 'Loja'"),'tipos de origem distinguem Site'
 ok(origins.includes("site: { name:'Site'"),'gráfico contém Site distinto');
 const projectionFile='lib/reports/commercial-origin-chart.ts';
 const projectionModule={exports:{}};
-vm.runInNewContext(ts.transpileModule(read(projectionFile),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:projectionModule,exports:projectionModule.exports},{filename:projectionFile,timeout:1000});
+vm.runInNewContext(ts.transpileModule(read(projectionFile),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:projectionModule,exports:projectionModule.exports,require:id=>{if(id==='./percentage-allocation')return require('./helpers/load-ts.cjs')('lib/reports/percentage-allocation.ts');throw Error(id);}},{filename:projectionFile,timeout:1000});
 const {commercialOriginChartRows,groupCommercialOriginRows}=projectionModule.exports;
 const sourceLabels=['iFood','99Food','Keeta','Site','Loja','WhatsApp','Origem não registrada'];
 const expectedKeys=['ifood','food99','keeta','site','loja','whatsapp','unknown'];

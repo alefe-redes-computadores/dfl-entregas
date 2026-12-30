@@ -149,11 +149,12 @@ export function ReportChartCard({
           <ShareBars
             label={`Valores legíveis: ${title}`}
             rows={listedBars.map(bucket => ({ key: bucket.key, label: bucket.label, value: Number(bucket[dataKey] ?? 0), color: channelColors ? originColors[bucket.label] || '#71717a' : undefined }))}
+            population={chartData.map(bucket => ({ key: bucket.key, value: Number(bucket[dataKey] ?? 0) }))}
             format={formatter}
             share={dataKey !== 'average'}
             onSelect={onSelectBucket ? key => { const bucket = chartData.find(item => item.key === key); if (bucket) onSelectBucket(bucket); } : undefined}
           />
-          {listedBars.length < chartData.length && <p className="mt-1 text-[11px] text-zinc-500">{chartData.length > 8 ? 'Mais categorias disponíveis ao abrir o histórico.' : 'Os demais não têm registro no período.'}</p>}
+          {listedBars.length < chartData.length && <p className="mt-1 text-[11px] text-zinc-500">{chartData.length > 8 ? (dataKey === 'average' ? 'Mais categorias disponíveis ao abrir o histórico.' : 'Percentuais sobre todas as categorias; abra o histórico para ver as demais.') : 'Os demais não têm registro no período.'}</p>}
         </div>
       )}
 

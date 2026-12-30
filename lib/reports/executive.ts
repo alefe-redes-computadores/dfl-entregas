@@ -1,3 +1,4 @@
+import { allocateWholePercentages } from './percentage-allocation';
 import type { Delivery } from '@/types';
 import type { ReportModel } from './types';
 import type { ReportLine } from './text-report-pdf';
@@ -33,7 +34,8 @@ export function buildExecutiveReport(input: {
   for (const cause of input.causes || []) if (cause) findings.push({ fact: cause });
 
   if (sales.length) {
-    sections.push({ title: 'Logística', rows: model.logisticsProviders.map(item => ({ label: item.label, value: `${item.count} · ${percent(item.count, sales.length)}`, ratio: share(item.count) })) });
+    const logisticsPct = allocateWholePercentages(model.logisticsProviders.map(item => ({ key: item.label, value: item.count })));
+    sections.push({ title: 'Logística', rows: model.logisticsProviders.map(item => ({ label: item.label, value: `${item.count} · ${logisticsPct.get(item.label) ?? 0}%`, ratio: share(item.count) })) });
 
     const receipts = { platform: [] as Delivery[], store: [] as Delivery[], pending: [] as Delivery[], later: [] as Delivery[] };
     for (const item of sales) receipts[isPlatformManagedPayment(item) ? 'platform' : item.is_paid === true ? 'store' : item.deferred_payment ? 'later' : 'pending'].push(item);
