@@ -710,9 +710,9 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):
 .dfl-r237-command-sheet [role="search"] input[type="search"]:focus-visible:not(#_) { outline: none; }
 
 /* Desenho 01 — Home contextual: cabeçalho "Visão geral" com a data, sem saudação nem controles pesados. */
-body:has([data-before-opening]) :is([data-home-greeting], [data-home-avatar], [data-date-picker] [data-date-short], [data-date-picker] svg) { display: none; }
-body:has([data-before-opening]) :is([data-home-overview], [data-date-long]) { display: inline; }
-body:has([data-before-opening]) [data-date-picker] { display: block; border: 0; background: transparent; padding: 0 4px; }
-body:has([data-before-opening]) [data-date-picker] > button:not([aria-label*="toque"]) { display: none; }
-body:has([data-before-opening]) [data-date-picker] > button { padding: 6px 0; text-align: left; }
-body:has([data-before-opening]) [data-date-picker] > button > span { justify-content: flex-start; font-weight: 500; font-size: .8125rem; color: #a1a1aa; }
+body:has([data-before-opening="true"]) :is([data-home-greeting], [data-home-avatar], [data-date-picker] [data-date-short], [data-date-picker] svg) { display: none; }
+body:has([data-before-opening="true"]) :is([data-home-overview], [data-date-long]) { display: inline; }
+body:has([data-before-opening="true"]) [data-date-picker] { display: block; border: 0; background: transparent; padding: 0 4px; }
+body:has([data-before-opening="true"]) [data-date-picker] > button:not([aria-label*="toque"]) { display: none; }
+body:has([data-before-opening="true"]) [data-date-picker] > button { padding: 6px 0; text-align: left; }
+body:has([data-before-opening="true"]) [data-date-picker] > button > span { justify-content: flex-start; font-weight: 500; font-size: .8125rem; color: #a1a1aa; }

@@ -5,6 +5,7 @@ import { BarChart3, ChevronRight, CloudRain, Package, Route as RouteIcon, Store,
 import { PremiumStatusPill } from '@/components/ui/premium';
 import { balanceCents } from '@/lib/operation/receivables';
 import { dateKey, operationalDaySchedule } from '@/lib/operational-time';
+import { dayProgram, nextOpeningFrom } from '@/lib/operation/opening';
 import { splitOpenRoutes } from '@/lib/operation/open-routes';
 import { weekdayMovement } from '@/lib/operation/weekday-movement';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
@@ -18,10 +19,9 @@ import { committedStockQuantityMap } from '@/lib/stock-shopping';
 import { useAppStore } from '@/store/useAppStore';
 
 const WEEKDAYS = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
-const hourLabel = (time: string) => { const [h, m] = time.split(':'); return `${Number(h)}h${m && m !== '00' ? m : ''}`; };
 
 /** Desenho 01: o dia sem pedidos continua útil. Só horário cadastrado, histórico real e pendências reais. */
-export function BeforeOpening() {
+export function BeforeOpening({ date }: { date?: string } = {}) {
   const router = useRouter();
   const settings = useAppStore(state => state.storeSettings);
   const deliveries = useAppStore(state => state.deliveries);
@@ -37,21 +37,8 @@ export function BeforeOpening() {
   const next = day?.active ? day.shifts?.find(shift => shift.start > clock) : undefined;
   const routes = useAppStore(state => state.routes);
   const weather = useWeather(settings.weatherEnabled !== false);
-  // Próxima abertura pela programação cadastrada, até uma semana à frente; sem cadastro, não se inventa.
-  const nextOpening = useMemo(() => {
-    if (!now) return null;
-    for (let ahead = 0; ahead <= 7; ahead++) {
-      const date = new Date(now + ahead * 86_400_000);
-      const schedule = operationalDaySchedule(dateKey(date), settings.schedule, settings.pauses, settings.holidaysOverrides);
-      const shift = schedule?.active ? schedule.shifts?.find(item => ahead > 0 || item.start > clock) : undefined;
-      if (shift) {
-        const at = (time: string) => Date.parse(`${dateKey(date)}T${time}:00-03:00`);
-        const from = at(shift.start), to = at(shift.end || shift.start);
-        return { label: `${ahead === 0 ? 'Hoje' : ahead === 1 ? 'Amanhã' : date.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long' }).replace(/^./, c => c.toUpperCase())} às ${hourLabel(shift.start)}`, from, to: to > from ? to : to + 86_400_000 };
-      }
-    }
-    return null;
-  }, [now, clock, settings.schedule, settings.pauses, settings.holidaysOverrides]);
+  const nextOpening = useMemo(() => now ? nextOpeningFrom(settings, now, date || dateKey(new Date(now))) : null,
+    [now, date, settings.schedule, settings.pauses, settings.holidaysOverrides]);
   // Última operação: o dia mais recente, antes de hoje, com pedidos concluídos.
   const lastDay = useMemo(() => {
     if (!now) return null;
@@ -79,6 +66,9 @@ export function BeforeOpening() {
   const left = useMemo(() => splitOpenRoutes(routes, dateKey(new Date(now || 0))), [routes, now]);
   const leftOrders = useMemo(() => deliveries.filter(d => !d.completed && !isCancelledSiteDelivery(d) && !d.operational_dismissed_at && d.route_id && routes.some(r => r.id === d.route_id && r.status === 'aberta')).length, [deliveries, routes]);
   if (!now) return null;
+  const future = Boolean(date && date > dateKey(new Date(now)));
+  const program = future ? dayProgram(settings, date!) : null;
+  const dateText = future ? new Date(`${date}T12:00:00-03:00`).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit' }).replace(/^./, c => c.toUpperCase()) : '';
   const rain = weather.data?.status === 'ok' && nextOpening ? shiftRainChance(weather.data.report, weather.data.stale, nextOpening.from, nextOpening.to, now) : null;
   const holiday = settings.holidaysOverrides?.[dateKey(new Date(now))];
   const reason = !day?.active ? (holiday ? 'Sem atendimento nesta data' : 'Hoje não há atendimento') : next ? 'Antes do horário de atendimento' : 'Fora do horário de atendimento';
@@ -95,21 +85,21 @@ export function BeforeOpening() {
   ] as (false | '' | [LucideIcon, string, string, string, string])[]).filter(Boolean) as [LucideIcon, string, string, string, string][];
   const max = movement ? Math.max(...movement.hours.map(item => item.count), 1) : 1;
 
-  return <div data-before-opening="true" className="space-y-3">
+  return <div data-before-opening={future ? 'future' : 'true'} className="space-y-3">
     <section aria-label="Abertura da loja" className="rounded-3xl bg-zinc-900/60 p-4">
       <div className="flex items-center gap-3"><Store size={22} className="shrink-0 text-amber-300" aria-hidden="true" />
-        <div className="min-w-0 flex-1"><p className="text-sm font-bold text-zinc-100">{settings.isOpen ? 'Loja aberta' : 'Loja fechada'}</p><p className="text-xs text-zinc-400">{reason}</p></div>
-        <PremiumStatusPill tone={settings.isOpen ? 'success' : 'attention'}>{settings.isOpen ? 'Aberta' : 'Fechada'}</PremiumStatusPill>
+        <div className="min-w-0 flex-1"><p data-opening-title className="text-sm font-bold text-zinc-100">{future ? dateText : settings.isOpen ? 'Loja aberta' : 'Loja fechada'}</p><p className="text-xs text-zinc-400">{program ? program.text : reason}</p></div>
+        <PremiumStatusPill tone={future ? (program!.active ? 'success' : 'attention') : settings.isOpen ? 'success' : 'attention'}>{future ? (program!.active ? 'Previsto' : 'Fechada') : settings.isOpen ? 'Aberta' : 'Fechada'}</PremiumStatusPill>
       </div>
       <button type="button" onClick={() => router.push('/loja')} className="mt-3 flex min-h-12 w-full items-center justify-between gap-3 border-t border-white/[.07] pt-3 text-left">
-        <span className="min-w-0"><span className="block text-xs text-zinc-400">Próxima abertura</span><span className="block text-sm font-semibold text-zinc-100">{nextOpening?.label || 'Cadastrar os horários da loja'}</span></span>
+        <span className="min-w-0"><span className="block text-xs text-zinc-400">{future ? (program!.active ? 'Abertura neste dia' : 'Próxima abertura depois') : 'Próxima abertura'}</span><span className="block text-sm font-semibold text-zinc-100">{nextOpening?.label || 'Cadastrar os horários da loja'}</span></span>
         <ChevronRight size={17} className="shrink-0 text-zinc-400" aria-hidden="true" />
       </button>
     </section>
     <div className="px-1"><p className="flex items-center gap-2 text-sm font-semibold text-sky-300"><Zap size={17} aria-hidden="true" />Ligeiro</p>
       <p className="mt-1 pl-[25px] text-sm leading-relaxed text-zinc-200">Aproveite o período sem atendimento para revisar pendências e preparar a próxima operação.</p>
-      {rain !== null && <p data-home-rain className="mt-2 flex items-start gap-2 pl-[25px] text-sm leading-relaxed text-sky-200"><CloudRain size={16} className="mt-0.5 shrink-0" aria-hidden="true" />Pode chover no próximo expediente ({rain}% de chance). Vale rever o prazo informado e a equipe.</p>}</div>
-    {movement && <section aria-label="Movimento habitual" className="rounded-2xl bg-emerald-500/[.06] p-4">
+      {rain !== null && <p data-home-rain className="mt-2 flex items-start gap-2 pl-[25px] text-sm leading-relaxed text-sky-200"><CloudRain size={16} className="mt-0.5 shrink-0" aria-hidden="true" />Pode chover no {future ? 'expediente desta data' : 'próximo expediente'} ({rain}% de chance). Vale rever o prazo informado e a equipe.</p>}</div>
+    {!future && movement && <section aria-label="Movimento habitual" className="rounded-2xl bg-emerald-500/[.06] p-4">
       <p className="flex items-center justify-between gap-2 text-xs font-semibold text-emerald-300"><span className="flex items-center gap-1.5"><Zap size={15} aria-hidden="true" />Ligeiro</span><span className="text-zinc-500">Antes de abrir</span></p>
       <h2 className="mt-3 text-base font-bold text-zinc-100">Prepare-se para o movimento de hoje</h2>
       <p className="mt-1 text-xs leading-relaxed text-zinc-300">{movement.weekday === 0 || movement.weekday === 6 ? 'Aos' : 'Às'} {WEEKDAYS[movement.weekday]}, sua loja costuma receber mais pedidos entre {movement.peakHour}h e {(movement.peakHour + 1) % 24}h.</p>

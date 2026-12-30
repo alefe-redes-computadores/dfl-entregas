@@ -52,6 +52,21 @@ assert(card.includes('weatherFreshness(')&&card.includes("data-weather-card=\"ex
   docs.clear();fail=true;calls=0;
   await live.GET(request());await live.GET(request());
   assert.equal(calls,1,'falha do fornecedor espera antes de repetir');
+  // R19: atualização, indisponibilidade e recuperação com o relógio controlado.
+  {
+    const realNow=Date.now;let clock=realNow();Date.now=()=>clock;const minutes=value=>{clock+=value*60_000;};
+    try{
+      const get=async()=>(await live.GET(request())).body;
+      docs.clear();fail=false;calls=0;
+      const first=await get();assert.equal(first.status,'ok');assert.equal(first.stale,false);
+      minutes(19);assert.equal((await get()).report.fetchedAt,first.report.fetchedAt);assert.equal(calls,1,'dentro de 20 min usa o cache');
+      minutes(2);const updated=await get();assert.equal(calls,2,'passados 20 min consulta de novo');assert(updated.report.fetchedAt>first.report.fetchedAt);
+      fail=true;minutes(25);const kept=await get();assert.equal(kept.status,'ok');assert.equal(kept.stale,true,'sem fornecedor, a última leitura segue marcada como antiga');assert.equal(kept.report.fetchedAt,updated.report.fetchedAt);
+      const spent=calls;minutes(1);await get();assert.equal(calls,spent,'não insiste antes de 2 min');
+      minutes(3*60);assert.equal((await get()).status,'unavailable','leitura com mais de 3 horas não é mostrada');
+      fail=false;minutes(3);const back=await get();assert.equal(back.status,'ok');assert.equal(back.stale,false,'volta sozinha quando o fornecedor responde');assert(back.report.fetchedAt>updated.report.fetchedAt);
+    }finally{Date.now=realNow;}
+  }
   // Conta de teste: só na homologação, autenticada, na lista e não revogada.
   const revoked=new Set();let principal='museTester0001';
   const guarded=load('app/api/weather/route.ts',{

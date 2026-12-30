@@ -44,6 +44,7 @@ import { OperationalDemandCard } from '@/components/home/OperationalDemandCard';
 import { WeatherCard } from '@/components/home/WeatherCard';
 import { OperationalCommandCenter } from '@/components/home/OperationalCommandCenter';
 import { BeforeOpening } from '@/components/home/BeforeOpening';
+import { dayProgram } from '@/lib/operation/opening';
 import { HomeDayState, type HomeDayKind } from '@/components/home/HomeDayState';
 import { NativeApkUpdateBanner } from '@/components/updates/NativeApkUpdateBanner';
 import { OperationalDatePicker } from '@/components/home/OperationalDatePicker';
@@ -414,8 +415,9 @@ export default function HomePage() {
   const dayKind:HomeDayKind|null=!quietDay?null:syncError?'unconfirmed':completedOrders>0?'done':isSyncing?'syncing':shiftContext.state==='open'?'waiting':'empty';
   const lastCompletedAt=dayKind==='done'?Math.max(0,...ordersDoDia.map(order=>order.completed?Date.parse(order.completed_at||'')||0:0)):0;
   // Desenho 01: sem pedido hoje e loja fora do expediente, o dono vê a Home de preparação. O que ficou aberto de outros dias aparece dentro dela.
-  const ownerIdle=isOwner&&todaySelected&&!globalMotoboy&&pendingOrders===0&&completedOrders===0&&pickupRows.length===0&&shiftContext.state!=='open'&&!syncError&&!isSyncing&&!routesDoDia.some(route=>route.status==='aberta'&&!isSyntheticOperationalRoute(route.id));
-  const dayState=ownerIdle?<BeforeOpening/>:dayKind?<HomeDayState kind={dayKind} note={lastCompletedAt?`Último pedido concluído às ${new Date(lastCompletedAt).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})}.`:undefined}/>:null;
+  const futureSelected=selectedDateKey>todayKey;
+  const ownerIdle=isOwner&&(todaySelected||futureSelected)&&!globalMotoboy&&pendingOrders===0&&completedOrders===0&&pickupRows.length===0&&shiftContext.state!=='open'&&!syncError&&!isSyncing&&!routesDoDia.some(route=>route.status==='aberta'&&!isSyntheticOperationalRoute(route.id));
+  const dayState=ownerIdle?<BeforeOpening date={selectedDateKey}/>:dayKind?<HomeDayState kind={dayKind} note={lastCompletedAt?`Último pedido concluído às ${new Date(lastCompletedAt).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})}.`:undefined}/>:null;
   const teamFilter=activeMotoboysToday.length>0&&(
         <div className={`flex min-h-12 items-center gap-2 px-2 ${globalMotoboy ? 'border-b border-emerald-500/50' : ''}`}>
           <Users size={15} className={globalMotoboy ? 'shrink-0 text-emerald-300' : 'shrink-0 text-zinc-400'}/>
@@ -518,7 +520,7 @@ export default function HomePage() {
       />
 
       {otherShift&&activeShift&&<button type="button" onClick={()=>setSelectedDate(operationalDateFromKey(activeShift.date))} className="flex min-h-12 items-center gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/[.07] px-3 text-left text-xs font-bold text-emerald-200"><Clock3 size={18}/><span className="flex-1">Expediente em andamento <small className="block font-normal text-zinc-400">Iniciado em {activeShift.date.split('-').reverse().join('/')}</small></span><span>Consultar</span></button>}
-      {!liveContext&&<section className="flex items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900/60 p-3"><Clock3 size={17} className="shrink-0 text-amber-300"/><div className="min-w-0 flex-1"><p className="text-xs font-bold text-zinc-100">{todaySelected?'Resumo do expediente':'Consulta histórica'}</p><p className="text-[11px] text-zinc-400">{shiftContext.state==='closed'?'Expediente encerrado':'Sem recibo de encerramento deste período'}</p></div>{!todaySelected&&<button type="button" onClick={()=>setSelectedDate(new Date())} className="min-h-10 rounded-xl bg-zinc-800 px-3 text-xs font-bold">Hoje</button>}</section>}
+      {!liveContext&&!(ownerIdle&&futureSelected)&&<section className="flex items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900/60 p-3"><Clock3 size={17} className="shrink-0 text-amber-300"/><div className="min-w-0 flex-1"><p className="text-xs font-bold text-zinc-100">{todaySelected?'Resumo do expediente':futureSelected?'Data futura':'Consulta histórica'}</p><p className="text-[11px] text-zinc-400">{futureSelected?`Programação: ${dayProgram(settings,selectedDateKey).text}`:shiftContext.state==='closed'?'Expediente encerrado':'Sem recibo de encerramento deste período'}</p></div>{!todaySelected&&<button type="button" onClick={()=>setSelectedDate(new Date())} className="min-h-10 rounded-xl bg-zinc-800 px-3 text-xs font-bold">Hoje</button>}</section>}
       {dayState&&teamFilter}
       {canActCurrent&&!globalMotoboy&&<OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} summaryOnly={isOwner} quietState={dayState}/>}
       {!canActCurrent&&ownerIdle&&dayState}

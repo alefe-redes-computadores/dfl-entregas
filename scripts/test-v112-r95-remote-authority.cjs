@@ -84,7 +84,7 @@ for(let i=0;i<6000;i++){
 }
 console.log(`R95: ${n} contratos/casos aprovados. Sem conexão Firebase nem escrita.`);
 
-assert.ok(store.includes('if(remoteDelivery)assertEntityRevision(remoteDelivery,expectedUpdatedAt)'),'CAS explícito inclui revisão legada nula');
+assert.ok(store.includes('if(remoteDelivery)assertEntityRevision(remoteDelivery,revisionAfterSiteNotices(deliveryToUpdate,remoteDelivery,expectedUpdatedAt))'),'CAS explícito inclui revisão legada nula');
 
 assert.ok(store.includes('if(convertingCashToPix)safeData.change_for=deleteField()'),'conversao quitada remove troco no mesmo commit critico');
 

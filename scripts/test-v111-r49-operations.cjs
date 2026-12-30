@@ -31,6 +31,13 @@ vm.runInNewContext(helperJs,{
       return {isCancelledSiteDelivery:d=>
         d.site_order_status==='Cancelado' ||
         Boolean(d.operational_dismissed_at)};
+    if(id==='./remoteOperationGuards'){
+      // R19: o mesmo helper verdadeiro de avisos do Site usado na conferência de saída.
+      const guards={exports:{}};
+      vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/operation/remoteOperationGuards.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,
+        {module:guards,exports:guards.exports,require:()=>({isCancelledSiteDelivery:d=>d.site_order_status==='Cancelado',completionBlockedByReturn:()=>false,RETURN_BLOCK_MESSAGE:'',assertPreparationReviewTransition(){}})});
+      return guards.exports;
+    }
     throw Error('R49 dependência inesperada: '+id);
   }
 });

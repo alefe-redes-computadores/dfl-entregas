@@ -7,12 +7,15 @@ let n=0;
 const eq=(actual,expected,label)=>{assert.deepEqual(actual,expected,label);n++};
 const ok=(actual,label)=>{assert.ok(actual,label);n++};
 const read=name=>fs.readFileSync(name,'utf8');
+// R19: a conferência usa o helper verdadeiro de avisos do Site, também isolado.
+const siteNoticeGuards=require("./helpers/load-residual-pure.cjs").loadPure('lib/operation/remoteOperationGuards.ts');
 const mod={exports:{}};
 new Function('require','module','exports',ts.transpileModule(
  read('lib/operation/route-departure-readiness.ts'),
  {fileName:'route-departure-readiness.ts',compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}
 ).outputText)((id)=>{
  if(id==='@/lib/integration/site-order')return {isCancelledSiteDelivery:delivery=>delivery.site_order_status==='Cancelado'||Boolean(delivery.operational_dismissed_at)};
+ if(id==='./remoteOperationGuards')return siteNoticeGuards;
  throw Error('R266 unexpected dependency: '+id);
 },mod,mod.exports);
 const h=mod.exports;

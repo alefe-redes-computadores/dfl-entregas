@@ -4,6 +4,7 @@
  */
 import type { Delivery, Route } from '@/types';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { observedWithSiteNotices } from './remoteOperationGuards';
 
 const str = (v: unknown) => v == null ? '' : String(v).trim();
 export function routeDepartureActiveDeliveries(route: Pick<Route, 'id'>, deliveries: readonly Delivery[]) {
@@ -58,7 +59,8 @@ function activeSignature(route: Route, active: readonly Delivery[]): string | nu
  * e pedir nova conferência apenas dos itens afetados. Carimbos de revisão (updated_at,
  * order_updated_at) são consequência de campos semânticos e não entram. Campos que não pertencem
  * a nenhum item (`rest`) invalidam todos os itens, nunca nenhum. */
-/** Same checked manifest with only verified advances in document revision.
+/** Same checked manifest with only verified advances in document revision, or with
+ * Site progress notices (R19) recorded after the screen was loaded.
  * Return the current server signature, never store the stale signature. */
 export function reconcileDepartureSignature(route:Route,observed:readonly Delivery[],remote:readonly Delivery[],expected:string|null,revisionOnly:(a:Delivery,b:Delivery)=>boolean):string|null {
   const actual=routeDepartureSignature(route,remote);
@@ -73,6 +75,7 @@ export function reconcileDepartureSignature(route:Route,observed:readonly Delive
     const local=byId.get(row.id);
     if(!local)return null;
     if(local.updated_at!==row.updated_at){
+      if(observedWithSiteNotices(local,row)!==local){normalized.push(local);continue;}
       if(!revisionOnly(local,row))return null;
       normalized.push({...row,updated_at:local.updated_at});
     }else normalized.push(row);

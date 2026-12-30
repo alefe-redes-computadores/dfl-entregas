@@ -96,7 +96,7 @@ import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-att
 import { assertRemoteSyncSnapshots } from '@/lib/operation/snapshot-sync-safety';
 import { keepSameContent, keepUnchanged, mergeCloudFirstById, mergeDeliveriesPreservingExpansion } from '@/lib/operation/snapshotMerge';
 import { deliveriesForRouteIndexed, findByIdIndexed } from '@/lib/operation/collection-lookup-index';
-import { assertPreparationReviewTransition, assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, sameData, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance, isSiteNoticeOnlyAdvance } from '@/lib/operation/remoteOperationGuards';
+import { assertPreparationReviewTransition, assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, sameData, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance, isSiteNoticeOnlyAdvance, observedWithSiteNotices, siteNoticeFields, revisionAfterSiteNotices } from '@/lib/operation/remoteOperationGuards';
 import { redispatchNeedsAcceptance } from '@/lib/operation/redelivery-request';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE } from '@/lib/operation/returned-handover';
@@ -1467,7 +1467,7 @@ export const useAppStore = create<AppState>()(
             confirmedSignature=reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance);
             if(!confirmedSignature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isSitePixAwaitingAdvance(d)||isFutureScheduledDelivery(d))))throw new RouteDepartureConflict();
             confirmedTaskReceipts=departureTaskFingerprints(remote,remoteItems);
-            confirmedMemberRevisions=confirmedSignature===signature?[]:remoteItems.filter(row=>{const before=items.find(d=>d.id===row.id);return before&&isDeliveryRevisionOnlyAdvance(before,row);});
+            confirmedMemberRevisions=confirmedSignature===signature?[]:remoteItems.filter(row=>{const before=items.find(d=>d.id===row.id);return before&&(isDeliveryRevisionOnlyAdvance(before,row)||observedWithSiteNotices(before,row)!==before);});
           }
           if (remote.status !== 'aberta' || routeStartedAt(remote)) {
             throw new RouteDepartureConflict();
@@ -2716,7 +2716,8 @@ export const useAppStore = create<AppState>()(
             }
             if (!deliverySnap.exists()) throw new Error('Pedido não encontrado no Firestore. Sincronize a Caixa.');
             const remoteDelivery = { ...deliverySnap.data(), id: deliverySnap.id } as Delivery;
-            if(target.expectedUpdatedAt!==undefined)assertEntityRevision(remoteDelivery,target.expectedUpdatedAt);
+            const onScreen=get().deliveries.find(d=>d.id===remoteDelivery.id);
+            if(target.expectedUpdatedAt!==undefined)assertEntityRevision(remoteDelivery,revisionAfterSiteNotices(onScreen,remoteDelivery,target.expectedUpdatedAt));
             let route: Route;
             if ('newRoute' in target) {
               if (routeSnap.exists()) throw new Error('Identificador de rota já utilizado. Tente novamente.');
@@ -2852,9 +2853,9 @@ export const useAppStore = create<AppState>()(
               const indices = targetPending.map(routeSequenceValue);
               const baseIndex = nextRouteInsertionIndex(indices.length?Math.max(...indices):-1);
               for (let index = 0; index < ids.length; index++) {
-                const local = locals[index] as Delivery;
                 const remote = remotes[index] as Delivery;
-                if(local.id===deliveryId)assertEntityRevision(remote,expectedUpdatedAt);
+                const local = locals[index] as Delivery;
+                if(local.id===deliveryId)assertEntityRevision(remote,revisionAfterSiteNotices(local,remote,expectedUpdatedAt));
                 assertRemoteDeliveryTransition(local, remote, { route_id: destinationId }, remoteTo, Boolean(destinationId));
                 const patch = {
                   ...(remote.id === deliveryId ? selectedPatch : {}),
@@ -3248,6 +3249,7 @@ export const useAppStore = create<AppState>()(
         let recoveredCustomer:Customer|null|undefined;
         const completionReceipt=completionAttempt?beginOperationalWrite('delivery_completion',state.user?.uid):null;
         const conflictSnapshot:{delivery?:Delivery}={};
+        const received:{notices?:Partial<Delivery>}={};
         const customerLinkChanged = updatedData.customer_id !== undefined && updatedData.customer_id !== deliveryToUpdate.customer_id;
         const criticalOperation = (deliveryToUpdate.source_system==='dfl_site'&&!isLocalSafeSitePatch(updatedData)) || isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
         const criticalQueuedAt = Date.now();
@@ -3344,7 +3346,9 @@ export const useAppStore = create<AppState>()(
                    assertRemoteDeliveryTransition({...deliveryToUpdate,updated_at:remoteDelivery.updated_at},remoteDelivery,dataWithTimestamp,remoteRoute,needsRoute);
                    assertEntityRevision(remoteDelivery,remoteDelivery.updated_at??null);
                  }else{
-                   assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); if(remoteDelivery)assertEntityRevision(remoteDelivery,expectedUpdatedAt);
+                   assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); if(remoteDelivery)assertEntityRevision(remoteDelivery,revisionAfterSiteNotices(deliveryToUpdate,remoteDelivery,expectedUpdatedAt));
+                   const observed=remoteDelivery?observedWithSiteNotices(deliveryToUpdate,remoteDelivery):deliveryToUpdate;
+                   received.notices=observed!==deliveryToUpdate?siteNoticeFields(observed):undefined;
                  }
                }
               catch (error) {
@@ -3377,7 +3381,9 @@ export const useAppStore = create<AppState>()(
               // Alteração explícita de contato já passou pela guarda acima.
               // Métricas nunca escrevem em aliases ou recriam cadastros removidos.
               return !customerRef||projectionCustomerActive;
-            }).then(applied=>{customerProjectionApplied=applied;});
+            }).then(applied=>{customerProjectionApplied=applied;
+              if(received.notices)set(current=>({deliveries:current.deliveries.map(d=>d.id===id?{...d,...received.notices}:d)}));
+            });
             const commitWithConfirmation=()=>completionAttempt?confirmCriticalWrite<void>({
               persist:commitCritical,
               stillCurrent:()=>syncOwnerStillCurrent(state.user?.uid,get().user?.uid),
@@ -3412,7 +3418,7 @@ export const useAppStore = create<AppState>()(
           finishOperationalWrite(state.user?.uid,completionReceipt,'confirmed');
           if(criticalOperation&&!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou após a confirmação. Consulte o pedido na conta original.');
           // Confirmado: aplica agora, sem passar por cima de uma revisão mais nova já recebida.
-          if(awaitsServer)set(current=>({deliveries:current.deliveries.map(d=>d.id===id&&d.updated_at===deliveryToUpdate.updated_at?nextDelivery:d)}));
+          if(awaitsServer)set(current=>({deliveries:current.deliveries.map(d=>d.id===id&&d.updated_at===deliveryToUpdate.updated_at?{...nextDelivery,...received.notices}:d)}));
           if(recoveredCompletion){
             const authoritative=mergeDeliveriesPreservingExpansion([recoveredCompletion],[deliveryToUpdate])[0];
             set(current=>({

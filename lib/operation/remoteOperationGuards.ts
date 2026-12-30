@@ -54,7 +54,7 @@ export function isDeliveryRevisionOnlyAdvance(local: Delivery & {is_expanded?:bo
 /** EF01: avisos que o Site grava no pedido (andamento, aceite, chave Pix copiada) e marcas de
  * sincronização. Nenhum muda valor, pagamento, itens, endereço, rota ou cancelamento. */
 const SITE_NOTICE_FIELDS = ['site_order_status','site_order_timeline','site_order_accepted_at','site_order_status_updated_at',
-  'site_order_last_event_id','site_order_last_event_at','site_pix_key_copied_at','site_pix_informed_at','analytics_sync_pending','analytics_synced_at',
+  'site_order_last_event_id','site_order_last_event_at','site_order_drinks_snapshot','site_pix_key_copied_at','site_pix_informed_at','analytics_sync_pending','analytics_synced_at',
   'analytics_sync_requested_at','analytics_ack_event_id','analytics_ack_source_revision'] as const;
 export function isSiteNoticeOnlyAdvance(local: Delivery & {is_expanded?:boolean},remote:Delivery & {is_expanded?:boolean}):boolean {
   if (local.source_system !== 'dfl_site' || isCancelledSiteDelivery(remote)) return false;
@@ -64,6 +64,36 @@ export function isSiteNoticeOnlyAdvance(local: Delivery & {is_expanded?:boolean}
     return copy as unknown as Delivery;
   };
   return isDeliveryRevisionOnlyAdvance(strip(local), strip(remote));
+}
+
+/** Fim de linha do pedido no Site: deixa de ser simples andamento para quem monta e despacha rota. */
+const SITE_ENDED = new Set(['finalizado','entregue','cancelado','recusado']);
+
+/** R19 — o Site grava o andamento (aceito, em preparo, pronto) no pedido enquanto a tela está aberta.
+ * Em rota (sair, reinserir, mover) essa é a única diferença admitida: devolve o pedido do servidor como
+ * o que foi conferido. Qualquer outra diferença, ou pedido encerrado no Site, devolve o do aparelho e a
+ * proteção de concorrência continua recusando. */
+export function observedWithSiteNotices(local: Delivery, remote: Delivery | null | undefined): Delivery {
+  if (!remote || remote.id !== local.id || !isSiteNoticeOnlyAdvance(local, remote)) return local;
+  // Sem nenhum campo de aviso diferente não é andamento do Site: segue a regra estrita (R95).
+  const before = local as unknown as Record<string, unknown>, after = remote as unknown as Record<string, unknown>;
+  if (!SITE_NOTICE_FIELDS.some(field => !sameData(before[field] ?? null, after[field] ?? null))) return local;
+  const status = String(remote.site_order_status || '').trim().toLowerCase();
+  if (remote.site_order_status !== local.site_order_status && SITE_ENDED.has(status)) return local;
+  return { ...remote, is_expanded: (local as { is_expanded?: boolean }).is_expanded } as Delivery;
+}
+
+/** Só os campos de aviso, para o aparelho não voltar a mostrar o andamento antigo depois de gravar. */
+export function siteNoticeFields(remote: Delivery): Partial<Delivery> {
+  const source = remote as unknown as Record<string, unknown>;
+  return Object.fromEntries(SITE_NOTICE_FIELDS.filter(field => field in source).map(field => [field, source[field]])) as Partial<Delivery>;
+}
+
+/** Revisão esperada quando o único avanço foi aviso do Site: a do servidor. Caso contrário, a pedida. */
+export function revisionAfterSiteNotices(local: Delivery | undefined, remote: Delivery, expected: string | null | undefined): string | null | undefined {
+  if (!local || expected !== (local.updated_at ?? null)) return expected;
+  const observed = observedWithSiteNotices(local, remote);
+  return observed === local ? expected : observed.updated_at ?? null;
 }
 
 /** R95: chamadas críticas não podem sobrescrever o mesmo pedido alterado em outro aparelho.
@@ -81,6 +111,8 @@ export function assertRemoteDeliveryTransition(
     throw new Error('Pedido ausente ou diferente no servidor. Sincronize antes de continuar.');
   }
   assertPreparationReviewTransition(remote,updated);
+  // R19: andamento gravado pelo Site com a tela aberta não é mudança da operação.
+  local = observedWithSiteNotices(local, remote);
   if (isCancelledSiteDelivery(remote)) {
     throw new Error('Pedido cancelado no Site. Sincronize antes de modificar.');
   }
