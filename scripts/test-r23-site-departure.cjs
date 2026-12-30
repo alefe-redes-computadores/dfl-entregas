@@ -47,4 +47,10 @@ assert.equal(paid.drivers[0].dailyCents, 4000);
 assert.equal(paid.totals.driverPayCents, 4000);
 assert.equal(paid.totals.pendingSettlementCents, 0);
 assert.equal(paid.complete, true);
+assert.deepEqual(summaryRange({ all: true, to: '2026-12-30' }), { from: '2000-01-01', to: '2026-12-30', all: true });
+assert.equal(summaryRange({ all: true }), null);
+const all = buildSiteSummary({ ...summaryRange({ all: true, to: '2026-12-30' }), routes: [route], customers: [], motoboys: [], expenses: [],
+  deliveries: [done, { ...done, id: 'old', created_at: '2025-01-10T21:00:00Z' }] });
+assert.equal(all.from, '2025-01-10');
+assert.equal(all.totals.deliveries, 2, 'Tudo não recorta o histórico');
 console.log('R23 saída do Site: caixa, rota e baixa PASS');

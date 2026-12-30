@@ -5,11 +5,14 @@ import { buildMotoboyLedger } from '@/lib/motoboy-ledger';
 import { deliveryFeeSummary } from '@/lib/operation/delivery-fee';
 import { deliveryCustomerCharge, isPlatformManagedPayment } from '@/lib/delivery-finance';
 import { reportOrderStatus } from '@/lib/reports/report-order-status';
+import { operationalDateKey } from '@/lib/motoboy-analytics';
 import type { Customer, Delivery, Motoboy, OperationalExpense, Route } from '@/types';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-export function summaryRange(value: unknown): { from: string; to: string } | null {
-  const { from, to } = (value || {}) as { from?: unknown; to?: unknown };
+/** `all` = histórico inteiro, sem o limite de 92 dias; o início é o primeiro dia com dado. */
+export function summaryRange(value: unknown): { from: string; to: string; all?: boolean } | null {
+  const { from, to, all } = (value || {}) as { from?: unknown; to?: unknown; all?: unknown };
+  if (all === true) return typeof to === 'string' && DAY.test(to) && !Number.isNaN(Date.parse(to)) ? { from: '2000-01-01', to, all: true } : null;
   if (typeof from !== 'string' || typeof to !== 'string' || !DAY.test(from) || !DAY.test(to)) return null;
   const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
   return days >= 0 && days <= 92 ? { from, to } : null;
@@ -43,7 +46,7 @@ function dailyOf(settlement: OperationalExpense) {
 }
 
 export function buildSiteSummary(input: {
-  from: string; to: string; deliveries: Delivery[]; routes: Route[]; customers: Customer[];
+  from: string; to: string; all?: boolean; deliveries: Delivery[]; routes: Route[]; customers: Customer[];
   motoboys: Motoboy[]; expenses: OperationalExpense[];
 }) {
   const { from, to } = input;
@@ -78,5 +81,8 @@ export function buildSiteSummary(input: {
   };
   const complete = [totals.feesCents, totals.driverPayCents, totals.dailyCents, totals.changeCents,
     totals.pendingSettlementCents, ...Object.values(totals.collectedCents)].every(value => value !== null);
-  return { from, to, complete, totals, drivers: drivers.map(({ changeCents: _change, ...driver }) => driver) };
+  const first = input.all ? [...model.deliveries.map(d => d.created_at), ...input.expenses.map(e => e.operational_date || e.occurred_at)]
+    .filter(value => Boolean(value) && !Number.isNaN(Date.parse(value as string)))
+    .map(value => operationalDateKey(value as string)).filter(key => key <= to).sort()[0] : undefined;
+  return { from: input.all ? first || to : from, to, complete, totals, drivers: drivers.map(({ changeCents: _change, ...driver }) => driver) };
 }
