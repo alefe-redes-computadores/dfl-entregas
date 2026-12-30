@@ -104,7 +104,7 @@ function supplierAnswer(data: LigeiroAnswerData): LigeiroAnswer {
   const names = new Map((data.suppliers ?? []).map(supplier => [supplier.id, supplier.name]));
   const history = new Map<string, { supplier: string; product: string; price: number; previous?: number; supplyId: string }>();
   const ordered = [...(data.supplies ?? [])].filter(s => s.status === 'recebido' || s.status === 'conferido')
-    .sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
+    .sort((a, b) => String(a.occurred_at ?? '').localeCompare(String(b.occurred_at ?? '')));
   for (const supply of ordered) {
     const supplier = names.get(supply.supplier_id || '') || supply.supplier?.trim();
     if (!supplier) continue;

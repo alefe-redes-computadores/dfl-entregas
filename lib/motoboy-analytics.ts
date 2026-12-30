@@ -8,7 +8,7 @@ import { routeCashFlow, redeliveryFeeCashCents } from '@/lib/route-cash-flow';
 import { confirmedAttemptVisits } from '@/lib/operation/return-to-store';
 
 export type ValeInput = MotoboySettlementAdjustment;
-export const normalizeName=(value?:string)=>(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('pt-BR');
+export const normalizeName=(value?:unknown)=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('pt-BR');
 const operationalDateFormatter = new Intl.DateTimeFormat('en-CA', {timeZone:'America/Sao_Paulo', year:'numeric', month:'2-digit', day:'2-digit'});
 export const operationalDateKey=(value:Date|string)=>operationalDateFormatter.format(new Date(value));
 // A competência é fixada na criação da rota, nunca no horário de saída/conclusão.

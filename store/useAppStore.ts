@@ -1475,9 +1475,9 @@ export const useAppStore = create<AppState>()(
           }
           if ((remote.updated_at || null) !== expectedUpdate) {
             // Revocation remains strict; unchanged confirmation may reconcile.
-            if (!ready || !isRevisionOnlyAdvance(current, remote) ||
-                Date.parse(remote.updated_at || '') >= Date.parse(now)) throw new RouteDepartureConflict();
+            if (!ready || !isRevisionOnlyAdvance(current, remote)) throw new RouteDepartureConflict();
           }
+          const revision = nextEntityRevision(remote.updated_at ?? null);
           const fields: Partial<Route> = {
             departure_ready_at: ready ? now : null,
             departure_ready_by_uid: ready ? actorUid : null,
@@ -1485,9 +1485,9 @@ export const useAppStore = create<AppState>()(
             departure_task_receipts: confirmedTaskReceipts,
             departure_ready_count: ready ? active.length : 0,
             departure_ready_revision: (remote.departure_ready_revision || 0) + 1,
-            departure_ready_revoked_at: ready ? null : now,
+            departure_ready_revoked_at: ready ? null : revision,
             departure_ready_last_confirmed_at: ready ? now : remote.departure_ready_at || remote.departure_ready_last_confirmed_at || null,
-            updated_at: now,
+            updated_at: revision,
           };
           if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
           tx.update(ref, sanitizeForFirebase(fields));

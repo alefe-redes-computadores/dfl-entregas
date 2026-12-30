@@ -236,6 +236,8 @@ export function searchAssistantSnapshotPremium(
     if (score < 0) continue;
     add({id:`motoboy:${motoboy.id}`,kind:'motoboy',title:motoboy.name,detail:motoboy.active?'Motoboy cadastrado':'Motoboy inativo',href:`/motoboys/details?id=${safeId(motoboy.id)}`,score});
   }
+  const safeText = (value: unknown) => (typeof value === 'string' ? value : value == null ? '' : String(value));
+  const safeCompare = (a: unknown, b: unknown, locale?: string) => safeText(a).localeCompare(safeText(b), locale);
   return results.sort((a,b) => {
     const relevance = b.score - a.score;
     if (relevance) return relevance;
@@ -245,7 +247,7 @@ export function searchAssistantSnapshotPremium(
       const newestFirst = (deliveryRecency.get(b.id) ?? 0) - (deliveryRecency.get(a.id) ?? 0);
       if (newestFirst) return newestFirst;
     }
-    return a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title,'pt-BR') || a.id.localeCompare(b.id);
+    return safeCompare(a.kind, b.kind) || safeCompare(a.title, b.title, 'pt-BR') || safeCompare(a.id, b.id);
   }).slice(0,cap).map((item, _, visible) => {
     const detail = deliveryDetails.get(item);
     if (!detail) return item;

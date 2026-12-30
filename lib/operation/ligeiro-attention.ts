@@ -49,7 +49,7 @@ export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:re
   ];
   // Pedido aberto há mais de 30 dias: o Ligeiro só aponta; quem decide é a loja.
   const antigos=input.deliveries.filter(d=>d.completed!==true&&d.operational_dismissed_at==null&&!isCancelledSiteDelivery(d)&&
-    d.developer_test!==true&&nowMs-Date.parse(d.created_at||'')>30*86_400_000).sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
+    d.developer_test!==true&&nowMs-Date.parse(typeof d.created_at==='string'?d.created_at:'')>30*86_400_000).sort((a,b)=>String(a.created_at??'').localeCompare(String(b.created_at??'')));
   const esquecidos=antigos.length?[{signal:{id:'aberto-antigo',title:antigos.length===1?'1 pedido aberto há mais de 30 dias':`${antigos.length} pedidos abertos há mais de 30 dias`,
     message:'Confira se ainda está em andamento. Nada é encerrado sozinho.',action:'Conferir',target:'rotas' as const,tone:'amber' as const},href:`/entregas/details?id=${encodeURIComponent(antigos[0].id)}`}]:[];
   const devendo=input.deliveries.filter(d=>(d.redelivery_closure?.settlement==='refund_pending'||d.order_cancellation?.settlement==='refund_pending'));
@@ -72,7 +72,7 @@ export function stockPriorityAdvice(input:{products:readonly StockProduct[];move
   const covered=low.filter(p=>radar.get(p.id)?.state==='covered');
   const gap=(p:StockProduct)=>{const row=radar.get(p.id);return row&&row.target>0?row.netMissing/row.target:0;};
   const queue=low.filter(p=>radar.get(p.id)?.state!=='covered').sort((a,b)=>
-    Number(stockLevel(b)==='zero')-Number(stockLevel(a)==='zero')||(days.get(a.id)??Infinity)-(days.get(b.id)??Infinity)||gap(b)-gap(a)||a.name.localeCompare(b.name,'pt-BR'));
+    Number(stockLevel(b)==='zero')-Number(stockLevel(a)==='zero')||(days.get(a.id)??Infinity)-(days.get(b.id)??Infinity)||gap(b)-gap(a)||String(a.name??'').localeCompare(String(b.name??''),'pt-BR'));
   const amount=(p:StockProduct)=>{const row=radar.get(p.id)!;return `${row.netMissing.toLocaleString('pt-BR',{maximumFractionDigits:2})} ${p.unit}`;};
   const describe=(p:StockProduct)=>{
     const cover=days.get(p.id);
