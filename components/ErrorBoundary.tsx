@@ -50,6 +50,8 @@ export class ErrorBoundary extends Component<Props, State> {
             <summary className="min-h-11 cursor-pointer py-3 text-xs font-bold text-zinc-400">Detalhe técnico</summary>
             <p className="max-h-48 overflow-auto break-words rounded-xl bg-zinc-900 p-3 font-mono text-xs text-zinc-300">
               {this.state.error?.message || 'Erro desconhecido'}
+              {/* Sem a pilha, falha como a do Ligeiro não tem como ser localizada. */}
+              {this.state.error?.stack && <span className="mt-2 block whitespace-pre-wrap select-all">{this.state.error.stack.split('\n').slice(0, 8).join('\n')}</span>}
             </p>
           </details>
         </div>

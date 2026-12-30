@@ -6,6 +6,19 @@ const environmentOf = id => PRODUCTION.includes(id) ? 'PRODUCAO' : HML.includes(
 const sitePaid = o => o.isPaid === true || o.pago === true || ['paid', 'pago', 'approved', 'aprovado', 'confirmed', 'confirmado']
   .includes(String(o.paymentStatus || o.statusPagamento || '').trim().toLowerCase());
 
+// Evento existir não é ACK: só 'sent' foi aceito pelo destino, e nem isso prova o estado no Site.
+const situation = events => {
+  if (!events.length) return 'sem_evento';
+  const has = list => events.some(e => list.includes(e.status));
+  if (has(['sent'])) return 'enviado_sem_conferir_no_site';
+  if (has(['pending', 'processing'])) return 'pendente';
+  if (has(['failed', 'dead_letter'])) return 'falha';
+  return 'desconhecido';
+};
+function assertSameEnvironment(entregas, site) {
+  if (entregas === 'DESCONHECIDO' || (site !== undefined && site !== entregas)) throw new Error('Credenciais de ambientes diferentes ou desconhecidos.');
+}
+
 /** Uma linha por baixa sem confirmação; null quando o pedido não se enquadra ou já convergiu. */
 function classify(delivery, outbox, siteOrder) {
   const d = delivery;
@@ -14,7 +27,7 @@ function classify(delivery, outbox, siteOrder) {
   const events = outbox.filter(e => e.event_type === 'delivery.payment_confirmed' && e.entity_id === d.id);
   const site = siteOrder === undefined ? 'nao_consultado' : siteOrder === null ? 'pedido_ausente' : sitePaid(siteOrder) ? 'pago' : 'a_receber';
   if (site === 'pago') return null;
-  if (site === 'nao_consultado' && (d.site_payment_confirmed_at || events.length)) return null;
+  if (site === 'nao_consultado' && d.site_payment_confirmed_at) return null;
   const cents = Math.round(Number(d.customer_charge ?? d.value) * 100);
   return {
     pedido: d.external_order_id || d.id,
@@ -24,10 +37,11 @@ function classify(delivery, outbox, siteOrder) {
     momento_pix: d.site_pix_moment || 'na_entrega_ou_nao_informado',
     recibo_da_baixa: d.completion_receipt_at || 'sem_registro',
     confirmacao_explicita: d.site_payment_confirmed_at || 'sem_registro',
+    situacao: situation(events),
     evento: events.length ? events.map(e => e.status || 'sem_status').join('+') : 'nenhum',
   };
 }
-module.exports = { classify, environmentOf };
+module.exports = { classify, environmentOf, assertSameEnvironment };
 
 async function main() {
   const { cert, initializeApp } = require('firebase-admin/app');
@@ -39,7 +53,7 @@ async function main() {
   if (!process.env.ENTREGAS_SA) throw new Error('Informe ENTREGAS_SA com o arquivo da credencial.');
   const entregas = open(process.env.ENTREGAS_SA, 'entregas');
   const site = process.env.SITE_SA ? open(process.env.SITE_SA, 'site') : null;
-  if (site && site.environment !== entregas.environment && entregas.environment === 'PRODUCAO') throw new Error('Credenciais de ambientes diferentes.');
+  assertSameEnvironment(entregas.environment, site?.environment);
   const deliveries = await entregas.db.collection('deliveries').where('source_system', '==', 'dfl_site').get();
   const outbox = (await entregas.db.collection('integration_outbox').where('event_type', '==', 'delivery.payment_confirmed').get()).docs.map(d => d.data());
   const rows = [];
@@ -54,7 +68,7 @@ async function main() {
     const row = classify(delivery, outbox, order);
     if (row) rows.push({ ambiente: entregas.environment, ...row });
   }
-  const columns = ['ambiente', 'pedido', 'valor', 'entregas', 'site', 'momento_pix', 'recibo_da_baixa', 'confirmacao_explicita', 'evento'];
+  const columns = ['ambiente', 'pedido', 'valor', 'entregas', 'site', 'momento_pix', 'recibo_da_baixa', 'confirmacao_explicita', 'situacao', 'evento'];
   console.log(columns.join(';'));
   for (const row of rows) console.log(columns.map(c => String(row[c]).replace(/[;\r\n]/g, ' ')).join(';'));
   console.error(`${rows.length} registro(s). Ambiente: ${entregas.environment}. Nenhuma alteração foi feita.`);
