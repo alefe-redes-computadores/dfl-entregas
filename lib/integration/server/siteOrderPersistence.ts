@@ -876,6 +876,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
             completed_at: event.payload.statusUpdatedAt || now,
             operational_completion_source: 'dfl_site',
             operational_completion_pending_route: false,
+            ...(delivery.site_completion_sync_pending===true ? {site_completion_sync_pending:false,site_completion_synced_at:now} : {}),
             // Finalizado no Site é fato logístico: não confirma recebimento de dinheiro.
           } : {}),
           site_order_status_updated_at: event.payload.statusUpdatedAt,
@@ -901,6 +902,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           ...(returnResolvedBySite ? {
             completed: true, completed_at: resolution!.at || now,
             operational_completion_source: 'dfl_site', operational_completion_pending_route: false,
+            ...(delivery.site_completion_sync_pending===true ? {site_completion_sync_pending:false,site_completion_synced_at:now} : {}),
             return_handover: { attempt_id: delivery.return_to_store!.attempt_id, reason: 'Nova tentativa entregue, informada pelo Site', at: resolution!.at || now, by: 'dfl_site_admin' },
           } : {}),
           ...(incomingPixMoment ? { site_pix_moment: incomingPixMoment } : {}),

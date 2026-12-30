@@ -237,10 +237,9 @@ export default function RelatoriosPage() {
           <SummaryCard
             title="Entregas DFL"
             value={model.metrics.totalDeliveries}
-            subtitle={model.metrics.openOrders>0
-              ? `${model.metrics.completedDeliveries} ${model.metrics.completedDeliveries===1?'concluída':'concluídas'} · somando todas as formas de entrega, ${model.metrics.openOrders} ${model.metrics.openOrders===1?'pedido':'pedidos'} em aberto`
-              : variationSubtitle(model.metrics.deliveryVariation,'vs período anterior equivalente')}
+            subtitle={`${model.metrics.completedDeliveries} ${model.metrics.completedDeliveries === 1 ? 'concluída' : 'concluídas'} · ${model.metrics.openDeliveries} em aberto${model.metrics.closedWithoutCompletionDeliveries ? ` · ${model.metrics.closedWithoutCompletionDeliveries} sem conclusão` : ''}`}
             icon={<PackageOpen size={20} />}
+            variation={model.metrics.deliveryVariation ?? undefined}
             accentColor="emerald"
           />
           <SummaryCard
@@ -264,7 +263,7 @@ export default function RelatoriosPage() {
           <SummaryCard
             title="Pedidos concluídos"
             value={model.statuses.find(item=>item.key==='Concluído')?.count??0}
-            subtitle="Conclusão operacional, independente de pagamento"
+            subtitle="Todas as modalidades, independente de pagamento"
             icon={<CheckCircle2 size={20}/>}
             accentColor="emerald"
           />
@@ -296,19 +295,19 @@ export default function RelatoriosPage() {
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-3 text-sm font-bold text-zinc-100">Evolução, horários e dias<ChevronDown size={18} className="text-zinc-500 transition group-open:rotate-180" aria-hidden="true"/></summary>
               <div className="flex flex-col gap-4">
             <ReportChartCard
-              title="Evolução diária de entregas"
+              title="Evolução diária de pedidos"
               description="Cada ponto representa uma data completa. Meses e anos nunca são misturados pelo número do dia."
               icon={<PackageOpen size={18} />}
               data={model.dailyVolume}
               chartType="line"
               dataKey="count"
-              valueLabel="Entregas"
+              valueLabel="Pedidos"
               onExplore={() =>
                 setDrilldown({
                   kind: 'daily',
                   title: 'Histórico por dia',
                   subtitle:
-                    'Selecione uma data para ver exatamente quais entregas formaram o ponto do gráfico.',
+                    'Selecione uma data para ver exatamente quais pedidos formaram o ponto do gráfico.',
                 })
               }
               onSelectBucket={(bucket) =>
@@ -611,7 +610,7 @@ export default function RelatoriosPage() {
               icon={<MapPin size={18} />}
               data={model.neighborhoods.slice(0, 12)}
               dataKey="count"
-              valueLabel="Entregas"
+              valueLabel="Pedidos"
               onExplore={() =>
                 setDrilldown({
                   kind: 'neighborhood',
@@ -666,7 +665,7 @@ export default function RelatoriosPage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-black text-zinc-200">
+                          <p className="break-words text-xs font-semibold text-zinc-200">
                             {customer.customerName}
                           </p>
                           <p className="mt-1 text-[11px] text-zinc-600">
@@ -729,7 +728,7 @@ export default function RelatoriosPage() {
                       className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/45 px-3 py-3"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-black text-zinc-200">
+                        <p className="break-words text-xs font-semibold text-zinc-200">
                           {item.motoboyName}
                         </p>
                         <p className="mt-1 text-[11px] text-zinc-600">
@@ -780,7 +779,7 @@ export default function RelatoriosPage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-black text-zinc-200">
+                          <p className="break-words text-xs font-semibold text-zinc-200">
                             {pattern.fromNeighborhood} → {pattern.toNeighborhood}
                           </p>
                           <p className="mt-1 text-[11px] text-zinc-600">

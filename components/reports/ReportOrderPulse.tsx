@@ -29,16 +29,17 @@ export function ReportOrderPulse({statuses, origins, onStatus, onOrigin, hideOri
   const order = ['Pendente','Concluído','Cancelado', ...(statuses.some(item => item.key === 'Encerrado') ? ['Encerrado'] : [])];
   const byStatus = new Map(statuses.map((item): [string, ReportBucket] => [item.key, item]));
   const total = statuses.reduce((sum, b) => sum + b.count, 0);
+  const cancelled = byStatus.get("Cancelado")?.count ?? 0;
   return <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-3.5" aria-label="Resumo navegável dos pedidos">
     <div className="flex items-center justify-between gap-3">
       <div><h2 className="flex items-center gap-2 text-sm font-black text-zinc-100"><PackageCheck size={16} className="text-amber-300"/>Situação dos pedidos</h2>
-        <p className="mt-0.5 text-[11px] text-zinc-500">{total} {total===1?'pedido':'pedidos'} no período · toque para ver quais são</p></div>
+        <p className="mt-0.5 text-[11px] text-zinc-500">{total - cancelled} {total - cancelled === 1 ? 'pedido comercial' : 'pedidos comerciais'}{cancelled ? ` · ${cancelled} ${cancelled === 1 ? 'cancelado à parte' : 'cancelados à parte'}` : ''} · toque para ver quais são</p></div>
     </div>
     <div className={`mt-3 grid gap-1.5 ${order.length===4?'grid-cols-4':'grid-cols-3'}`}>
       {order.map(key => {
         const value = byStatus.get(key)?.count || 0;
         return <button key={key} type="button" disabled={!value} onClick={()=>onStatus(key)} aria-label={`Ver ${value} ${value===1?'pedido':'pedidos'} ${key.toLowerCase()}`} className={`min-w-0 rounded-xl border px-2 py-3 text-center disabled:opacity-35 ${tint[key]}`}>
-          <b className="block text-lg font-black tabular-nums">{value}</b><span className="mt-1 block truncate text-[11px] font-bold">{key}</span>
+          <b className="block text-lg font-black tabular-nums">{value}</b><span className="mt-1 block break-words text-[11px] font-semibold">{key}</span>
         </button>;
       })}
     </div>
@@ -47,7 +48,7 @@ export function ReportOrderPulse({statuses, origins, onStatus, onOrigin, hideOri
     </button>}
     {!hideOrigins && showOrigins && <div className="grid grid-cols-2 gap-1.5 pt-2 sm:grid-cols-3">
       {origins.map(item => <button key={item.key} type="button" onClick={()=>onOrigin(item.key)} className={`min-h-11 rounded-xl border px-3 text-left text-[11px] font-black ${tint[item.key] || 'border-zinc-700 bg-zinc-900 text-zinc-300'}`}>
-        <span className="block truncate">{item.label}</span><span className="block text-[11px] font-medium opacity-75">{item.count} pedido{item.count===1?'':'s'}</span>
+        <span className="block break-words">{item.label}</span><span className="block text-[11px] font-medium opacity-75">{item.count} pedido{item.count===1?'':'s'}</span>
       </button>)}
     </div>}
   </section>;

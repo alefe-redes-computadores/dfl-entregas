@@ -85,7 +85,11 @@ export interface ReportModel {
     totalDeliveries: number;
     scope: ReportScope;
     completedDeliveries: number;
+    openDeliveries: number;
+    closedWithoutCompletionDeliveries: number;
+    /** Universo comercial, excluindo cancelamentos. */
     openOrders: number;
+    orderPartition: { completed: number; open: number; closedWithoutCompletion: number };
     totalRevenue: number;
     totalCustomerCharge: number;
     totalIfoodSubsidy: number;

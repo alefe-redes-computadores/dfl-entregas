@@ -1,0 +1,45 @@
+// Synthetic-only reproduction of the R23 mixed denominators, percentage
+// distribution, and directed local search through the palette's pure inputs.
+const a=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
+const {buildReportModel}=load('lib/reports/buildReportModel.ts');
+const {commercialOriginPercentages,groupCommercialOriginRows}=load('lib/reports/commercial-origin-chart.ts');
+const {searchAssistantSnapshotPremium,relatedAssistantRecords,visibleAssistantResults}=load('lib/operation/assistant-search-premium.ts');
+const {ligeiroAnswer}=load('lib/operation/ligeiro-answers.ts');
+const {ligeiroAttention}=load('lib/operation/ligeiro-attention.ts');
+const {splitOpenRoutes}=load('lib/operation/open-routes.ts');
+const at='2026-12-30T18:00:00Z';
+const mk=(id,extra={})=>({id,customer_id:'client',customer_name:'Cliente sintético',created_at:at,value:100,payment_method:'pix',fulfillment_mode:'delivery',origin:'loja',completed:true,...extra});
+const orders=[...Array.from({length:4},(_,i)=>mk('complete-'+i)),mk('own-open',{completed:false}),
+  ...['pickup','counter','external_delivery'].map((mode,i)=>mk('other-'+i,{fulfillment_mode:mode,completed:false})),
+  mk('cancel',{order_cancellation:{at}})];
+const model=list=>buildReportModel({deliveries:list,routes:[],customers:[],stockSupplies:[],motoboys:[],periodKey:'all',now:new Date(at)});
+const m=model(orders).metrics;
+a.equal(m.totalDeliveries,5);a.equal(m.completedDeliveries,4);a.equal(m.openOrders,4);
+a.equal(m.openDeliveries,1);a.equal(m.closedWithoutCompletionDeliveries,0);
+a.deepEqual(m.orderPartition,{completed:4,open:4,closedWithoutCompletion:0});
+const closed=model([...orders,mk('dismissed',{completed:false,operational_dismissed_at:at})]).metrics;
+a.equal(closed.totalDeliveries,closed.completedDeliveries+closed.openDeliveries+closed.closedWithoutCompletionDeliveries);
+const provisional=model([mk('provisional',{exclude_customer_metrics:true})]);
+a.equal(provisional.metrics.scope.orders,1);
+a.equal(provisional.metrics.totalRevenue,100);
+a.equal(provisional.metrics.newCustomerCount,0,'customer exclusion does not remove a commercial sale');
+const oldRows=Array.from({length:24},(_,i)=>mk('old-'+i));
+const historical=model([...oldRows,mk('cancelled',{order_cancellation:{at}})]);
+a.equal(historical.metrics.scope.orders,24);a.equal(historical.metrics.scope.cancelled,1);
+a.equal(historical.statuses.reduce((n,b)=>n+b.count,0),25,'status includes cancellation separately');
+const rows=[{origin:'site',count:1,total:1},{origin:'loja',count:1,total:1},{origin:'ifood',count:4,total:4}];
+const pct=commercialOriginPercentages(rows);
+a.equal([...pct.values()].reduce((n,v)=>n+v,0),100);
+a.equal([...commercialOriginPercentages(rows.slice().reverse())].sort().toString(),[...pct].sort().toString());
+const {direct,others}=groupCommercialOriginRows(rows);
+a.equal([...direct,...others].reduce((n,row)=>n+pct.get(row.origin),0),100);
+a.equal(commercialOriginPercentages([{origin:'site',count:0,total:0}]).get('site'),0);
+const delivery=mk('site-synthetic-DDABFC5C',{order_id:'DDABFC5C',source_system:'dfl_site',external_order_id:'fixture-DDABFC5C',site_order_status:'Finalizado',completed_at:at,operational_completion_source:'dfl_site',route_id:'r-old'});
+const snapshot={deliveries:[delivery],customers:[{id:'client',name:'Cliente sintético'}],routes:[{id:'r-old',name:'Rota anterior',motoboy_name:'Entregador sintético',status:'aberta',operational_date:'2026-12-29'}],products:[],motoboys:[]};
+const attention=ligeiroAttention({...snapshot,dateKey:'2026-12-30',supplies:[],movements:[]});
+a.equal(ligeiroAnswer('DDABFC5C',{...snapshot,dateKey:'2026-12-30',attention}),null);
+const matches=searchAssistantSnapshotPremium('DDABFC5C',snapshot);
+a.equal(visibleAssistantResults(matches,'all')[0].id,'delivery:'+delivery.id);
+a.deepEqual(relatedAssistantRecords('DDABFC5C',matches,snapshot).map(row=>row.id),['customer:client','route:r-old']);
+a.deepEqual(splitOpenRoutes(snapshot.routes,'2026-12-30').earlier.map(r=>r.id),['r-old']);
+console.log('R24: 5/4/4 reproduced across universes; 24 + cancelled; 100%; directed DDABFC5C synthetic; previous open route PASS');

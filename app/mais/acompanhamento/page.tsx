@@ -242,11 +242,18 @@ function ControlPanel(){
       setIssuedLink({url:`${CUSTOMER_TRACKING_ORIGIN}/acompanhar#t=${answer.opaque_token}`,grantId,deliveryId:currentSelection,
         expiresAt:answer.expires_at});
       toast.success('Link privado emitido. Toque em copiar para compartilhá-lo com o cliente.');
-    }catch(e){setActionError(e instanceof Error?e.message:'Não foi possível emitir acesso.');}
-    finally{setWorking(false);}
+    }catch(e){
+      setActionError(e instanceof Error?e.message:'Não foi possível emitir acesso.');
+      // A resposta pode ter se perdido após a gravação. Consultar o grant, não
+      // reenviar a emissão automaticamente; o dono pode revogar o existente.
+      if(currentRequest===lastRequest.current&&auth.currentUser?.uid===currentAccount)await inspect(currentSelection);
+    }finally{setWorking(false);}
   };
   const copyPrivateLink=()=>{
-    if(!issuedLink||issuedLink.deliveryId!==selectedId)return;
+    if(!allowed||!issuedLink||issuedLink.deliveryId!==selectedId)return;
+    if(Date.parse(issuedLink.expiresAt)<=Date.now()){
+      setIssuedLink(null);setActionError('Este link expirou. Confira o acesso no servidor antes de emitir outro.');return;
+    }
     const url=issuedLink.url;
     // Clipboard call occurs directly in a user gesture; no token appears in rendered text.
     void writeClipboardText(url).then(()=>{
@@ -279,7 +286,7 @@ function ControlPanel(){
   const revokePrivateLink=async(confirmed=false)=>{
     if(!activeGrantId||working||!allowed)return;
     if(!confirmed){setPendingAction('revoke');return;}
-    const grantId=activeGrantId;
+    const grantId=activeGrantId, currentSelection=selectedId, currentRequest=lastRequest.current, currentAccount=auth.currentUser?.uid;
     setActionError('');setWorking(true);
     try{
       const response=await api('/revoke',{
@@ -287,9 +294,10 @@ function ControlPanel(){
         reason:'admin_action',idempotency_key:crypto.randomUUID().replace(/-/g,''),
       });
       if(!('revoked' in response)||response.revoked!==true)throw new Error('Revogação não confirmada; confira o servidor.');
+      if(currentRequest!==lastRequest.current||auth.currentUser?.uid!==currentAccount)return;
       setIssuedLink(null);setLastGrant(null);
       toast.success('Acesso revogado no servidor.');
-      await inspect(selectedId);
+      await inspect(currentSelection);
     }catch(e){setActionError(e instanceof Error?e.message:'Não foi possível confirmar a revogação.');}
     finally{setWorking(false);}
   };

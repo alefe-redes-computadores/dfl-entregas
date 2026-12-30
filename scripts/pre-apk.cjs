@@ -13,6 +13,7 @@ const tests=[
 'scripts/test-r22-pix-baixa.cjs',
 'scripts/test-r22-relatorio-pix.cjs',
   'scripts/test-r18-terminal-sync.cjs',
+  'scripts/test-r24-causal-report-search.cjs',
   'scripts/test-r85-stock-freight.cjs',
   'scripts/test-ent-r80-fechamento-funcional.cjs',
   'scripts/test-ent-r79-visual-final.cjs',

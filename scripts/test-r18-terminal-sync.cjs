@@ -236,6 +236,38 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
  a.equal(staleClaim.kind,'not_claimed');a.equal(staleClaim.state.status,'superseded');
  a.equal(dbRows.get('integration_outbox/legacy-analytics').status,'superseded');
  console.log('COMMERCIAL HISTORY — superseded distinct from sent and reconciled; manual retry denied PASS');
+ // R24: source Site finalization, exact inbound receipt. No reverse event or
+ // financial mutation, and abandoned nonfinancial logistics are not re-sent.
+ const originId='site-terminal-r24', eventId='inbound-site-terminal-r24';
+ put(originId,{completed:true,completed_at:now,operational_completion_source:'dfl_site',site_order_status:'Finalizado',site_completion_sync_pending:true,is_paid:false,
+   site_order_timeline:[{event_id:eventId,status:'Finalizado',occurred_at:now}]});
+ const blocked=await resolution.resolveTerminalSync(originId,now);
+ a.equal(blocked.status,'blocked');a.equal(row(originId).site_completion_sync_pending,true);
+ const receiptPath='integration_inbox/'+encodeURIComponent(eventId);
+ const receipt={event_id:eventId,event_type:'order.updated',source_system:'dfl_site',entity_type:'order',entity_id:'site_'+originId,local_entity_type:'delivery',local_entity_id:originId,status:'processed',processing_outcome:'applied',incoming_event_at:now,processed_at:now};
+ dbRows.set(receiptPath,{...receipt,pending_reason:'RETURN_OPEN'});
+ a.equal((await resolution.resolveTerminalSync(originId,now)).status,'blocked');
+ dbRows.set(receiptPath,{...receipt,entity_id:'other'});
+ a.equal((await resolution.resolveTerminalSync(originId,now)).status,'blocked');
+ dbRows.set(receiptPath,receipt);
+ const recordCount=records().length;
+ a.equal((await resolution.resolveTerminalSync(originId,now)).status,'resolved');
+ a.equal(row(originId).site_completion_sync_pending,false);a.equal(row(originId).is_paid,false);
+ a.equal(row(originId).completed_at,now);a.equal(records().length,recordCount);
+ a.equal((await resolution.resolveTerminalSync(originId,now)).status,'resolved');
+ const obsoleteId='obsolete-terminal-r24';
+ const obsolete={event_id:obsoleteId,event_type:'delivery.completed',source_system:'dfl_entregas',entity_id:originId,status:'dead_letter',attempts:6,updated_at:old,
+   payload:{externalOrderSource:'dfl_site',externalOrderId:'site_'+originId,deliveryId:originId,completedAt:now}};
+ dbRows.set('integration_outbox/'+obsoleteId,obsolete);
+ const obsoleteClaim=await outbox.claimReverseOutboxByEventId({eventId:obsoleteId,workerId:'r24',lockMs:60000,allowDeadLetter:true});
+ a.equal(obsoleteClaim.kind,'not_claimed');a.equal(obsoleteClaim.state.status,'superseded');
+ a.equal(dbRows.get('integration_outbox/'+obsoleteId).attempts,6);
+ a.equal(dbRows.get('integration_outbox/'+obsoleteId).processed_at,undefined,'disposição não é ACK');
+ const pixId='pix-r24';
+ dbRows.set('integration_outbox/'+pixId,{...obsolete,event_id:pixId,event_type:'delivery.payment_confirmed',status:'pending'});
+ a.equal((await outbox.claimReverseOutboxByEventId({eventId:pixId,workerId:'r24',lockMs:60000})).kind,'claimed','Pix não sofre supressão logística');
+ console.log('R24 — exact Site receipt, pending/cross-order refused, no financial mutation, obsolete event not sent PASS');
+
  // Exercise the actual directed reconciler on the same physical stop set.
  dbRows.set('routes/r',{status:'na_rua',started_at:now,updated_at:now});
  for(const item of stopItems)dbRows.set('deliveries/'+item.id,{...item.data,external_order_id:item.data.source_system==='dfl_site'?'site_'+item.id:undefined,completed:item.data.completed===true,updated_at:now});

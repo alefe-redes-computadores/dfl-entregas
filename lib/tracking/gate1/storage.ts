@@ -288,7 +288,13 @@ export async function issueGrant(input: { tenant: string; deliveryId: string; ac
   const tokenHash = hexSha256(plain);
   const grant = grantRef(id), index = idxRef(plain);
   const result = await adminDb.runTransaction(async tx => {
-    const existing = await tx.get(grant);
+    // The initial inspection is not a write fence. Recheck the exact order in
+    // the same transaction so completion/cancellation cannot race issuance.
+    const [existing, current] = await Promise.all([tx.get(grant), tx.get(adminDb.collection('deliveries').doc(input.deliveryId))]);
+    const fresh: Raw = { ...(current.data() || {}), id: current.id };
+    if (!current.exists || !belongsToTenant(fresh, input.tenant) || canonicalOrderKey(fresh) !== key ||
+        !input.c.eligible_origins.includes(originOf(fresh)) || !mayIssueNewTrackingGrant(fresh))
+      return { state: 'invalid' as const };
     const old = (existing.data() || {}) as Raw;
     if (input.reusable && old.status === 'active' && old.exchange_policy === 'reusable_v1') {
       // Reenvio: só o hash é guardado, então nasce outro token do mesmo acesso, sem invalidar os anteriores.

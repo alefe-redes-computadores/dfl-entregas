@@ -22,6 +22,7 @@ import { matchesOperationSearch } from '@/lib/operation/searchR99';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { routeContextSignals } from '@/lib/operation/contextual-signals';
+import { splitOpenRoutes } from '@/lib/operation/open-routes';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { OPERATION_BATCH, OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
@@ -116,9 +117,16 @@ export default function RoutesPage() {
   const selectPickups=useCallback((filter:Filter)=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDate&&!driverId&&(filter==='todas'||(filter==='montando'&&!row.received)||(filter==='finalizadas'&&row.received))&&(!searchTerm||matchesOperationSearch(`${row.label} ${row.supplier} ${row.motoboyName}`,searchTerm)))),[stockSupplies,selectedDate,searchTerm,driverId]);
   const pickupRows=useMemo(()=>selectPickups(filter),[selectPickups,filter]);
 
-  const searchedDayRoutes = useMemo(() => dayRoutes.filter(route =>
-    !searchTerm || `${route.name} ${route.motoboy_name}`.toLocaleLowerCase('pt-BR').includes(searchTerm) || matchesOperationSearch(`${route.name} ${route.motoboy_name || ''}`, searchTerm)
-  ), [dayRoutes, searchTerm]);
+  const routeMatches = useCallback((route: typeof routes[number]) =>
+    !searchTerm || `${route.name} ${route.motoboy_name || ''}`.toLocaleLowerCase('pt-BR').includes(searchTerm) ||
+    matchesOperationSearch(`${route.name} ${route.motoboy_name || ''} ${route.id}`, searchTerm) ||
+    (deliveriesByRoute.get(route.id) || []).some(d => matchesOperationSearch(
+      `${d.order_id || ''} ${d.external_order_id || ''} ${d.customer_name || ''}`, searchTerm)),
+    [searchTerm, deliveriesByRoute]);
+  const searchedDayRoutes = useMemo(() => dayRoutes.filter(routeMatches), [dayRoutes, routeMatches]);
+  const earlierOpenRoutes = useMemo(() => splitOpenRoutes(routes, selectedDate).earlier
+    .filter(route => (!driverId || route.motoboy_id === driverId) && routeMatches(route)),
+    [routes, selectedDate, driverId, routeMatches]);
 
   // R49: somente classificar/ordenar o universo completo aqui. A quantidade de
   // paradas e os valores financeiros são calculados APÓS a janela de 40 cards;
@@ -238,6 +246,21 @@ export default function RoutesPage() {
       onAction={target => { if(target === 'troco') { if(changeShortfalls.length === 1) router.push('/rotas/details?id=' + encodeURIComponent(changeShortfalls[0].id)); else { setQuery(''); setFilter('montando'); } return; } if(target === 'retornos') { router.push(withCurrentOperationalReturnTo('/entregas/retornos',true)); return; } if(target === 'prontas' || target === 'montando' || target === 'na-rua') { setQuery(''); setFilter(target); } }} />
     <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Rota ou entregador" aria-label="Buscar rota ou entregador" className={'dfl-search pl-11 ' + (query ? 'pr-16' : 'pr-3')}/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de rotas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[11px] font-bold text-emerald-300">Limpar</button>}</div><FilterTrigger label="Filtros" count={Number(filter!=='todas')} onClick={filterDraft.begin}/></div>
     <SearchEverywhere query={query} />
+    {earlierOpenRoutes.length > 0 && (filter === 'todas' || filter === 'abertas' || Boolean(searchTerm)) &&
+      <details className="group rounded-2xl bg-zinc-900/40 px-3" open={searchTerm ? true : undefined}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold">
+          <span>{earlierOpenRoutes.length} {earlierOpenRoutes.length === 1 ? 'rota aberta de dia anterior' : 'rotas abertas de dias anteriores'}</span>
+          <ChevronRight size={16} className="shrink-0 group-open:rotate-90" />
+        </summary>
+        <p className="pb-2 text-[11px] text-zinc-400">Continuam na data original e não entram nos números deste dia.</p>
+        <ul className="divide-y divide-zinc-800">{earlierOpenRoutes.map(route =>
+          <li key={route.id}><button type="button" onClick={() => router.push(withCurrentOperationalReturnTo('/rotas/details?id=' + encodeURIComponent(route.id), true))}
+            className="flex min-h-12 w-full items-center gap-2 py-2 text-left">
+            <span className="min-w-0 flex-1 break-words text-xs font-semibold">{route.name}<span className="block text-[11px] font-normal text-zinc-400">{routeOperationalDateKey(route).split('-').reverse().join('/')} · {route.motoboy_name || 'Sem entregador'}</span></span>
+            <ChevronRight size={16} className="shrink-0 text-zinc-500" />
+          </button></li>)}</ul>
+      </details>}
+
     {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview.routes+' '+(draftPreview.routes===1?'rota':'rotas')+' · '+draftPreview.pickups+' '+(draftPreview.pickups===1?'retirada':'retiradas')+' de compras'}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['abertas','Abertas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value==='abertas'?dayRoutes.filter(r=>r.status==='aberta').length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[11px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
 
     <p aria-live="polite" className={rows.length !== renderedRows.length || query.trim() || filter !== 'todas' ? 'px-1 text-[11px] text-zinc-500' : 'sr-only'}>{rows.length} rota{rows.length === 1 ? '' : 's'} neste filtro · {renderedRows.length} exibida{renderedRows.length === 1 ? '' : 's'}</p>

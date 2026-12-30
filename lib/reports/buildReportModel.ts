@@ -701,16 +701,14 @@ export function buildReportModel(input: {
 
   const weekdays = buildWeekdays(sales, period);
 
-  // Compatibilidade nominal: este conjunto alimenta os recortes comerciais
-  // de clientes. A logística DFL possui um recorte próprio logo abaixo.
-  const logisticsCurrent = sales;
+  // Universo logístico DFL: separado de vendas comerciais e de rotas internas.
   const dflLogisticsCurrent = sales.filter((delivery) => isDeliveryFulfillment(delivery) && (!delivery.route || !isInternalOperationalRoute(delivery.route, input.motoboys || [])));
   const dflLogisticsPrevious = previousSales.filter((delivery) => isDeliveryFulfillment(delivery) && (!delivery.route || !isInternalOperationalRoute(delivery.route, input.motoboys || [])));
 
   // O conjunto `normalized` já remove perfis internos antes de qualquer
   // agregação. Estes aliases deixam explícito que os recortes abaixo usam
   // exatamente a mesma população limpa das métricas gerais/financeiras.
-  const customerOperationalCurrent = logisticsCurrent.filter(
+  const customerOperationalCurrent = sales.filter(
     (delivery) =>
       !excludedFromReports(delivery, delivery.customer) &&
       delivery.exclude_customer_metrics !== true &&
@@ -747,6 +745,19 @@ export function buildReportModel(input: {
     return compareDateKeys(key, saoPauloDateKey(period.start)) >= 0 && compareDateKeys(key, saoPauloDateKey(period.end)) <= 0;
   }).length;
 
+  const partition = (rows: ReportDelivery[]) => {
+    const counts = { completed: 0, open: 0, closedWithoutCompletion: 0 };
+    for (const row of rows) {
+      const status = reportOrderStatus(row);
+      if (status === "Concluído") counts.completed++;
+      else if (status === "Pendente") counts.open++;
+      else if (status === "Encerrado") counts.closedWithoutCompletion++;
+    }
+    return counts;
+  };
+  const logistics = partition(dflLogisticsCurrent);
+  const commercial = partition(sales);
+
   return {
     period,
     deliveries: current,
@@ -763,8 +774,11 @@ export function buildReportModel(input: {
         outside: mapped.filter((delivery) => !countsInReports(delivery, delivery.customer) && notCancelled(delivery) &&
           (input.periodKey === 'all' || inPeriod(delivery, periodStartKey, periodEndKey))).length,
       },
-      completedDeliveries: dflLogisticsCurrent.filter((delivery) => delivery.completed === true).length,
-      openOrders: sales.filter((delivery) => delivery.completed !== true && !delivery.operational_dismissed_at).length,
+      completedDeliveries: logistics.completed,
+      openDeliveries: logistics.open,
+      closedWithoutCompletionDeliveries: logistics.closedWithoutCompletion,
+      openOrders: commercial.open,
+      orderPartition: commercial,
       totalRevenue: Number(currentRevenue.toFixed(2)),
       totalCustomerCharge: Number(currentCustomerCharge.toFixed(2)),
       totalIfoodSubsidy: Number(currentIfoodSubsidy.toFixed(2)),

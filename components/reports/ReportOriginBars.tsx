@@ -24,11 +24,11 @@ export function ReportOriginBars({ origins, onOrigin }: { origins: ReportBucket[
       {rows.map(item => {
         const tone = TONE[item.key] || DIRECT;
         return <button key={item.key} type="button" onClick={() => onOrigin(item.key)} aria-label={`Ver ${item.count} ${item.count === 1 ? 'pedido' : 'pedidos'} de ${item.label}`} className="block min-h-12 w-full py-1 text-left">
-          <span className="flex items-baseline justify-between gap-3 text-xs font-bold"><span className={`min-w-0 truncate ${tone.text}`}>{item.label}</span><span className="tabular-nums text-zinc-100">{item.count}</span></span>
+          <span className="flex items-baseline justify-between gap-3 text-xs font-bold"><span className={`min-w-0 break-words ${tone.text}`}>{item.label}</span><span className="tabular-nums text-zinc-100">{item.count}</span></span>
           <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-zinc-800"><span className={`block h-full rounded-full ${tone.bar}`} style={{ width: `${Math.round((item.count / max) * 100)}%` }} /></span>
         </button>;
       })}
-      <p className="mt-2 flex justify-between border-t border-zinc-800 pt-3 text-xs text-zinc-400">Total de pedidos<strong className="text-sm tabular-nums text-zinc-100">{total}</strong></p>
+      <p className="mt-2 flex justify-between border-t border-zinc-800 pt-3 text-xs text-zinc-400">Total de pedidos comerciais<strong className="text-sm tabular-nums text-zinc-100">{total}</strong></p>
     </div>}
   </details>;
 }

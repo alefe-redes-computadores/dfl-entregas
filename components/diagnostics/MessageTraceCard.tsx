@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ClipboardCopy, Loader2, MessageCircleWarning, Search, ShieldCheck } from 'lucide-react';
 import { auth } from '@/lib/firebase';
+import { isHmlOperator } from '@/lib/access/roles';
 import { useAppStore } from '@/store/useAppStore';
 import { toast } from '@/lib/operational-toast';
 import type { TraceEvent, TraceSummary } from '@/lib/integration/messageTrace';
@@ -35,6 +36,8 @@ const tones: Record<TraceSummary['verdict'], string> = {
 
 export function MessageTraceCard() {
   const deliveries = useAppStore(state => state.deliveries);
+  const uid = useAppStore(state => state.user?.uid);
+  const hmlRestricted = Boolean(uid && isHmlOperator(uid));
   // Os IDs já estão no store após o boot; selecionar um deles não gera leitura extra.
   const recentSiteDeliveries = useMemo(() => deliveries
     .filter(item => item.source_system === 'dfl_site' && Boolean(item.external_order_id))
@@ -46,7 +49,7 @@ export function MessageTraceCard() {
   const [error, setError] = useState('');
 
   const inspect = async () => {
-    if (loading) return;
+    if (loading || hmlRestricted) return;
     const query = id.trim().replace(/^#/, '');
     if (query.length < 9) {
       setError('Use o ID inteiro do pedido ou da entrega. O código abreviado não basta.');
@@ -68,6 +71,7 @@ export function MessageTraceCard() {
         headers: { authorization: `Bearer ${await user.getIdToken()}` },
         cache: 'no-store', credentials: clientCredentials(), signal: controller.signal,
       });
+      if (auth.currentUser?.uid !== user.uid) throw new Error('A sessão mudou. Entre novamente para consultar.');
       const payload = await response.json().catch(() => null) as Result & { error?: string } | null;
       if (!response.ok || !payload || payload.ok !== true) {
         throw new Error(payload?.error || `Falha no diagnóstico (HTTP ${response.status}).`);
@@ -111,6 +115,7 @@ export function MessageTraceCard() {
           <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Descubra se o Entregas enviou o evento ao Site. Não dispara mensagens nem confirma entrega no WhatsApp.</p>
         </div>
       </div>
+      {hmlRestricted ? <p className="mt-3 text-xs leading-relaxed text-zinc-400">A conta de teste não tem acesso ao rastreio administrativo. A consulta depende do proprietário autorizado no servidor; isso não indica falha do BOT.</p> : <>
       <div className="mt-4 flex gap-2">
         <label htmlFor="message-trace-order" className="sr-only">Código completo do pedido do Site ou da entrega</label>
         <input id="message-trace-order" value={id} onChange={event => { setId(event.target.value); setError(''); setResult(null); }} onKeyDown={event => { if (event.key === 'Enter') void inspect(); }} placeholder="Código completo do pedido" autoComplete="off" spellCheck={false} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-3 text-xs text-zinc-100 outline-none focus:border-violet-500" />
@@ -124,8 +129,9 @@ export function MessageTraceCard() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{recentSiteDeliveries.map(item => <button key={item.id} type="button" onClick={() => { setId(item.id); setResult(null); setError(''); }} className="min-h-11 min-w-0 break-all rounded-xl border border-zinc-700 bg-zinc-950 px-2 py-2 text-[11px] font-bold text-zinc-200 active:border-violet-500">#{String(item.external_order_id).slice(-8).toUpperCase()}</button>)}</div>
       </div>}
       <p className="mt-2 text-[11px] text-zinc-500">Consulta manual e limitada, sem polling. Se você só tem o código curto de um pedido antigo, localize o ID inteiro primeiro.</p>
+      </>}
       {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</p>}
-      {result && <div className="mt-4 space-y-3">
+      {!hmlRestricted && result && <div className="mt-4 space-y-3">
         <div className={`rounded-xl border p-3 ${tones[result.summary.verdict]}`}>
           <p className="text-sm font-black">{result.summary.headline}</p>
           <p className="mt-1 text-[11px] leading-relaxed opacity-90">{result.summary.detail}</p>

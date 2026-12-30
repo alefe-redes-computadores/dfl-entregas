@@ -1,12 +1,12 @@
 // D05: link reutilizável durante o pedido e por 48 h após o encerramento; uso único preservado.
 const fs=require('fs'),path=require('path'),assert=require('assert'),ts=require('typescript'),crypto=require('crypto');
 const root=path.resolve(__dirname,'..'),cache={};
-const docs=new Map();
+const docs=new Map();let beforeTransaction=null;
 const ref=(c,id)=>({id,path:`${c}/${id}`,get:async()=>snap(ref(c,id))});
 const snap=r=>({id:r.id,exists:docs.has(r.path),data:()=>docs.has(r.path)?{...docs.get(r.path)}:undefined});
 const adminDb={collection:c=>({doc:id=>ref(c,id),where:()=>({limit:()=>({get:async()=>({size:0,docs:[]})})})}),
-  runTransaction:async fn=>fn({get:async r=>snap(r),set:(r,v)=>docs.set(r.path,v),
-    create:(r,v)=>{assert(!docs.has(r.path));docs.set(r.path,v);},update:(r,v)=>docs.set(r.path,{...docs.get(r.path),...v})})};
+  runTransaction:async fn=>{if(beforeTransaction){const f=beforeTransaction;beforeTransaction=null;f();}return fn({get:async r=>snap(r),set:(r,v)=>docs.set(r.path,v),
+    create:(r,v)=>{assert(!docs.has(r.path));docs.set(r.path,v);},update:(r,v)=>docs.set(r.path,{...docs.get(r.path),...v})})}};
 function load(file){if(cache[file])return cache[file].exports;const m={exports:{}};cache[file]=m;
   const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9,esModuleInterop:true}}).outputText;
   new Function('require','module','exports',out)(id=>{if(id==='server-only')return {};if(id==='@/lib/integration/server/admin')return {adminDb};
@@ -23,6 +23,10 @@ const H=3600_000,iso=ms=>new Date(ms).toISOString();
   docs.set('deliveries/delivery1',{origin:'loja',completed:false,tenant_id:'t',order_id:'1'});
   const c={tenant:'t',eligible_origins:['manual'],link_policy:'reusable_v1'};
   const input={tenant:'t',deliveryId:'delivery1',actorUid:'o',ttlMinutes:90,c};
+  docs.set('deliveries/race',{origin:'loja',completed:false,tenant_id:'t',order_id:'race'});
+  beforeTransaction=()=>docs.set('deliveries/race',{...docs.get('deliveries/race'),completed:true,completed_at:iso(Date.now())});
+  assert.strictEqual((await storage.issueGrant({...input,deliveryId:'race',idempotencyKey:'x'.repeat(16),reusable:true})).state,'invalid','completion between inspection and transaction blocks issuance');
+  assert.equal([...docs.keys()].filter(key=>key.startsWith('tracking_grants_v1/')).length,0);
   const first=await storage.issueGrant({...input,idempotencyKey:'k'.repeat(16),reusable:true});
   assert.strictEqual(first.state,'issued');
   assert(Math.abs(Date.parse(first.expires_at)-Date.now()-30*24*H)<60_000,'credencial vale no máximo 30 dias');

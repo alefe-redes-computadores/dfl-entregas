@@ -33,7 +33,11 @@ for(let round=0;round<120;round++){
   let summed=0;
   for(let offset=0;offset<16;offset++){
     const day=spDay(offset),context=ordersForContext(deliveries,routeMap,day),home=dayOrderIndicators(context,customers);
-    const scope=model('custom',{startKey:day,endKey:day}).metrics.scope;
+    const metrics=model('custom',{startKey:day,endKey:day}).metrics;
+    const scope=metrics.scope;
+    assert.equal(metrics.completedDeliveries+metrics.openDeliveries+metrics.closedWithoutCompletionDeliveries,scope.ownDelivery,'logística DFL fecha');
+    assert.equal(metrics.orderPartition.completed+metrics.orderPartition.open+metrics.orderPartition.closedWithoutCompletion,scope.orders,'comercial fecha');
+    assert.equal(metrics.openOrders,metrics.orderPartition.open);
     assert.equal(scope.orders+scope.outside,home.valid,`rodada ${round} dia ${day}: universo`);
     assert.equal(scope.outside,home.outsideReports,`rodada ${round} dia ${day}: fora dos relatórios`);
     assert.equal(home.pending+home.completed+home.dismissed,home.valid,`rodada ${round} dia ${day}: estados fecham`);

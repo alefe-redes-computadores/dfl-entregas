@@ -1,6 +1,7 @@
 import 'server-only';
-import { FieldValue, type DocumentData, type QueryDocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
+import { FieldValue, type DocumentData, type DocumentReference, type QueryDocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
+import { siteTerminalProof } from './siteTerminalAuthority';
 import type { IntegrationEventEnvelope, IntegrationOutboxRecord } from '../contracts';
 import { analyticsSnapshotRevision, revisionedNativeAnalytics } from './analyticsRevision';
 
@@ -161,6 +162,30 @@ async function candidateDocs(limit: number) {
   });
 }
 
+/** Disposition is not an ACK. Keep the original event/attempts and never
+ * retire financial, analytics or redelivery decisions on a logistics proof. */
+async function supersedeSiteTerminalEvent(tx: Transaction, ref: DocumentReference, data: DocumentData, now: number) {
+  const p = data.payload;
+  if (!['delivery.completed','delivery.assigned','delivery.out_for_delivery','delivery.position_changed','delivery.next_stop'].includes(data.event_type) ||
+      p?.externalOrderSource !== 'dfl_site' || p.analyticsNativeDelivery === true ||
+      typeof p.deliveryId !== 'string' || p.deliveryId !== data.entity_id) return false;
+  const deliveryRef = adminDb.collection('deliveries').doc(p.deliveryId);
+  const delivery = (await tx.get(deliveryRef)).data();
+  if (!delivery || delivery.external_order_id !== p.externalOrderId || delivery.operational_completion_source !== 'dfl_site') return false;
+  const proof = await siteTerminalProof(tx, p.deliveryId, delivery);
+  if (!proof) return false;
+  const updated = new Date(now).toISOString();
+  tx.update(ref, { status: 'superseded', site_terminal_disposition_v1: {
+    originalStatus: data.status, originalUpdatedAt: data.updated_at || null,
+    authority: 'dfl_site', ...proof, dispositionAt: updated,
+  }, updated_at: updated, locked_by: FieldValue.delete(), locked_at: FieldValue.delete(), next_attempt_at: FieldValue.delete() });
+  if (delivery.site_completion_sync_pending === true) tx.update(deliveryRef, {
+    site_completion_sync_pending: false, site_completion_synced_at: proof.verifiedAt,
+    site_terminal_resolution_v1: { authority: 'dfl_site', ...proof }, updated_at: updated,
+  });
+  return true;
+}
+
 export async function claimReverseOutboxBatch(input: {
   limit: number;
   workerId: string;
@@ -177,6 +202,7 @@ export async function claimReverseOutboxBatch(input: {
       const data = fresh.data()!;
       const now = Date.now();
       if (!eligible(data, now, input.lockMs)) return null;
+      if(await supersedeSiteTerminalEvent(tx,candidate.ref,data,now)) return null;
       if(data.payload?.analyticsNativeDelivery===true){
         const delivery=await tx.get(adminDb.collection('deliveries').doc(data.entity_id));
         if(!delivery.exists||delivery.data()?.analytics_sync_pending!==true||analyticsSnapshotRevision(delivery.updateTime)!==data.payload.analyticsSourceRevision)return null;
@@ -284,6 +310,7 @@ export async function claimReverseOutboxByEventId(input: {
       };
     }
 
+    if(await supersedeSiteTerminalEvent(tx,ref,data,now)) return {kind:'not_claimed',state:stateFrom({...data,status:'superseded'})};
     if(data.payload?.analyticsNativeDelivery===true){
       const delivery=await tx.get(adminDb.collection('deliveries').doc(data.entity_id));
       if(!delivery.exists||delivery.data()?.analytics_sync_pending!==true||analyticsSnapshotRevision(delivery.updateTime)!==data.payload.analyticsSourceRevision)

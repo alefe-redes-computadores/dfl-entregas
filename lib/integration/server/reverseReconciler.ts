@@ -3,6 +3,7 @@ import { decisionToReport, settledFeeToReport } from '@/lib/operation/redelivery
 import { pointLink } from '@/lib/operation/redelivery-destination';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import 'server-only';
+import { resolveSiteOriginTerminal } from './siteTerminalAuthority';
 import { createHash } from 'node:crypto';
 import { FieldPath, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
@@ -417,6 +418,13 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
   ]) : [null,null];
   const pendingTerminalDocs=(pendingTerminalSnap?.docs||[]) as QueryDocumentSnapshot[];
   const legacyTerminalDocs=(legacyTerminalSnap?.docs||[]) as QueryDocumentSnapshot[];
+  // Site-origin obligations never generate a reverse completion. Recover only
+  // those backed by the exact inbound receipt, without emitting anything.
+  for (const doc of pendingTerminalDocs) {
+    const data = doc.data();
+    if (data.operational_completion_source === 'dfl_site' && typeof data.completed_at === 'string')
+      await resolveSiteOriginTerminal(doc.id, data.completed_at);
+  }
   const isPhysicalSite=(data:Raw)=>data.source_system==='dfl_site' &&
     Boolean(str(data.external_order_id)) && data.completed===true &&
     data.operational_completion_source!=='dfl_site' &&

@@ -17,7 +17,7 @@ ok(context.includes('owner_test')&&context.includes('owner_provisional')&&contex
 ok(create.includes('Classifique este pedido no seu nome')&&create.includes('ownerContextFlags'), 'identidade do proprietário exige classificação explícita');
 ok(parser.includes('looksLikeCustomerNameLine')&&parser.includes('mesmo quando aparece antes ou várias linhas após o ID'), 'nome iFood independe da posição da linha');
 ok(parser.includes("tokens.some((token) => token.length === 8)"), 'pedido e ID são correlacionados fora da primeira linha');
-ok(eligibility.includes('delivery.developer_test !== true')&&reports.includes('countsInReports(delivery, delivery.customer)')&&reports.includes('customerOperationalCurrent = logisticsCurrent.filter'), 'teste sai do geral e provisório sai apenas das métricas de cliente');
+ok(eligibility.includes('delivery.developer_test !== true')&&reports.includes('countsInReports(delivery, delivery.customer)')&&reports.includes('customerOperationalCurrent = sales.filter'), 'teste sai do geral e provisório sai apenas das métricas de cliente');
 ok(reportTypes.includes('newCustomerCount')&&reports.includes('firstEligibleOrder'), 'relatório mede clientes novos pela primeira compra elegível');
 ok(customers.includes('customerPhoneMatches(customer,query)') &&
    customers.includes('matchesExtraPhone') &&
