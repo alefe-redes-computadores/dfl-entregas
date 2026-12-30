@@ -2,6 +2,7 @@
  * DFL Entregas R245 (R238 plano) — Busca 360 local, contextual e sem I/O.
  * Não altera entidade, não consulta Firebase e não produz status/ETA.
  */
+import { deliveryCommercialNumber } from '@/lib/delivery-presentation';
 import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
 import type { Customer, Delivery, Motoboy, Route, StockProduct } from '@/types';
 import { normalizeOperationSearch } from '@/lib/operation/searchR99';
@@ -190,13 +191,13 @@ export function searchAssistantSnapshotPremium(
       if (time && (!timeValue || !matchesClock(timeValue.minuteOfDay, time))) continue;
       const identityScore = best(deliveryFields,[
         delivery.customer_name, customerById.get(delivery.customer_id),
-      ], [delivery.id, delivery.order_id, delivery.ifood_id, delivery.external_order_id]);
+      ], [delivery.id, delivery.order_id, delivery.ifood_id, delivery.external_order_id, deliveryCommercialNumber(delivery)]);
       const addressScore = matcher.address(delivery.address_string,deliveryFields);
       // Nome da plataforma lista os pedidos dela, abaixo de qualquer nome ou código que combine.
       const originScore = platform && delivery.origin === platform ? 300 : -1;
       const score = Math.max(identityScore, addressScore, matcher.phone(delivery.phone), originScore);
       if (score < 0) continue;
-      const code = delivery.order_id || delivery.ifood_id || delivery.external_order_id || delivery.id.slice(0,8);
+      const code = deliveryCommercialNumber(delivery) || delivery.order_id || delivery.ifood_id || delivery.external_order_id || delivery.id.slice(0,8);
       // Horário do card é solicitado apenas para resultados candidatos,
       // jamais para milhares de pedidos que não correspondem ao nome digitado.
       const customer = delivery.customer_name || customerById.get(delivery.customer_id) || 'Cliente não identificado';
@@ -259,8 +260,8 @@ export function searchAssistantSnapshotPremium(
 }
 
 /** Related entities are an additional projection, never ranking candidates.
- * Only one exact delivery identity may seed the graph; display codes never
- * join tables and ambiguous marketplace codes never imply a relationship. */
+ * Only one exact delivery identity may seed the graph; a unique canonical
+ * commercial reference identifies the delivery, but joins use internal IDs. */
 export function relatedAssistantRecords(raw:string,matches:readonly Search360Result[],snapshot:Search360Snapshot):Search360Result[]{
  const terms=assistantSearchTerms(raw);
  if(!terms||parseAssistantTimeIntent(raw))return [];
@@ -268,11 +269,11 @@ export function relatedAssistantRecords(raw:string,matches:readonly Search360Res
  if(exact.length!==1)return [];
  const delivery=snapshot.deliveries.find(d=>'delivery:'+d.id===exact[0].id);
  if(!delivery)return [];
- const identity=[delivery.id,delivery.order_id,delivery.ifood_id,delivery.external_order_id];
+ const identity=[delivery.id,delivery.order_id,delivery.ifood_id,delivery.external_order_id,deliveryCommercialNumber(delivery)];
  if(!identity.some(value=>typeof value==='string'&&normalizeOperationSearch(value)===terms))return [];
  // Independently check ambiguity in the full authorized collection even if
  // ranking was bounded by its presentation limit.
- if(snapshot.deliveries.some(other=>other.id!==delivery.id&&[other.id,other.order_id,other.ifood_id,other.external_order_id].some(value=>typeof value==='string'&&normalizeOperationSearch(value)===terms)))return [];
+ if(snapshot.deliveries.some(other=>other.id!==delivery.id&&[other.id,other.order_id,other.ifood_id,other.external_order_id,deliveryCommercialNumber(other)].some(value=>typeof value==='string'&&normalizeOperationSearch(value)===terms)))return [];
  const result:Search360Result[]=[];
  const customer=delivery.customer_id?snapshot.customers.find(c=>c.id===delivery.customer_id):undefined;
  const route=delivery.route_id?snapshot.routes.find(r=>r.id===delivery.route_id):undefined;

@@ -22,8 +22,9 @@ export function deliveryOrderNumber(delivery: Pick<Delivery, 'source_system' | '
 }
 /** DE08: número comercial do canal. Nunca usa ID técnico nem o identificador interno. */
 export function deliveryCommercialNumber(delivery: Pick<Delivery, 'source_system' | 'external_order_id' | 'order_id'>): string {
-  if (delivery.source_system === 'dfl_site' && delivery.external_order_id?.trim()) return delivery.external_order_id.trim().slice(-8).toUpperCase();
-  return delivery.order_id?.trim() || '';
+  const externalId = typeof delivery.external_order_id === 'string' ? delivery.external_order_id.trim() : '';
+  if (delivery.source_system === 'dfl_site' && externalId) return externalId.slice(-8).toUpperCase();
+  return typeof delivery.order_id === 'string' ? delivery.order_id.trim() : '';
 }
 export function deliveryReferenceLabel(delivery: Pick<Delivery, 'source_system' | 'origin' | 'order_id' | 'ifood_id' | 'external_order_id'> & { id?: string }): string {
   const value = deliveryOrderNumber(delivery);

@@ -256,13 +256,26 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
  a.equal(row(originId).completed_at,now);a.equal(records().length,recordCount);
  a.equal((await resolution.resolveTerminalSync(originId,now)).status,'resolved');
  const obsoleteId='obsolete-terminal-r24';
- const obsolete={event_id:obsoleteId,event_type:'delivery.completed',source_system:'dfl_entregas',entity_id:originId,status:'dead_letter',attempts:6,updated_at:old,
+ const obsolete={event_id:obsoleteId,event_type:'delivery.completed',source_system:'dfl_entregas',entity_id:originId,status:'dead_letter',attempts:6,updated_at:old,occurred_at:now,
    payload:{externalOrderSource:'dfl_site',externalOrderId:'site_'+originId,deliveryId:originId,completedAt:now}};
  dbRows.set('integration_outbox/'+obsoleteId,obsolete);
  const obsoleteClaim=await outbox.claimReverseOutboxByEventId({eventId:obsoleteId,workerId:'r24',lockMs:60000,allowDeadLetter:true});
  a.equal(obsoleteClaim.kind,'not_claimed');a.equal(obsoleteClaim.state.status,'superseded');
  a.equal(dbRows.get('integration_outbox/'+obsoleteId).attempts,6);
  a.equal(dbRows.get('integration_outbox/'+obsoleteId).processed_at,undefined,'disposição não é ACK');
+ const abandonedId='sweep-terminal-r24';
+ const futureId='future-terminal-r24';
+ const financialId='sweep-financial-r24';
+ dbRows.set('integration_outbox/'+abandonedId,{...obsolete,event_id:abandonedId});
+ dbRows.set('integration_outbox/'+futureId,{...obsolete,event_id:futureId,occurred_at:new Date(Date.parse(now)+60000).toISOString()});
+ dbRows.set('integration_outbox/'+financialId,{...obsolete,event_id:financialId,event_type:'delivery.payment_confirmed'});
+ const sweep=await outbox.retireProvenSiteTerminalDeadLetters(20);
+ a.equal(sweep.superseded,1);
+ a.equal(dbRows.get('integration_outbox/'+abandonedId).status,'superseded');
+ a.equal(dbRows.get('integration_outbox/'+abandonedId).attempts,6);
+ a.equal(dbRows.get('integration_outbox/'+futureId).status,'dead_letter');
+ a.equal(dbRows.get('integration_outbox/'+financialId).status,'dead_letter');
+ a.equal((await outbox.retireProvenSiteTerminalDeadLetters()).superseded,0);
  const pixId='pix-r24';
  dbRows.set('integration_outbox/'+pixId,{...obsolete,event_id:pixId,event_type:'delivery.payment_confirmed',status:'pending'});
  a.equal((await outbox.claimReverseOutboxByEventId({eventId:pixId,workerId:'r24',lockMs:60000})).kind,'claimed','Pix não sofre supressão logística');

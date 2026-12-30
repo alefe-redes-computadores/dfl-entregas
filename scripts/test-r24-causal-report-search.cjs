@@ -3,7 +3,7 @@
 const a=require('node:assert/strict'),load=require('./helpers/load-ts.cjs');
 const {buildReportModel}=load('lib/reports/buildReportModel.ts');
 const {commercialOriginPercentages,groupCommercialOriginRows}=load('lib/reports/commercial-origin-chart.ts');
-const {searchAssistantSnapshotPremium,relatedAssistantRecords,visibleAssistantResults}=load('lib/operation/assistant-search-premium.ts');
+const {searchAssistantSnapshotPremium,relatedAssistantRecords,visibleAssistantResults,resolveAssistantEnter}=load('lib/operation/assistant-search-premium.ts');
 const {ligeiroAnswer}=load('lib/operation/ligeiro-answers.ts');
 const {ligeiroAttention}=load('lib/operation/ligeiro-attention.ts');
 const {splitOpenRoutes}=load('lib/operation/open-routes.ts');
@@ -34,12 +34,18 @@ a.equal([...commercialOriginPercentages(rows.slice().reverse())].sort().toString
 const {direct,others}=groupCommercialOriginRows(rows);
 a.equal([...direct,...others].reduce((n,row)=>n+pct.get(row.origin),0),100);
 a.equal(commercialOriginPercentages([{origin:'site',count:0,total:0}]).get('site'),0);
-const delivery=mk('site-synthetic-DDABFC5C',{order_id:'DDABFC5C',source_system:'dfl_site',external_order_id:'fixture-DDABFC5C',site_order_status:'Finalizado',completed_at:at,operational_completion_source:'dfl_site',route_id:'r-old'});
+const delivery=mk('site-synthetic-DDABFC5C',{order_id:'site_fixture-DDABFC5C',source_system:'dfl_site',external_order_id:'site_fixture-DDABFC5C',site_order_status:'Finalizado',completed_at:at,operational_completion_source:'dfl_site',route_id:'r-old'});
 const snapshot={deliveries:[delivery],customers:[{id:'client',name:'Cliente sintético'}],routes:[{id:'r-old',name:'Rota anterior',motoboy_name:'Entregador sintético',status:'aberta',operational_date:'2026-12-29'}],products:[],motoboys:[]};
 const attention=ligeiroAttention({...snapshot,dateKey:'2026-12-30',supplies:[],movements:[]});
 a.equal(ligeiroAnswer('DDABFC5C',{...snapshot,dateKey:'2026-12-30',attention}),null);
 const matches=searchAssistantSnapshotPremium('DDABFC5C',snapshot);
 a.equal(visibleAssistantResults(matches,'all')[0].id,'delivery:'+delivery.id);
 a.deepEqual(relatedAssistantRecords('DDABFC5C',matches,snapshot).map(row=>row.id),['customer:client','route:r-old']);
+a.match(matches[0].detail,/^Pedido DDABFC5C ·/,'canonical displayed reference, not technical ID');
+a.equal(matches[0].score,1800);
+const collision={...snapshot,deliveries:[delivery,{...delivery,id:'another',order_id:'site_other-DDABFC5C',external_order_id:'site_other-DDABFC5C'}]};
+const ambiguous=searchAssistantSnapshotPremium('DDABFC5C',collision);
+a.equal(resolveAssistantEnter('DDABFC5C',ambiguous).state,'choose');
+a.deepEqual(relatedAssistantRecords('DDABFC5C',ambiguous,collision),[]);
 a.deepEqual(splitOpenRoutes(snapshot.routes,'2026-12-30').earlier.map(r=>r.id),['r-old']);
 console.log('R24: 5/4/4 reproduced across universes; 24 + cancelled; 100%; directed DDABFC5C synthetic; previous open route PASS');

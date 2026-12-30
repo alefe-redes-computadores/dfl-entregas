@@ -10,7 +10,7 @@ if(process.argv.includes('--assets')){
  walk('out');const groups={};for(const f of files){const ext=path.extname(f.path)||'(none)';const g=groups[ext]??={files:0,bytes:0};g.files++;g.bytes+=f.size;}
  write('static-assets.json',{commit:identity(),scope:'synthetic static export; uncompressed bytes, not APK or network transfer',files:files.length,totalBytes:files.reduce((s,f)=>s+f.size,0),groups,largest:files.sort((a,b)=>b.size-a.size).slice(0,20)});process.exit(0);
 }
-const allowed=new Set(['lib/operation/collection-lookup-index.ts','lib/operation/searchR99.ts','lib/operation/assistant-search-premium.ts','lib/operation/operational-write-journal.ts','lib/operation/neighborhood-intelligence.ts','lib/operation-region.ts']);
+const allowed=new Set(['lib/operation/collection-lookup-index.ts','lib/operation/searchR99.ts','lib/operation/assistant-search-premium.ts','lib/operation/operational-write-journal.ts','lib/operation/neighborhood-intelligence.ts','lib/operation-region.ts','lib/delivery-presentation.ts','lib/operational-address.ts']);
 function loader(ref){const cache=new Map();function load(file){
  assert(allowed.has(file),'Unexpected import '+file);if(cache.has(file))return cache.get(file).exports;
  const src=ref?cp.execFileSync('git',['show',ref+':'+file],{encoding:'utf8'}):fs.readFileSync(file,'utf8');

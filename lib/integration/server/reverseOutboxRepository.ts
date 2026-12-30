@@ -1,5 +1,5 @@
 import 'server-only';
-import { FieldValue, type DocumentData, type DocumentReference, type QueryDocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue, type DocumentData, type DocumentReference, type QueryDocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
 import { siteTerminalProof } from './siteTerminalAuthority';
 import type { IntegrationEventEnvelope, IntegrationOutboxRecord } from '../contracts';
@@ -166,7 +166,7 @@ async function candidateDocs(limit: number) {
  * retire financial, analytics or redelivery decisions on a logistics proof. */
 async function supersedeSiteTerminalEvent(tx: Transaction, ref: DocumentReference, data: DocumentData, now: number) {
   const p = data.payload;
-  if (!['delivery.completed','delivery.assigned','delivery.out_for_delivery','delivery.position_changed','delivery.next_stop'].includes(data.event_type) ||
+  if (data.source_system !== 'dfl_entregas' || !['delivery.completed','delivery.assigned','delivery.out_for_delivery','delivery.position_changed','delivery.next_stop'].includes(data.event_type) ||
       p?.externalOrderSource !== 'dfl_site' || p.analyticsNativeDelivery === true ||
       typeof p.deliveryId !== 'string' || p.deliveryId !== data.entity_id) return false;
   const deliveryRef = adminDb.collection('deliveries').doc(p.deliveryId);
@@ -174,6 +174,9 @@ async function supersedeSiteTerminalEvent(tx: Transaction, ref: DocumentReferenc
   if (!delivery || delivery.external_order_id !== p.externalOrderId || delivery.operational_completion_source !== 'dfl_site') return false;
   const proof = await siteTerminalProof(tx, p.deliveryId, delivery);
   if (!proof) return false;
+  // A completion does not authorize dropping a newer or undated event.
+  const occurred = typeof data.occurred_at === 'string' ? Date.parse(data.occurred_at) : NaN;
+  if (!Number.isFinite(occurred) || occurred > Date.parse(proof.completedAt)) return false;
   const updated = new Date(now).toISOString();
   tx.update(ref, { status: 'superseded', site_terminal_disposition_v1: {
     originalStatus: data.status, originalUpdatedAt: data.updated_at || null,
@@ -184,6 +187,31 @@ async function supersedeSiteTerminalEvent(tx: Transaction, ref: DocumentReferenc
     site_terminal_resolution_v1: { authority: 'dfl_site', ...proof }, updated_at: updated,
   });
   return true;
+}
+
+/** Bounded disposition-only lane: a dead letter is never claimed or replayed
+ * by this scan. The cursor rotates even past unresolved/financial records. */
+export async function retireProvenSiteTerminalDeadLetters(limit = 20) {
+  const cap = Math.max(1, Math.min(20, Math.trunc(limit) || 20));
+  const cursorRef = adminDb.collection('integration_checkpoints').doc('reverse_site_terminal_disposition_r24');
+  const checkpoint = (await cursorRef.get()).data();
+  const cursor = typeof checkpoint?.after_id === 'string' ? checkpoint.after_id : '';
+  let query = adminDb.collection(COLLECTION).where('status', '==', 'dead_letter')
+    .orderBy(FieldPath.documentId(), 'asc').limit(cap);
+  if (cursor) query = query.startAfter(cursor);
+  const page = await query.get();
+  let superseded = 0;
+  for (const doc of page.docs) {
+    const retired = await adminDb.runTransaction(async tx => {
+      const current = (await tx.get(doc.ref)).data();
+      if (!current || current.status !== 'dead_letter') return false;
+      return supersedeSiteTerminalEvent(tx, doc.ref, current, Date.now());
+    });
+    if (retired) superseded++;
+  }
+  const next = page.size === cap ? page.docs[page.docs.length - 1].id : '';
+  if (next !== cursor) await cursorRef.set({ after_id: next, updated_at: new Date().toISOString() }, { merge: true });
+  return { scanned: page.size, superseded };
 }
 
 export async function claimReverseOutboxBatch(input: {
