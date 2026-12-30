@@ -3,6 +3,8 @@
 import { buildReportModel } from '@/lib/reports/buildReportModel';
 import { buildMotoboyLedger } from '@/lib/motoboy-ledger';
 import { deliveryFeeSummary } from '@/lib/operation/delivery-fee';
+import { deliveryCustomerCharge, isPlatformManagedPayment } from '@/lib/delivery-finance';
+import { reportOrderStatus } from '@/lib/reports/report-order-status';
 import type { Customer, Delivery, Motoboy, OperationalExpense, Route } from '@/types';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -15,6 +17,30 @@ export function summaryRange(value: unknown): { from: string; to: string } | nul
 
 const cents = (value: number) => Math.round(value * 100);
 const sumAll = (values: (number | null)[]) => values.some(v => v === null) ? null : (values as number[]).reduce((a, b) => a + b, 0);
+
+/** Recebido pela loja por forma, só de pedidos concluídos e pagos; plataforma recebe por conta dela.
+ * Um pedido pago sem forma reconhecida torna o total desconhecido. */
+function collectedByMethod(deliveries: readonly Delivery[]) {
+  const total = { pix: 0, dinheiro: 0, cartao: 0 };
+  for (const d of deliveries) {
+    if (d.completed !== true || d.is_paid !== true || reportOrderStatus(d) === 'Cancelado' || isPlatformManagedPayment(d)) continue;
+    const parts = d.payment_splits?.length ? d.payment_splits.map(p => ({ method: String(p.method), value: p.amountCents }))
+      : [{ method: String(d.payment_method || ''), value: cents(deliveryCustomerCharge(d)) }];
+    for (const part of parts) {
+      const key = part.method.startsWith('cartao') ? 'cartao' : part.method;
+      if (key !== 'pix' && key !== 'dinheiro' && key !== 'cartao') return { pix: null, dinheiro: null, cartao: null };
+      total[key] += part.value;
+    }
+  }
+  return total as { pix: number | null; dinheiro: number | null; cartao: number | null };
+}
+
+/** Diária é a parte fixa da regra gravada no próprio acerto; sem a regra gravada, é desconhecida. */
+function dailyOf(settlement: OperationalExpense) {
+  const rule = settlement.settlement_driver_rule?.payment_rule;
+  if (!rule) return null;
+  return rule.type === 'per_delivery' ? 0 : cents(rule.fixed_amount || 0);
+}
 
 export function buildSiteSummary(input: {
   from: string; to: string; deliveries: Delivery[]; routes: Route[]; customers: Customer[];
@@ -37,7 +63,7 @@ export function buildSiteSummary(input: {
     const money = (field: 'settlement_gross_amount' | 'settlement_net_payable' | 'settlement_cash_change') =>
       settled ? sumAll(done.map(day => typeof day.settlement![field] === 'number' ? cents(day.settlement![field]!) : null)) : null;
     return [{ name: motoboy.name, deliveries: list.length, feesCents: fee.known === fee.orders ? cents(fee.total) : null,
-      payCents: money('settlement_gross_amount'), dailyCents: null as number | null,
+      payCents: money('settlement_gross_amount'), dailyCents: settled ? sumAll(done.map(day => dailyOf(day.settlement!))) : null,
       totalCents: money('settlement_net_payable'), changeCents: money('settlement_cash_change'), settled }];
   });
 
@@ -45,10 +71,12 @@ export function buildSiteSummary(input: {
     deliveries: model.metrics.totalDeliveries,
     feesCents: fees.known === fees.orders ? cents(fees.total) : null,
     driverPayCents: sumAll(drivers.map(d => d.payCents)),
-    dailyCents: null as number | null,
+    dailyCents: sumAll(drivers.map(d => d.dailyCents)),
     changeCents: sumAll(drivers.map(d => d.changeCents)),
-    collectedCents: { pix: null as number | null, dinheiro: null as number | null, cartao: null as number | null },
+    collectedCents: collectedByMethod(model.deliveries),
     pendingSettlementCents: drivers.every(d => d.settled) ? 0 : null,
   };
-  return { from, to, complete: false, totals, drivers: drivers.map(({ changeCents: _change, ...driver }) => driver) };
+  const complete = [totals.feesCents, totals.driverPayCents, totals.dailyCents, totals.changeCents,
+    totals.pendingSettlementCents, ...Object.values(totals.collectedCents)].every(value => value !== null);
+  return { from, to, complete, totals, drivers: drivers.map(({ changeCents: _change, ...driver }) => driver) };
 }

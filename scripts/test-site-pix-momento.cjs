@@ -25,7 +25,8 @@ assert(persistence.includes("incomingPixMoment=undefined"),'pedido na rua passou
 // A tela diz o motivo: botão de retirada/balcão desativado, sem prometer baixa do pagamento.
 const details=fs.readFileSync('app/entregas/details/page.tsx','utf8'),card=fs.readFileSync('components/home/DeliveryCard.tsx','utf8');
 assert(details.includes('data-pix-hold')&&(details.match(/disabled=\{pixHold/g)||[]).length===2,'retirada/balcão sem aviso ou bloqueio visível');
-assert(details.includes('error.message === SITE_PIX_HOLD_MESSAGE')&&card.includes('error.message===SITE_PIX_HOLD_MESSAGE'),'motivo do bloqueio virou erro genérico');
+// R23: a ficha mostra qualquer mensagem própria do app (inclui SITE_PIX_HOLD_MESSAGE) via readableError.
+assert(details.includes('description: readableError(error, operationalErrorExplanation(error))')&&card.includes('error.message===SITE_PIX_HOLD_MESSAGE'),'motivo do bloqueio virou erro genérico');
 // Homologação: saída e conclusão chegam ao Site sem botão manual, só para a conta de teste.
 const kick=fs.readFileSync('lib/integration/client/hmlRelayKick.ts','utf8');
 assert(kick.includes('!isHmlOperator(user.uid)) return null'),'envio de homologação sem restrição à conta de teste');

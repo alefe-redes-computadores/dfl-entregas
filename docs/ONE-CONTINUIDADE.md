@@ -518,4 +518,10 @@ Base: HOLD R20 (par Site de119625 × Entregas cae8f49e). Candidata nova: cfcd86a
 | Site "dados das Entregas ainda não chegaram" | aberto | Depende de identificar com o Site o campo/evento lido |
 | Clima no APK de produção | impedimento externo | `/api/weather` só existe na produção após publicação autorizada |
 
-Contrato novo para o Site: `POST /api/integration/reports/site-summary` (assinado, só leitura, sem dado de cliente; desconhecido = null). Recebimentos por forma, diárias separadas e pendência de acerto ainda saem como null.
+Contrato novo para o Site: `POST /api/integration/reports/site-summary` (assinado, só leitura, sem dado de cliente; desconhecido = null). Recebimentos por forma vêm dos pedidos concluídos e pagos; diária, da regra gravada no acerto; `complete` só é verdadeiro sem nenhum valor desconhecido.
+
+## R23 — Entrega terminal e transição para produção (dono, 30/12)
+
+Complemento vinculante: a candidata HML e o APK atual são intermediários; a produção exige o conjunto completo, após homologação conjunta. Distinguir defeito, limitação da HML, dependência de configuração produtiva, não implementado e não certificado. Indisponível não vira zero, e mostrar indisponível não substitui implementar.
+
+Estado conhecido: clima na produção depende de publicar `/api/weather` (configuração produtiva); baixa na 1ª tentativa não reproduzida (não certificado); D01–D05/E01–E05, sincronização offline e itens do §7 não reconferidos nesta rodada (não certificado); o resumo para o Site é novo (aguarda uso real pelo Site).

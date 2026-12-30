@@ -38,4 +38,13 @@ assert.equal(open.drivers[0].payCents, null, 'sem acerto, remuneração é desco
 assert.equal(open.totals.driverPayCents, null);
 assert.equal(open.totals.feesCents, null, 'taxa não informada não vira zero');
 assert.ok(!JSON.stringify(open).includes('Sigiloso') && !JSON.stringify(open).includes('Rua X'), 'sem dados de cliente');
+const paid = buildSiteSummary({ from: '2026-12-30', to: '2026-12-30', routes: [route], customers: [], motoboys: [{ id: 'm1', name: 'Ana' }],
+  deliveries: [{ ...done, is_paid: true, payment_method: 'pix', charged_delivery_fee: 5 }],
+  expenses: [{ id: 'e', source_kind: 'motoboy_settlement', motoboy_id: 'm1', operational_date: '2026-12-30', occurred_at: '2026-12-30T23:00:00Z', created_at: '2026-12-30T23:00:00Z', type: 'motoboy', description: 'Acerto', amount: 40,
+    settlement_gross_amount: 40, settlement_net_payable: 40, settlement_cash_change: 0, settlement_driver_rule: { payment_rule: { type: 'fixed', fixed_amount: 40 } } }] });
+assert.deepEqual(paid.totals.collectedCents, { pix: 3000, dinheiro: 0, cartao: 0 });
+assert.equal(paid.drivers[0].dailyCents, 4000);
+assert.equal(paid.totals.driverPayCents, 4000);
+assert.equal(paid.totals.pendingSettlementCents, 0);
+assert.equal(paid.complete, true);
 console.log('R23 saída do Site: caixa, rota e baixa PASS');
