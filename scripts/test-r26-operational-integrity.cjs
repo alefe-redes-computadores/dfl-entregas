@@ -72,4 +72,19 @@ assert.equal(draft.readDepartureLocalDraft(browser,draft.departureLocalDraftKey(
   assert.equal(draft.readDepartureLocalDraft(browser,key),null);
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
-console.log('R26 ENTREGAS INTEGRITY PASS: E01 safe localeCompare sort, E02 unknown stock value != R$ 0, B01/B03 monotonic route ready revision, undefined-key CAS parity, checklist draft preservation.');
+// 5. R29-C01 kitchen removal labels & R29-L01 payment received label clarity.
+const { distributionLabels } = load('lib/operation/order-composition.ts');
+const evenLabels = distributionLabels({ version: 1, sandwichesPerCombo: 2, units: [
+  { unit: 1, name: 'Uai', added: [], removed: ['presunto', 'Sem mussarela'] },
+  { unit: 2, name: 'Uai', added: [], removed: ['presunto', 'Sem mussarela'] },
+], unassigned: [] });
+assert.deepEqual(evenLabels, ['Em cada lanche: Sem presunto', 'Em cada lanche: Sem mussarela'], 'R29-C01: even distribution must prefix Sem without duplication');
+const splitLabels = distributionLabels({ version: 1, sandwichesPerCombo: 2, units: [
+  { unit: 1, name: 'Uai', added: [], removed: ['presunto'] },
+  { unit: 2, name: 'Trem', added: [], removed: ['Sem mussarela'] },
+], unassigned: [] });
+assert.deepEqual(splitLabels, ['Lanche 1 · Uai: Sem presunto', 'Lanche 2 · Trem: Sem mussarela'], 'R29-C01: individual units must prefix Sem without duplication');
+const entregasList = fs.readFileSync(path.join(__dirname, '..', 'app/entregas/page.tsx'), 'utf8');
+assert.match(entregasList, /paymentState === 'paid' \? 'Pagamento recebido' : 'A receber'/, 'R29-L01: paid status label must say Pagamento recebido');
+
+console.log('R26/R29 ENTREGAS INTEGRITY PASS: E01, E02, B01/B03, CAS undefined-key, checklist draft, R29-C01 Sem prefix, R29-L01 Pagamento recebido.');

@@ -645,3 +645,11 @@ Baseline PR #33: `7db652c5c65f4622a49ead572e21f8011e0d63a7`. Sem merge, produç�
 - G04: mesmo seletor de compras abertas e mapa de compromissos para estoque e Ligeiro; teste de solicitação/compra/recebimento/integração/estorno, sem duplicação.
 - G05: gate técnico permanece bloqueado (151 cenários sintéticos de staff e contrato R125). Ativação e acesso autenticado hospedado dependem de gate/autorização específica.
 - Preservados CAS, draft, ACK concorrente e jornada dupla R27; teste terminal com transação simulada. Muse deve verificar concorrência real, recibo histórico, visitante, BOT/D-E, GOLD e permissões, além dos residuais R28. Android e produção fora desta rodada.
+
+### R29 — Sucessão emergencial Gemini (base R28 `1c518d12`, sem checkpoint zip anexado)
+- **Transporte:** GitHub HTTPS/GH_TOKEN operacional. `ONE-DFL-R29-CHECKPOINT.zip` (commits locais `e8412d7f`/`255e4f89`) não estava presente neste ambiente; correções aplicadas diretamente sobre a baseline R28 verificada (`1c518d12`).
+- **R29-C01 (`lib/operation/order-composition.ts`):** `distributionLabels` agora prefixa ingredientes removidos com `"Sem "` via `removedLabel`, tanto na distribuição coletiva (`Em cada lanche: Sem presunto`) quanto individual (`Lanche 1 · Uai: Sem presunto`), evitando duplicar `"Sem "` em registros legados.
+- **R29-L01 (`app/entregas/page.tsx`):** rótulo ambíguo `"Recebido"` alterado para `"Pagamento recebido"`, deixando explícito que se trata da situação financeira e não do aceite operacional.
+- **Equipe/permissões:** `lib/access/staffTechnicalGate.ts` preservado deliberadamente com `readyForRelease: false` (`preparation_only`, `staffActivation: 'blocked'`).
+- **Verificação:** `test-terminal-causal-departure`, `test-r26-operational-integrity` (com novas asserções R29-C01/R29-L01), `test-r24-causal-report-search`, `test-stock-relational-integrity`, `tsc --noEmit` e `git diff --check` **PASS**.
+- **Par R29:** Entregas (este commit `[hml]`) × Site `8b689a786d26a37b68384a0ba54f94838ffdb07e`. **HOLD** mantido até homologação Muse e autorização soberana.

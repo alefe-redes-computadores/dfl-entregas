@@ -487,7 +487,7 @@ export default function DeliveriesPage() {
                       <span className="min-w-0 break-words">{meta.compact}</span>
                     </p>
                     {!isCancelledSiteDelivery(delivery) && <p className={`shrink-0 ${paymentState === 'paid' ? 'text-emerald-500/80' : 'text-amber-400/80'}`}>
-                      {paymentState==='platform_managed'?(delivery.receipt_authority==='platform'?'Pago pela plataforma':'Pela plataforma'):paymentState === 'paid' ? 'Recebido' : 'A receber'}
+                      {paymentState==='platform_managed'?(delivery.receipt_authority==='platform'?'Pago pela plataforma':'Pela plataforma'):paymentState === 'paid' ? 'Pagamento recebido' : 'A receber'}
                     </p>}
                   </div>
 

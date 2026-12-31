@@ -72,15 +72,20 @@ export function evenDistribution(composition: SiteUnitComposition): { added: { n
   return units.every(u => key(u) === key(units[0])) ? units[0] : null;
 }
 
+const removedLabel = (label: string) => {
+  const clean = text(label);
+  return /^sem\b/i.test(clean) ? clean : `Sem ${clean}`;
+};
+
 /** Linhas curtas de quem recebe o quê, iguais na tela, no preparo e na revisão. */
 export function distributionLabels(composition: SiteUnitComposition): string[] {
   const even = evenDistribution(composition);
   if (even) return [
     ...even.added.map(part => `Em cada lanche: + ${portionLabel(part)}`),
-    ...even.removed.map(label => `Em cada lanche: ${label}`),
+    ...even.removed.map(label => `Em cada lanche: ${removedLabel(label)}`),
   ];
   return [
-    ...composition.units.map(u => `Lanche ${u.unit}${u.name ? ' · ' + u.name : ''}: ${[...u.added.map(part => '+ ' + portionLabel(part)), ...u.removed].join(' · ')}`),
+    ...composition.units.map(u => `Lanche ${u.unit}${u.name ? ' · ' + u.name : ''}: ${[...u.added.map(part => '+ ' + portionLabel(part)), ...u.removed.map(removedLabel)].join(' · ')}`),
     ...composition.unassigned.map(part => `Lanche não informado: + ${portionLabel(part)}`),
   ];
 }
