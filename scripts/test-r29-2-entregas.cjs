@@ -75,8 +75,27 @@ assert.throws(
   'F05/F06: transaction guard must reject second attempt completion without started route',
 );
 
-// Started route allows proceeding through transaction guard.
-const startedRoute = { ...unstartedRoute, started_at: '2026-12-31T14:15:00Z', departure_time: '2026-12-31T14:15:00Z' };
+// Started route WITHOUT checklist MUST still reject redispatched second-attempt completion!
+const startedNoChecklist = { ...unstartedRoute, started_at: '2026-12-31T14:15:00Z', departure_time: '2026-12-31T14:15:00Z' };
+assert.throws(
+  () =>
+    assertRemoteDeliveryTransition(
+      redispatchedOrder,
+      redispatchedOrder,
+      { ...redispatchedOrder, completed: true },
+      startedNoChecklist,
+      true,
+    ),
+  /checklist/i,
+  'F05/F06: transaction guard must reject second attempt completion without confirmed checklist',
+);
+
+// Started route WITH confirmed checklist allows proceeding through transaction guard.
+const startedRoute = {
+  ...startedNoChecklist,
+  departure_ready_at: '2026-12-31T14:14:00Z',
+  departure_ready_signature: 'sig-attempt-2',
+};
 assert.doesNotThrow(() =>
   assertRemoteDeliveryTransition(
     redispatchedOrder,

@@ -152,6 +152,9 @@ export function assertRemoteDeliveryTransition(
   if (updated.completed === true && requiresRoute && route && !route.started_at && !route.departure_time && (isRetryAttempt || !siteDeparted(remote))) {
     throw new Error('A rota ainda não foi iniciada no servidor. Aguarde ou sincronize.');
   }
+  if (updated.completed === true && requiresRoute && route && (remote.redispatch || updated.redispatch) && (!route.departure_ready_at || !route.departure_ready_signature)) {
+    throw new Error('Confira o checklist da rota antes de concluir esta segunda tentativa.');
+  }
 }
 
 /** Não fechar a rota com uma fotografia local alterada no meio da conferência. */

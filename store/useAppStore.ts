@@ -1555,12 +1555,11 @@ export const useAppStore = create<AppState>()(
         const signature=routeDepartureSignature(current,routeDeliveries);
         if(!signature||signature!==expectedSignature)throw Error('Confira os itens da rota antes de iniciar.');
         // F07: autoridade de gravação exige localização confirmada em todo destino ativo antes da saída.
-        const unresolvedStops = groupDeliveriesByStop(routeDepartureActiveDeliveries(current, routeDeliveries))
-          .map((stop) => stop.deliveries[0])
-          .filter((d) => {
-            const customer = d.customer_id ? get().customers.find((c) => c.id === d.customer_id) : undefined;
-            return destinationNeedsCheck(resolveDestination(d, customer).state);
-          });
+        const activeForGate = routeDepartureActiveDeliveries(current, routeDeliveries);
+        const unresolvedStops = activeForGate.filter((d) => {
+          const customer = d.customer_id ? get().customers.find((c) => c.id === d.customer_id) : undefined;
+          return destinationNeedsCheck(resolveDestination(d, customer).state);
+        });
         if (unresolvedStops.length > 0) {
           throw new Error(`Confirme a localização de ${unresolvedStops.length} ${unresolvedStops.length === 1 ? 'destino' : 'destinos'} antes de iniciar a rota.`);
         }

@@ -50,7 +50,7 @@ const card=source('components/deliveries/LocationStatusCard.tsx');
 for(const text of ['Pedir localização ao cliente','Colar link da localização','O endereço original permanece preservado.','Usar somente neste pedido'])assert(card.includes(text),text);
 assert(!/wa\.me|sendMessage/.test(card),'pedir localização só copia o texto; nada é enviado sozinho');
 const departure=source('components/routes/RouteDepartureChecklist.tsx');
-assert(departure.includes('data-route-destinations')&&departure.includes('Iniciar rota sem confirmar'),'nunca tudo conferido com destino pendente');
+assert(departure.includes('data-route-destinations')&&departure.includes('unresolved>0')&&departure.includes('antes de sair'),'nunca tudo conferido com destino pendente');
 console.log('AUTORIDADE GEOGRÁFICA NAS TELAS: PASS');
 
 // AD13: conferência na entrada, sem travar o cadastro, um por vez e com teto.

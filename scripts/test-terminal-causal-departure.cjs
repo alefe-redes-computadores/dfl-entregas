@@ -45,7 +45,10 @@ function harness(initialRoutes,initialOrders){
     beginOperationalWrite:()=>attemptNo,finishOperationalWrite:(_uid,_receipt,status)=>journals.push(status),
     kickSiteRoute:async(id,options)=>{kicks.push([id,options.reason]);return {}},
     notifyRouteStarted:(...args)=>notifications.push(args),scheduleRouteDurationReminder:()=>{},
-    groupDeliveriesByStop:rows=>rows,toast:{warning:()=>{}},console:{info:()=>{},warn:()=>{},error:()=>{}}
+    groupDeliveriesByStop:rows=>rows,
+    resolveDestination:d=>({state:d?.maps_link?'order':d?.address_string?'automatic':'missing'}),
+    destinationNeedsCheck:state=>state!=='order'&&state!=='customer'&&state!=='automatic',
+    toast:{warning:()=>{}},console:{info:()=>{},warn:()=>{},error:()=>{}}
   };
   return {start:vm.runInNewContext(code,globals),get state(){return state},remote,journals,notifications,kicks,
     beforeAck:f=>{beforeAck=f},sync:()=>globals.get().initData()};
