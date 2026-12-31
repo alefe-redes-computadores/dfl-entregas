@@ -64,3 +64,17 @@ const open=P.pendingStockPurchases([
   {id:'estornada',status:'recebido',occurred_at:'2026-12-21',stock_reversed_at:'2026-12-22',items:[{id:'i',stock_product_id:'p',quantity:1}]},
 ]);
 assert.deepStrictEqual(open.map(item=>[item.supply.id,item.note]),[['nova','Falta vincular produtos'],['antiga','Registro antigo: estoque não atualizado']]);
+
+// R28: mesma população aberta e mesmo saldo comprometido do planejamento.
+const shopping=lib('lib/stock-shopping.ts');
+for(const status of ['solicitado','em_compra','recebido']){
+ const s=purchase('r28-'+status,status,[line('p1',30,'un')]);
+ assert.equal(shopping.isOpenStockPurchase(s),true);
+ assert.equal(shopping.committedStockQuantityMap([s]).get('p1'),30);
+ const a=attention([low],[s]);
+ assert.ok(a.some(v=>v.signal.message.includes('compra aberta')||v.signal.message.includes('compra fora do estoque')));
+ assert.ok(!a.some(v=>v.signal.message.includes('Comece por Fanta')));
+ assert.equal(shopping.isOpenStockPurchase({...s,stock_integrated_at:now}),false);
+ assert.equal(shopping.committedStockQuantityMap([{...s,stock_reversed_at:now}]).size,0);
+}
+console.log('R28: estados e compromisso de compra preservados.');

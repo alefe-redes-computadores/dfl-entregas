@@ -80,6 +80,10 @@ export interface StockSupplyReportModel {
 export interface ReportModel {
   period: ReportPeriod;
   deliveries: ReportDelivery[];
+  /** Populações exatas das agregações, usadas também pelos detalhes. */
+  commercialDeliveries: ReportDelivery[];
+  customerDeliveries: ReportDelivery[];
+  logisticsDeliveries: ReportDelivery[];
   previousDeliveries: ReportDelivery[];
   metrics: {
     totalDeliveries: number;

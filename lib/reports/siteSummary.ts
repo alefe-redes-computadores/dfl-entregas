@@ -19,6 +19,7 @@ export function summaryRange(value: unknown): { from: string; to: string; all?: 
 }
 
 const cents = (value: number) => Math.round(value * 100);
+const recordedCents = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? cents(value) : null;
 const sumAll = (values: (number | null)[]) => values.some(v => v === null) ? null : (values as number[]).reduce((a, b) => a + b, 0);
 
 /** Recebido pela loja por forma, só de pedidos concluídos e pagos; plataforma recebe por conta dela.
@@ -42,7 +43,7 @@ function collectedByMethod(deliveries: readonly Delivery[]) {
 function dailyOf(settlement: OperationalExpense) {
   const rule = settlement.settlement_driver_rule?.payment_rule;
   if (!rule) return null;
-  return rule.type === 'per_delivery' ? 0 : cents(rule.fixed_amount || 0);
+  return rule.type === 'per_delivery' ? 0 : recordedCents(rule.fixed_amount);
 }
 
 export function buildSiteSummary(input: {
@@ -64,23 +65,37 @@ export function buildSiteSummary(input: {
     const list = done.flatMap(day => day.list);
     const fee = deliveryFeeSummary(list);
     const money = (field: 'settlement_gross_amount' | 'settlement_net_payable' | 'settlement_cash_change') =>
-      settled ? sumAll(done.map(day => typeof day.settlement![field] === 'number' ? cents(day.settlement![field]!) : null)) : null;
+      settled ? sumAll(done.map(day => recordedCents(day.settlement![field]))) : null;
+    const additions = settled ? sumAll(done.map(day => {
+      const entries = day.settlement!.settlement_adjustments;
+      if (!Array.isArray(entries)) return null;
+      const included = new Set(day.settlement!.settlement_included_collection_ids ?? []);
+      return sumAll(entries.filter(entry => entry.direction === 'addition' && !included.has(entry.id)).map(entry => recordedCents(entry.amount)));
+    })) : null;
+    const daily = settled ? sumAll(done.map(day => dailyOf(day.settlement!))) : null;
+    const gross = money('settlement_gross_amount');
+    const variable = gross !== null && daily !== null && gross >= daily ? gross - daily : null;
     return [{ name: motoboy.name, deliveries: list.length, feesCents: fee.known === fee.orders ? cents(fee.total) : null,
-      payCents: money('settlement_gross_amount'), dailyCents: settled ? sumAll(done.map(day => dailyOf(day.settlement!))) : null,
+      payCents: gross, dailyCents: daily, variableCents: variable, additionsCents: additions,
       totalCents: money('settlement_net_payable'), changeCents: money('settlement_cash_change'), settled }];
   });
 
+  // Entrega DFL concluída sem motorista reconhecido não pode virar remuneração zero.
+  const unassigned = model.logisticsDeliveries.some(d => d.completed === true && !input.motoboys.some(m => m.id === d.route?.motoboy_id));
   const totals = {
     deliveries: model.metrics.totalDeliveries,
     feesCents: fees.known === fees.orders ? cents(fees.total) : null,
-    driverPayCents: sumAll(drivers.map(d => d.payCents)),
-    dailyCents: sumAll(drivers.map(d => d.dailyCents)),
-    changeCents: sumAll(drivers.map(d => d.changeCents)),
+    driverPayCents: unassigned ? null : sumAll(drivers.map(d => d.payCents)),
+    dailyCents: unassigned ? null : sumAll(drivers.map(d => d.dailyCents)),
+    variableCents: unassigned ? null : sumAll(drivers.map(d => d.variableCents)),
+    additionsCents: unassigned ? null : sumAll(drivers.map(d => d.additionsCents)),
+    netSettlementCents: unassigned ? null : sumAll(drivers.map(d => d.totalCents)),
+    changeCents: unassigned ? null : sumAll(drivers.map(d => d.changeCents)),
     collectedCents: collectedByMethod(model.deliveries),
-    pendingSettlementCents: drivers.every(d => d.settled) ? 0 : null,
+    pendingSettlementCents: !unassigned && drivers.every(d => d.settled) ? 0 : null,
   };
   const complete = [totals.feesCents, totals.driverPayCents, totals.dailyCents, totals.changeCents,
-    totals.pendingSettlementCents, ...Object.values(totals.collectedCents)].every(value => value !== null);
+    totals.pendingSettlementCents, totals.variableCents, totals.additionsCents, totals.netSettlementCents, ...Object.values(totals.collectedCents)].every(value => value !== null);
   const first = input.all ? [...model.deliveries.map(d => d.created_at), ...input.expenses.map(e => e.operational_date || e.occurred_at)]
     .filter(value => Boolean(value) && !Number.isNaN(Date.parse(value as string)))
     .map(value => operationalDateKey(value as string)).filter(key => key <= to).sort()[0] : undefined;

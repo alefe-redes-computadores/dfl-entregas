@@ -41,16 +41,21 @@ assert.ok(!JSON.stringify(open).includes('Sigiloso') && !JSON.stringify(open).in
 const paid = buildSiteSummary({ from: '2026-12-30', to: '2026-12-30', routes: [route], customers: [], motoboys: [{ id: 'm1', name: 'Ana' }],
   deliveries: [{ ...done, is_paid: true, payment_method: 'pix', charged_delivery_fee: 5 }],
   expenses: [{ id: 'e', source_kind: 'motoboy_settlement', motoboy_id: 'm1', operational_date: '2026-12-30', occurred_at: '2026-12-30T23:00:00Z', created_at: '2026-12-30T23:00:00Z', type: 'motoboy', description: 'Acerto', amount: 40,
-    settlement_gross_amount: 40, settlement_net_payable: 40, settlement_cash_change: 0, settlement_driver_rule: { payment_rule: { type: 'fixed', fixed_amount: 40 } } }] });
+    settlement_gross_amount: 40, settlement_net_payable: 40, settlement_cash_change: 0, settlement_adjustments: [], settlement_driver_rule: { payment_rule: { type: 'fixed', fixed_amount: 40 } } }] });
 assert.deepEqual(paid.totals.collectedCents, { pix: 3000, dinheiro: 0, cartao: 0 });
 assert.equal(paid.drivers[0].dailyCents, 4000);
 assert.equal(paid.totals.driverPayCents, 4000);
 assert.equal(paid.totals.pendingSettlementCents, 0);
 assert.equal(paid.complete, true);
+assert.equal(paid.totals.variableCents,0);
+assert.equal(paid.totals.additionsCents,0);
+assert.equal(paid.totals.netSettlementCents,4000);
 assert.deepEqual(summaryRange({ all: true, to: '2026-12-30' }), { from: '2000-01-01', to: '2026-12-30', all: true });
 assert.equal(summaryRange({ all: true }), null);
 const all = buildSiteSummary({ ...summaryRange({ all: true, to: '2026-12-30' }), routes: [route], customers: [], motoboys: [], expenses: [],
   deliveries: [done, { ...done, id: 'old', created_at: '2025-01-10T21:00:00Z' }] });
 assert.equal(all.from, '2025-01-10');
 assert.equal(all.totals.deliveries, 2, 'Tudo não recorta o histórico');
+assert.equal(all.totals.driverPayCents,null,'sem identificação de motoboy não presume zero');
+assert.equal(open.totals.netSettlementCents,null);
 console.log('R23 saída do Site: caixa, rota e baixa PASS');

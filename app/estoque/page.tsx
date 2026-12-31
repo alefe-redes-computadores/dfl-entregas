@@ -29,7 +29,7 @@ import { buildReplenishmentRadar } from '@/lib/stock-replenishment-radar';
 import { fasterConsumption } from '@/lib/stock-consumption-trend';
 import { ConsumptionTrendCard } from '@/components/stock/ConsumptionTrendCard';
 import { StockBarcodeFinder } from '@/components/stock/StockBarcodeFinder';
-import { commercialPurchasePlan, committedStockQuantityMap } from '@/lib/stock-shopping';
+import { commercialPurchasePlan, committedStockQuantityMap, isOpenStockPurchase } from '@/lib/stock-shopping';
 import { formatCommercialPlan } from '@/lib/stock-commercial';
 import { humanPurchasePlan, naturalStockNameCompare, physicalStockDisplay } from '@/lib/stock-commercial-display-v2';
 import { buildDailyStockSignal } from '@/lib/stock-daily-plan';
@@ -49,9 +49,9 @@ const money = (value:number)=>value.toLocaleString('pt-BR',{style:'currency',cur
 
 export default function StockPage() {
   const router=useRouter(); const products=useAppStore(s=>s.stockProducts); const movements=useAppStore(s=>s.stockMovements);const supplies=useAppStore(s=>s.stockSupplies);const committedMap=useMemo(()=>committedStockQuantityMap(supplies),[supplies]);
-  const replenishmentRadar=useMemo(()=>buildReplenishmentRadar(products,committedMap),[products,committedMap]); const trend=useMemo(()=>fasterConsumption({products,movements,committed:committedMap}),[products,movements,committedMap]); const openPurchasesCount=useMemo(()=>supplies.filter(s=>['solicitado','em_compra','recebido'].includes(s.status)&&!s.stock_integrated_at&&!s.stock_reversed_at).length,[supplies]);
+  const replenishmentRadar=useMemo(()=>buildReplenishmentRadar(products,committedMap),[products,committedMap]); const trend=useMemo(()=>fasterConsumption({products,movements,committed:committedMap}),[products,movements,committedMap]); const openPurchasesCount=useMemo(()=>supplies.filter(isOpenStockPurchase).length,[supplies]);
   const pendingMap=useMemo(()=>pendingStockEntries(supplies),[supplies]);
-  const marketCount=useMemo(()=>supplies.filter(s=>s.status==='em_compra'&&!s.stock_integrated_at&&!s.stock_reversed_at).length,[supplies]);
+  const marketCount=useMemo(()=>supplies.filter(s=>s.status==='em_compra'&&isOpenStockPurchase(s)).length,[supplies]);
   const [query,setQuery]=useState(''); const [brainOpen,setBrainOpen]=useState(false); const [radarOpen,setRadarOpen]=useState(false); const [reviewOpen,setReviewOpen]=useState(false); const [operationsOpen,setOperationsOpen]=useState(false); const [moreOpen,setMoreOpen]=useState(false); const [commercialOnly,setCommercialOnly]=useState(false); const [categoryFilter,setCategoryFilter]=useState(''); const [purchaseOnly,setPurchaseOnly]=useState(false);
   const [planningTab,setPlanningTab]=useState<'dia'|'montar'>(()=>typeof window==='undefined'?'dia':parseStockPanelPreferences({planningTab: readStockUiStorage('local','dfl-stock-planning-tab')}).planningTab);
   const [filter,setFilter]=useState<'todos'|'baixo'|'zero'>('todos');

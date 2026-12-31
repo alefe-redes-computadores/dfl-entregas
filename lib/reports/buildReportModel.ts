@@ -761,6 +761,9 @@ export function buildReportModel(input: {
   return {
     period,
     deliveries: current,
+    commercialDeliveries: sales,
+    customerDeliveries: customerOperationalCurrent,
+    logisticsDeliveries: motoboyOperationalCurrent,
     previousDeliveries: previous,
     metrics: {
       // Entrega significa logística executada pela DFL. Pedidos entregues pela

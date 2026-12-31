@@ -352,9 +352,9 @@ export default function RelatoriosPage() {
                 accentColor="amber"
               />
               {!!model.metrics.deliveryFees?.known && <SummaryCard
-                title="Taxas de entrega"
+                title="Taxas cobradas dos clientes"
                 value={money(model.metrics.deliveryFees.total)}
-                subtitle={`Já dentro do cobrado · informada em ${model.metrics.deliveryFees.known} de ${model.metrics.deliveryFees.orders}${model.metrics.deliveryFees.free ? ` · ${model.metrics.deliveryFees.free} grátis` : ''}`}
+                subtitle={`Incluídas no valor do pedido · informadas em ${model.metrics.deliveryFees.known} de ${model.metrics.deliveryFees.orders}${model.metrics.deliveryFees.free ? ` · ${model.metrics.deliveryFees.free} grátis` : ''}`}
                 icon={<Banknote size={20} />}
                 accentColor="blue"
               />}

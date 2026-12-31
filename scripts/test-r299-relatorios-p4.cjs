@@ -67,7 +67,7 @@ ok(model.includes('statuses = aggregate(current') && model.includes('reportOrder
 ok(model.includes('statuses,\n    hours,'),'status inclui resultado do modelo');
 ok(model.includes("isDeliveryFulfillment(delivery) && !delivery.route && reportOrderStatus(delivery) !== 'Cancelado'"),'retirada/balcão/parceira não cria erro de rota');
 ok(model.includes('export function normalizeLogisticsProvider'),'modelo compartilha classificação logística');
-ok(sheet.includes('? normalizeLogisticsProvider(delivery)'),'drilldown Keeta não vira plataforma genérica');
+ok(sheet.includes('normalizeLogisticsProvider(delivery) === selection.key'),'drilldown Keeta não vira plataforma genérica');
 ok(sheet.includes("case 'status':") && sheet.includes('return model.statuses'),'lista clicável filtra status');
 ok(sheet.includes('deliveryEconomicValue(delivery)'),'valor comercial no detalhe segue modelo');
 ok(!sheet.includes('money(delivery.value || 0)'),'valor de detalhe não usa preço bruto inconsistente');

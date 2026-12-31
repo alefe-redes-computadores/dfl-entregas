@@ -1,5 +1,6 @@
 /** O que pede atenção agora, pelos mesmos sinais e autoridades das telas. Usado pela busca. */
 import type { Delivery, Motoboy, Route, StockMovement, StockProduct, StockSupply } from '@/types';
+import { committedStockQuantityMap, isOpenStockPurchase } from '@/lib/stock-shopping';
 import { buildStockRecommendations } from '@/lib/stock-intelligence';
 import { tonightRuptures, tonightText } from '@/lib/operation/stock-tonight';
 import { buildReplenishmentRadar } from '@/lib/stock-replenishment-radar';
@@ -31,10 +32,12 @@ export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:re
   const troco=departureChangeShortfalls(input.routes,input.deliveries);
   const retornos=input.deliveries.filter(isAwaitingRedelivery).length;
   const active=input.products.filter(p=>p.active);
+  const committed=committedStockQuantityMap(input.supplies??[]);
+  const openPurchases=(input.supplies??[]).filter(isOpenStockPurchase).length;
   const zero=active.filter(p=>stockLevel(p)==='zero').length;
   const low=active.filter(stockBelowConfiguredMinimum).length;
   // Antecipação com evidência: ainda acima do mínimo, mas o consumo registrado o alcança antes da reposição chegar.
-  const soon=buildStockRecommendations([...active],[...(input.movements??[])],new Date(nowMs)).filter(r=>r.usesHistory&&r.reorderDue&&!r.minimumReached);
+  const soon=buildStockRecommendations([...active],[...(input.movements??[])],new Date(nowMs)).filter(r=>r.usesHistory&&r.reorderDue&&!r.minimumReached&&(!(committed.get(r.productId)??0)||(committed.get(r.productId)??0)<r.recommendedQuantity));
   const first=active.find(p=>p.id===[...soon].sort((a,b)=>(a.daysUntilMinimum??0)-(b.daysUntilMinimum??0))[0]?.productId);
   const antecipar=first?[{signal:{id:'repor',title:soon.length===1?`Repor ${first.name} em breve`:`${soon.length} produtos pedem reposição em breve`,message:'Pelo consumo registrado, o mínimo chega antes do prazo de reposição.',action:'Ver compra',target:'compras',tone:'amber' as const},href:'/estoque/compras'}]:[];
   const rupture=tonightRuptures(active,input.movements??[],nowMs)[0];
@@ -45,7 +48,7 @@ export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:re
   const groups:[readonly ContextualSignal[],(target:string)=>string][]=[
     [routeContextSignals({dateKey:input.dateKey,montando:0,rua:0,prontas:0,troco}),()=>troco.length===1?`/rotas/details?id=${encodeURIComponent(troco[0].id)}`:'/rotas'],
     [routeContextSignals({dateKey:input.dateKey,montando:0,rua:0,prontas:0,retornos}),()=>'/rotas'],
-    [stockContextSignals({zero,low,openPurchases:0}).map(signal=>({...signal,message:stockPriorityAdvice({products:active,movements:input.movements,nowMs})||signal.message})),()=>'/estoque'],
+    [stockContextSignals({zero,low,openPurchases}).map(signal=>({...signal,message:signal.target==='compras'?signal.message:stockPriorityAdvice({products:active,movements:input.movements,committed,nowMs})||signal.message})),target=>target==='compras'?'/abastecimentos':'/estoque'],
   ];
   // Pedido aberto há mais de 30 dias: o Ligeiro só aponta; quem decide é a loja.
   const antigos=input.deliveries.filter(d=>d.completed!==true&&d.operational_dismissed_at==null&&!isCancelledSiteDelivery(d)&&

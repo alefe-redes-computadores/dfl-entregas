@@ -29,8 +29,8 @@ export function deliveryCommercialNumber(delivery: Pick<Delivery, 'source_system
 export function deliveryReferenceLabel(delivery: Pick<Delivery, 'source_system' | 'origin' | 'order_id' | 'ifood_id' | 'external_order_id'> & { id?: string }): string {
   const value = deliveryOrderNumber(delivery);
   if (!value) return 'Pedido sem referência comercial';
-  if (delivery.source_system === 'dfl_site') return `Pedido do Site #${value}`;
   if (!delivery.order_id?.trim() && !delivery.ifood_id?.trim() && !delivery.external_order_id?.trim() && delivery.id?.trim()) return `Registro DFL #${value}`;
+  if (delivery.source_system === 'dfl_site') return `Pedido do Site #${value}`;
   if (!delivery.order_id?.trim() && delivery.ifood_id?.trim()) return `ID iFood ${value}`;
   return `Pedido #${value}`;
 }
