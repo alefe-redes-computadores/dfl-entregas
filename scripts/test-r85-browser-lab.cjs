@@ -1655,7 +1655,8 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await quotaSection.getByRole('button',{name:/Fornecedor Fixo Laboratório/}).click();
     await quotaProfile.waitForURL(u=>u.pathname==='/abastecimentos/detalhes'&&u.searchParams.get('id')==='quota-profile-pickup');
     await quotaProfile.getByText('1 serviço na diária',{exact:true}).waitFor();
-    await quotaProfile.getByText('Total nominal da compra',{exact:true}).waitFor();
+    await quotaProfile.getByText('Valor do serviço de coleta',{exact:true}).waitFor();
+    await quotaProfile.getByText('Coleta recebida · sem entrada de estoque',{exact:true}).waitFor();
     await quotaProfile.getByRole('button',{name:'Abrir acerto vinculado',exact:true}).waitFor();
     await quotaProfile.screenshot({path:path.join(artifacts,'gold-quota-collection-'+width+'.png'),fullPage:true});
     await quotaProfile.getByRole('button',{name:'Abrir acerto vinculado',exact:true}).click();
