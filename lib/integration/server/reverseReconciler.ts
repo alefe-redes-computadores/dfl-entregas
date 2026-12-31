@@ -626,7 +626,13 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
         : type==='delivery.redelivery_decided'
         ? {type,deliveryId:item.id,...redeliveryPayload(item.data)}
         : type==='delivery.completed'
-        ? {type,deliveryId:item.id,externalOrderId:payload.externalOrderId,completedAt:payload.completedAt}
+        ? {
+            type,
+            deliveryId:item.id,
+            externalOrderId:payload.externalOrderId,
+            completedAt:payload.completedAt,
+            ...(resumedAttempt(item.data) ? { afterAttemptId: resumedAttempt(item.data)!.id } : {}),
+          }
         : { type, payload };
 
       const isStatusRecoveryEvent =

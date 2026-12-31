@@ -37,6 +37,6 @@ export const buildReturnHandover = (current: Returned, reason: string, by: strin
 };
 
 /** A loja marcou a saída pelo Site: o pedido continua operável aqui (caixa, rota e baixa). */
-export const siteDeparted = (d: Parameters<typeof unresolvedReturn>[0] & { source_system?: string; completed?: boolean; fulfillment_mode?: string | null; site_order_status?: string | null }) =>
+export const siteDeparted = (d: Parameters<typeof unresolvedReturn>[0] & { source_system?: string; completed?: boolean; fulfillment_mode?: string | null; site_order_status?: string | null; redispatch?: { after_attempt_id?: string; at?: string } | null }) =>
   d.source_system === 'dfl_site' && d.completed !== true && d.fulfillment_mode !== 'pickup' &&
-  /saiu/i.test(String(d.site_order_status || '')) && !unresolvedReturn(d);
+  /saiu/i.test(String(d.site_order_status || '')) && !unresolvedReturn(d) && !d.redispatch;

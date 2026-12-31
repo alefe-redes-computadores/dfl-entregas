@@ -148,7 +148,8 @@ export function assertRemoteDeliveryTransition(
   if (completionBlockedByReturn(remote, updated)) {
     throw new Error(RETURN_BLOCK_MESSAGE);
   }
-  if (updated.completed === true && requiresRoute && route && !route.started_at && !route.departure_time && !siteDeparted(remote)) {
+  const isRetryAttempt = Boolean(remote.redispatch || updated.redispatch || remote.return_to_store);
+  if (updated.completed === true && requiresRoute && route && !route.started_at && !route.departure_time && (isRetryAttempt || !siteDeparted(remote))) {
     throw new Error('A rota ainda não foi iniciada no servidor. Aguarde ou sincronize.');
   }
 }

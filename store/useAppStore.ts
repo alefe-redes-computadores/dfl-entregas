@@ -3101,7 +3101,7 @@ export const useAppStore = create<AppState>()(
           : undefined;
 
         if (isCompleting && isDeliveryFulfillment(deliveryToUpdate) &&
-            !(!routeChanged && concludesOnSiteDeparture(deliveryToUpdate, state.routes.find(route => route.id === deliveryToUpdate.route_id)))) {
+            (Boolean(deliveryToUpdate.redispatch) || !(!routeChanged && concludesOnSiteDeparture(deliveryToUpdate, state.routes.find(route => route.id === deliveryToUpdate.route_id))))) {
           const operationalRouteId = nextRouteId?.trim();
 
           if (!operationalRouteId || isSyntheticOperationalRoute(operationalRouteId)) {

@@ -29,7 +29,8 @@ export function siteLogisticsNotice(d: Value, routeStarted: boolean, pickup: boo
 type Departed = Parameters<typeof siteDeparted>[0] & { route_id?: string | null };
 /** Baixa sem exigir rota iniciada: a saída já foi dada pelo Site. Sem rota, ou em rota aberta ainda
  * não iniciada aqui; rota fechada ou ausente continua bloqueando. Nenhuma rota é criada. */
-export function concludesOnSiteDeparture(d: Departed, route: ({ status?: string } & Parameters<typeof routeStartedAt>[0]) | null | undefined): boolean {
+export function concludesOnSiteDeparture(d: Departed & { redispatch?: { after_attempt_id?: string; at?: string } | null; return_to_store?: { attempt_id?: string; route_id?: string } | null }, route: ({ status?: string } & Parameters<typeof routeStartedAt>[0]) | null | undefined): boolean {
+  if (d.redispatch || d.return_to_store) return false;
   if (!siteDeparted(d)) return false;
   if (!d.route_id?.trim()) return true;
   return Boolean(route && route.status === 'aberta' && !routeStartedAt(route));

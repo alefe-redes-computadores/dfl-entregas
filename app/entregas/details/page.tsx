@@ -1054,6 +1054,9 @@ function DeliveryDetailsContent() {
         {sitePickup && !delivery.completed && !cancelled && (
           <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">Pedido do Site · prontidão sincronizada pelo fluxo comercial existente. Não usa o produtor manual.</p>
         )}
+        {delivery.site_order_campaign_origin && (
+          <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Origem comercial: Campanha /p/{delivery.site_order_campaign_origin}</p>
+        )}
         {logistics && route && !cancelled && !delivery.completed && <div className="mt-2"><AttemptEntry route={route} deliveries={[delivery]} /></div>}
       </section>}
 
