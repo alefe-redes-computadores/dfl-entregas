@@ -896,6 +896,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           site_order_delivery_fee: event.payload.taxaEntrega,
           site_order_discount: event.payload.desconto,
           site_order_coupon: typeof event.payload.cupom === 'string' && event.payload.cupom.trim() ? event.payload.cupom.trim() : null,
+          ...(typeof (event.payload as { campaignOrigin?: unknown }).campaignOrigin === 'string' && String((event.payload as { campaignOrigin?: unknown }).campaignOrigin).trim() ? { site_order_campaign_origin: String((event.payload as { campaignOrigin?: unknown }).campaignOrigin).trim() } : {}),
           site_order_reward_id: typeof event.payload.rewardId === 'string' && event.payload.rewardId.trim() ? event.payload.rewardId.trim() : null,
           site_order_commercial: commercial,
           ...syntheticMark(event.payload),

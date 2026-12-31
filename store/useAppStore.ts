@@ -102,6 +102,7 @@ import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { concludesOnSiteDeparture } from '@/lib/operation/site-logistics';
 import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE } from '@/lib/operation/returned-handover';
 import { assertRouteStopTransfer, appendRouteTransferAudit, type StopTransferAudit } from '@/lib/operation/route-stop-transfer-policy';
+import { resolveDestination, destinationNeedsCheck } from '@/lib/operation/destination-authority';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { captureOperationalBaseline, operationalDeliverySignature, operationalRouteSignature, preserveInFlightLocalEdits, trustedIncrementalCheckpoint, syncOwnerStillCurrent } from '@/lib/operation/snapshot-sync-safety';
 import { markUnreadSiteOrders, readUnreadSiteOrderIds } from '@/lib/site-order-inbox';
@@ -1553,6 +1554,16 @@ export const useAppStore = create<AppState>()(
         if(pendingPreparationReviews(routeDepartureActiveDeliveries(current,routeDeliveries)).length)throw Error('Confira as revisões de preparo antes de iniciar a rota.');
         const signature=routeDepartureSignature(current,routeDeliveries);
         if(!signature||signature!==expectedSignature)throw Error('Confira os itens da rota antes de iniciar.');
+        // F07: autoridade de gravação exige localização confirmada em todo destino ativo antes da saída.
+        const unresolvedStops = groupDeliveriesByStop(routeDepartureActiveDeliveries(current, routeDeliveries))
+          .map((stop) => stop.deliveries[0])
+          .filter((d) => {
+            const customer = d.customer_id ? get().customers.find((c) => c.id === d.customer_id) : undefined;
+            return destinationNeedsCheck(resolveDestination(d, customer).state);
+          });
+        if (unresolvedStops.length > 0) {
+          throw new Error(`Confirme a localização de ${unresolvedStops.length} ${unresolvedStops.length === 1 ? 'destino' : 'destinos'} antes de iniciar a rota.`);
+        }
         const actor = get().user;
         if(!actor?.uid)throw Error('Faça login antes de iniciar a rota.');
         const startedByName = actor?.displayName?.trim() || actor?.email?.split('@')[0] || 'Usuário logado';
@@ -3118,6 +3129,12 @@ export const useAppStore = create<AppState>()(
           if (!routeStartedAt(operationalRoute)) {
             throw new Error(
               'Inicie a rota antes de dar baixa nesta entrega.',
+            );
+          }
+          // F06: segunda tentativa (após retorno) exige checklist confirmado para esta saída.
+          if (deliveryToUpdate.redispatch && (!operationalRoute.departure_ready_at || !operationalRoute.departure_ready_signature)) {
+            throw new Error(
+              'Confira o checklist da rota antes de concluir esta segunda tentativa.',
             );
           }
         }

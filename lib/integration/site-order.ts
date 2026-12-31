@@ -650,6 +650,7 @@ export function deliveryDraftFromSite(
     site_order_delivery_fee: payload.taxaEntrega,
     site_order_discount: payload.desconto,
     site_order_coupon: typeof payload.cupom === 'string' && payload.cupom.trim() ? payload.cupom.trim() : null,
+    site_order_campaign_origin: typeof (payload as { campaignOrigin?: unknown }).campaignOrigin === 'string' && String((payload as { campaignOrigin?: unknown }).campaignOrigin).trim() ? String((payload as { campaignOrigin?: unknown }).campaignOrigin).trim() : null,
     site_order_reward_id: typeof payload.rewardId === 'string' && payload.rewardId.trim() ? payload.rewardId.trim() : null,
 
     customer_id: customerId,

@@ -270,12 +270,15 @@ export function receiveRedeliveryFee(delivery: Holder, method: RedeliveryFeeMeth
   return [...(delivery.redelivery_fee_receipts || []), { attempt_id: delivery.redelivery_request!.attempt_id, amount_cents: due, method, received_at: at }];
 }
 
-/** EF02 — concluir um pedido de pagamento direto registra o recebimento, sem segunda ação.
- * Plataforma, recebimento já registrado e "receber depois" ficam como estão; a modalidade nunca é inventada. */
+/** F05/F06 — conclusão operacional não quita dinheiro nem forma não confirmada.
+ * Pix na entrega preserva a confirmação bilateral existente; antecipado, plataforma,
+ * recebimento já registrado e "receber depois" nunca são alterados aqui. */
 export function completionReceiptPatch(delivery: Delivery, at: string): Partial<Delivery> | null {
   if (delivery.deferred_payment || isPlatformManagedPayment(delivery) || deriveDeliveryPaymentState(delivery) === 'paid') return null;
   // Pix antecipado do Site só é quitado pela confirmação do pagamento, nunca pela baixa.
   if (delivery.source_system === 'dfl_site' && delivery.site_pix_moment === 'antecipado') return null;
+  // Dinheiro e formas não confirmadas permanecem pendentes até confirmação humana explícita.
+  if (delivery.payment_method !== 'pix' || delivery.payment_splits?.length) return null;
   return { is_paid: true, payment_state: 'paid', completion_receipt_at: at };
 }
 

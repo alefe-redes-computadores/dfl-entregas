@@ -15,19 +15,24 @@ function load(file) {
 const finance = load('lib/delivery-finance.ts'), r = load('lib/operation/receivables.ts');
 const base = { id: 'd1', customer_id: 'c1', order_id: '1042', value: 110, payment_method: 'dinheiro', is_paid: false, fulfillment_mode: 'delivery', completed: false, created_at: '2026-12-23T23:00:00Z' };
 
-// EF02: concluir registra; modalidade preservada e nunca inventada; plataforma intocada.
-for (const method of ['dinheiro', 'pix', 'cartao', null]) {
-  const patch = finance.completionReceiptPatch({ ...base, payment_method: method }, 'T');
-  assert.deepEqual(patch, { is_paid: true, payment_state: 'paid', completion_receipt_at: 'T' }, String(method));
+// F05/F06: conclusão operacional não quita dinheiro nem forma não confirmada; Pix na entrega preserva baixa bilateral.
+for (const method of ['dinheiro', 'cartao', null]) {
+  assert.equal(finance.completionReceiptPatch({ ...base, payment_method: method }, 'T'), null, String(method));
 }
+assert.deepEqual(finance.completionReceiptPatch({ ...base, payment_method: 'pix' }, 'T'), { is_paid: true, payment_state: 'paid', completion_receipt_at: 'T' }, 'pix');
 assert.equal(finance.completionReceiptPatch({ ...base, is_paid: true }, 'T'), null, 'confirmação anterior preservada');
 assert.equal(finance.completionReceiptPatch({ ...base, receipt_authority: 'platform' }, 'T'), null);
 assert.equal(finance.completionReceiptPatch({ ...base, fulfillment_mode: 'external_delivery' }, 'T'), null);
-// Dinheiro da porta continua com o entregador depois da baixa automática.
-const done = { ...base, completed: true, ...finance.completionReceiptPatch(base, 'T') };
-assert.equal(finance.deriveDeliveryPaymentState(done), 'paid');
-assert.equal(finance.courierCustodyState(done), 'collect_on_delivery');
-assert.equal(finance.hasDirectPaymentPending(done), false);
+// Dinheiro da porta continua pendente até confirmação humana explícita; Pix na entrega mantém baixa bilateral.
+const doneCash = { ...base, completed: true, ...finance.completionReceiptPatch(base, 'T') };
+assert.equal(finance.deriveDeliveryPaymentState(doneCash), 'collect_on_delivery');
+assert.equal(finance.courierCustodyState(doneCash), 'collect_on_delivery');
+assert.equal(finance.hasDirectPaymentPending(doneCash), true);
+const pixBase = { ...base, payment_method: 'pix' };
+const donePix = { ...pixBase, completed: true, ...finance.completionReceiptPatch(pixBase, 'T') };
+assert.equal(finance.deriveDeliveryPaymentState(donePix), 'paid');
+assert.equal(finance.courierCustodyState(donePix), 'pending');
+assert.equal(finance.hasDirectPaymentPending(donePix), false);
 assert.equal(finance.courierCustodyState({ ...base, is_paid: true }), 'paid', 'confirmação explícita não passa pelo entregador');
 
 // EF03: receber depois não é pendência de porta nem dinheiro com o entregador.

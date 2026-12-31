@@ -479,18 +479,19 @@ function ScopedDepartureChecklist({
         {pixHold.length>0&&<div role="alert" className="mb-2 text-xs text-amber-300"><p>Pix antecipado aguardando confirmação. A rota só sai depois de confirmar o recebimento.</p>
           {pixHold.map(order=><button key={order.id} type="button" disabled={busy} onClick={()=>openOrder(order.id)} className="min-h-11 pr-3 font-bold underline">Conferir {order.customer_name||'pedido'}</button>)}</div>}
         {!complete&&!busy&&taskKeys.length-done>0&&<p role="status" className="mb-2 text-xs text-zinc-300">{(taskKeys.length-done===1?'Falta 1 item':`Faltam ${taskKeys.length-done} ${(taskKeys.length-done)===1?'item':'itens'}`)+' · marque cada item conferido'}</p>}
+        {unresolved>0&&<p role="alert" className="mb-2 text-xs text-amber-300">Confirme a localização de {unresolved} {unresolved===1?'destino':'destinos'} antes de sair.</p>}
           <button
           type="button"
-          disabled={busy||!complete||pixHold.length>0}
+          disabled={busy||!complete||pixHold.length>0||unresolved>0}
           onClick={() => void submit(false)}
           className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 active:scale-[0.98] disabled:bg-zinc-800 disabled:text-zinc-500"
         >
-          {busy ? <LoaderCircle size={18} className="animate-spin" /> : complete ? <CheckCircle2 size={18} /> : <Lock size={17} />}
+          {busy ? <LoaderCircle size={18} className="animate-spin" /> : complete && unresolved===0 ? <CheckCircle2 size={18} /> : <Lock size={17} />}
           {busy
             ? submitMode==='prepare'||submitMode==='partial' ? 'Salvando conferência…' : busySeconds >= 4
               ? 'Conferindo gravação da rota…'
               : 'Registrando saída...'
-            : complete?unresolved?`Iniciar rota sem confirmar ${unresolved} ${unresolved===1?'destino':'destinos'}`:'Tudo conferido · Iniciar rota':'Iniciar rota'}
+            : complete?unresolved?`Confirme ${unresolved} ${unresolved===1?'destino':'destinos'} antes de sair`:'Tudo conferido · Iniciar rota':'Iniciar rota'}
         </button>
         {onPrepare&&(!onSavePartial||complete)&&<button type="button" disabled={busy||!complete||pixHold.length>0} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
         {!complete&&onSavePartial&&<>

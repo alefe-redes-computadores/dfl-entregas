@@ -529,6 +529,7 @@ export interface Delivery {
   charged_delivery_fee?: number;
   site_order_discount?: number;
   site_order_coupon?: string | null;
+  site_order_campaign_origin?: string | null;
   site_order_reward_id?: string | null;
 
   origin: OrderOrigin;
