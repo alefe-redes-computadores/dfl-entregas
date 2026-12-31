@@ -474,8 +474,10 @@ try{
     for(let n=0;n<count;n++) if(!await tasks.nth(n).isChecked()) await tasks.nth(n).click();
     assert.equal(await progress.getAttribute('aria-valuenow'),String(count));
     assert(await prepare.isEnabled());
-    const start=dialog.getByRole('button',{name:/(Tudo conferido.*|^)Iniciar rota( sem confirmar.*)?$/});
-    assert(await start.isEnabled());
+    const start=dialog.getByRole('button',{name:/^(?:Confirme \d+ destinos? antes de sair|Tudo conferido · Iniciar rota)$/});
+    await start.waitFor();
+    if(/Confirme /.test(await start.textContent()||'')) assert(await start.isDisabled(),'F07: unconfirmed destination keeps departure disabled');
+    else assert(await start.isEnabled());
     await start.scrollIntoViewIfNeeded();
     await progress.evaluate(async bar=>{
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
