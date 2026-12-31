@@ -1011,7 +1011,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   {(isGroupedStop || Boolean(commercialNumber) || isSiteAwaitingConfirmation || Boolean(operationalContextLabel) || (isIfood && Boolean(delivery.ifood_id || orderConfirmationCode(delivery.confirmation_code)))) && (
                   <div className="flex max-w-full flex-wrap items-center gap-1.5">
                     {commercialNumber && <span aria-label={`Pedido ${commercialNumber}`} className="shrink-0 break-all text-[11px] font-semibold tabular-nums text-zinc-400">Pedido #{commercialNumber}</span>}
-                    {isSiteAwaitingConfirmation && <span className="rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-black uppercase text-amber-300">Aguardando confirmação</span>}
+                    {isSiteAwaitingConfirmation && <span aria-label="Pedido aguardando aceite comercial no Site" className="rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-black uppercase text-amber-300">Aguardando aceite no Site</span>}
                     {!isGroupedStop && operationalContextLabel && <span className="rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-[11px] font-black text-sky-300">{operationalContextLabel}</span>}
                     {isGroupedStop && (
                       <span className="bg-violet-500/15 border border-violet-500/30 text-violet-300 px-2 py-0.5 rounded-md text-[11px] font-black shrink-0">
