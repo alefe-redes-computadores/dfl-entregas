@@ -72,10 +72,7 @@ export function evenDistribution(composition: SiteUnitComposition): { added: { n
   return units.every(u => key(u) === key(units[0])) ? units[0] : null;
 }
 
-const removedLabel = (label: string) => {
-  const clean = text(label);
-  return /^sem\b/i.test(clean) ? clean : `Sem ${clean}`;
-};
+const removedLabel = (label: string) => "Sem " + label.replace(/^(?:sem\s+)+/i, "").trim();
 
 /** Linhas curtas de quem recebe o quê, iguais na tela, no preparo e na revisão. */
 export function distributionLabels(composition: SiteUnitComposition): string[] {

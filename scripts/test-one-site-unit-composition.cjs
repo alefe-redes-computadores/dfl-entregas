@@ -39,3 +39,7 @@ assert.equal(preparationItems(delivery(undefined))[0].key,preparationItems({site
   assert.deepEqual(distributionLabels(compositionLine(item(mixed)).distribution),['Lanche 2 · Uai: + 3x Ovo','Lanche não informado: + Ovo']);
 }
 console.log('OK composição por lanche do Site');
+const rawRemoved={version:1,sandwichesPerCombo:2,units:[burger(1,[],['Presunto']),burger(2,[],['Sem mussarela'])],unassigned:[]};
+assert.deepEqual(distributionLabels(rawRemoved),['Lanche 1 · X-Teste: Sem Presunto','Lanche 2 · X-Teste: Sem mussarela']);
+const allRemoved={...rawRemoved,units:[burger(1,[],['Presunto']),burger(2,[],['Presunto'])]};
+assert.deepEqual(distributionLabels(allRemoved),['Em cada lanche: Sem Presunto']);

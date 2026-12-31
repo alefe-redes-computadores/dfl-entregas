@@ -9,7 +9,7 @@ import {CreateAction} from '@/components/layout/CreateAction';
 import {PageHeader} from '@/components/layout/PageHeader';
 import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
-import {deliveryChannel,deliveryCommercialNumber} from '@/lib/delivery-presentation';
+import {deliveryChannel,deliveryCommercialNumber,siteStatusLabel} from '@/lib/delivery-presentation';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -487,10 +487,11 @@ export default function DeliveriesPage() {
                       <span className="min-w-0 break-words">{meta.compact}</span>
                     </p>
                     {!isCancelledSiteDelivery(delivery) && <p className={`shrink-0 ${paymentState === 'paid' ? 'text-emerald-500/80' : 'text-amber-400/80'}`}>
-                      {paymentState==='platform_managed'?(delivery.receipt_authority==='platform'?'Pago pela plataforma':'Pela plataforma'):paymentState === 'paid' ? 'Pagamento recebido' : 'A receber'}
+                      {paymentState==='platform_managed'?(delivery.receipt_authority==='platform'?'Pago pela plataforma':'Pela plataforma'):paymentState === 'paid' ? 'Pagamento recebido' : 'Pagamento a receber'}
                     </p>}
                   </div>
 
+                  {delivery.site_order_status && <p className="mt-1 text-xs text-zinc-300">Pedido: {siteStatusLabel(delivery.site_order_status)}</p>}
                   <p className="mt-1.5 line-clamp-2 break-words text-xs leading-snug text-zinc-400">
                     <MapPin size={11} className="mr-1 inline text-zinc-500" />
                     {logistics ? delivery.address_string || 'Endereço ausente' : mode === 'pickup' ? 'Cliente retira o pedido na loja' : fulfillmentOperationalLabel(delivery)}

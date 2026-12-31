@@ -85,6 +85,6 @@ const splitLabels = distributionLabels({ version: 1, sandwichesPerCombo: 2, unit
 ], unassigned: [] });
 assert.deepEqual(splitLabels, ['Lanche 1 · Uai: Sem presunto', 'Lanche 2 · Trem: Sem mussarela'], 'R29-C01: individual units must prefix Sem without duplication');
 const entregasList = fs.readFileSync(path.join(__dirname, '..', 'app/entregas/page.tsx'), 'utf8');
-assert.match(entregasList, /paymentState === 'paid' \? 'Pagamento recebido' : 'A receber'/, 'R29-L01: paid status label must say Pagamento recebido');
+assert.match(entregasList, /paymentState === 'paid' \? 'Pagamento recebido' : 'Pagamento a receber'/, 'R29-L01: paid/unpaid status labels must be explicit');
 
 console.log('R26/R29 ENTREGAS INTEGRITY PASS: E01, E02, B01/B03, CAS undefined-key, checklist draft, R29-C01 Sem prefix, R29-L01 Pagamento recebido.');
