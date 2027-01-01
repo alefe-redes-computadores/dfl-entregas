@@ -119,6 +119,7 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  window.addEventListener('dfl:lab-completed-mixed',()=>useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('fixture-completed-wpp','loja','pickup','Retirada WPP sintética',true),manual_commercial_channel:'whatsapp',customer_id:'fixture-mixed-wpp',payment_method:'cartao',is_paid:false},{...delivery('fixture-completed-99','food99','external_delivery','Plataforma 99 sintética',true),customer_id:'fixture-mixed-99',payment_method:null,payment_state:'platform_managed',is_paid:false}] as any})),{once:true});
  window.addEventListener('dfl:lab-stop-done',()=>useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('fixture-done-stop','loja','delivery','Parada Baixada',true),address_string:'Rua Concluída, 99',customer_id:''}] as any})),{once:true});
  window.addEventListener('dfl:lab-stop-undone',()=>useAppStore.setState(state=>({deliveries:state.deliveries.filter(d=>d.id!=='fixture-done-stop')})),{once:true});
+ window.addEventListener('dfl:lab-confirm-destination',()=>useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,destination_lat:-20.3155,destination_lng:-40.3128,destination_verified_at:new Date().toISOString()}:d)})),{once:true});
  window.addEventListener('dfl:lab-completed-restore',()=>useAppStore.setState(state=>({deliveries:state.deliveries.filter(d=>!d.id.startsWith('fixture-completed-'))})),{once:true});
  if(window.sessionStorage.getItem('r15:reallocate')){
    useAppStore.setState(state=>({routes:[...state.routes,{...state.routes[0],id:'fixture-route-b',name:'Rota Destino',motoboy_name:'Carlos Laboratório',started_at:undefined}]}));
@@ -505,10 +506,17 @@ try{
     for(let n=0;n<count;n++) if(!await tasks.nth(n).isChecked()) await tasks.nth(n).click();
     assert.equal(await progress.getAttribute('aria-valuenow'),String(count));
     assert(await prepare.isEnabled());
-    const start=dialog.getByRole('button',{name:/^(?:Confirme \d+ destinos? antes de sair|Tudo conferido · Iniciar rota)$/});
+    // Cenário A: requisitos incompletos/destino pendente mantém saída bloqueada com motivo claro.
+    const blockedStart=dialog.getByRole('button',{name:/^(?:Confirme \d+ destinos? antes de sair|Tudo conferido · Iniciar rota)$/});
+    await blockedStart.waitFor();
+    if(/Confirme /.test(await blockedStart.textContent()||'')){
+      assert(await blockedStart.isDisabled(),'F07: unconfirmed destination keeps departure disabled');
+      // Cenário B: satisfeito o destino obrigatório, a saída é liberada.
+      await page.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-confirm-destination')));
+    }
+    const start=dialog.getByRole('button',{name:'Tudo conferido · Iniciar rota',exact:true});
     await start.waitFor();
-    if(/Confirme /.test(await start.textContent()||'')) assert(await start.isDisabled(),'F07: unconfirmed destination keeps departure disabled');
-    else assert(await start.isEnabled());
+    assert(await start.isEnabled(),'RT03: satisfied checklist and destination enables departure');
     await start.scrollIntoViewIfNeeded();
     await progress.evaluate(async bar=>{
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -1519,7 +1527,8 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     assert(await box.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'batch sheet without horizontal overflow');
     await box.screenshot({path:path.join(artifacts,'inbox-batch-sheet-'+width+'.png')});
     await sheet.getByRole('button',{name:'Voltar à seleção'}).click();await sheet.waitFor({state:'hidden'});
-    await box.locator('[data-inbox-card]').first().getByRole('button',{name:'Lançar entrega'}).click();
+    await box.locator('[data-inbox-card]').first().getByRole('button',{name:'Editar dados'}).click();
+    await box.locator('[data-inbox-card]').first().getByRole('button',{name:'Abrir cadastro completo'}).click();
     await box.waitForURL(u=>u.pathname==='/entregas/nova',{timeout:120000});
     await box.goBack({waitUntil:'domcontentloaded',timeout:120000});
     await box.getByRole('button',{name:'Lançar selecionados (3)'}).waitFor({timeout:120000});

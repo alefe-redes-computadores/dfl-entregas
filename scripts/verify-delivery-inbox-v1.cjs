@@ -11,7 +11,7 @@ const checks=[
     'Caixa de Entrada',
     'Analisar pedidos',
     'Possível duplicado',
-    'Lançar entrega'
+    'Confirmar pedido'
   ]],
   ['app/loja/page.tsx',[
     "router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada',true))",

@@ -34,10 +34,13 @@ import {
   FileText,
   ShieldCheck,
   Check,
+  History,
   } from "lucide-react";
 import { DeliveryOriginBadge, originAccent } from '@/components/deliveries/DeliveryOriginBadge';
 import { DeliveryCreationRecovery } from '@/components/deliveries/DeliveryCreationRecovery';
 import { InboxBatchSheet } from '@/components/deliveries/inbox/InboxBatchSheet';
+import { InboxAnalyzedSheet } from '@/components/deliveries/inbox/InboxAnalyzedSheet';
+import { InboxGuidedReview } from '@/components/deliveries/inbox/InboxGuidedReview';
 import { useInboxBatchLaunch, draftLabel } from '@/hooks/useInboxBatchLaunch';
 import { draftValue, inboxBatchSummary, inboxDraftForMode, planInboxLaunch, type InboxBatchResult, type InboxLaunchPlan } from '@/lib/operation/inboxBatch';
 import { routeChoice } from '@/lib/operation/routeChoice';
@@ -231,6 +234,10 @@ export default function DeliveryInboxPage() {
 
   // Com rascunhos salvos a lista vem primeiro; a importação aberta não se fecha sozinha.
   const [importOpen,setImportOpen]=useState(false);
+  const [analyzedIds,setAnalyzedIds]=useState<string[]|null>(null);
+  const [guidedReviewState,setGuidedReviewState]=useState<{ids:string[];startIndex:number}|null>(null);
+  const [singleBatchIds,setSingleBatchIds]=useState<string[]|null>(null);
+  const [historyOpen,setHistoryOpen]=useState(false);
   const processText = async () => {
     setImportOpen(true);
     // Lock synchronously: the native haptic awaits before React can disable the button.
@@ -292,6 +299,7 @@ export default function DeliveryInboxPage() {
 
       persist([...unique, ...merged.drafts]);
       setText("");
+      setAnalyzedIds(unique.map((item) => item.id));
 
       if (Capacitor.isNativePlatform()) {
         void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => undefined);
@@ -341,12 +349,16 @@ export default function DeliveryInboxPage() {
   useEffect(()=>{if(!batch.progress)reload();},[batch.recovery.entries.length,batch.progress,today]);
   const plans = useMemo(()=>new Map(active.map(draft=>[draft.id,planInboxLaunch(draft,storeSettings.marketplaceDeliveryModes)])),[active,storeSettings.marketplaceDeliveryModes]);
   const eligible = active.filter(draft=>plans.get(draft.id)?.kind==='batch'&&!batch.uncertain.has(draft.id));
-  const selected = storageFailed?[]:eligible.filter(draft=>!unselected.includes(draft.id));
-  const selectedValue = selected.reduce((sum,draft)=>sum+draftValue(draft),0);
   const visibleEligible = filteredDrafts.filter(draft=>eligible.includes(draft));
+  // INBOX-RES-15: seleção coletiva nunca inclui pedidos ocultos pelo filtro ou busca.
+  const selected = storageFailed?[]:visibleEligible.filter(draft=>!unselected.includes(draft.id));
+  const selectedValue = selected.reduce((sum,draft)=>sum+draftValue(draft),0);
   const allVisibleSelected = visibleEligible.length>0&&visibleEligible.every(draft=>!unselected.includes(draft.id));
   const toggle = (id:string) => setUnselected(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id]);
   const toggleAll = () => setUnselected(current=>{const ids=visibleEligible.map(draft=>draft.id);return allVisibleSelected?[...new Set([...current,...ids])]:current.filter(id=>!ids.includes(id));});
+  const batchDrafts = singleBatchIds
+    ? active.filter(draft=>singleBatchIds.includes(draft.id)&&eligible.includes(draft))
+    : selected;
   const shiftDay = currentOpenShift(storeSettings,new Date())?.date||today;
   const openRoutes = useMemo(()=>routes.filter(route=>route.status==='aberta'&&routeOperationalDateKey(route)===shiftDay).map(route=>routeChoice(route,deliveries)),[routes,deliveries,shiftDay]);
   const keepContext = () => {
@@ -366,6 +378,7 @@ export default function DeliveryInboxPage() {
     if(!results.length)return;
     reload();
     setReviewing(false);
+    setSingleBatchIds(null);
     const failed=results.filter(item=>!item.ok);
     setFailures(failed);
     const summary=inboxBatchSummary(results);
@@ -480,16 +493,33 @@ export default function DeliveryInboxPage() {
           {/* O pedido que pede ação vem primeiro; prévia e reservas são consulta. */}
           <div className="space-y-3"><SiteInboxPanel focusedId={focusedSiteOrder} openHistoryOnLoad={params.get('historico')==='1'}/><SitePlanningPreview /><FutureRoutePlanPanel/><ReservationAuditPanel/></div></>:<div className="space-y-4">
         {(importOpen||active.length===0||text.trim())?<PlatformImport origin={importSource==='auto'?'loja':importSource} text={text} onText={setText} onPaste={paste} onRead={processText} inputRef={textRef} rows={4}
-          label="Texto dos pedidos" pasteLabel="Colar" placeholder="Cole um ou vários pedidos para analisar..."
-          actionTone="bg-teal-700 text-white" actionLabel={processing ? 'Analisando...' : 'Analisar pedidos'} actionDisabled={processing || storageFailed || !text.trim()}
+          label="Texto dos pedidos" pasteLabel="Colar" placeholder="Cole um ou vários pedidos..."
+          actionTone="bg-teal-600 text-white" actionLabel={processing ? 'Analisando...' : 'Analisar pedidos'} actionDisabled={processing || storageFailed || !text.trim()}
           hint={importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'iFood, 99Food, Keeta ou WhatsApp. A origem é reconhecida pelo texto.':'O texto é lido como o canal escolhido.'}
-          note="Você revisa antes de cadastrar; nada vira entrega sozinho."
+          note="Revise antes de lançar. Nenhum pedido será efetivado automaticamente."
           selector={<div role="group" aria-label="Plataforma de origem do texto" className="grid grid-cols-4 gap-1 rounded-2xl bg-zinc-950/60 p-1">
-            {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,name])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl text-[11px] font-black ${importSource===key?importTone[key]:'text-zinc-400'}`}>{name}</button>)}
-          </div>} />:<div className="flex items-baseline justify-between gap-2 px-1"><h2 className="text-sm font-bold text-zinc-50">Pedidos salvos</h2><span className="text-xs tabular-nums text-zinc-400">{active.length} {active.length===1?'pendente':'pendentes'}</span></div>}
+            {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,name])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl text-[11px] font-bold ${importSource===key?importTone[key]:'text-zinc-400'}`}>{name}</button>)}
+          </div>} />:<div className="flex items-center justify-between gap-2 px-1">
+            <h2 className="text-base font-bold text-zinc-50">Pedidos salvos</h2>
+            <div className="flex items-center gap-2">
+              <span className="text-xs tabular-nums text-zinc-400">{active.length} {active.length===1?'pendente':'pendentes'}</span>
+              <button type="button" onClick={()=>setImportOpen(true)} className="min-h-11 rounded-xl px-2.5 text-xs font-bold text-teal-300">Importar</button>
+            </div>
+          </div>}
         {storageFailed&&<section role="alert" className="rounded-2xl border border-amber-500/30 p-3 text-xs text-amber-200">Não foi possível conferir os dados salvos. Não recadastre pedidos. <button type="button" onClick={reload} className="min-h-11 font-bold underline">Conferir novamente</button></section>}
-        <div role="group" aria-label="Período dos rascunhos" className="grid grid-cols-3 gap-1 rounded-xl bg-zinc-950/60 p-1">
-          {([['all','Todas as datas'],['today','Hoje'],['yesterday','Ontem']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={period===key} onClick={()=>setPeriod(key)} className={`min-h-11 rounded-lg px-1 text-xs font-semibold ${period===key?'bg-violet-500/20 text-violet-200':'text-zinc-400'}`}>{label}</button>)}
+        <div className="flex items-center gap-2">
+          <div role="group" aria-label="Período dos rascunhos" className="grid min-w-0 flex-1 grid-cols-3 gap-1 rounded-xl bg-zinc-950/60 p-1">
+            {([['all','Todas as datas'],['today','Hoje'],['yesterday','Ontem']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={period===key} onClick={()=>setPeriod(key)} className={`min-h-11 rounded-lg px-1 text-xs font-semibold ${period===key?'bg-violet-500/20 text-violet-200':'text-zinc-400'}`}>{label}</button>)}
+          </div>
+          <button
+            type="button"
+            aria-label="Ver histórico de descartados e lançados"
+            aria-expanded={historyOpen}
+            onClick={()=>{setHistoryOpen(current=>!current);}}
+            className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border ${historyOpen?'border-teal-500/40 bg-teal-500/15 text-teal-200':'border-zinc-800 bg-zinc-900/60 text-zinc-400'}`}
+          >
+            <History size={18} aria-hidden="true"/>
+          </button>
         </div>
         {period!=='all'&&pendingCount>active.length&&<p className="px-1 text-xs text-zinc-400">{pendingCount-active.length} {pendingCount-active.length===1?'pendente':'pendentes'} fora do período</p>}
         {!batch.progress&&<DeliveryCreationRecovery recovery={batch.recovery} busy={false}/>}
@@ -497,14 +527,30 @@ export default function DeliveryInboxPage() {
           <p className="font-bold text-amber-200">Não lançados · continuam na Caixa</p>
           <ul className="mt-1 space-y-1 text-zinc-300">{failures.map(item=><li key={item.id} className="break-words"><b>{item.label}</b>: {item.reason}</li>)}</ul>
         </section>}
-        {/* R133_TRIAGEM_CAIXA: UI nao altera rascunhos nem importacao. */}
-        {(active.length>0||blockedRepeats>0)&&<section aria-label="Triagem de pedidos importados" className="rounded-2xl bg-white/[.04] px-3 py-2.5">
-          <p className="text-sm font-bold text-zinc-50">Pedidos conferidos · {ready.length} {ready.length===1?'pronto':'prontos'}</p>
-          <dl className="mt-1 flex items-baseline justify-between gap-3 text-xs text-zinc-400">
-            <div className="flex items-baseline gap-1.5"><dt>Selecionados</dt><dd className="text-base font-black tabular-nums text-zinc-50">{selected.length}</dd></div>
-            <div className="flex items-baseline gap-1.5"><dt>Valor selecionado</dt><dd className="text-base font-black tabular-nums text-zinc-50">{money(selectedValue)}</dd></div>
+        {/* D03: Pedidos salvos — resumo 2 colunas + ações diretas */}
+        {(active.length>0||blockedRepeats>0)&&<section aria-label="Triagem de pedidos importados" className="space-y-2.5 rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-3.5">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button type="button" onClick={()=>setView(view==='prontos'?'todos':'prontos')} className={`rounded-xl border px-3 py-2.5 text-left ${view==='prontos'?'border-emerald-400/50 bg-emerald-500/15':'border-emerald-500/20 bg-emerald-500/[.06]'}`}>
+              <p className="text-lg font-bold tabular-nums text-emerald-300">{ready.length}</p>
+              <p className="text-[11px] font-medium text-emerald-200/90">Prontos para confirmar</p>
+            </button>
+            <button type="button" onClick={()=>setView(view==='revisar'?'todos':'revisar')} className={`rounded-xl border px-3 py-2.5 text-left ${view==='revisar'?'border-amber-400/50 bg-amber-500/15':'border-amber-500/20 bg-amber-500/[.06]'}`}>
+              <p className="text-lg font-bold tabular-nums text-amber-300">{review.length}</p>
+              <p className="text-[11px] font-medium text-amber-200/90">Precisam de revisão</p>
+            </button>
+          </div>
+          <dl className="flex items-baseline justify-between gap-3 px-0.5 text-xs text-zinc-400">
+            <div className="flex items-baseline gap-1.5"><dt>Selecionados</dt><dd className="text-sm font-bold tabular-nums text-zinc-50">{selected.length}</dd></div>
+            <div className="flex items-baseline gap-1.5"><dt>Valor selecionado</dt><dd className="text-sm font-bold tabular-nums text-zinc-50">{money(selectedValue)}</dd></div>
           </dl>
-          {review.length>0&&view!=='revisar'&&<button type="button" onClick={()=>setView('revisar')} className="flex min-h-11 items-center gap-1 text-xs font-bold text-amber-300">{review.length} a revisar<ChevronRight size={14} aria-hidden="true"/></button>}
+          <div className="flex flex-col gap-2">
+            {selected.length>0&&<button type="button" onClick={()=>{setSingleBatchIds(null);setReviewing(true);}} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-teal-600 text-sm font-bold text-white active:scale-[.98]">
+              Conferir e confirmar {selected.length} {selected.length===1?'pedido':'pedidos'}
+            </button>}
+            {review.length>0&&<button type="button" onClick={()=>setGuidedReviewState({ids:review.map(item=>item.id),startIndex:0})} className="flex min-h-11 w-full items-center justify-center gap-1 rounded-xl border border-amber-500/30 bg-amber-500/[.08] text-xs font-bold text-amber-200">
+              Revisar {review.length} {review.length===1?'pendência':'pendências'} <ChevronRight size={14} aria-hidden="true"/>
+            </button>}
+          </div>
           {attentionCounts.duplicates+blockedRepeats>0&&<p className="text-[11px] font-bold text-red-300">{attentionCounts.duplicates+blockedRepeats} {attentionCounts.duplicates+blockedRepeats===1?'repetido':'repetidos'}{blockedRepeats>0?` · ${blockedRepeats} barrado${blockedRepeats===1?'':'s'} na análise`:''}</p>}
         </section>}
 
@@ -523,7 +569,7 @@ export default function DeliveryInboxPage() {
         )}
 
         {(visibleEligible.length>1||view!=='todos')&&<div className="flex min-h-11 items-center justify-between gap-2 px-1">
-          {visibleEligible.length>1?<button type="button" role="checkbox" aria-checked={allVisibleSelected} onClick={toggleAll} className="flex min-h-11 items-center gap-2 text-xs font-bold text-zinc-200">
+          {visibleEligible.length>1?<button type="button" role="checkbox" aria-checked={allVisibleSelected} onClick={toggleAll} className="flex min-h-11 items-center gap-2 text-xs font-bold text-teal-300">
             <SelectionMark checked={allVisibleSelected}/>Selecionar todos ({visibleEligible.length})</button>:<span/>}
           {view!=='todos'&&<button type="button" onClick={()=>setView('todos')} className="min-h-11 text-xs font-bold text-sky-300">{view==='revisar'?'A revisar':'Prontos'} · ver todos</button>}
         </div>}
@@ -546,10 +592,9 @@ export default function DeliveryInboxPage() {
           <PremiumEmptyState
             icon={<Inbox size={20} />}
             title={storageFailed ? 'Conferência pendente' : active.length === 0 && !pendingCount ? (launched.length ? 'Importação concluída' : 'Tudo em dia') : 'Nada nesta seleção'}
-            action={active.length === 0 ? <button type="button" onClick={() => { const field = textRef.current; field?.scrollIntoView({ behavior: 'smooth', block: 'center' }); field?.focus(); }} className="min-h-11 rounded-xl bg-violet-500/15 px-4 text-xs font-bold text-violet-200">Colar pedidos</button> : undefined}
             description={active.length === 0
-              ? 'Cole os pedidos acima; os rascunhos aparecerão aqui após a análise.'
-              : 'Use Pendentes para consultar os demais pedidos.'}
+              ? 'Nenhum pedido aguardando revisão.'
+              : 'Use Todas as datas ou limpe os filtros para consultar os demais pedidos.'}
           />
         ) : (
           <section className="space-y-2">
@@ -565,6 +610,15 @@ export default function DeliveryInboxPage() {
                 selected={!unselected.includes(draft.id)}
                 onToggle={() => toggle(draft.id)}
                 onLaunch={() => launch(draft)}
+                onDirectConfirm={() => {
+                  setSingleBatchIds([draft.id]);
+                  setReviewing(true);
+                }}
+                onGuidedReview={() => {
+                  const list = review.some(item => item.id === draft.id) ? review : [draft];
+                  const idx = Math.max(0, list.findIndex(item => item.id === draft.id));
+                  setGuidedReviewState({ ids: list.map(item => item.id), startIndex: idx });
+                }}
                 onSource={(source)=>{
                    const interpreted=parseUniversalOrders(draft.rawText,source,{knownNeighborhoods:neighborhoods,knownCustomerNames});
                    if(interpreted.length!==1||interpreted[0].source!==source){toast.warning('Confira a origem e o texto original antes de continuar.');return;}
@@ -592,39 +646,89 @@ export default function DeliveryInboxPage() {
           </section>
         )}
 
-        {!(importOpen||active.length===0||text.trim())&&<button type="button" onClick={()=>{setImportOpen(true);window.scrollTo({top:0,behavior:'smooth'});}} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 text-sm font-bold text-white active:scale-[.98]"><ClipboardPaste size={20} strokeWidth={1.75} aria-hidden="true"/>Importar com Ligeiro</button>}
-
-        {discarded.length > 0 && (
-          <details className="rounded-2xl border border-zinc-900 bg-zinc-900/25 p-3">
-            <summary className="cursor-pointer text-[11px] font-black text-zinc-600">
-              Descartados no período
+        {(discarded.length > 0 || historyOpen) && (
+          <details open={historyOpen} onToggle={(event)=>setHistoryOpen(event.currentTarget.open)} className="rounded-2xl border border-zinc-800/80 bg-zinc-900/35 p-3">
+            <summary className="cursor-pointer text-xs font-bold text-zinc-400">
+              Descartados no período ({discarded.length})
             </summary>
 
-            <div className="mt-2 space-y-2">
-              {discarded.map((draft) => (
-                  <button
-                    key={draft.id}
-                    onClick={() => restore(draft.id)}
-                    className="flex w-full items-center justify-between rounded-xl bg-zinc-950 p-3 text-left text-[11px] text-zinc-500"
-                  >
-                    <span className="truncate">
-                      {draft.parsed.customerName ||
-                        draft.parsed.address ||
-                        "Rascunho"}
-                    </span>
-                    <RotateCcw size={13} />
-                  </button>
-                ))}
-            </div>
+            {discarded.length === 0 ? (
+              <p className="mt-2 text-xs text-zinc-500">Nenhum rascunho descartado neste período.</p>
+            ) : (
+              <div className="mt-2 space-y-2">
+                {discarded.map((draft) => {
+                  const val = draftValue(draft);
+                  const orderTag = draft.parsed.orderId ? `#${draft.parsed.orderId}` : '';
+                  const identity = [sourceMeta[draft.source].label, orderTag, draft.dayKey].filter(Boolean).join(' · ');
+                  return (
+                    <div
+                      key={draft.id}
+                      className="flex items-center justify-between gap-2.5 rounded-xl border border-white/[.06] bg-zinc-950/90 p-3 text-left"
+                    >
+                      <DeliveryOriginBadge channel={sourceChannel[draft.source]} size="compact" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold text-zinc-200">
+                          {draft.parsed.customerName || draft.parsed.address || 'Rascunho'}
+                        </p>
+                        <p className="truncate text-[11px] text-zinc-400">
+                          {identity}{val > 0 ? ` · ${money(val)}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => restore(draft.id)}
+                        className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-zinc-700 px-2.5 text-[11px] font-bold text-teal-300"
+                      >
+                        <RotateCcw size={13} aria-hidden="true" />
+                        Restaurar
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </details>
         )}
         {selected.length>0&&<div data-batch-bar className="sticky bottom-[82px] z-30 space-y-1 bg-zinc-950/95 pt-2 backdrop-blur">
-          <button type="button" onClick={()=>setReviewing(true)} className="min-h-12 w-full rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 active:scale-[.98]">Lançar selecionados ({selected.length})</button>
-          <p className="pb-1 text-center text-[11px] text-zinc-500">Lançar individualmente continua disponível</p>
+          <button type="button" onClick={()=>{setSingleBatchIds(null);setReviewing(true);}} className="min-h-12 w-full rounded-2xl bg-teal-600 text-sm font-bold text-white active:scale-[.98]">Lançar selecionados ({selected.length})</button>
+          <p className="pb-1 text-center text-[11px] text-zinc-500">Confirmação individual continua disponível</p>
         </div>}
-        {reviewing&&<InboxBatchSheet progress={batch.progress} routes={openRoutes} onClose={()=>setReviewing(false)} onConfirm={orders=>void launchSelected(orders)}
+        {analyzedIds&&<InboxAnalyzedSheet
+          drafts={effectiveDrafts.filter(draft=>analyzedIds.includes(draft.id)&&draft.status!=='launched'&&draft.status!=='discarded')}
+          modes={storeSettings.marketplaceDeliveryModes}
+          uncertainIds={batch.uncertain}
+          onClose={()=>setAnalyzedIds(null)}
+          onGuidedReview={(reviewDrafts)=>{
+            setAnalyzedIds(null);
+            setGuidedReviewState({ids:reviewDrafts.map(item=>item.id),startIndex:0});
+          }}
+          onConfirmSelected={(selectedIds)=>{
+            setAnalyzedIds(null);
+            setSingleBatchIds(selectedIds);
+            setReviewing(true);
+          }}
+        />}
+        {guidedReviewState&&<InboxGuidedReview
+          drafts={guidedReviewState.ids.map(id=>effectiveDrafts.find(item=>item.id===id)).filter((item):item is DeliveryInboxDraft=>Boolean(item))}
+          startIndex={guidedReviewState.startIndex}
+          modes={storeSettings.marketplaceDeliveryModes}
+          onClose={()=>setGuidedReviewState(null)}
+          onOpenFull={(draft)=>{
+            setGuidedReviewState(null);
+            launch(draft);
+          }}
+          onSave={(updated)=>{
+            try{
+              persist(drafts.map(item=>item.id===updated.id?updated:item));
+              toast.success('Revisão salva no rascunho.');
+            }catch{
+              toast.error('Não foi possível salvar a revisão. O rascunho anterior foi preservado.');
+            }
+          }}
+        />}
+        {reviewing&&<InboxBatchSheet progress={batch.progress} routes={openRoutes} onClose={()=>{setReviewing(false);setSingleBatchIds(null);}} onConfirm={orders=>void launchSelected(orders)}
           onCreateRoute={()=>{keepContext();router.push(withCurrentOperationalReturnTo('/rotas/nova',true));}}
-          items={selected.map(draft=>({id:draft.id,label:draftLabel(draft),channel:sourceChannel[draft.source],mode:plans.get(draft.id)!.mode,value:draftValue(draft),destination:draft.parsed.address||''}))}/>}
+          items={batchDrafts.map(draft=>({id:draft.id,label:draftLabel(draft),channel:sourceChannel[draft.source],mode:plans.get(draft.id)!.mode,value:draftValue(draft),destination:draft.parsed.address||''}))}/>}
         </div>}
       </div>
     </main>
@@ -635,10 +739,10 @@ function SelectionMark({checked}:{checked:boolean}){
   return <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border ${checked?'border-emerald-400 bg-emerald-500 text-zinc-950':'border-zinc-600'}`}>{checked&&<Check size={14} strokeWidth={3}/>}</span>;
 }
 
-/** CI-R15-04: cartão compacto; o detalhe completo abre em "Revisar". */
+/** CI-R15-04 / D03: cartão compacto; confirmação direta para prontos e revisão guiada para pendentes. */
 function DraftCard({
   draft,plan,uncertain,selected,onToggle,
-  onLaunch,
+  onLaunch,onDirectConfirm,onGuidedReview,
   onDiscard,onSource,onDistinct,onResolve,
 }: {
   draft: DeliveryInboxDraft;
@@ -647,6 +751,8 @@ function DraftCard({
   selected: boolean;
   onToggle: () => void;
   onLaunch: () => void;
+  onDirectConfirm: () => void;
+  onGuidedReview: () => void;
   onDiscard: () => void;
   onSource:(source:DeliveryInboxDraft['source'])=>void;
   onDistinct:()=>void;
@@ -677,7 +783,7 @@ function DraftCard({
   const compactMode = plan?.mode==='external_delivery'&&!paymentUncertain&&paymentSummary?'Plataforma · pago':plan?modeLabel[plan.mode]:null;
 
   return (
-    <article data-inbox-card={draft.id} className={`rounded-2xl border-l-[3px] py-2 pl-3 pr-2 ${duplicate?'bg-red-500/[.06]':good?'bg-white/[.04]':'bg-amber-500/[.06]'}`} style={{borderLeftColor:originAccent(channel)}}>
+    <article data-inbox-card={draft.id} className={`rounded-2xl border border-l-[3px] py-2 pl-3 pr-2 ${duplicate?'border-red-500/25 bg-red-500/[.06]':good?'border-zinc-800/80 bg-white/[.04]':'border-amber-500/30 bg-amber-500/[.06]'}`} style={{borderLeftColor:originAccent(channel)}}>
       <div className="flex items-start gap-2.5">
         <DeliveryOriginBadge channel={channel} size="compact"/>
         <div className="min-w-0 flex-1">
@@ -691,7 +797,7 @@ function DraftCard({
         </div>
         <div className="shrink-0 text-right">
           {price && !draft.parsed.financialReview
-            ? <p className="text-sm font-black tabular-nums text-zinc-50"><span className="sr-only">{'Valor identificado'}: </span>R$ {price}</p>
+            ? <p className="text-sm font-bold tabular-nums text-zinc-50"><span className="sr-only">{'Valor identificado'}: </span>R$ {price}</p>
             : <p className="text-[11px] font-semibold text-amber-300">{draft.parsed.financialReview ? 'Valor a confirmar' : 'Valor não identificado'}</p>}
           {batchable&&<button type="button" role="checkbox" aria-checked={selected} aria-label={`Selecionar ${name}`} onClick={onToggle} className="-mr-1 ml-auto grid h-11 w-11 place-items-center"><SelectionMark checked={selected}/></button>}
         </div>
@@ -720,19 +826,45 @@ function DraftCard({
         {paymentSummary&&<p className="font-semibold">{paymentSummary}</p>}
         {draft.parsed.changeFor&&<p className="text-amber-200">Troco para R$ {draft.parsed.changeFor}{change>0&&parseInboxMoney(draft.parsed.customerCharge)>0?` · devolver R$ ${amountBR(change)}`:''}</p>}
         <p className="whitespace-pre-wrap break-words text-zinc-400"><span className="block font-bold text-zinc-300">Texto original</span>{draft.rawText}</p>
-        <button type="button" onClick={onDiscard} className="min-h-11 text-xs font-bold text-red-300">Descartar rascunho</button>
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <button type="button" onClick={onLaunch} disabled={duplicate || launching || uncertain || draft.source==='texto'} className="min-h-11 text-xs font-bold text-teal-300 disabled:text-zinc-600">Abrir cadastro completo</button>
+          <button type="button" onClick={onDiscard} className="min-h-11 text-xs font-bold text-red-300">Descartar rascunho</button>
+        </div>
       </div>}
 
       <div className="mt-1 flex items-center justify-between gap-2 border-t border-white/[.07] pt-1">
-        <button type="button" aria-expanded={open} onClick={()=>setOpen(value=>!value)} className="min-h-11 px-1 text-xs font-bold text-zinc-400">{open?'Fechar':'Revisar'}</button>
-        <button type="button"
-          onClick={onLaunch}
-          disabled={duplicate || launching || uncertain || draft.source==='texto'}
-          className="flex min-h-11 items-center gap-1 px-1 text-xs font-bold text-emerald-300 disabled:text-zinc-600"
-        >
-          {launching ? 'Aguardando retorno' : needsReview ? "Abrir e revisar" : "Lançar entrega"}
-          <ChevronRight size={14} aria-hidden="true"/>
-        </button>
+        <button type="button" aria-expanded={open} onClick={()=>setOpen(value=>!value)} className="min-h-11 px-1 text-xs font-semibold text-zinc-400">{open?'Fechar':'Editar dados'}</button>
+        {batchable ? (
+          <button
+            type="button"
+            onClick={onDirectConfirm}
+            disabled={duplicate || launching || uncertain || draft.source==='texto'}
+            className="flex min-h-11 items-center gap-1 px-1 text-xs font-bold text-teal-300 disabled:text-zinc-600"
+          >
+            Confirmar pedido
+            <ChevronRight size={14} aria-hidden="true"/>
+          </button>
+        ) : needsReview ? (
+          <button
+            type="button"
+            onClick={onGuidedReview}
+            disabled={duplicate || launching || uncertain}
+            className="flex min-h-11 items-center gap-1 px-1 text-xs font-bold text-amber-300 disabled:text-zinc-600"
+          >
+            Revisar pendência
+            <ChevronRight size={14} aria-hidden="true"/>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onLaunch}
+            disabled={duplicate || launching || uncertain || draft.source==='texto'}
+            className="flex min-h-11 items-center gap-1 px-1 text-xs font-bold text-emerald-300 disabled:text-zinc-600"
+          >
+            {launching ? 'Aguardando retorno' : 'Confirmar pedido'}
+            <ChevronRight size={14} aria-hidden="true"/>
+          </button>
+        )}
       </div>
     </article>
   );

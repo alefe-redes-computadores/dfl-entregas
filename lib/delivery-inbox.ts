@@ -326,17 +326,51 @@ export function createInboxDraft(
   };
 }
 
-/** Trocar a origem relê só o que depende dela: o que já era conhecido e a nova leitura não trouxe permanece. */
+/** Trocar a origem ou reanalisar rascunho legado preserva o que já era conhecido e confirmado. */
 export function reinterpretInboxDraft(previous: DeliveryInboxDraft, next: DeliveryInboxDraft): DeliveryInboxDraft {
   const parsed = { ...next.parsed };
-  const kept = ['orderId', 'customerName', 'phone', 'address', 'mapsLink', 'customerCharge', 'value', 'changeFor'] as const;
-  for (const field of kept) if (!parsed[field] && previous.parsed[field]) parsed[field] = previous.parsed[field];
+  const kept = [
+    'orderId',
+    'ifoodId',
+    'confirmationCode',
+    'customerName',
+    'phone',
+    'address',
+    'mapsLink',
+    'customerCharge',
+    'value',
+    'subsidy',
+    'deliveryFee',
+    'changeFor',
+  ] as const;
+  for (const field of kept) {
+    if (!parsed[field] && previous.parsed[field]) parsed[field] = previous.parsed[field];
+  }
+  if (!parsed.paymentMethod && previous.parsed.paymentMethod) parsed.paymentMethod = previous.parsed.paymentMethod;
+  if (!parsed.isPaid && previous.parsed.isPaid && !parsed.paymentReview) parsed.isPaid = true;
   if (!parsed.drinks.length) parsed.drinks = previous.parsed.drinks;
   if (!parsed.observations.length) parsed.observations = previous.parsed.observations;
   const missingFields = missingFieldsFor(next.source, parsed);
-  return { ...next, parsed, missingFields, dayKey: previous.dayKey, id: previous.id, createdAt: previous.createdAt, rawText: previous.rawText,
-    distinctFrom: previous.distinctFrom, importConflicts: previous.importConflicts, confidence: missingFields.length ? 0 : 100,
-    status: next.duplicateDeliveryId || missingFields.length || previous.importConflicts?.length ? 'review' : 'ready' };
+  const preservedStatus = previous.status === 'launched' || previous.status === 'discarded'
+    ? previous.status
+    : next.duplicateDeliveryId || missingFields.length || previous.importConflicts?.length
+      ? 'review'
+      : 'ready';
+  return {
+    ...next,
+    parsed,
+    missingFields,
+    dayKey: previous.dayKey,
+    id: previous.id,
+    createdAt: previous.createdAt,
+    updatedAt: new Date().toISOString(),
+    rawText: previous.rawText,
+    distinctFrom: previous.distinctFrom,
+    importConflicts: previous.importConflicts,
+    launchedDeliveryIds: previous.launchedDeliveryIds,
+    confidence: missingFields.length ? 0 : 100,
+    status: preservedStatus,
+  };
 }
 
 /** Cada entrada lida tem um destino declarado: pronta, incompleta, repetida ou não interpretada. */
