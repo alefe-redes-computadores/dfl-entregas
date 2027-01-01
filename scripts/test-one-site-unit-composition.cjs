@@ -5,7 +5,7 @@ function load(file){
   if(cache[file])return cache[file];
   const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const mod={exports:{}};cache[file]=mod.exports;
-  new Function('require','module','exports',js)(id=>load({'./site-addon-groups':'lib/operation/site-addon-groups.ts','./operation/order-composition':'lib/operation/order-composition.ts'}[id]),mod,mod.exports);
+  new Function('require','module','exports',js)(id=>load({'./site-addon-groups':'lib/operation/site-addon-groups.ts','./operation/order-composition':'lib/operation/order-composition.ts','./operation/beverage-normalization':'lib/operation/beverage-normalization.ts'}[id]),mod,mod.exports);
   return cache[file]=mod.exports;
 }
 const {compositionLine,distributionLabels,readUnitComposition}=load('lib/operation/order-composition.ts');

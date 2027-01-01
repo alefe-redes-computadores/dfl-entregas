@@ -26,12 +26,14 @@ assert.deepStrictEqual([low.changeFor,low.cashChangeReview],['',true]);
 assert.strictEqual(P.parseUniversalOrders('Pedido 1234\nCliente: Ana\nEndereço: Rua A, 20\nValor: R$ 30,00').length,1);
 // Novo pedido usa a mesma leitura
 assert.strictEqual(P.parseMarketplaceText('keeta',batch[3]).customerName,'Davi Teste');
-const existing=[{id:'d1',order_id:'9001',origin:'loja',customer_name:'Outra',address_string:'Outra',created_at:new Date().toISOString()}];
+const existing=[{id:'d1',order_id:'9001',origin:'loja',customer_name:'Outra',address_string:'Outra',created_at:'2026-12-23T15:00:00Z'}];
 const draft=I.createInboxDraft(all[0].parsed,all[0].raw,'2026-12-23',existing,0,'loja');
 assert.deepStrictEqual([draft.duplicateDeliveryId,draft.duplicateWeak,draft.status],['d1',true,'review']);
+assert.strictEqual(I.createInboxDraft(all[0].parsed,all[0].raw,'2026-12-24',existing,0,'loja').duplicateDeliveryId,undefined,'número de loja em outro dia não é duplicado');
 const distinct=I.confirmDistinctInboxDraft(draft);
 assert.strictEqual(distinct.duplicateDeliveryId,undefined);
 assert.strictEqual(I.reconcileInboxDraftsWithDeliveries([distinct],existing)[0].duplicateDeliveryId,undefined,'decisão do operador permanece');
-const strong=I.createInboxDraft({...all[2].parsed},all[2].raw,'2026-12-23',[{id:'d2',order_id:'9003',origin:'ifood',created_at:new Date().toISOString()}],0,'ifood');
+const strong=I.createInboxDraft({...all[2].parsed},all[2].raw,'2026-12-23',[{id:'d2',order_id:'9003',origin:'ifood',created_at:'2026-12-23T15:00:00Z'}],0,'ifood');
 assert.strictEqual(I.confirmDistinctInboxDraft(strong).duplicateDeliveryId,'d2','identidade de plataforma não é dispensada');
+assert.strictEqual(I.createInboxDraft({...all[2].parsed,ifoodId:'12345678'},all[2].raw,'2026-12-24',[{id:'global',ifood_id:'12345678',origin:'ifood',created_at:'2026-12-23T15:00:00Z'}],0,'ifood').duplicateDeliveryId,'global','ID longo não depende do dia');
 console.log('Caixa: um pedido por linha, número repetido e troco: OK');

@@ -20,7 +20,7 @@ const checks=[
   ['edição persiste estado',files.editar.includes('paymentStateForInput(paymentMethod,isPaid,externalCourier)')&&files.editar.includes('platformPaymentRecord()')],
   ['card usa semântica central',files.card.includes('deliveryPaymentStateLabel(delivery)')],
   ['duplicidade fraca antiga removida',!files.inbox.includes('Mesmo cliente e endereço já aparecem nas entregas carregadas')],
-  ['duplicidade conservadora por dia+valor',files.inbox.includes('Mesmo cliente, endereço e valor já foram lançados hoje')],
+  ['duplicidade conservadora por dia+valor',files.inbox.includes('Mesmo cliente, endereço e valor já foram lançados nessa data') && files.inbox.includes('draftDay || spDay(')],
 ];
 
 let bad=0;

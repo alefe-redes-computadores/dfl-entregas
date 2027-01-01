@@ -17,7 +17,7 @@ const checks=[
  ['UI usa evidência canônica',(files.nova.includes('customerIdentityEvidence(customer, customerName') || files.nova.includes('customerIdentityEvidence(customer, activeCustomerName'))],
  ['mesmo endereço/nome diferente é revisão',files.nova.includes("kind: 'same_address'")],
  ['parser aceita iFood sem palavra ID',files.parser.includes('ifood(?:\\s+id)?')],
- ['pedido curto limitado ao dia',files.inbox.includes('já lançado hoje')],
+ ['pedido curto limitado ao dia',files.inbox.includes('já lançado nessa data') && files.inbox.includes('existingDay === incomingDay') && files.inbox.includes('draftDay || spDay(')],
  ['rota ativa persistida com armazenamento tolerante a falhas',files.route.includes('rememberOpenRouteId(route.id)')&&files.routeUiStorage.includes('dfl-active-operational-route-v1')],
  ['nova entrega recupera rota ativa',files.nova.includes('readActiveOperationalRouteId()')],
  ['seleção manual persiste rota com proteção',files.nova.includes('setRouteId(id); rememberActiveOperationalRouteId(id)')],

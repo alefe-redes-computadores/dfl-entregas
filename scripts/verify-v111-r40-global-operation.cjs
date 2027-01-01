@@ -27,7 +27,7 @@ const inbox=read('app/loja/caixa-de-entrada/page.tsx');
 const dedupe=read('lib/delivery-inbox.ts');
 check(inbox.includes('dedupeInboxImport(merged.rest, merged.drafts)'), 'Caixa não deduplica lote');
 check(dedupe.includes('if (seen.has(key))') && dedupe.includes('textKeys.has(weak)'), 'Deduplicação forte e legado devem existir');
-check(inbox.includes('saveInboxDay(') && inbox.includes('recoverInterruptedInboxDrafts('), 'Persistência offline da caixa ausente');
+check(inbox.includes('persistInboxDraftChanges(') && inbox.includes('loadAllInboxDrafts(') && inbox.includes('recoverInterruptedInboxDrafts(') && dedupe.includes('localStorage.setItem(write.key,write.encoded)'), 'Persistência offline da caixa ausente');
 const details=read('app/rotas/details/page.tsx');
 check(details.includes("route?.status === 'fechada' ? 0 : 8"), 'Rota encerrada deve recolher sequência');
 check(details.includes('Mostrar mais')&&details.includes('Recolher sequência'), 'Expansão reversível deve permanecer');

@@ -143,7 +143,7 @@ export default function DeliveryInboxPage() {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [view, setView] = useState<InboxView>('todos');
   const [period,setPeriod]=useState<'all'|'today'|'yesterday'>('all');
-  const filterDraft=useFilterDraft({view,period});
+  const filterDraft=useFilterDraft({view});
   const [storageFailed,setStorageFailed]=useState(false);
   const [inboxSearch,setInboxSearch] = useState(() => params.get('q')?.slice(0,110) || '');
   const [visibleLimit, setVisibleLimit] = useState(OPERATION_FIRST_BATCH);
@@ -234,7 +234,8 @@ export default function DeliveryInboxPage() {
   const processText = async () => {
     setImportOpen(true);
     // Lock synchronously: the native haptic awaits before React can disable the button.
-    if (importLock.current || storageFailed) return;
+    if (importLock.current) return;
+    if (storageFailed) return;
     const raw = text.trim();
 
     if (!raw) {
@@ -487,7 +488,10 @@ export default function DeliveryInboxPage() {
             {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,name])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl text-[11px] font-black ${importSource===key?importTone[key]:'text-zinc-400'}`}>{name}</button>)}
           </div>} />:<div className="flex items-baseline justify-between gap-2 px-1"><h2 className="text-sm font-bold text-zinc-50">Pedidos salvos</h2><span className="text-xs tabular-nums text-zinc-400">{active.length} {active.length===1?'pendente':'pendentes'}</span></div>}
         {storageFailed&&<section role="alert" className="rounded-2xl border border-amber-500/30 p-3 text-xs text-amber-200">Não foi possível conferir os dados salvos. Não recadastre pedidos. <button type="button" onClick={reload} className="min-h-11 font-bold underline">Conferir novamente</button></section>}
-        <div className="flex items-center gap-2"><label htmlFor="inbox-period" className="text-xs text-zinc-400">Período</label><select id="inbox-period" value={period} onChange={event=>setPeriod(event.target.value as typeof period)} className="min-h-11 flex-1 rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-xs text-zinc-100"><option value="all">Todas as datas</option><option value="today">Hoje</option><option value="yesterday">Ontem</option></select>{period!=='all'&&<span className="text-xs text-zinc-400">{pendingCount-active.length} fora do período</span>}</div>
+        <div role="group" aria-label="Período dos rascunhos" className="grid grid-cols-3 gap-1 rounded-xl bg-zinc-950/60 p-1">
+          {([['all','Todas as datas'],['today','Hoje'],['yesterday','Ontem']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={period===key} onClick={()=>setPeriod(key)} className={`min-h-11 rounded-lg px-1 text-xs font-semibold ${period===key?'bg-violet-500/20 text-violet-200':'text-zinc-400'}`}>{label}</button>)}
+        </div>
+        {period!=='all'&&pendingCount>active.length&&<p className="px-1 text-xs text-zinc-400">{pendingCount-active.length} pendente(s) fora do período</p>}
         {!batch.progress&&<DeliveryCreationRecovery recovery={batch.recovery} busy={false}/>}
         {failures.length>0&&<section role="alert" aria-label="Pedidos não lançados" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.06] p-3 text-xs">
           <p className="font-bold text-amber-200">Não lançados · continuam na Caixa</p>
@@ -537,7 +541,7 @@ export default function DeliveryInboxPage() {
           ))}
         </nav>
 
-<div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({view:'todos',period:'all'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>{setView(next.view);setPeriod(next.period);})} className="min-h-11 rounded-xl bg-violet-500 text-xs font-black text-white">Aplicar</button></div></FilterSheet>}
+<div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({view:'todos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setView(next.view))} className="min-h-11 rounded-xl bg-violet-500 text-xs font-black text-white">Aplicar</button></div></FilterSheet>}
         {filteredDrafts.length === 0 ? (
           <PremiumEmptyState
             icon={<Inbox size={20} />}
@@ -666,6 +670,11 @@ function DraftCard({
   const state = launching ? 'Aguardando retorno' : uncertain ? 'Sem confirmação' : duplicate ? 'Possível duplicado'
     : draft.source === 'texto' ? 'Origem a confirmar' : needsReview ? 'Revisar pedido' : 'Conferido';
   const good = state === 'Conferido';
+  const paymentUncertain = !!draft.parsed.paymentReview || (plan?.mode==='external_delivery' && !!draft.parsed.changeFor);
+  const paymentSummary = plan&&!draft.parsed.financialReview&&price
+    ? paymentUncertain?'Pagamento a confirmar':plan.mode==='external_delivery'?'Pago pela plataforma · a cobrar R$ 0,00':draft.parsed.isPaid?'Pago · a cobrar R$ 0,00':'A cobrar R$ '+price
+    : null;
+  const compactMode = plan?.mode==='external_delivery'&&!paymentUncertain&&paymentSummary?'Plataforma · pago':plan?modeLabel[plan.mode]:null;
 
   return (
     <article data-inbox-card={draft.id} className={`rounded-2xl border-l-[3px] py-2 pl-3 pr-2 ${duplicate?'bg-red-500/[.06]':good?'bg-white/[.04]':'bg-amber-500/[.06]'}`} style={{borderLeftColor:originAccent(channel)}}>
@@ -677,8 +686,7 @@ function DraftCard({
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px]">
             {good&&<Check size={12} strokeWidth={3} className="shrink-0 text-emerald-400" aria-hidden="true"/>}
             <span className={good?'text-emerald-300':duplicate?'text-red-300':'text-amber-300'}>{state}</span>
-            {plan&&<span className="whitespace-nowrap text-zinc-500">{modeLabel[plan.mode]}</span>}
-            {plan&&!draft.parsed.financialReview&&price&&<span className="text-zinc-400">{draft.parsed.paymentReview||(plan.mode==='external_delivery'&&draft.parsed.changeFor)?'Pagamento a confirmar':plan.mode==='external_delivery'?'Pago pela plataforma · a cobrar R$ 0,00':draft.parsed.isPaid?'Pago · a cobrar R$ 0,00':'A cobrar R$ '+price}</span>}
+            {compactMode&&<span className="whitespace-nowrap text-zinc-500">{compactMode}</span>}
           </p>
         </div>
         <div className="shrink-0 text-right">
@@ -709,6 +717,7 @@ function DraftCard({
       {open&&<div data-draft-detail className="mt-2 space-y-1 border-t border-white/[.07] pt-2 text-xs text-zinc-300">
         {draft.parsed.address&&<p className="break-words">{draft.parsed.address}</p>}
         {draft.source==='ifood'&&draft.parsed.ifoodId&&<p>ID {draft.parsed.ifoodId}</p>}
+        {paymentSummary&&<p className="font-semibold">{paymentSummary}</p>}
         {draft.parsed.changeFor&&<p className="text-amber-200">Troco para R$ {draft.parsed.changeFor}{change>0&&parseInboxMoney(draft.parsed.customerCharge)>0?` · devolver R$ ${amountBR(change)}`:''}</p>}
         <p className="whitespace-pre-wrap break-words text-zinc-400"><span className="block font-bold text-zinc-300">Texto original</span>{draft.rawText}</p>
         <button type="button" onClick={onDiscard} className="min-h-11 text-xs font-bold text-red-300">Descartar rascunho</button>
