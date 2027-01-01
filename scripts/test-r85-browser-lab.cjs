@@ -1506,12 +1506,12 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await box.goto(base+'/loja/caixa-de-entrada?q=',{waitUntil:'domcontentloaded',timeout:120000});
     // E11: sem pedido do Site esperando, a Caixa abre sozinha em Importar, sem toque.
     await box.locator('[data-inbox-card]').first().waitFor();
-    assert.equal(await box.getByRole('button',{name:/^Importar(,|$)/}).getAttribute('aria-pressed'),'true','opens on Importar');
+    assert.equal(await box.locator('button[aria-pressed]').filter({hasText:/^Importar/}).getAttribute('aria-pressed'),'true','opens on Importar');
     assert.equal(await box.locator('[data-inbox-card]').count(),4,'four drafts listed');
     // Escolha manual permanece: ir ao Site não é desfeito pela abertura automática.
     await box.getByRole('button',{name:/^Site(,|$)/}).click();await box.waitForTimeout(3000);
     assert.equal(await box.getByRole('button',{name:/^Site(,|$)/}).getAttribute('aria-pressed'),'true','manual choice kept');
-    await box.getByRole('button',{name:/^Importar(,|$)/}).click();await box.locator('[data-inbox-card]').first().waitFor();
+    await box.locator('button[aria-pressed]').filter({hasText:/^Importar/}).click();await box.locator('[data-inbox-card]').first().waitFor();
     const height=await box.locator('[data-inbox-card]').first().evaluate(node=>node.getBoundingClientRect().height);
     assert(height<=170,'compact inbox card, got '+height);
     await box.getByRole('button',{name:'Filtros',exact:true}).click();
@@ -1520,10 +1520,10 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await box.screenshot({path:path.join(artifacts,'gold-inbox-filters-'+width+'.png'),fullPage:true});
     await box.getByRole('button',{name:'Filtros',exact:true}).click();await manualFilters.getByRole('button',{name:'Limpar',exact:true}).click();await manualFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await manualFilters.waitFor({state:'hidden'});
     await box.getByRole('checkbox',{name:'Selecionar Cliente Lote 4'}).click();
-    await box.getByRole('button',{name:'Lançar selecionados (3)'}).waitFor();
+    await box.getByRole('button',{name:'Conferir e confirmar 3 pedidos'}).waitFor();
     await box.screenshot({path:path.join(artifacts,'inbox-lot-'+width+'.png'),fullPage:true});
     await box.screenshot({path:path.join(artifacts,'inbox-lot-view-'+width+'.png')});
-    await box.getByRole('button',{name:'Lançar selecionados (3)'}).click();
+    await box.getByRole('button',{name:'Conferir e confirmar 3 pedidos'}).click();
     const sheet=box.getByRole('dialog',{name:'Lançar 3 entregas'});await sheet.waitFor();
     assert(await box.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'batch sheet without horizontal overflow');
     await box.screenshot({path:path.join(artifacts,'inbox-batch-sheet-'+width+'.png')});
@@ -1532,8 +1532,8 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await box.locator('[data-inbox-card]').first().getByRole('button',{name:'Abrir cadastro completo'}).click();
     await box.waitForURL(u=>u.pathname==='/entregas/nova',{timeout:120000});
     await box.goBack({waitUntil:'domcontentloaded',timeout:120000});
-    await box.getByRole('button',{name:'Lançar selecionados (3)'}).waitFor({timeout:120000});
-    assert.equal(await box.getByRole('button',{name:/^Importar(,|$)/}).getAttribute('aria-pressed'),'true','returns to the same tab');
+    await box.getByRole('button',{name:'Conferir e confirmar 3 pedidos'}).waitFor({timeout:120000});
+    assert.equal(await box.locator('button[aria-pressed]').filter({hasText:/^Importar/}).getAttribute('aria-pressed'),'true','returns to the same tab');
     assert.equal(await box.getByRole('checkbox',{name:'Selecionar Cliente Lote 4'}).getAttribute('aria-checked'),'false','selection preserved');
     await lot.close();
   }
@@ -1571,9 +1571,9 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await siteFilters.getByRole('button',{name:/Agendados ·/}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await siteFilters.waitFor({state:'hidden'});
     await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).click();await siteFilters.getByRole('button',{name:/Agendados ·/}).waitFor();assert.equal(await siteFilters.getByRole('button',{name:/Agendados ·/}).getAttribute('aria-pressed'),'true');
     await siteFilters.getByRole('button',{name:'Limpar',exact:true}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();
-    await inboxPage.getByRole('button',{name:/^Importar(,|$)/}).click();
+    await inboxPage.locator('button[aria-pressed]').filter({hasText:/^Importar/}).click();
     // Caixa vazia: busca e filtro não aparecem (o filtro dos rascunhos é verificado no cenário com pedidos).
-    assert.equal(await inboxPage.getByRole('button',{name:/^Importar(,|$)/}).getAttribute('aria-pressed'),'true','import tab open');
+    assert.equal(await inboxPage.locator('button[aria-pressed]').filter({hasText:/^Importar/}).getAttribute('aria-pressed'),'true','import tab open');
     assert.equal(await inboxPage.getByRole('button',{name:'Filtros',exact:true}).count(),0,'empty inbox shows no draft filter');
     assert(await inboxPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'empty inbox fits viewport');
     await inboxPage.screenshot({path:path.join(artifacts,'op05-import-'+width+'.png'),fullPage:true});
