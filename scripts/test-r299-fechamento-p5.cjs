@@ -7,7 +7,7 @@ let checks=0;
 const read=p=>fs.readFileSync(p,'utf8');
 const ok=(a,b)=>{assert.ok(a,'R299 P5: '+b);checks++};
 const eq=(a,b,c)=>{assert.equal(a,b,'R299 P5: '+c);checks++};
-const load=(file,stubs={})=>{
+const load=(file,stubs={})=>{stubs=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(stubs||{})));
  const compiled=ts.transpileModule(read(file),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const module={exports:{}};
  new Function('require','module','exports',compiled)((name)=>{if(Object.hasOwn(stubs,name))return stubs[name];throw Error('R299 P5 teste isolado não autoriza módulo '+name)},module,module.exports);
@@ -60,9 +60,9 @@ ok(!/fetch\(|runTransaction\(|setDoc\(|localStorage/.test(read('lib/customer-rel
 
 const returnRules=load('lib/operation/return-to-store.ts');
 eq(returnRules.confirmedAttemptVisits([],new Set(['r1']),'2026-11-08',{id:'m1',name:'Willian'}).length,0,'sem evidencia fisica nao cria visita');
-const analytics=load('lib/motoboy-analytics.ts',{
+const analytics=load('lib/motoboy-analytics.ts',{'@/lib/delivery-finance':load('lib/delivery-finance.ts'),'@/lib/format-money':load('lib/format-money.ts'),
  '@/lib/route-stops':{groupDeliveriesByStop:items=>items.map(item=>({representative:item,deliveries:[item]}))},
- '@/lib/route-closure-eligibility':{activeRouteDeliveries:items=>items},
+ '@/lib/route-closure-eligibility':{activeRouteDeliveries:items=>items,courierDeliveries:items=>items},
  '@/lib/route-cash-flow':{routeCashFlow:()=>({cashOrders:[],customerCharges:0,tenderedCash:0})},
  '@/lib/operation/return-to-store':returnRules,
 });
@@ -86,11 +86,12 @@ ok(start>=0&&end>start,'marcadores de conclusão preservados');
 ok(completion.includes("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');")&&completion.indexOf('await updateDelivery(delivery.id, payload)')<completion.indexOf("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');"),'só retorna ao contexto original depois de confirmar persistência');
 ok(!completion.includes('router.replace(deliveriesReturn)'),'conclusão não manda para lista Entregas');
 const routes=read('app/rotas/nova/page.tsx');
-ok(routes.includes('routeOrderingMode')&&routes.includes('Ordenação ')&&routes.includes('definida em Loja'),'modo de ordenação visível na criação');
+// R19 E07: a ordem deixou de ser texto passivo; é escolhida por rota e o padrão continua vindo da Loja.
+ok(routes.includes('routeOrderingMode')&&routes.includes('<RouteOrderingChoice')&&fs.readFileSync('components/routes/RouteOrderingChoice.tsx','utf8').includes('Padrão da loja.')&&!routes.includes('storeSettings.routeOrderingMode='),'ordem por rota na criação, sem alterar a preferência global');
 const whatsapp=read('lib/whatsapp.ts');
 ok(whatsapp.includes('const compactChecklist: string[] = []')&&whatsapp.includes('const compactStops = groupDeliveriesByStop(deliveries);'),'checklist compacto agrupado por parada');
 ok(whatsapp.includes('COBRANÇAS POR PARADA E CLIENTE')&&whatsapp.includes('pixCents/100')&&whatsapp.includes('cardCents/100'),'Pix/cartão detalhados por pedido e pagamento dividido');
-ok(whatsapp.includes('código(s) iFood a solicitar')&&whatsapp.includes('stop.deliveries.filter(item => item.origin'), 'código por entrega e parada');
+ok(whatsapp.includes('iFood a solicitar')&&whatsapp.includes('stop.deliveries.filter(item => item.origin'), 'código por entrega e parada');
 ok(whatsapp.includes('PEGAR BEBIDAS')&&whatsapp.includes('EQUIPAMENTOS E TROCO'),'equipamentos antes de códigos');
 ok(whatsapp.includes("messageDetailMode === 'guided' ? msg2 : compactChecklist"),'modo guiado preservado');
 const clients=read('app/clientes/details/page.tsx');

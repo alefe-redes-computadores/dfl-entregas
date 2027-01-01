@@ -31,7 +31,9 @@ assert.equal((output.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCatego
 const m=new Module(modulePath,module);m.filename=modulePath;m.paths=module.paths;const orig=m.require.bind(m);
 const analyticsModule={exports:{}};
 new Function('require','module','exports',ts.transpileModule(fs.readFileSync('lib/integration/server/analyticsRevision.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(require,analyticsModule,analyticsModule.exports);
-m.require=(name)=>name==='server-only'?{}:name==='firebase-admin/firestore'?{FieldValue:{delete:()=>D}}:name==='./admin'?{adminDb:fakeDb}:name==='./analyticsRevision'?analyticsModule.exports:orig(name);
+const terminalModule={exports:{}};
+new Function('require','module','exports',ts.transpileModule(fs.readFileSync('lib/integration/server/siteTerminalAuthority.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>name==='server-only'?{}:name==='./admin'?{adminDb:fakeDb}:require(name),terminalModule,terminalModule.exports);
+m.require=(name)=>name==='server-only'?{}:name==='firebase-admin/firestore'?{FieldValue:{delete:()=>D}}:name==='./admin'?{adminDb:fakeDb}:name==='./analyticsRevision'?analyticsModule.exports:name==='./siteTerminalAuthority'?terminalModule.exports:orig(name);
 m._compile(output.outputText,modulePath);
 const repo=m.exports;
 const sample=(id)=>({event_id:id,event_type:'delivery.completed',source_system:'dfl_entregas',entity_type:'delivery',entity_id:id,schema_version:1,payload:{},status:'pending',attempts:0,created_at:'2026-10-21T12:00:00.000Z'});

@@ -1,3 +1,4 @@
+import { platformPrepaidEvidence, importedPlatformPaid } from '@/lib/delivery-finance';
 import { findDetachedIfoodIdentifiers, type ParsedIfoodOrder } from '@/lib/ifood-order-parser';
 
 export type IfoodParseQuality = {
@@ -46,7 +47,7 @@ export function buildIfoodRecognitionSummary(orders: ParsedIfoodOrder[]) {
     add(`customer-${index}`, order.customerName ? `${prefix}${order.customerName}` : '', 'identity');
     add(`phone-${index}`, order.phone ? `${prefix}Telefone identificado` : '', 'logistics');
     add(`address-${index}`, order.address || order.mapsLink ? `${prefix}${order.mapsLink && !order.address ? 'Mapa identificado' : 'Endereço identificado'}` : '', 'logistics');
-    add(`payment-${index}`, order.paymentMethod ? `${prefix}${order.isPaid ? 'Pago no app' : `Pagamento: ${order.paymentMethod}`}` : '', 'financial');
+    add(`payment-${index}`, platformPrepaidEvidence('ifood', order) ? `${prefix}Pago pela plataforma` : order.paymentMethod ? `${prefix}Pagamento: ${order.paymentMethod}` : '', 'financial');
     add(`charge-${index}`, order.customerCharge ? `${prefix}Cliente paga ${money(order.customerCharge)}` : '', 'financial');
     add(`subsidy-${index}`, order.subsidy ? `${prefix}Cupom iFood ${money(order.subsidy)}` : '', 'financial');
     add(`change-${index}`, order.changeFor ? `${prefix}Troco para ${money(order.changeFor)}` : '', 'attention');
@@ -119,8 +120,8 @@ export function buildIfoodParseGuide(text: string, order?: ParsedIfoodOrder): If
     },
     {
       key: 'payment', label: 'Pagamento',
-      state: order?.paymentMethod ? 'complete' : hasPaymentCue ? 'partial' : 'missing',
-      value: order?.paymentMethod ? (order.isPaid ? 'Pago no app' : order.paymentMethod) : '',
+      state: order && (order.paymentMethod || platformPrepaidEvidence('ifood', order)) ? 'complete' : hasPaymentCue ? 'partial' : 'missing',
+      value: order && platformPrepaidEvidence('ifood', order) ? 'Pago pela plataforma' : order?.paymentMethod || '',
       hint: hasPaymentCue ? 'Informe valor/estado' : 'Pago, Pix, dinheiro ou cartão',
     },
   ];
@@ -133,7 +134,7 @@ export function assessIfoodParseQuality(orders: ParsedIfoodOrder[]): IfoodParseQ
     if(!order.orderId) fields.push('pedido');
     if(!order.customerName||order.identityReview) fields.push('cliente');
     if(!order.address && !order.mapsLink) fields.push('endereço');
-    if(!order.paymentMethod||order.paymentReview) fields.push('pagamento');
+    if((!order.paymentMethod&&!platformPrepaidEvidence('ifood',order))||order.paymentReview) fields.push('pagamento');
     if((!order.customerCharge&&!order.value)||order.financialReview) fields.push('valor');
     if(order.cashChangeReview) fields.push('troco');
     return {index,fields};
@@ -151,8 +152,8 @@ export function orderReviewFields(order:ParsedIfoodOrder,source:string,mode?:str
  if(source==='ifood'&&!/^\d{8}$/.test(order.ifoodId))fields.push('ID iFood');
  if((mode!=='counter'&&!order.customerName)||order.identityReview)fields.push('cliente');
  if((!order.customerCharge&&!order.value)||order.financialReview)fields.push('valor');
- if(order.paymentReview||(!order.paymentMethod&&!(mode==='external_delivery'&&(source==='keeta'||source==='food99'))))fields.push('forma de pagamento');
- if(order.cashChangeReview)fields.push('troco');
+ if(order.paymentReview||(!order.paymentMethod&&!importedPlatformPaid(source,mode,order)))fields.push('forma de pagamento');
+ if(order.cashChangeReview||(mode==='external_delivery'&&order.changeFor))fields.push('troco');
  if(mode==='delivery'&&!order.address&&!order.mapsLink)fields.push('endereço');
  if(!order.orderId&&!order.customerName&&!order.customerCharge&&!order.value&&!order.phone&&!order.address&&!order.mapsLink)fields.push('texto não interpretado');
  return fields;

@@ -1,6 +1,6 @@
 import type { Delivery } from '@/types';
-import { deliveryCustomerCharge, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
-import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { deliveryCustomerCharge, courierCustodyState, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import { countsForCourier } from '@/lib/operation/order-cancellation';
 
 /** R110 P5: apenas uma divisao integralmente validada pode determinar o dinheiro fisico. */
 function cashPaymentPart(delivery: Delivery): { charge: number; tendered: number } | null {
@@ -45,6 +45,17 @@ const safeMoney = (value: unknown) => {
  * O caixa físico esperado na volta NÃO é simplesmente a soma das vendas:
  * bag inicial + dinheiro recebido - troco devolvido em espécie.
  */
+/** Troco pedido neste pedido, na mesma conta do caixa da rota. `null` quando não há troco a levar. */
+export function orderCashChange(delivery: Delivery): { tendered: number; change: number } | null {
+  if (deriveDeliveryPaymentState(delivery) !== 'collect_on_delivery') return null;
+  const split = delivery.payment_splits?.length ? cashPaymentPart(delivery) : null;
+  if (delivery.payment_splits?.length ? !split : delivery.payment_method !== 'dinheiro') return null;
+  const charge = split ? split.charge : deliveryCustomerCharge(delivery);
+  const tendered = split ? split.tendered : safeMoney(delivery.change_for);
+  const change = Math.round(tendered * 100) - Math.round(charge * 100);
+  return charge > 0 && change > 0 ? { tendered, change: change / 100 } : null;
+}
+
 export type RouteCashChangePolicy = 'reuse_previous_receipts' | 'initial_fund_only';
 
 export function routeCashFlow(deliveries: Delivery[], initialCashInput = 0, changePolicy: RouteCashChangePolicy = 'reuse_previous_receipts') {
@@ -54,8 +65,8 @@ export function routeCashFlow(deliveries: Delivery[], initialCashInput = 0, chan
   const cashOrders = deliveries
     .filter(
       (delivery) =>
-        !isCancelledSiteDelivery(delivery) &&
-        deriveDeliveryPaymentState(delivery) === 'collect_on_delivery' &&
+        countsForCourier(delivery) &&
+        courierCustodyState(delivery) === 'collect_on_delivery' &&
         (delivery.payment_splits?.length ? (cashPaymentPart(delivery)?.charge ?? 0) > 0 : delivery.payment_method === 'dinheiro'),
     )
     .map((delivery) => {
@@ -145,7 +156,9 @@ export function parseMoneyDraft(raw: string) {
 
   const lastComma = clean.lastIndexOf(',');
   const lastDot = clean.lastIndexOf('.');
-  const decimalIndex = Math.max(lastComma, lastDot);
+  // pt-BR: só pontos em grupos de 3 dígitos ("1.000", "12.500.000") são milhares, nunca decimais.
+  const thousandsOnly = lastComma < 0 && /^-?\d{1,3}(\.\d{3})+$/.test(clean);
+  const decimalIndex = thousandsOnly ? -1 : Math.max(lastComma, lastDot);
 
   let normalized = clean;
 
@@ -174,3 +187,8 @@ export function moneyValueToDraft(value: number) {
   const safe = Number.isFinite(value) ? Math.max(0, value) : 0;
   return normalizeMoneyDraft(String(Math.round(safe * 100)));
 }
+
+/** Dinheiro da taxa de nova tentativa que passou pela mão de quem entregou (também em pedido já pago). */
+export const redeliveryFeeCashCents = (delivery: Delivery): number =>
+  (delivery.redelivery_fee_receipts || []).reduce((sum, item) =>
+    sum + (item.method === 'dinheiro' && Number.isSafeInteger(item.amount_cents) && item.amount_cents > 0 ? item.amount_cents : 0), 0);

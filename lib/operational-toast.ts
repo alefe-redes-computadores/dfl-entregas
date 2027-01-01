@@ -20,7 +20,18 @@ function clearTerminalTimer(id:string|number){
  if(timer!==undefined)clearTimeout(timer);
  terminalTimers.delete(id);
 }
+/** Erro cru do Firebase (em inglês) nunca chega à pessoa: vira frase de operação. Texto próprio do app passa intacto. */
+export function humanFeedback<T>(message:T):T|string{
+ if(typeof message!=='string')return message;
+ if(/insufficient permissions|permission-denied|PERMISSION_DENIED/i.test(message))return 'Esta conta não tem permissão para essa ação.';
+ if(/client is offline|unavailable|network-request-failed|Failed to fetch|deadline-exceeded/i.test(message))return 'Sem conexão com o servidor. Confira a internet e tente de novo.';
+ if(/requires-recent-login|user-token-expired|unauthenticated/i.test(message))return 'Entre novamente na conta para continuar.';
+ if(/quota|resource-exhausted/i.test(message))return 'O serviço está ocupado agora. Tente de novo em alguns minutos.';
+ if(/FirebaseError|^Firebase:/.test(message))return 'Não foi possível concluir. Tente de novo.';
+ return message;
+}
 function present(kind:string,method:typeof sonnerToast.success,message:ToastMessage,data?:ToastData){
+ message=humanFeedback(message) as ToastMessage;
  const id=stableId(kind,message,data);
  clearTerminalTimer(id);
  if(kind==='loading')return method(message,{...data,id});
@@ -129,6 +140,13 @@ export function operationalErrorExplanation(error:unknown):string{
  default:return 'A confirmação não foi obtida. Confira o registro antes de repetir.';
  }
 }
+/** Mensagem própria do app segue como está; erro técnico (com código, em inglês) vira explicação em português. */
+export function readableError(error:unknown,fallback:string):string{
+ if(!(error instanceof Error)||!error.message)return fallback;
+ const code='code' in error&&typeof error.code==='string'?error.code.replace(/^firestore\//,''):'';
+ if(['permission-denied','unauthenticated','not-found','unavailable','deadline-exceeded','aborted'].includes(code))return operationalErrorExplanation(error);
+ return code||/insufficient permissions|failed to fetch|network ?error|firebase|firestore/i.test(error.message)?fallback:error.message;
+}
 export function feedbackWithDetails(kind:'error'|'warning'|'success'|'info',title:string,detail:FeedbackDetail,data?:ToastData){
  const {owner,summary,rows}=detail;
  const snapshot:FeedbackDetail={owner,title:detail.title,summary,rows:rows.map(r=>({label:r.label,detail:r.detail}))};
@@ -139,5 +157,5 @@ export function feedbackWithDetails(kind:'error'|'warning'|'success'|'info',titl
 export function batchCompletionFeedback(total:number,confirmed:number){
  if(!Number.isSafeInteger(total)||!Number.isSafeInteger(confirmed)||total<1||confirmed<0||confirmed>total)throw Error('Invalid batch counts');
  const unconfirmed=total-confirmed;
- return {confirmed,unconfirmed,kind:unconfirmed?'error':'success',title:unconfirmed?(confirmed?confirmed+' confirmada(s) · '+unconfirmed+' sem confirmação':unconfirmed+' entrega(s) sem confirmação'):(total===1?'Entrega concluída.':total+' entregas concluídas na parada.')};
+ return {confirmed,unconfirmed,kind:unconfirmed?'error':'success',title:unconfirmed?(confirmed?confirmed+' '+(confirmed===1?'confirmada':'confirmadas')+' · '+unconfirmed+' sem confirmação':unconfirmed+' '+(unconfirmed===1?'entrega':'entregas')+' sem confirmação'):(total===1?'Entrega concluída.':total+' entregas concluídas na parada.')};
 }

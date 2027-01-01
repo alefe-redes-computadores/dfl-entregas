@@ -6,6 +6,7 @@ import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
 import { SUPPLY_UNIT_LABELS } from '@/lib/stock-supply';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 export default function ArchivedStock() {
   // Seletores do Zustand não podem fabricar arrays novos a cada leitura.
@@ -38,20 +39,20 @@ export default function ArchivedStock() {
           <article key={product.id} className="flex items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-zinc-800 text-zinc-500"><PackageX size={18} /></span>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-black text-zinc-200">{product.name}</p>
-              <p className="text-[10px] text-zinc-600">
+              <p className="line-clamp-2 break-words font-black text-zinc-200">{product.name}</p>
+              <p className="text-[11px] text-zinc-600">
                 {product.current_quantity.toLocaleString('pt-BR')} {SUPPLY_UNIT_LABELS[product.unit]} preservados
               </p>
             </div>
             <button type="button" disabled={restoringId !== null} aria-busy={restoringId === product.id}
               onClick={() => void restore(product.id)}
-              className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-emerald-500/10 px-3 text-[10px] font-black text-emerald-400 disabled:opacity-50">
+              className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-emerald-500/10 px-3 text-[11px] font-black text-emerald-400 disabled:opacity-50">
               <ArchiveRestore size={15} />{restoringId === product.id ? 'Restaurando...' : 'Reativar'}
             </button>
           </article>
         ))}
         {!products.length && (
-          <p className="rounded-2xl border border-dashed border-zinc-800 py-14 text-center text-sm text-zinc-600">Nenhum produto arquivado.</p>
+          <PremiumEmptyState compact title="Nenhum produto arquivado."/>
         )}
       </div>
     </div>

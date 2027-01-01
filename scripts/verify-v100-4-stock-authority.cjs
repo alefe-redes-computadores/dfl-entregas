@@ -41,7 +41,11 @@ assert.throws(()=>planStockMovement(original,{...draft,type:'saida',quantity:0},
 assert.throws(()=>planStockMovement(original,{...draft,type:'entrada',quantity:0.00001},now),/pequena demais/);
 assert.throws(()=>planStockMovement(original,{...draft,type:'entrada',quantity:NaN},now),/Quantidade inválida/);
 assert.throws(()=>planStockMovement(original,{...draft,unit_cost:Infinity},now),/Custo informado inválido/);
-assert.throws(()=>planStockMovement({...original,current_quantity:-1},draft,now),/Saldo inválido/);
+assert.throws(()=>planStockMovement({...original,current_quantity:Number.NaN},draft,now),/Saldo inválido/);
+// E13: saldo negativo é legítimo; só a venda realizada pode ir além do saldo, a saída manual continua barrada.
+assert.throws(()=>planStockMovement({...original,current_quantity:-1},{...draft,expected_balance:undefined,type:'saida',quantity:1},now),/Saldo insuficiente/);
+assert.equal(planStockMovement({...original,current_quantity:0},{...draft,expected_balance:undefined,type:'saida',quantity:1,source_kind:'delivery_beverage_auto'},now).record.balance_after,-1);
+assert.equal(planStockMovement({...original,current_quantity:-1},{...draft,expected_balance:undefined,type:'entrada',quantity:5,unit_cost:2},now).changed.average_cost,2,'custo não pondera saldo negativo');
 assert.throws(()=>planStockMovement(original,{...draft,product_id:'outro'},now),/Identificação/);
 const countItems=[{product_id:'x1',quantity:3,expected_quantity:10},{product_id:'x2',quantity:0,expected_quantity:4}];
 const x2={...original,id:'x2',name:'Tomate',current_quantity:4,unit:'kg'};

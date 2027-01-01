@@ -17,6 +17,11 @@ const policySource=read('lib/operation/driver-message-policy.ts');
 const mod={exports:{}};
 new Function('module','exports',ts.transpileModule(policySource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(mod,mod.exports);
 const {driverCollectionInstruction:action,driverStopCollectionLabel:stop,driverMessageDetailMode:mode}=mod.exports;
+const format=mod.exports.formatOperationalDriverMessage;
+ok(format(['──────────────','*Rota 1*','','──────────────','', 'Cobrar R$ 20,00','  ↳ ID 1234','──────────────','──────────────','https://example.invalid/rota',''])==='*Rota 1*\n\nCobrar R$ 20,00\n  ↳ ID 1234\n\nhttps://example.invalid/rota','formatação preserva dados, ordem, links, sem separadores repetidos');
+// Comunicação GOLD (27/12): o texto do acerto sai de lib/operation/settlement-message.ts, item a item.
+ok(read('lib/whatsapp.ts').includes('formatOperationalDriverMessage(msg1)')&&read('app/motoboys/acerto/page.tsx').includes('settlementMessageText(')&&read('lib/operation/settlement-message.ts').includes('return formatOperationalDriverMessage(['),'rota individual/unificada e acerto usam formatação compartilhada');
+ok(!read('app/motoboys/acerto/page.tsx').includes("'ACERTO QUITADO':'LOJA PAGA AO MOTOBOY'"),'prévia de saldo zero não declara quitação');
 for(const [args,word] of [
   [['pix',82,false], 'Cobrar R$ 82,00 no Pix'],
   [['cartao_debito',35,false], 'na maquininha'],
@@ -37,14 +42,14 @@ const card=read('components/home/DeliveryCard.tsx');
 ok(card.includes('message_detail_mode') && card.includes('ifoodConfirmationMode, messageDetailMode'),'mensagens individuais recebem modo da rota');
 const wa=read('lib/whatsapp.ts');
 ok(wa.includes('const compactChecklist: string[] = []')&&wa.includes("messageDetailMode === 'guided' ? msg2 : compactChecklist"),'checklist compacto separado do tutorial');
-ok(wa.includes('driverCollectionInstruction(') && wa.includes('Cobrar ${value} no Pix') && wa.includes('Cobrar ${value} na maquininha'),'cobrança orienta Pix e maquininha');
-ok(wa.includes("messageDetailMode === 'guided'") && wa.includes('Confirme cada ID iFood individualmente no portal:'),'cópia por pedido reduz tutorial para experientes');
+{const M=require('./helpers/driver-message.cjs');ok(/Cobrar R\$ 40,00 por Pix\* · confirmar recebimento/.test(M.single({payment_method:'pix'}))&&/no cartão\* \(levar maquininha\)/.test(M.single({payment_method:'cartao_credito'})),'cobrança orienta Pix e maquininha');}
+{const M=require('./helpers/driver-message.cjs'),text=mode=>M.single({origin:'ifood',ifood_id:'12345678'},'motoboy',mode);ok(!text('compact').includes('CONFIRMAÇÃO IFOOD')&&text('compact').split(M.IFOOD_DRIVER_CONFIRMATION_URL).length===2&&text('guided').includes('CONFIRMAÇÃO IFOOD'),'cópia por pedido reduz tutorial para experientes');}
 ok(!wa.includes('https://wa.me/55${clientPhone}?text=${gateMsg}') && !wa.includes('https://wa.me/${clientPhone.replace'),'URLs de WhatsApp com texto codificado não poluem entrega');
 ok(wa.includes('stopsNeedingCode.push') && wa.includes('ifoodPortalLines(deliveries, true)'),'códigos por pedido e confirmação no portal preservados');
 ok(wa.includes('buildRouteChangePlan(') && wa.includes('changePlan.flow.tenderedCash') && wa.includes('TOTAL BRUTO A TRAZER PARA A LANCHONETE') && read('lib/route-cash-flow.ts').includes('expectedPhysicalReturn'),'caixa usa motor canônico; WhatsApp mostra bruto, acerto retém cálculo físico');
 const image=read('lib/route-share-card.ts');
 ok(image.includes('driverStopCollectionLabel(') && image.includes("driverConfirmsIfood && messageDetailMode === 'guided'"),'imagem usa ação de cobrança e instruções só no modo orientado');
-ok(image.includes('ifoodVisibleOrders.forEach')&&image.includes('CODIGO: ${codeLabel}')&&image.includes('ID: ${idLabel}'),'imagem mantém IDs/códigos individuais');
+ok(image.includes("group.deliveries.filter(item => item.origin === 'ifood').forEach")&&image.includes('Código ${codeLabel}')&&image.includes('ID: ${idLabel}'),'imagem mantém IDs/códigos individuais');
 const pkg=read('scripts/pre-apk.cjs');
 ok(pkg.includes("'scripts/test-r288-mensagens-imagens.cjs'"),'gate R288 obrigatório no PRE-APK');
 console.log(`R288 MENSAGENS PREMIUM: ${n} verificações estruturais e casos financeiros aprovados`);

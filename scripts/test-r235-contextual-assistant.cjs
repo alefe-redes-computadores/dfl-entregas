@@ -35,7 +35,7 @@ assert.ok(card.includes('useHiddenInsightsToday()') && card.includes('hideForTod
 assert.ok(card.includes('signals.find(item => !hiddenIds.has(item.id))'), 'rotatividade sem repetição');
 assert.ok(!card.includes('fetch(') && !card.includes('onSnapshot(') && !card.includes('runTransaction('), 'card não consulta nem grava remotamente');
 assert.ok(!moduleSource.includes('fetch(') && !moduleSource.includes('onSnapshot(') && !moduleSource.includes('runTransaction('), 'motor puro');
-assert.ok(card.includes('aria-label="Dispensar este insight por hoje"'), 'botão acessível');
+assert.ok(card.includes('aria-label="Dispensar este aviso por hoje"'), 'botão acessível');
 const routes = read('app/rotas/page.tsx');
 const stock = read('app/estoque/page.tsx');
 const inbox = read('app/loja/caixa-de-entrada/page.tsx');

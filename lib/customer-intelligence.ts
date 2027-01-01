@@ -1,7 +1,7 @@
 /** Projeção em memória, sem Firestore, GPS, credenciais, inferência de fraude ou mensagens. */
 import type { Customer, Delivery } from '@/types';
 import { customerRelationshipScore } from '@/lib/customer-relationship-score';
-import { deliveryCustomerCharge } from '@/lib/delivery-finance';
+import { isPlatformManagedPayment, deliveryCustomerCharge } from '@/lib/delivery-finance';
 
 export interface CustomerIntelligence {
   customerId: string;
@@ -35,7 +35,7 @@ export function buildCustomerIntelligence(customer: Customer, source: readonly D
   const hours = new Map<number, number>();
   let last: Date | null = null;
   for (const d of orders) {
-    if (d.fulfillment_mode!=='external_delivery'&&d.payment_method) payments.set(d.payment_method, (payments.get(d.payment_method) || 0) + 1);
+    if (!isPlatformManagedPayment(d)&&d.payment_method) payments.set(d.payment_method, (payments.get(d.payment_method) || 0) + 1);
     const raw = d.created_at || d.createdAt;
     const when = raw ? new Date(raw) : null;
     if (!when || !Number.isFinite(when.getTime()) || when.getTime() > now.getTime()) continue;
@@ -47,7 +47,7 @@ export function buildCustomerIntelligence(customer: Customer, source: readonly D
   const attempts = source.flatMap(d => d.developer_test===true || d.exclude_customer_metrics===true || d.exclude_from_reports===true ? [] : (d.delivery_attempts||[]));
   const attemptCount = attempts.length;
   const returnCount = attempts.filter(a=>a.returned_to_store===true).length;
-  const latestAttempt = attempts.filter(a=>Number.isFinite(Date.parse(a.at))).sort((a,b)=>b.at.localeCompare(a.at))[0] || null;
+  const latestAttempt = attempts.filter(a=>Date.parse(a.at)<=now.getTime()).sort((a,b)=>b.at.localeCompare(a.at))[0] || null;
   const eligible = score.completedOrders > 0;
   return {
     customerId: customer.id, completed: orders.length, score: eligible ? score.score : null,

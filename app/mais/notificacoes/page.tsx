@@ -1,6 +1,8 @@
 'use client';
+import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import {NotificationInbox,useNotificationInbox} from '@/components/operation/NotificationInbox';
-import {useOperationalAlerts,OperationalAlertActions} from '@/components/operation/OperationalNotifications';
+import {useOperationalAlerts,OperationalAlertActions,LocationAttentionRow,LigeiroIntelligence,useLigeiroAdvice} from '@/components/operation/OperationalNotifications';
+import {noticeClass} from '@/lib/operation/activity-summary';
 import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -22,8 +24,7 @@ import {
   Moon,
   Gauge,
   Search,
-  Zap,
-} from 'lucide-react';
+  Zap, Settings, } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/lib/operational-toast';
 import { PremiumTimeField } from '@/components/ui/PremiumTemporalFields';
@@ -75,21 +76,11 @@ function ToggleRow({
     >
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-bold text-zinc-200">{title}</span>
-        <span className="mt-0.5 block text-[10px] leading-relaxed text-zinc-500">
+        <span className="mt-0.5 block text-[11px] leading-relaxed text-zinc-500">
           {description}
         </span>
       </span>
-      <span
-        className={`relative h-7 w-12 shrink-0 rounded-full transition ${
-          checked ? 'bg-emerald-500' : 'bg-zinc-700'
-        }`}
-      >
-        <span
-          className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition ${
-            checked ? 'left-6' : 'left-1'
-          }`}
-        />
-      </span>
+      <SwitchTrack on={checked} />
     </button>
   );
 }
@@ -111,7 +102,7 @@ function TimeRow({
     <div className="flex w-full flex-wrap items-center gap-3 border-b border-zinc-800/70 px-4 py-3.5">
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-bold text-zinc-200">{title}</span>
-        <span className="mt-0.5 block text-[10px] leading-relaxed text-zinc-500">{description}</span>
+        <span className="mt-0.5 block text-[11px] leading-relaxed text-zinc-500">{description}</span>
       </span>
       <PremiumTimeField label={title} value={value} disabled={disabled} onChange={onChange} />
     </div>
@@ -139,7 +130,7 @@ function Section({
         </span>
         <span>
           <b className="block text-sm text-zinc-100">{title}</b>
-          <small className="text-[10px] text-zinc-500">{subtitle}</small>
+          <small className="text-[11px] text-zinc-500">{subtitle}</small>
         </span>
       </summary>
       <div className="border-t border-zinc-800">{children}</div>
@@ -151,9 +142,12 @@ export default function NotificationSettingsPage() {
   const router = useRouter();
   const uid=useAppStore(s=>s.user?.uid);
   const inbox=useNotificationInbox(uid);
-  const {scope,projection,reminders,actionCount}=useOperationalAlerts();
-  const [tab,setTab]=useState<'actions'|'inbox'|'settings'>('inbox');
-  useEffect(()=>{const requested=new URLSearchParams(window.location.search).get('tab');if(requested==='actions'||requested==='inbox'||requested==='settings')setTab(requested);},[]);
+  const {scope,projection,reminders,actionCount,locationPending}=useOperationalAlerts();
+  const activityCount=inbox.rows.filter(row=>!row.deleted&&!row.archived&&noticeClass(row)==='activity').length;
+  const adviceCount=Number(Boolean(useLigeiroAdvice()));
+  const [tab,setTab]=useState<'actions'|'intelligence'|'inbox'|'settings'>('actions');
+  useEffect(()=>{const requested=new URLSearchParams(window.location.search).get('tab');if(requested==='actions'||requested==='intelligence'||requested==='inbox'||requested==='settings')setTab(requested);},[]);
+  const openTab=(key:'actions'|'intelligence'|'inbox'|'settings')=>{setTab(key);const url=new URL(window.location.href);url.searchParams.set('tab',key);window.history.replaceState(window.history.state,'',url);};
   const storeSettings = useAppStore((state) => state.storeSettings);
   const updateStoreSettings = useAppStore((state) => state.updateStoreSettings);
   const [permissionState, setPermissionState] = useState<
@@ -348,16 +342,19 @@ export default function NotificationSettingsPage() {
 
   return (
     <div className="pb-28">
-      <PageHeader title="Notificações" subtitle="Ações, avisos e preferências" to="/mais"/>
+      <PageHeader title="Central de atividade" subtitle="Acompanhe sua operação" to="/mais"/>
 
-      <nav aria-label="Seções de notificações" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-1">{([['actions','Ações',actionCount],['inbox','Avisos',inbox.unread],['settings','Preferências',0]] as const).map(([key,label,count])=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>{setTab(key);const url=new URL(window.location.href);url.searchParams.set('tab',key);window.history.replaceState(window.history.state,'',url);}} className={`min-h-12 rounded-xl px-1 text-xs font-black ${tab===key?'bg-zinc-700 text-zinc-100':'text-zinc-400'}`}>{label}{count>0&&<span className="ml-1 text-amber-300">{count}</span>}</button>)}</nav>
-      {tab==='actions'?<OperationalAlertActions scope={scope} projection={projection} reminders={reminders}/>:tab==='inbox'?<NotificationInbox/>:<>
+      <nav aria-label="Seções de notificações" className="mb-4 space-y-2">
+        <div className="grid grid-cols-3 gap-2">{([['actions','Atenção',actionCount,'text-amber-300','border-amber-400'],['intelligence','Inteligência',adviceCount,'text-emerald-300','border-emerald-400'],['inbox','Atividade',activityCount,'text-sky-300','border-sky-400']] as const).map(([value,label,count,tone,border])=><button key={value} type="button" aria-current={tab===value?'page':undefined} onClick={()=>openTab(value)} className={`min-h-16 rounded-2xl border bg-zinc-900/60 px-3 py-2 text-left ${tab===value?border:'border-zinc-800'}`}><span className={`block text-xl font-black tabular-nums ${tone}`}>{count}</span><span className="block text-[11px] text-zinc-300">{label}</span></button>)}</div>
+        <button type="button" aria-current={tab==='settings'?'page':undefined} onClick={()=>openTab(tab==='settings'?'actions':'settings')} className={`flex min-h-11 w-full items-center justify-end gap-1.5 text-xs font-bold ${tab==='settings'?'text-sky-300':'text-zinc-400'}`}><Settings size={15} aria-hidden="true"/>Preferências</button>
+      </nav>
+      {tab==='actions'?<><h2 className="mb-1 text-xs font-semibold text-zinc-400">Pendências operacionais</h2><LocationAttentionRow pending={locationPending}/><OperationalAlertActions searchable scope={scope} projection={projection} reminders={reminders} extraAttention={locationPending.length}/></>:tab==='intelligence'?<LigeiroIntelligence empty/>:tab==='inbox'?<NotificationInbox/>:<>
       <p className="mb-3 text-xs leading-relaxed text-zinc-400">Escolha quais avisos chegam ao dispositivo. Pausar as notificações externas não resolve pendências nem apaga o histórico interno.</p>
-      <div className="mb-3 flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/35 p-3"><Search size={16} className="text-zinc-500"/><input id="dfl-notification-category-search" aria-label="Buscar preferências" value={categorySearch} onChange={e=>setCategorySearch(e.target.value)} placeholder="Buscar preferências" className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none"/></div>
+      <div className="dfl-searchbox mb-3"><Search size={16} className="text-zinc-500"/><input id="dfl-notification-category-search" aria-label="Buscar preferências" value={categorySearch} onChange={e=>setCategorySearch(e.target.value)} placeholder="Buscar preferências" className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none"/></div>
       {saving && <p role="status" className="mb-3 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2 text-xs text-sky-200">Salvando suas preferências…</p>}
       <fieldset disabled={saving} className="min-w-0">
 
-      <section className="mb-4 rounded-[26px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.10] to-zinc-900/40 p-4">
+      <section className="mb-4 rounded-[24px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.10] to-zinc-900/40 p-4">
         <div className="flex items-center gap-3">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500/15 text-emerald-400">
             <BellRing size={21} />
@@ -366,26 +363,11 @@ export default function NotificationSettingsPage() {
             <p className="text-sm font-black text-zinc-100">
               Notificações no dispositivo
             </p>
-            <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
+            <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
               Pausa os avisos externos sem apagar a central interna.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void toggleMaster()}
-            className={`relative h-8 w-14 shrink-0 rounded-full transition ${
-              preferences.enabled ? 'bg-emerald-500' : 'bg-zinc-700'
-            }`}
-            aria-label="Ativar ou desativar notificações"
-            role="switch"
-            aria-checked={preferences.enabled}
-          >
-            <span
-              className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition ${
-                preferences.enabled ? 'left-7' : 'left-1'
-              }`}
-            />
-          </button>
+          <button type="button" role="switch" aria-checked={preferences.enabled} aria-label="Ativar ou desativar notificações" onClick={() => void toggleMaster()} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={preferences.enabled} /></button>
         </div>
 
         <div className="mt-4 flex items-center gap-2 rounded-2xl bg-zinc-950/45 p-3">
@@ -409,7 +391,7 @@ export default function NotificationSettingsPage() {
             <button
               type="button"
               onClick={requestPermission}
-              className="rounded-xl bg-emerald-500 px-3 py-2 text-[10px] font-black text-zinc-950"
+              className="rounded-xl bg-emerald-500 px-3 py-2 text-[11px] font-black text-zinc-950"
             >
               Autorizar
             </button>
@@ -417,18 +399,18 @@ export default function NotificationSettingsPage() {
         </div>
       </section>
 
-      <section aria-label="Aparência dos avisos" className="mb-4 space-y-3 rounded-3xl border border-zinc-800 bg-zinc-900/40 p-4"><h2 className="text-sm font-black text-zinc-100">Aparência dos avisos</h2><p className="text-xs text-zinc-400">Escolha o que aparece na tela bloqueada. A Central interna mantém os registros completos.</p><div role="group" aria-label="Detalhamento dos avisos" className="grid grid-cols-3 gap-1">{([["discreet","Discreto"],["contextual","Contextual"],["detailed","Detalhado"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={(deliveryPolicy.detail??"detailed")===value} disabled={saving} onClick={()=>savePolicy({detail:value})} className={`min-h-11 rounded-xl border px-1 text-[11px] font-bold ${(deliveryPolicy.detail??"detailed")===value?"border-sky-500/40 bg-sky-500/10 text-sky-200":"border-zinc-700 text-zinc-400"}`}>{label}</button>)}</div><div className="rounded-2xl border border-zinc-700 bg-zinc-950/75 p-3"><p className="text-[10px] font-bold text-zinc-500">PRÉVIA · EXEMPLO</p><p className="mt-1 text-sm font-black text-zinc-100">{notificationPresentation("Pedido do Site","Pedido de exemplo aguardando conferência.",deliveryPolicy).title}</p><p className="mt-1 text-xs text-zinc-400">{notificationPresentation("Pedido do Site","Pedido de exemplo aguardando conferência.",deliveryPolicy).body}</p>{deliveryPolicy.quickActions&&<p className="mt-2 text-xs font-black text-sky-300">Abrir no DFL</p>}</div><ToggleRow title="Ação rápida no Android" description="Abrir a operação vinculada ao aviso, quando houver destino disponível." checked={deliveryPolicy.quickActions===true} onChange={()=>savePolicy({quickActions:!deliveryPolicy.quickActions})} disabled={saving}/></section>
+      <section aria-label="Aparência dos avisos" className="mb-4 space-y-3 rounded-3xl border border-zinc-800 bg-zinc-900/40 p-4"><h2 className="text-sm font-black text-zinc-100">Aparência dos avisos</h2><p className="text-xs text-zinc-400">Escolha o que aparece na tela bloqueada. A Central interna mantém os registros completos.</p><div role="group" aria-label="Detalhamento dos avisos" className="grid grid-cols-3 gap-1">{([["discreet","Discreto"],["contextual","Contextual"],["detailed","Detalhado"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={(deliveryPolicy.detail??"detailed")===value} disabled={saving} onClick={()=>savePolicy({detail:value})} className={`min-h-11 rounded-xl border px-1 text-[11px] font-bold ${(deliveryPolicy.detail??"detailed")===value?"border-sky-500/40 bg-sky-500/10 text-sky-200":"border-zinc-700 text-zinc-400"}`}>{label}</button>)}</div><div className="rounded-2xl border border-zinc-700 bg-zinc-950/75 p-3"><p className="text-[11px] font-bold text-zinc-500">PRÉVIA · EXEMPLO</p><p className="mt-1 text-sm font-black text-zinc-100">{notificationPresentation("Pedido do Site","Pedido de exemplo aguardando conferência.",deliveryPolicy).title}</p><p className="mt-1 text-xs text-zinc-400">{notificationPresentation("Pedido do Site","Pedido de exemplo aguardando conferência.",deliveryPolicy).body}</p>{deliveryPolicy.quickActions&&<p className="mt-2 text-xs font-black text-sky-300">Abrir no DFL</p>}</div><ToggleRow title="Ação rápida no Android" description="Abrir a operação vinculada ao aviso, quando houver destino disponível." checked={deliveryPolicy.quickActions===true} onChange={()=>savePolicy({quickActions:!deliveryPolicy.quickActions})} disabled={saving}/></section>
       <section aria-label="Ritmo e prioridade" className="mb-4 overflow-hidden rounded-[24px] border border-emerald-500/20 bg-gradient-to-b from-emerald-500/[.07] to-zinc-900/40">
         <div className="flex gap-3 border-b border-zinc-800 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-400"><Gauge size={19}/></span><div><h2 className="text-sm font-black text-zinc-100">Ritmo e prioridades</h2><p className="mt-1 text-[11px] text-zinc-400">Controle avisos do APK sem alterar mensagens externas.</p></div></div>
         <div className="space-y-4 p-4">
-          <div><p className="mb-2 text-xs font-black text-zinc-200">Frequência de alertas repetitivos</p><div role="group" aria-label="Frequência dos alertas" className="grid grid-cols-3 gap-2">{([['immediate','Normal'],['balanced','Moderada'],['minimal','Mínima']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={deliveryPolicy.frequency===value} disabled={saving} onClick={()=>savePolicy({frequency:value})} className={`min-h-12 rounded-xl border px-2 text-[11px] font-bold disabled:opacity-50 ${deliveryPolicy.frequency===value?'border-emerald-400/40 bg-emerald-500/10 text-emerald-200':'border-zinc-700 bg-zinc-950/50 text-zinc-400'}`}>{label}</button>)}</div><p className="mt-2 text-[10px] leading-relaxed text-zinc-500">Moderada agrupa avisos repetidos por tema por 10 min; mínima por 45 min. Novos pedidos do Site e alertas críticos nunca são agrupados.</p></div>
-          <div><p className="mb-2 text-xs font-black text-zinc-200">Nível de prioridade</p><div role="group" aria-label="Nível de prioridade" className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={deliveryPolicy.priority==='all'} disabled={saving} onClick={()=>savePolicy({priority:'all'})} className={`min-h-12 rounded-xl border px-3 text-xs font-bold disabled:opacity-50 ${deliveryPolicy.priority==='all'?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-700 text-zinc-400'}`}>Todos os ativos</button><button type="button" aria-pressed={deliveryPolicy.priority==='important'} disabled={saving} onClick={()=>savePolicy({priority:'important'})} className={`min-h-12 rounded-xl border px-3 text-xs font-bold disabled:opacity-50 ${deliveryPolicy.priority==='important'?'border-amber-400/40 bg-amber-500/10 text-amber-200':'border-zinc-700 text-zinc-400'}`}><Zap size={14} className="mr-1 inline"/>Só essenciais</button></div><p className="mt-2 text-[10px] leading-relaxed text-zinc-500">Essenciais: pedido Site, confirmação iFood pendente, estoque zerado, falha de sincronização e rota aberta. Categorias não essenciais ficam silenciadas, mesmo ligadas individualmente.</p></div>
+          <div><p className="mb-2 text-xs font-black text-zinc-200">Frequência de alertas repetitivos</p><div role="group" aria-label="Frequência dos alertas" className="grid grid-cols-3 gap-2">{([['immediate','Normal'],['balanced','Moderada'],['minimal','Mínima']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={deliveryPolicy.frequency===value} disabled={saving} onClick={()=>savePolicy({frequency:value})} className={`min-h-12 rounded-xl border px-2 text-[11px] font-bold disabled:opacity-50 ${deliveryPolicy.frequency===value?'border-emerald-400/40 bg-emerald-500/10 text-emerald-200':'border-zinc-700 bg-zinc-950/50 text-zinc-400'}`}>{label}</button>)}</div><p className="mt-2 text-[11px] leading-relaxed text-zinc-500">Moderada agrupa avisos repetidos por tema por 10 min; mínima por 45 min. Novos pedidos do Site e alertas críticos nunca são agrupados.</p></div>
+          <div><p className="mb-2 text-xs font-black text-zinc-200">Nível de prioridade</p><div role="group" aria-label="Nível de prioridade" className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={deliveryPolicy.priority==='all'} disabled={saving} onClick={()=>savePolicy({priority:'all'})} className={`min-h-12 rounded-xl border px-3 text-xs font-bold disabled:opacity-50 ${deliveryPolicy.priority==='all'?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-700 text-zinc-400'}`}>Todos os ativos</button><button type="button" aria-pressed={deliveryPolicy.priority==='important'} disabled={saving} onClick={()=>savePolicy({priority:'important'})} className={`min-h-12 rounded-xl border px-3 text-xs font-bold disabled:opacity-50 ${deliveryPolicy.priority==='important'?'border-amber-400/40 bg-amber-500/10 text-amber-200':'border-zinc-700 text-zinc-400'}`}><Zap size={14} className="mr-1 inline"/>Só essenciais</button></div><p className="mt-2 text-[11px] leading-relaxed text-zinc-500">Essenciais: pedido Site, confirmação iFood pendente, estoque zerado, falha de sincronização e rota aberta. Categorias não essenciais ficam silenciadas, mesmo ligadas individualmente.</p></div>
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950/40">
             <ToggleRow title="Horário de silêncio" description="Desliga avisos locais durante a faixa escolhida, respeitando as exceções abaixo." checked={deliveryPolicy.quietEnabled} onChange={()=>savePolicy({quietEnabled:!deliveryPolicy.quietEnabled})} disabled={saving}/>
-            {deliveryPolicy.quietEnabled && <div className="grid grid-cols-2 gap-2 px-3 pb-2"><div className="text-[10px] font-bold text-zinc-400">De <PremiumTimeField label="Início do silêncio" value={deliveryPolicy.quietFrom} disabled={saving} onChange={value=>savePolicy({quietFrom:value})} /></div><div className="text-[10px] font-bold text-zinc-400">Até <PremiumTimeField label="Fim do silêncio" value={deliveryPolicy.quietUntil} disabled={saving} onChange={value=>savePolicy({quietUntil:value})} /></div></div>}
+            {deliveryPolicy.quietEnabled && <div className="grid grid-cols-2 gap-2 px-3 pb-2"><div className="text-[11px] font-bold text-zinc-400">De <PremiumTimeField label="Início do silêncio" value={deliveryPolicy.quietFrom} disabled={saving} onChange={value=>savePolicy({quietFrom:value})} /></div><div className="text-[11px] font-bold text-zinc-400">Até <PremiumTimeField label="Fim do silêncio" value={deliveryPolicy.quietUntil} disabled={saving} onChange={value=>savePolicy({quietUntil:value})} /></div></div>}
             {deliveryPolicy.quietEnabled && <ToggleRow title="Permitir essenciais durante o silêncio" description="Mantém pedidos do Site e alertas críticos. Desative para silêncio total." checked={deliveryPolicy.criticalDuringQuiet} onChange={()=>savePolicy({criticalDuringQuiet:!deliveryPolicy.criticalDuringQuiet})} disabled={saving}/>}
           </div>
-          <p className="flex items-start gap-2 text-[10px] leading-relaxed text-zinc-500"><Moon size={15} className="mt-0.5 shrink-0 text-emerald-400"/> Avisos silenciados não ficam numa fila de envio tardio. Lembretes locais agendados são recalculados ao salvar. A operação e os registros continuam normalmente.</p>
+          <p className="flex items-start gap-2 text-[11px] leading-relaxed text-zinc-500"><Moon size={15} className="mt-0.5 shrink-0 text-emerald-400"/> Avisos silenciados não ficam numa fila de envio tardio. Lembretes locais agendados são recalculados ao salvar. A operação e os registros continuam normalmente.</p>
         </div>
       </section>
 
@@ -625,7 +607,7 @@ export default function NotificationSettingsPage() {
         {testing ? 'Enviando...' : 'Enviar notificação de teste'}
       </button>
 
-      <div className="mt-3 flex gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3 text-[10px] leading-relaxed text-zinc-500">
+      <div className="mt-3 flex gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3 text-[11px] leading-relaxed text-zinc-500">
         <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-400" />
         <p>
           Avisos de expediente são agendados localmente e podem chegar com o

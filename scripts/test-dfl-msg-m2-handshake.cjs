@@ -1,4 +1,5 @@
 'use strict';
+const real=(file)=>{const path=require('node:path'),m={exports:{}};const at=(n)=>n.startsWith('@/')?n.slice(2):path.join(path.dirname(file),n);new Function('module','exports','require',require('typescript').transpileModule(require('node:fs').readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports,(n)=>n.startsWith('.')||n.startsWith('@/')?real(at(n)+'.ts'):require(n));return m.exports;};
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -37,7 +38,7 @@ const transpile = (input) => ts.transpileModule(fs.readFileSync(input,'utf8'),{
 function load(file, dependencies, globals={}){
   const exports={};
   vm.runInNewContext(transpile(file), {
-    require:(name)=>{if(name in dependencies)return dependencies[name];throw Error(`Unexpected ${name}`)},
+    require:(name)=>{if(name in dependencies)return dependencies[name];if(/^\.\.\/manual\w+Policy$/.test(name))return real('lib/integration/'+name.slice(3)+'.ts');throw Error(`Unexpected ${name}`)},
     exports, console, Buffer, Date, process:{env}, URL, fetch:async(url,args)=>{
       captured.push({url,args});
       return {ok:true,status:200,json:async()=>({ok:true,queued:true})};
@@ -49,6 +50,8 @@ const policy=load(path.join(project,'lib/integration/manualMessagingPolicy.ts'),
 const manual=load(path.join(project,'lib/integration/server/manualMessaging.ts'),{
   'server-only':{},'node:crypto':crypto,'./admin':{adminDb:database},
   '../manualMessagingPolicy':policy,
+  // Transporte real do Entregas sobre o fetch capturado deste teste.
+  '@/lib/integration/server/siteFetch':load(path.join(project,'lib/integration/server/siteFetch.ts'),{}),
 });
 const signature=load(path.join(site,'src/lib/integration/server/signature.ts'),{
   'server-only':{},'node:crypto':crypto,

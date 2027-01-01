@@ -26,7 +26,7 @@ const time=read('lib/operational-time.ts');
 const analytics=read('lib/motoboy-analytics.ts');
 const page=read('app/motoboys/acerto/page.tsx');
 ok(types.includes("MotoboyAdjustmentStatus = 'pending' | 'cancelled' | 'incorporated'"),'estados financeiros explícitos');
-ok(store.includes("incrementalCollection(\n              'motoboy_adjustments'")&&store.includes('motoboyAdjustments: mergeById'),'ajustes sincronizam incrementalmente');
+ok(store.includes("incrementalCollection(\n              'motoboy_adjustments'")&&store.includes('mergeById(fbMotoboyAdjustments, get().motoboyAdjustments)'),'ajustes sincronizam incrementalmente');
 ok(store.includes('const adjustmentSnapshots = []')&&store.indexOf('transaction.get(settlementRef)')<store.indexOf('transaction.set(settlementRef'),'transação lê conflitos antes de escrever');
 ok(store.includes("status: 'incorporated'")&&store.includes('settlement_source_id: expense.source_id'),'incorporação é atômica e rastreável');
 ok(store.includes('Acerto fechado é imutável') && store.includes('isClosedSettlement(remote)') && store.includes('transaction.delete(ref)'), 'acerto fechado protege edição e exclusão inclusive no servidor');

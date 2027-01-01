@@ -1,0 +1,24 @@
+'use strict';
+// AD06: endereços sintéticos com a estrutura dos reais.
+const assert=require('assert'),fs=require('fs'),path=require('path'),ts=require('typescript');
+const root=path.resolve(__dirname,'..');
+const load=(file,req={})=>{const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports,id=>req[id]||{});return m.exports;};
+const region={regionSuffixPattern:()=>/[\s,-]+patos de minas\b/gi};
+const {interpretAddressLine:read,composeAddressLine}=load('lib/operation/address-interpreter.ts',{'@/lib/operation-region':region});
+const parts=load('lib/operation/address-parts.ts');
+const check=(line,expected)=>{const got=read(line);for(const [key,value] of Object.entries(expected))assert.equal(got[key],value,`${line} → ${key}: ${JSON.stringify(got)}`);assert.equal(got.original,line);return got;};
+check('r dos ipes 120 jd quebec ap 202',{street:'Rua dos Ipes',number:'120',neighborhood:'Jardim Quebec',complement:'Apartamento 202'});
+check('Rua 7 de Setembro, 45 - Centro',{street:'Rua 7 de Setembro',number:'45',neighborhood:'Centro'});
+check('rua 7 de setembro',{street:'Rua 7 de Setembro',number:''});
+check('Rua 10 250 vila nova',{street:'Rua 10',number:'250',neighborhood:'Vila Nova'});
+check('av brasil 900 ap 202 bloco 2 centro',{street:'Avenida Brasil',number:'900',complement:'Apartamento 202, Bloco 2',neighborhood:'Centro'});
+check('Rua das Acácias s/n - Alto da Serra',{street:'Rua das Acácias',number:'S/N',neighborhood:'Alto da Serra'});
+check('rua um 30 fundos, casa b, jardim peluzzo proximo à igreja',{number:'30',complement:'Casa B, Fundos',neighborhood:'Jardim Peluzzo',reference:'Proximo à igreja'});
+check('Rua Zeca Mota 123 alvorada patos de minas - mg 38700-000',{street:'Rua Zeca Mota',number:'123',neighborhood:'Alvorada',postalCode:'38700-000'});
+check('avenida das flores',{street:'Avenida das Flores',number:'',neighborhood:''});
+const once=composeAddressLine(read('r dos ipes 120 jd quebec ap 202'));
+assert.equal(once,'Rua dos Ipes, 120 - Jardim Quebec - Apartamento 202');
+assert.equal(composeAddressLine(read(once)),once,'idempotente');
+assert.deepEqual(parts.splitAddressParts(once),{street:'Rua dos Ipes',number:'120',neighborhood:'Jardim Quebec',complement:'Apartamento 202'});
+assert.equal(parts.joinAddressParts(parts.splitAddressParts(once)),once,'editar um campo não perde o complemento');
+console.log('ENDEREÇO EM UMA LINHA: PASS');

@@ -9,6 +9,9 @@ export const INTEGRATION_EVENT_TYPES = [
   'order.contact_corrected',
   'order.payment_confirmed',
   'order.pix_key_copied',
+  'order.pix_payment_informed',
+  'order.redelivery_requested',
+  'order.redelivery_fee_accepted',
   'delivery.payment_confirmed',
   'delivery.contact_correction_requested',
 
@@ -20,8 +23,11 @@ export const INTEGRATION_EVENT_TYPES = [
   'delivery.pickup_ready',
   'delivery.kitchen_preparing',
   'delivery.kitchen_ready',
+  'delivery.preparation_review_acknowledged',
   'delivery.completed',
   'delivery.failed',
+  'delivery.redelivery_decided',
+  'delivery.redelivery_fee_settled',
 
   'route.created',
   'route.started',
@@ -90,6 +96,7 @@ export interface IntegrationOutboxRecord<
 }
 
 export interface IntegrationInboxReceipt {
+  event_fingerprint_v1?: string;
   event_id: string;
   event_type: IntegrationEventType;
   source_system: IntegrationSourceSystem;
@@ -109,6 +116,11 @@ export interface IntegrationInboxReceipt {
 
   local_entity_type?: IntegrationEntityType;
   local_entity_id?: string;
+
+  processing_outcome?: 'applied' | 'ignored_stale' | string;
+  /** Recebido e gravado, mas aguardando decisão local (ex.: retorno aberto). */
+  pending_reason?: string;
+  pending_attempt_id?: string;
 
   last_error?: string;
 

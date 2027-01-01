@@ -31,7 +31,7 @@ ok(
 );
 
 ok(
-  route.includes("Sincronizar Site"),
+  route.includes("Reprocessar integração do Site") && !store.includes("Sincronizar Site"),
   "botão de recuperação ausente",
 );
 

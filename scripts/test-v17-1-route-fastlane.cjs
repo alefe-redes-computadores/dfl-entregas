@@ -15,6 +15,9 @@ const admin = fs.readFileSync(
   "utf8",
 );
 
+// A chamada vive no cliente dedicado; o store só o aciona.
+const kick = fs.readFileSync("lib/integration/client/routeKick.ts", "utf8");
+
 function ok(value, message) {
   if (!value) {
     throw new Error(`V17.1: ${message}`);
@@ -22,12 +25,12 @@ function ok(value, message) {
 }
 
 ok(
-  store.includes("fetch('/api/integration/route-kick'"),
+  store.includes("kickSiteRoute(routeId") && kick.includes("fetch(routeKickUrl()"),
   "startRoute não acorda o fast lane",
 );
 
 ok(
-  store.includes("auth.currentUser?.getIdToken()"),
+  kick.includes("await user.getIdToken("),
   "fast lane não usa Firebase ID token",
 );
 
@@ -57,7 +60,7 @@ ok(
 );
 
 ok(
-  api.includes("drainReverseIntegrationOutbox"),
+  api.includes("drainReverseIntegrationEventIds"),
   "route-kick não drena a outbox reversa",
 );
 

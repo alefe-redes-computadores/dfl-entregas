@@ -30,14 +30,15 @@ const pkg = JSON.parse(
   fs.readFileSync('package.json', 'utf8')
 );
 
+// A cerca de sessão financeira vive onde o token é verificado: admin.ts carrega Auth por isso.
 assert(
-  !admin.includes('firebase-admin/auth'),
-  'admin.ts nao pode carregar Auth'
+  admin.includes('FINANCIAL_SESSION_REQUIRED') && admin.includes("property==='verifyIdToken'"),
+  'admin.ts precisa cercar verifyIdToken'
 );
 
 assert(
-  auth.includes('firebase-admin/auth'),
-  'adminAuth.ts precisa carregar Auth'
+  auth.includes("export {adminAuth} from './admin'") && !auth.includes('initializeApp'),
+  'adminAuth.ts reaproveita a mesma instância cercada'
 );
 
 assert(

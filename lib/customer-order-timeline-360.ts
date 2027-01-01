@@ -57,7 +57,8 @@ export function customerOrderTimeline360(delivery: Delivery, route?: Route): Cus
   add('Preparo registrado', delivery.preparation_started_at, 'entregas', 'local:prep');
   add('Pedido pronto confirmado', delivery.preparation_ready_at, 'entregas', 'local:ready');
   add('Retirada pronta', delivery.pickup_ready_at, 'entregas', 'local:pickup');
-  if (route?.id === delivery.route_id) {
+  // Pedido sem rota não tem eventos de rota: undefined === undefined não é vínculo.
+  if (route && route.id === delivery.route_id) {
     const routeStarted = stamp(route.started_at || route.departure_time);
     const orderCreated = stamp(delivery.created_at || delivery.createdAt);
     // Rota criada e iniciada antes da inclusão do pedido NÃO prova saída deste pedido.

@@ -16,7 +16,7 @@ ok(!route.includes('const deliveryState = useAppStore((state) => state.deliverie
 ok(card.includes('isDeliveryExpanded(state.deliveries, delivery.id)') && read('lib/delivery-expansion-index.ts').includes('new WeakMap'), 'card observa somente a própria expansão por índice fraco de snapshot');
 ok(!card.includes('const allDeliveries = useAppStore'), 'card não assina array inteiro por recorrência');
 ok(!card.includes('onPointerDown={handleReorderPointerDown}') && card.includes('ArrowUp') && card.includes('ArrowDown'), 'arrasto na alça e setas acessíveis preservadas');
-ok(whats.includes('🥤 *Bebida:* *${delivery.drinks.trim()}*'), 'bebida individual destacada');
+{const M=require('./helpers/driver-message.cjs');ok(M.single({drinks:' Kuat 2L '}).includes('\n🥤 Kuat 2L\n')&&!M.single({}).includes('🥤'), 'bebida individual destacada');}
 ok(whats.includes('*Pegar com o cliente:*'), 'checklist iFood ganhou hierarquia');
 ok(confirm.includes('manualBusyIds.has(item.id)'), 'confirmação iFood trava clique duplo');
 ok(confirm.includes('await Promise.all(writes);'), 'gravações iFood paralelas');

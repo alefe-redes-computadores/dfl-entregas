@@ -1,4 +1,5 @@
 // lib/integration/site-order.ts
+import { readUnitComposition } from '@/lib/operation/order-composition';
 import type {
   Customer,
   Delivery,
@@ -33,10 +34,17 @@ export interface DflSiteDeliverySnapshotV1 {
 }
 
 export interface DflSiteOrderEventPayloadV1 {
+  commercialRevisionRef?: {revision:number;eventId:string};
+  /** Só homologação: marca de pedido de teste (C05). */
+  hmlSynthetic?: boolean;
+  /** A loja afirma no Site que, depois do retorno `attemptId`, houve nova tentativa entregue. */
+  returnResolution?: { kind: 'delivered_new_attempt'; attemptId: string | null; at: string };
   orderId: string;
   sourceSystem: 'dfl_site';
   orderSchemaVersion: number;
   userId: string;
+  /** Opcional e retrocompatível: envelope tipado do Bão (L28). */
+  agreement?: unknown;
 
   customerSnapshot: DflSiteCustomerSnapshotV1 | null;
   tipoEntrega: 'delivery' | 'pickup';
@@ -51,6 +59,10 @@ export interface DflSiteOrderEventPayloadV1 {
   rewardId: unknown;
   total: number;
   metodoPagamento: string;
+  /** Pix: o cliente escolheu pagar antes da saída ou ao receber. Ausente em pedidos sem a escolha. */
+  pixMoment?: 'antecipado' | 'entrega';
+  /** Atualização que só troca o momento do Pix: não é etapa do pedido. */
+  paymentMomentOnly?: true;
   trocoPara: string | number | null;
   status: string;
   isAgendamento: boolean;
@@ -138,6 +150,8 @@ export function isDflSiteOrderPayloadV1(
   // Reject incompatible future payloads BEFORE transactional identity/persistence.
   if (!isRecord(value) || !legacySiteOrderCanPreserveContent(value)) return false;
 
+  const revision=value.commercialRevisionRef;
+  if(revision!==undefined&&(!isRecord(revision)||!Number.isSafeInteger(revision.revision)||Number(revision.revision)<1||typeof revision.eventId!=="string"||typeof value.orderId!=="string"||!revision.eventId.startsWith("evt-v1__order.updated__"+encodeURIComponent(value.orderId)+"__commercial-")||! /^[a-zA-Z0-9-]{16,80}$/.test(revision.eventId.split("__commercial-").pop()||"")))return false;
   const tipoEntrega = value.tipoEntrega;
 
   if (tipoEntrega !== 'delivery' && tipoEntrega !== 'pickup') {
@@ -388,8 +402,11 @@ function siteComposition(row:Record<string,unknown>, lineQuantity:number) {
     return [{id,name,quantity:positiveQuantity(c.quantity)*(c.quantityScope==='per_unit'?lineQuantity:1),
       category:optionalString(c.category)??null,origin:optionalString(c.origin)??null,note:optionalString(c.note)??null}];
   }):[];
-  return {...(detailsTitle?{detailsTitle}:{}),...(includedExtras?{includedExtras}:{}),
-    ...(detailsItems.length?{detailsItems}:{}),...(components.length?{components}:{})};
+  const composition=readUnitComposition(row.composition);
+  return {...(composition?{composition}:{}),...(detailsTitle?{detailsTitle}:{}),...(includedExtras?{includedExtras}:{}),
+    ...(detailsItems.length?{detailsItems}:{}),...(components.length?{components}:{}),
+    ...(row.compositionSnapshotVersion===2?{compositionSnapshotVersion:2 as const}:{}),
+    ...(Number.isSafeInteger(row.compositionMissingCount)&&Number(row.compositionMissingCount)>0?{compositionMissingCount:Number(row.compositionMissingCount)}:{})};
 }
 
 export function commercialSnapshotFromSite(payload: DflSiteOrderEventPayloadV1): SiteOrderCommercialSnapshot {
@@ -468,8 +485,10 @@ export function siteOrderDrinksFromPayload(value:unknown):string{
     const i=siteRecord(raw);
     const qty=Math.max(1,Math.trunc(siteMoney(i.quantity)||1));
     const name=siteText(i.name);
-    const isDrink=siteDrinkCategory(i.category)||SITE_DRINK_NAME.test(name);
-    const fromName=isDrink?parseBeverageTokens(name):[];
+    const authoritative=i.compositionSnapshotVersion===2;
+    const isDrink=siteDrinkCategory(i.category)||(!authoritative&&SITE_DRINK_NAME.test(name));
+    const parsedName=isDrink?parseBeverageTokens(name):[];
+    const fromName=authoritative?parsedName.length===1?[{...parsedName[0],qty:1}]:[]:parsedName;
     const structured=new Map<string,{name:string;qty:number}>();
     const keyOf=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     // Site orderEvents.ts emits component.quantity already multiplied by line.quantity.
@@ -477,10 +496,10 @@ export function siteOrderDrinksFromPayload(value:unknown):string{
     // for the same canonical beverage. Explicit per_unit supports future producers.
     if(!siteDrinkCategory(i.category)&&Array.isArray(i.components))i.components.forEach(rawComponent=>{
       const c=siteRecord(rawComponent),cn=siteText(c.name??c.id);
-      if(!(siteDrinkCategory(c.category)||SITE_DRINK_NAME.test(cn)))return;
+      if(!(siteDrinkCategory(c.category)||(!authoritative&&SITE_DRINK_NAME.test(cn))))return;
       const units=Math.max(1,Math.trunc(siteMoney(c.quantity)||1))*(c.quantityScope==='per_unit'?qty:1);
       const parts=parseBeverageTokens(cn);
-      const entries=parts.length?parts:siteDrinkCategory(c.category)?[{name:cn,qty:1}]:[];
+      const entries=authoritative?(parts.length===1?parts:[{name:cn,qty:1}]):parts.length?parts:siteDrinkCategory(c.category)?[{name:cn,qty:1}]:[];
       for(const item of entries){
         const key=keyOf(item.name),previous=structured.get(key);
         // A structured quantity is already the count; a numeric name is not a second multiplier.
@@ -536,9 +555,25 @@ export function canMarkManualPickupReady(delivery: Pick<Delivery, 'source_system
 }
 
 /** Cancelamento comercial nao equivale a entrega concluida. */
-export function isCancelledSiteDelivery(delivery: Pick<Delivery, 'source_system' | 'site_order_status'>): boolean {
+export function isCancelledSiteDelivery(delivery: Pick<Delivery, 'source_system' | 'site_order_status'> & { order_cancellation?: unknown }): boolean {
+  // Vale também para o cancelamento feito no Entregas (DS23): todas as filas, totais e rotas usam esta autoridade.
+  if (delivery.order_cancellation) return true;
   return delivery.source_system === 'dfl_site' &&
     ['cancelado', 'cancelada', 'cancelled', 'canceled'].includes(normalizeSiteOrderStatus(delivery.site_order_status));
+}
+
+export const sitePixMoment = (value: unknown): 'antecipado' | 'entrega' | undefined =>
+  value === 'antecipado' || value === 'entrega' ? value : undefined;
+
+export const SITE_PIX_HOLD_MESSAGE = 'Há Pix antecipado do Site ainda sem confirmação. Confirme o recebimento antes da saída ou da retirada.';
+
+/** Regra do dono (28/12/2026): Pix antecipado só sai confirmado; Pix na entrega sai com cobrança pendente.
+ * Pedido sem a escolha gravada não é bloqueado nem presumido pago; trocar a forma de cobrança libera. */
+export function isSitePixAwaitingAdvance(
+  delivery: Pick<Delivery, 'source_system' | 'site_pix_moment' | 'payment_method' | 'is_paid' | 'payment_state' | 'completed'>,
+): boolean {
+  return delivery.source_system === 'dfl_site' && delivery.completed !== true && delivery.site_pix_moment === 'antecipado' &&
+    delivery.payment_method === 'pix' && delivery.is_paid !== true && delivery.payment_state !== 'paid';
 }
 
 export function isSiteOrderAwaitingConfirmation(
@@ -615,6 +650,7 @@ export function deliveryDraftFromSite(
     site_order_delivery_fee: payload.taxaEntrega,
     site_order_discount: payload.desconto,
     site_order_coupon: typeof payload.cupom === 'string' && payload.cupom.trim() ? payload.cupom.trim() : null,
+    site_order_campaign_origin: typeof (payload as { campaignOrigin?: unknown }).campaignOrigin === 'string' && String((payload as { campaignOrigin?: unknown }).campaignOrigin).trim() ? String((payload as { campaignOrigin?: unknown }).campaignOrigin).trim() : null,
     site_order_reward_id: typeof payload.rewardId === 'string' && payload.rewardId.trim() ? payload.rewardId.trim() : null,
 
     customer_id: customerId,
@@ -629,16 +665,65 @@ export function deliveryDraftFromSite(
     is_paid: payload.paymentConfirmed===true&&normalizeSitePaymentMethod(payload.metodoPagamento)==='pix',
     ...(payload.paymentConfirmed===true&&normalizeSitePaymentMethod(payload.metodoPagamento)==='pix'?{payment_state:'paid' as const}:{}) ,
     payment_method: normalizeSitePaymentMethod(payload.metodoPagamento),
+    ...(sitePixMoment(payload.pixMoment) ? { site_pix_moment: sitePixMoment(payload.pixMoment) } : {}),
     change_for: normalizeSiteChangeFor(payload.trocoPara),
 
     address_string: address,
     maps_link: '',
     phone: phone || undefined,
     observation: dflSiteAddressObservation(payload.deliverySnapshot),
+    ...(parseSiteAgreement(payload.agreement) ? { site_agreement: parseSiteAgreement(payload.agreement) } : {}),
 
     completed: false,
     createdAt: now,
     created_at: now,
     updated_at: now,
   };
+}
+
+/**
+ * L28 · "Combinado com o cliente": envelope tipado que o Site/Bão pode enviar
+ * junto do pedido. Só fatos enumerados, com validade; sem texto livre e sem
+ * conversa. Sem envelope válido, silêncio. Contrato em
+ * docs/DFL-ONE-CONTRATO-COMBINADO-BAO-LIGEIRO.md.
+ */
+export type SiteAgreement = { version: 1; expires_at: string; facts: SiteAgreementFact[] };
+export type SiteAgreementFact =
+  | { type: 'without'; item: string }
+  | { type: 'dropoff'; place: keyof typeof PLACES }
+  | { type: 'window'; from: string; to: string };
+
+const PLACES = { portaria: 'na portaria', porta: 'na porta', recepcao: 'na recepção', vizinho: 'no vizinho' } as const;
+const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ITEM = /^[\p{L}\p{N} ]{1,30}$/u;
+// Só contém envelope abusivo: informação operacional válida não é descartada.
+const MAX_FACTS = 20;
+
+export function parseSiteAgreement(value: unknown): SiteAgreement | undefined {
+  const raw = value as { version?: unknown; expiresAt?: unknown; expires_at?: unknown; facts?: unknown } | null;
+  if (!raw || typeof raw !== 'object' || raw.version !== 1 || !Array.isArray(raw.facts)) return undefined;
+  const expires = String(raw.expiresAt ?? raw.expires_at ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(expires) || !Number.isFinite(Date.parse(expires))) return undefined;
+  const facts = raw.facts.flatMap((entry): SiteAgreementFact[] => {
+    const fact = entry as Record<string, unknown> | null;
+    if (!fact || typeof fact !== 'object') return [];
+    if (fact.type === 'without' && typeof fact.item === 'string' && ITEM.test(fact.item.trim())) return [{ type: 'without', item: fact.item.trim() }];
+    if (fact.type === 'dropoff' && typeof fact.place === 'string' && Object.prototype.hasOwnProperty.call(PLACES, fact.place)) return [{ type: 'dropoff', place: fact.place as keyof typeof PLACES }];
+    if (fact.type === 'window' && HOUR.test(String(fact.from)) && HOUR.test(String(fact.to))) return [{ type: 'window', from: String(fact.from), to: String(fact.to) }];
+    return [];
+  }).slice(0, MAX_FACTS);
+  return facts.length ? { version: 1, expires_at: new Date(expires).toISOString(), facts } : undefined;
+}
+
+const agreementText = (fact: SiteAgreementFact) => fact.type === 'without' ? `sem ${fact.item}`
+  : fact.type === 'dropoff' ? `entregar ${PLACES[fact.place]}`
+  // Horário pedido é preferência do cliente, nunca compromisso assumido pela loja.
+  : `prefere ${fact.from}–${fact.to} (não confirmado)`;
+
+/** Linha do card: some quando vence, conclui ou uma tentativa falhou (a janela combinada caiu). */
+export function agreementLine(order: { site_agreement?: unknown; completed?: boolean; delivery_attempts?: readonly unknown[] | null }, now = Date.now()): string | null {
+  const agreement = parseSiteAgreement(order.site_agreement);
+  if (!agreement || order.completed === true || Date.parse(agreement.expires_at) <= now) return null;
+  const facts = order.delivery_attempts?.length ? agreement.facts.filter(fact => fact.type !== 'window') : agreement.facts;
+  return facts.length ? facts.map(agreementText).join(' · ') : null;
 }

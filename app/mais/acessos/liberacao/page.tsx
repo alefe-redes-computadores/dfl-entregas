@@ -1,5 +1,6 @@
 'use client';
 /** R37 — gate owner-only, ZERO consultas automáticas, ZERO mutações ou timers. */
+import { writeClipboardText } from '@/lib/native/clipboard';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {Activity,AlertTriangle,CheckCircle2,ClipboardCheck,CloudOff,Copy,FileClock,BarChart3,GitBranch,LockKeyhole,RefreshCw,ShieldAlert,ShieldCheck,ShieldX} from 'lucide-react';
@@ -25,21 +26,21 @@ export default function StaffTechnicalReleasePage(){
   finally{if(run===request.current)setBusy(false);}
  },[owner,busy]);
  const gate=useMemo(()=>assessTechnicalGate(report),[report]);
- const copy=async()=>{staffTouch();try{await navigator.clipboard.writeText(safeTechnicalGateReport(gate,new Date().toISOString()));toast.success('Relatório técnico copiado.',{description:'Sem dados pessoais.'});}catch{toast.error('Não foi possível copiar o relatório.');}};
+ const copy=async()=>{staffTouch();try{await writeClipboardText(safeTechnicalGateReport(gate,new Date().toISOString()));toast.success('Relatório técnico copiado.',{description:'Sem dados pessoais.'});}catch{toast.error('Não foi possível copiar o relatório.');}};
  if(!owner)return <div className="dfl-page p-5"><StaffEmpty title="Verificação exclusiva do proprietário" subtitle="Funcionários não acessam os dados técnicos de publicação." icon={LockKeyhole}/></div>;
  return <div className="dfl-page space-y-3 pb-28 text-zinc-100">
   <StaffPageHeader eyebrow="Equipe · Segurança" title="Condições de acesso" icon={GitBranch} onBack={()=>router.push('/mais/acessos/seguranca')}/>
   <StaffPanel icon={ShieldX} tone="rose" title="Publicação não autorizada" subtitle="A instalação local não equivale a publicação. Passar testes não publica Rules nem autoriza funcionários."/>
   <div className="grid grid-cols-3 gap-2"><StaffMetric icon={FileClock} label="Testes externos" value="—" tone="amber"/><StaffMetric icon={ClipboardCheck} label="Verificações" value={gate.checks.length} tone="neutral"/><StaffMetric icon={LockKeyhole} label="Acesso bloqueado" value="—" tone="rose"/></div>
   <StaffPanel icon={Activity} title="Conferência do servidor" tone="neutral" subtitle="Consulta limitada a 30 contas, 100 solicitações e até cinco amostras por conta. Sem listeners ou atualizações automáticas.">
-   <button type="button" disabled={busy} onClick={()=>{staffTouch();void load();}} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 text-xs font-black text-emerald-200 disabled:opacity-40"><RefreshCw size={16} className={busy?'animate-spin':''}/>{busy?'Consultando…':'Consultar flags e amostra'}</button>
-   {report&&<p className="mt-2 text-[11px] text-zinc-400">Leitura recebida às {new Date(report.checkedAt).toLocaleString('pt-BR')} · {report.accounts.length} conta(s) amostrada(s). Não é verificação das Rules.</p>}
+   <button type="button" disabled={busy} onClick={()=>{staffTouch();void load();}} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 text-xs font-black text-emerald-200 disabled:opacity-40"><RefreshCw size={16} className={busy?'animate-spin':''}/>{busy?'Consultando…':'Consultar travas e amostra'}</button>
+   {report&&<p className="mt-2 text-[11px] text-zinc-400">Leitura recebida às {new Date(report.checkedAt).toLocaleString('pt-BR')} · {report.accounts.length} {report.accounts.length===1?'conta amostrada':'contas amostradas'}. Não é verificação das Rules.</p>}
    {error&&<p role="alert" className="mt-2 flex items-start gap-2 text-xs text-rose-300"><AlertTriangle size={16} className="shrink-0"/>{error}</p>}
   </StaffPanel>
   <section className="space-y-2" aria-label="Verificações de segurança"><h2 className="px-1 text-sm font-black">Condições obrigatórias</h2>
    {gate.checks.map(c=>{const Icon=c.state==='observed'?CheckCircle2:c.state==='blocked'?ShieldAlert:CloudOff;
     return <div key={c.id} className="flex items-start gap-3 rounded-[18px] border border-zinc-800 bg-zinc-900/45 p-3.5"><span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${c.state==='observed'?'bg-emerald-500/10 text-emerald-300':c.state==='blocked'?'bg-rose-500/10 text-rose-300':'bg-amber-500/10 text-amber-300'}`}><Icon size={18}/></span>
-     <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-1"><h3 className="text-xs font-black text-zinc-100">{c.label}</h3><span className="text-[10px] font-bold uppercase text-zinc-500">{c.state==='observed'?'Somente observado':c.state==='blocked'?'Bloqueado':'Pendente'}</span></div><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">{c.detail}</p></div></div>;
+     <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-1"><h3 className="text-xs font-black text-zinc-100">{c.label}</h3><span className="text-[11px] font-bold uppercase text-zinc-500">{c.state==='observed'?'Somente observado':c.state==='blocked'?'Bloqueado':'Pendente'}</span></div><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">{c.detail}</p></div></div>;
    })}
   </section>
   <button type="button" onClick={()=>void copy()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900 px-4 text-xs font-black text-zinc-100"><Copy size={16}/> Copiar relatório sem dados privados</button>

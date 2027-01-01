@@ -1,12 +1,15 @@
 // components/stock-supplies/StockSupplyForm.tsx
 'use client';
 
+import { compareToReference } from '@/lib/stock-effective-cost';
+import { PurchasePriceInsight, type PurchasePriceEntry } from './PurchasePriceInsight';
+import { StockProductTile } from '@/components/stock/SemanticIcon';
 import { physicalPurchaseContent } from '@/lib/stock-presentation-content';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { nativeBackTarget, OPERATIONAL_LEAVE_REQUEST } from '@/lib/native/navigation';
-import { AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2, ScanLine, ChevronRight } from 'lucide-react';
+import { Zap, AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2, ScanLine, ChevronDown, ChevronRight } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import type {
   PaymentMethod,
@@ -39,9 +42,10 @@ import { StockProductPicker } from './StockProductPicker';
 import { ReceiptImportSheet } from './ReceiptImportSheet';
 import { receiptUnitFactor,receiptCatalogSuggestion,distinctReceiptLines,receiptDocumentMatches,receiptNeedsReason,reconciledReceipt,type ReceiptItem } from '@/lib/operation/purchase-receipt';
 import { useAppStore } from '@/store/useAppStore';
+import { PurchaseReviewSheet } from '@/components/stock-supplies/PurchaseReviewSheet';
 import { purchaseDraftAccountKey,purchaseRevisionMatches } from '@/lib/operation/purchase-draft-authority';
 import { buildStockRecommendations, buildStockRecommendation } from '@/lib/stock-intelligence';
-import { supplierPriceKey, supplierPurchaseInsights } from '@/lib/stock-supplier-insights';
+import { productPurchaseComparison, supplierPriceKey, supplierPurchaseInsights } from '@/lib/stock-supplier-insights';
 import { stockProductValue } from '@/lib/stock';
 import { formatStockQuantity, parseStockQuantityInput } from '@/lib/stock-quantity';
 import { formatCommercialPlan, isDiscretePurchaseUnit, normalizeTypedPurchaseQuantity } from '@/lib/stock-commercial';
@@ -124,6 +128,7 @@ const local = (value?: string) => {
     .slice(0, 16);
 };
 
+const PAYMENT_NAMES: Record<string,string> = { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' };
 const brl = (value: number) =>
   value.toLocaleString('pt-BR', {
     style: 'currency',
@@ -140,7 +145,7 @@ const fieldClass = (invalid = false) =>
       : 'border-zinc-800 focus:border-amber-500'
   }`;
 
-type StockSupplyFormProps={initial?:StockSupply;busy?:boolean;defaultFreightKind?:FreightKind;defaultFreightMotoboyId?:string;submitLabel:string;onSubmit:(value:StockSupplyFormValue,expectedRevision?:string|null)=>Promise<void>};
+type StockSupplyFormProps={initial?:StockSupply;busy?:boolean;defaultFreightKind?:FreightKind;defaultFreightMotoboyId?:string;submitLabel:string;onDraftSaved?:(saved:boolean)=>void;onSubmit:(value:StockSupplyFormValue,expectedRevision?:string|null)=>Promise<void>};
 export function StockSupplyForm(props:StockSupplyFormProps){
   const uid=useAppStore(s=>s.user?.uid);
   if(!uid)return null;
@@ -152,6 +157,7 @@ function AccountStockSupplyForm({
   busy,
   defaultFreightKind,
   defaultFreightMotoboyId,
+  onDraftSaved,
   submitLabel,
   onSubmit,
 }: StockSupplyFormProps&{uid:string}) {
@@ -230,7 +236,13 @@ function AccountStockSupplyForm({
   );
   const [observation, setObservation] = useState(initial?.observation || '');
   const [attempted, setAttempted] = useState(false);
-  const [extraCostsExpanded,setExtraCostsExpanded]=useState(false);
+  const [reviewOpen,setReviewOpen]=useState(false);
+  const [costsOpen,setCostsOpen]=useState(false);
+  // CP07: produtos recolhidos; um aberto por vez. undefined = abrir só o que ainda não tem produto.
+  const [openItemId,setOpenItemId]=useState<string|null|undefined>(undefined);
+  const reviewedRef=useRef(false);
+  const formRef=useRef<HTMLFormElement>(null);
+  // Seção aberta por conteúdo fica aberta: apagar o texto não pode recolher o campo durante a digitação.
   const router=useRouter();
   const leaveAction=useRef<(()=>void)|null>(null);
   const [dirty, setDirty] = useState(false);
@@ -241,6 +253,7 @@ function AccountStockSupplyForm({
   const receiptApplyLock=useRef(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [draftRestoredAt, setDraftRestoredAt] = useState('');
+  const [restartAsk, setRestartAsk] = useState(false);
   const [draftStorageFailed, setDraftStorageFailed] = useState(false);
   const allowLeaveRef = useRef(false);
   const submitInFlight = useRef(false);
@@ -307,6 +320,37 @@ function AccountStockSupplyForm({
     receiptReason,
   }), [baseRevision, occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, collectionPaymentState, collectionPaymentAmount, otherCosts, payment, observation, items,receiptDocument,receiptReason]);
 
+  // EI02: ao escolher fornecedor + produto, o último preço válido da combinação
+  // (mesma embalagem/conversão) é aplicado sem clique extra. Nunca sobrescreve
+  // preço digitado: só preenche campo vazio ou o que o próprio automático havia posto.
+  const autoPriceRef = useRef(new Map<string, { ref: string; value: string }>());
+  // Linhas já gravadas numa compra existente nunca recebem preço automático: preço zero ali é dado salvo.
+  const persistedItemIdsRef = useRef(new Set(initial?.id ? (initial.items ?? []).map((item) => item.id) : []));
+  useEffect(() => {
+    const patches: Record<string, string> = {};
+    for (const item of items) {
+      if (item.receiptSource || persistedItemIdsRef.current.has(item.id)) continue;
+      const suggestion = historicalPrice(item);
+      const prior = autoPriceRef.current.get(item.id);
+      // Só o automático mexe no que o automático pôs; campo vazio ('') pode ser preenchido.
+      // Zero digitado ('0,00', bonificação) e qualquer edição manual nunca são sobrescritos.
+      const untouched = prior ? item.purchasePrice === prior.value : !item.purchasePrice.trim();
+      if (!suggestion || !(suggestion.price > 0)) {
+        // Fornecedor/produto/embalagem mudou e não há preço válido: retirar o preço automático antigo.
+        if (prior && untouched) { autoPriceRef.current.delete(item.id); patches[item.id] = ''; }
+        continue;
+      }
+      const ref = `${suggestion.price}|${suggestion.date}`;
+      if (prior?.ref === ref) continue;
+      if (!untouched) continue;
+      const value = numberToBRLInput(suggestion.price);
+      autoPriceRef.current.set(item.id, { ref, value });
+      patches[item.id] = value;
+    }
+    if (Object.keys(patches).length) setItems((all) => all.map((item) => item.id in patches ? { ...item, purchasePrice: patches[item.id] } : item));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, supplierInsights]);
+
   const currentFormDraftRef = useRef(formDraft);
   currentFormDraftRef.current = formDraft;
   const isDirtyRef = useRef(dirty);
@@ -339,7 +383,7 @@ function AccountStockSupplyForm({
     if(initial)setBaseRevision(value?.baseRevision??null);
     if (!Array.isArray(value?.items)||(!value.items.length&&value.freightKind!=='motoboy')) return;
     setOccurredAt(value.occurredAt);
-    setStatus(value.status);
+    setStatus(value.status === 'conferido' && initial?.status !== 'conferido' ? 'recebido' : value.status);
     setSupplierId(value.supplierId);
     setSupplierText(value.supplierText);
     setPurchaserName(value.purchaserName);
@@ -367,8 +411,8 @@ function AccountStockSupplyForm({
     if ((!dirty && !submitting && !busy) || typeof window === 'undefined' || remotePurchaseSavedRef.current) return;
     const timer = window.setTimeout(() => {
       if(remotePurchaseSavedRef.current||useAppStore.getState().user?.uid!==uid)return;
-      try { writeStockSupplyDraft(draftKey, formDraft); setDraftStorageFailed(false); }
-      catch { setDraftStorageFailed(true); /* edição continua em memória */ }
+      try { writeStockSupplyDraft(draftKey, formDraft); setDraftStorageFailed(false); onDraftSaved?.(true); }
+      catch { setDraftStorageFailed(true); onDraftSaved?.(false); /* edição continua em memória */ }
     }, 600);
     return () => window.clearTimeout(timer);
   }, [dirty, draftKey, formDraft]);
@@ -453,6 +497,7 @@ function AccountStockSupplyForm({
     );
 
   const chooseProduct = (id: string, value: string) => {
+    setOpenItemId(id);
     const existing=items.find(item=>item.id===id);
     if(existing?.receiptSource){
       if(useAppStore.getState().user?.uid!==uid)return false;
@@ -547,6 +592,7 @@ function AccountStockSupplyForm({
   const addItem = () => {
     const item = fresh();
     setItems((value) => [item, ...value]);
+    setOpenItemId(item.id);
     if (typeof feedbackSuccess === 'function') void feedbackSuccess();
     toast.info('Novo item adicionado no topo.');
 
@@ -748,13 +794,18 @@ function AccountStockSupplyForm({
 
   const scrollToError = (id: string) => {
     requestAnimationFrame(() => {
-      document.getElementById(id)?.scrollIntoView({
+      const target = document.getElementById(id);
+      for (let box = target?.closest('details'); box; box = box.parentElement?.closest('details')) box.open = true;
+      target?.scrollIntoView({
         behavior: 'smooth',
         block: 'center',
       });
     });
   };
 
+  const hasCosts=freightKind!=='legacy'||extras!==0;
+  useEffect(()=>{if(hasCosts)setCostsOpen(true);},[hasCosts]);
+  const needsReview=!initial&&!collectionMode;
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || submitInFlight.current) return;
@@ -777,7 +828,8 @@ function AccountStockSupplyForm({
 
     if (firstInvalidItem) {
       void feedbackError();
-      scrollToError(`purchase-item-${firstInvalidItem.id}`);
+      setOpenItemId(firstInvalidItem.id);
+        scrollToError(`purchase-item-${firstInvalidItem.id}`);
       return;
     }
 
@@ -787,6 +839,8 @@ function AccountStockSupplyForm({
         toast.error('Confira a conciliação do cupom e informe o motivo da diferença ou possível duplicidade.');scrollToError('receipt-reconciliation');return;
       }
     }
+    if(needsReview&&!reviewedRef.current){setReviewOpen(true);return;}
+    reviewedRef.current=false;
     const now = new Date().toISOString();
 
     submitInFlight.current = true;
@@ -845,7 +899,7 @@ function AccountStockSupplyForm({
         {freightPosted&&initial?.freight_kind==='motoboy'?<button type="button" onClick={()=>router.push('/abastecimentos/coleta?id='+encodeURIComponent(initial.id))} className="min-h-12 w-full rounded-xl border border-sky-500/25 bg-sky-500/10 text-xs font-bold text-sky-200">Editar coleta vinculada</button>:freightPosted&&<p className="text-xs text-emerald-300">Frete vinculado à compra. Consulte a despesa para corrigir.</p>}
         <fieldset hidden={freightPosted&&initial?.freight_kind==='motoboy'} disabled={freightPosted||busy||submitting} className="space-y-3 disabled:opacity-70">
           <div hidden={collectionMode&&freightKind==='motoboy'} role="group" aria-label="Tipo de frete" className="grid grid-cols-3 gap-1.5">
-            {([{id:'legacy',label:'Outro / sem vínculo',Icon:PackagePlus},{id:'motoboy',label:'Motoboy',Icon:Bike},{id:'uber',label:'Uber',Icon:Car}] as const).map(({id,label,Icon})=><button type="button" key={id} aria-pressed={freightKind===id} onClick={()=>{setFreightKind(id);if(id!=='motoboy')setFreightMotoboyId('');}} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[10px] font-bold '+(freightKind===id?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}><span className={id==='uber'?'rounded-md bg-black p-1 text-zinc-100':''}><Icon size={17}/></span>{label}</button>)}
+            {([{id:'legacy',label:'Outro / sem vínculo',Icon:PackagePlus},{id:'motoboy',label:'Motoboy',Icon:Bike},{id:'uber',label:'Uber',Icon:Car}] as const).map(({id,label,Icon})=><button type="button" key={id} aria-pressed={freightKind===id} onClick={()=>{setFreightKind(id);if(id!=='motoboy')setFreightMotoboyId('');}} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[11px] font-bold '+(freightKind===id?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}><span className={id==='uber'?'rounded-md bg-black p-1 text-zinc-100':''}><Icon size={17}/></span>{label}</button>)}
           </div>
           {freightKind==='motoboy'&&<PremiumChoicePicker label="Motoboy da Rota 0" value={freightMotoboyId} onChange={setFreightMotoboyId} options={[{value:'',label:'Selecionar motoboy'},...freightDrivers.map(m=>({value:m.id,label:m.name})),...(freightPosted&&!freightDrivers.some(m=>m.id===freightMotoboyId)?[{value:freightMotoboyId,label:initial?.freight_motoboy_name||'Motoboy registrado'}]:[])]}/>}
           <MoneyField label={freightQuota?"Valor nominal da coleta (opcional)":"Valor do frete"} value={transport} set={setTransport}/>
@@ -855,7 +909,7 @@ function AccountStockSupplyForm({
       </section>
   );
   return (
-    <form data-dfl-unsaved-form={dirty || submitting ? 'true' : undefined} onChangeCapture={() => setDirty(true)} onClickCapture={(event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('button[type="submit"]')) setDirty(true); }} onSubmit={submit} className="flex flex-col gap-3.5 pb-10" noValidate>
+    <form ref={formRef} data-dfl-unsaved-form={dirty || submitting ? 'true' : undefined} onChangeCapture={() => setDirty(true)} onClickCapture={(event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('button[type="submit"]')) setDirty(true); }} onSubmit={submit} className="flex flex-col gap-3.5 pb-10" noValidate>
       {revisionConflict&&<p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">A compra mudou desde a abertura deste rascunho. Os campos foram preservados, mas o salvamento está bloqueado. Revise a ficha atual antes de descartar o rascunho.</p>}
       {draftStorageFailed && <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold text-amber-200">Rascunho não salvo neste aparelho. Libere espaço antes de sair ou finalize a compra com internet.</p>}
       {!initial&&<button type="button" disabled={busy||submitting||Boolean(receiptDocument)||items.some(item=>Boolean(item.receiptSource))} onClick={()=>{receiptApplyLock.current=false;setReceiptOpen(true);}} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.07] p-3 text-left text-amber-300 disabled:opacity-50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500/10"><ScanLine size={23}/></span><span className="min-w-0 flex-1"><b className="block font-heading text-sm text-zinc-100">{(receiptDocument||items.some(item=>item.receiptSource))?'Cupom adicionado':'Importar cupom fiscal'}</b><small className="block pt-1 text-xs font-normal text-zinc-400">{(receiptDocument||items.some(item=>item.receiptSource))?'Confira os itens no formulário':'Reconhecer produtos pela fotografia'}</small></span><ChevronRight size={19}/></button>}
@@ -863,72 +917,15 @@ function AccountStockSupplyForm({
         {removeReceiptReview?<><p className="text-xs text-amber-200">Remover apenas os itens importados e a conciliação deste cupom? Os itens preenchidos manualmente serão mantidos.</p><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" onClick={()=>setRemoveReceiptReview(false)} className="min-h-11 rounded-xl bg-zinc-800 text-xs font-bold text-zinc-200">Cancelar</button><button type="button" onClick={removeDraftReceipt} disabled={busy||submitting} className="min-h-11 rounded-xl bg-red-500/15 text-xs font-bold text-red-300">Remover cupom</button></div></>:<button type="button" onClick={()=>setRemoveReceiptReview(true)} disabled={busy||submitting} className="min-h-10 text-xs font-bold text-zinc-400">Trocar cupom importado</button>}
       </div>}
       {receiptOpen&&<ReceiptImportSheet products={stockProducts} onClose={()=>setReceiptOpen(false)} onApply={importReceipt}/>}
-      <section className="rounded-[20px] border border-amber-500/20 bg-amber-500/[.05] p-3">
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-amber-500/10 text-amber-400">
-            <PackagePlus size={20} />
-          </span>
-          <div>
-            <p className="font-heading text-sm font-black text-zinc-100">
-              {collectionMode?'Coleta no fornecedor':'Compra para reposição'}
-            </p>
-            <p className="mt-1 text-[10px] text-zinc-500">
-              Campos com * são obrigatórios. O restante pode ser completado depois.
-            </p>
-          </div>
+      {draftRestoredAt && <section aria-label="Compra recuperada" className="rounded-2xl bg-sky-500/[.07] p-3.5">
+        <p className="flex items-center gap-1.5 text-xs font-bold text-sky-300"><Zap size={15} aria-hidden="true"/>Ligeiro</p>
+        <p className="mt-1 text-sm font-semibold text-zinc-100">{initial?'Recuperei suas alterações':'Recuperei sua compra'}</p>
+        <p className="mt-0.5 text-[11px] text-zinc-400">Salva neste aparelho em {new Date(draftRestoredAt).toLocaleString('pt-BR')}.</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button type="button" onClick={()=>{setDraftRestoredAt('');setRestartAsk(false);}} className="min-h-11 rounded-xl bg-sky-400 text-xs font-bold text-zinc-950">{initial?'Continuar edição':'Continuar compra'}</button>
+          <button type="button" disabled={busy||submitting} onClick={()=>{if(!restartAsk){setRestartAsk(true);return;}try{removeStockSupplyDraft(draftKey);}catch{toast.error('Não foi possível apagar o rascunho neste aparelho.');return;}remotePurchaseSavedRef.current=true;allowLeaveRef.current=true;window.location.reload();}} className={`min-h-11 rounded-xl border text-xs font-bold ${restartAsk?'border-red-500/40 text-red-300':'border-zinc-700 text-zinc-200'}`}>{restartAsk?'Confirmar: apagar':initial?'Descartar':'Iniciar nova'}</button>
         </div>
-      </section>
-
-      {draftRestoredAt && <div className="flex items-center gap-2 rounded-2xl border border-sky-500/20 bg-sky-500/[.05] px-3.5 py-3 text-[10px] font-bold text-sky-300"><Clock3 size={15}/><span>Rascunho recuperado · salvo automaticamente {new Date(draftRestoredAt).toLocaleString('pt-BR')}</span></div>}
-
-      <div id="purchase-date">
-        <div className="space-y-1.5 text-xs font-bold text-zinc-400">
-          <p>Data e hora*</p>
-          <PurchaseDateTimePicker
-            value={occurredAt}
-            onChange={setOccurredAt}
-          />
-        </div>
-        {attempted && !occurredAt && (
-          <ErrorText>Informe a data e a hora da compra.</ErrorText>
-        )}
-      </div>
-
-      <div>
-        <p className="mb-2 text-xs font-bold text-zinc-400">Situação</p>
-        <div className="grid grid-cols-2 gap-2">
-          {Object.entries(SUPPLY_STATUS_LABELS).map(([key, label]) => (
-            <button
-              type="button"
-              key={key}
-              onClick={() => setStatus(key as StockSupplyStatus)}
-              className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold ${
-                status === key
-                  ? 'border-amber-500/50 bg-amber-500/10 text-amber-400'
-                  : 'border-zinc-800 bg-zinc-900 text-zinc-500'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <p className="mb-2 text-xs font-bold text-zinc-400">
-          Comprado por <span className="font-normal text-zinc-600">(opcional)</span>
-        </p>
-        <TeamMemberPicker
-          value={purchaserId}
-          explicitOnly
-          historicalName={purchaserName}
-          onClear={()=>{setPurchaserId('');setPurchaserName('');}}
-          onChange={(member) => {
-            setPurchaserId(member.id);
-            setPurchaserName(member.name);
-          }}
-        />
-      </div>
+      </section>}
 
       <label className="text-xs font-bold text-zinc-400">
         Fornecedor / local{' '}
@@ -948,9 +945,9 @@ function AccountStockSupplyForm({
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs font-black text-zinc-200">
-              {collectionMode?'Itens para retirada · opcional':'Itens da compra*'}
+              {collectionMode?'Itens para retirada · opcional':'Produtos da compra*'}<span className="ml-2 font-medium text-zinc-500">{items.length} {items.length===1?'item':'itens'}</span>
             </p>
-            <p className="text-[10px] text-zinc-600">
+            <p className="text-[11px] text-zinc-600">
               {collectionMode?'Adicione produtos somente se precisar registrar a compra e integrar o estoque.':'Produto, quantidade e conversão precisam ser válidos.'}
             </p>
           </div>
@@ -960,7 +957,7 @@ function AccountStockSupplyForm({
             className="flex h-10 items-center gap-1 rounded-xl bg-amber-500/10 px-3 text-xs font-black text-amber-400"
           >
             <Plus size={14} />
-            Item
+            Adicionar
           </button>
         </div>
 
@@ -978,33 +975,30 @@ function AccountStockSupplyForm({
           const weightedPackage = item.purchase_unit === 'pct' && (item.unit === 'kg' || item.unit === 'g') && !item.presentation_id;
           const weight = purchaseWeightPreview(item.unit, number(item.purchaseQty), number(item.conversion), draftUnitPrice(item));
 
+          const open = openItemId === item.id || Boolean(errors) || (openItemId === undefined && !item.stock_product_id && !item.name);
+          const presentation = product?.presentations?.find(current=>current.id===item.presentation_id);
+          const unitPrice = draftUnitPrice(item);
+          const rowTitle = product?.name || item.name || 'Novo produto';
+
           return (
             <article
               id={`purchase-item-${item.id}`}
               key={item.id}
-              className={`rounded-[18px] border bg-zinc-900/45 p-3 transition-colors ${
-                errors
-                  ? 'border-red-500/50'
-                  : 'border-zinc-800'
-              }`}
+              className={`border-b py-1 ${errors ? 'border-red-500/50' : 'border-white/[.07]'}`}
             >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p
-                    className={`text-[10px] font-black uppercase ${
-                      errors ? 'text-red-400' : 'text-zinc-600'
-                    }`}
-                  >
-                    Item {index + 1}
-                  </p>
-                  {errors && (
-                    <p className="mt-1 text-[11px] font-bold text-red-400">
-                      Confira os campos destacados
-                    </p>
-                  )}
-                </div>
+              <button type="button" aria-expanded={open} aria-label={`${open?'Recolher':'Editar'} ${rowTitle}`} onClick={()=>setOpenItemId(open?null:item.id)} className="flex min-h-16 w-full items-center gap-3 py-2 text-left">
+                <StockProductTile name={rowTitle} category={product?.category}/>
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-sm font-semibold text-zinc-100">{rowTitle}</span>
+                  <span className="block text-xs text-zinc-500">{errors?<span className="font-bold text-red-400">Confira os campos destacados</span>:`${item.purchaseQty||'0'} × ${unitPrice>0?brl(unitPrice):'sem preço'} · ${presentation?.label||purchaseUnit}`}{item.receiptSource?' · do cupom':''}</span>
+                </span>
+                {line>0&&<span className="shrink-0 text-sm font-bold tabular-nums text-zinc-100">{brl(line)}</span>}
+                <ChevronDown size={16} aria-hidden="true" className={`shrink-0 text-zinc-500 ${open?'rotate-180':''}`}/>
+              </button>
 
-                {(items.length > 1 || collectionMode) && (
+              <div hidden={!open} className="pb-3">
+              {(items.length > 1 || collectionMode) && (
+                <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() =>
@@ -1014,15 +1008,16 @@ function AccountStockSupplyForm({
                         ),
                       )
                     }
-                    className="grid h-9 w-9 place-items-center rounded-xl bg-red-500/10 text-red-400"
+                    className="flex min-h-11 items-center gap-1.5 text-xs font-bold text-red-400"
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={14} />
+                    Remover item
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
               {item.receiptSource&&<div className="mt-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-xs text-sky-200"><b>Importado do cupom</b>{Boolean(item.receiptSource.sources?.length)&&<details className="mt-1 text-zinc-400"><summary className="cursor-pointer">Valores e linhas originais</summary>{item.receiptSource.sources?.map(source=><p key={source.lines.join('-')} className="mt-1 break-words">{source.name} · {source.quantity.toLocaleString('pt-BR')} {source.unit} · {source.code||'sem código'} · {brl(source.total_cents/100)}</p>)}</details>}<p className="mt-1 text-zinc-400">{item.receiptSource.quantity.toLocaleString('pt-BR',{maximumFractionDigits:4})} {item.receiptSource.unit} · {brl(item.receiptSource.totalCents/100)} · linhas {item.receiptSource.lines.join(', ')}</p>{Math.round(line*100)!==item.receiptSource.totalCents&&<p className="mt-1 text-amber-300">Valor alterado em relação ao cupom. Confira antes de registrar.</p>}</div>}
-              <label className="mt-2 block text-[10px] font-bold text-zinc-500">
+              <label className="mt-2 block text-[11px] font-bold text-zinc-500">
                 Produto*
                 <StockProductPicker
                   products={products.filter(
@@ -1204,7 +1199,7 @@ function AccountStockSupplyForm({
 
               {product && Boolean(product.presentations?.length) && (
                 <div className="mt-3">
-                  <p className="mb-2 text-[10px] font-bold text-zinc-500">
+                  <p className="mb-2 text-[11px] font-bold text-zinc-500">
                     Como você comprou?
                   </p>
                   <div className="grid grid-cols-2 gap-2">
@@ -1221,7 +1216,7 @@ function AccountStockSupplyForm({
                               presentation.id,
                             )
                           }
-                          className={`min-h-11 rounded-xl border px-2 py-2 text-[10px] font-bold ${
+                          className={`min-h-11 rounded-xl border px-2 py-2 text-[11px] font-bold ${
                             item.presentation_id ===
                             presentation.id
                               ? 'border-amber-500/50 bg-amber-500/10 text-amber-400'
@@ -1236,7 +1231,7 @@ function AccountStockSupplyForm({
               )}
 
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <label className="min-w-0 text-[10px] font-bold text-zinc-500">
+                <label className="min-w-0 text-[11px] font-bold text-zinc-500">
                   Quantidade · {purchaseUnit}*
                   <input
                     inputMode="decimal"
@@ -1255,11 +1250,11 @@ function AccountStockSupplyForm({
                   )}
                 </label>
 
-                {item.receiptSource?<label className="min-w-0 text-[10px] font-bold text-zinc-500">Total líquido do item
+                {item.receiptSource?<label className="min-w-0 text-[11px] font-bold text-zinc-500">Total líquido do item
                   <input inputMode="numeric" aria-label={'Total líquido de '+item.name} value={item.receiptNet??numberToBRLInput(draftAmount(item))} onChange={event=>update(item.id,{receiptNet:formatBRLCents(event.target.value)})} aria-invalid={Boolean(errors?.price)} className={`${fieldClass(Boolean(errors?.price))} mt-1`}/>
                   {errors?.price&&<ErrorText>{errors.price}</ErrorText>}
                   <small className="mt-1 block text-zinc-400">Preço médio: {draftUnitPrice(item).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:4})}</small>
-                </label>:<label className="min-w-0 text-[10px] font-bold text-zinc-500">
+                </label>:<label className="min-w-0 text-[11px] font-bold text-zinc-500">
                   Preço por {purchaseUnit}{' '}
                   <span className="font-normal text-zinc-600">
                     (opcional)
@@ -1287,13 +1282,18 @@ function AccountStockSupplyForm({
                 const delta = currentPrice > 0 ? ((currentPrice - suggestion.price) / suggestion.price) * 100 : null;
                 const samePrice = delta !== null && Math.abs(delta) < 0.1;
                 return <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[.035] px-3 py-2.5">
-                  <div className="min-w-0 flex-1"><p className="text-[10px] text-zinc-400">Último preço neste fornecedor <b className="text-emerald-300">{brl(suggestion.price)}</b></p><p className="mt-0.5 text-[11px] text-zinc-500">{new Date(suggestion.date).toLocaleDateString('pt-BR')} · mesma embalagem e conversão</p>{delta !== null && !samePrice && <p className={`mt-1 text-[10px] font-semibold ${delta >= 8 ? 'text-red-300' : delta <= -5 ? 'text-emerald-300' : 'text-zinc-400'}`}>{delta > 0 ? '+' : ''}{delta.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% em relação à última compra</p>}</div>
-                  {!samePrice && <button type="button" aria-label={`Usar último preço de ${item.name}`} onClick={() => update(item.id, { purchasePrice: numberToBRLInput(suggestion.price) })} className="min-h-10 shrink-0 rounded-lg border border-emerald-500/30 px-3 py-2 text-[10px] font-black text-emerald-300">Usar preço</button>}
+                  <div className="min-w-0 flex-1"><p className="text-[11px] text-zinc-400">Último preço neste fornecedor <b className="text-emerald-300">{brl(suggestion.price)}</b></p><p className="mt-0.5 text-[11px] text-zinc-500">{new Date(suggestion.date).toLocaleDateString('pt-BR')} · mesma embalagem e conversão</p>{delta !== null && !samePrice && <p className={`mt-1 text-[11px] font-semibold ${delta >= 8 ? 'text-red-300' : delta <= -5 ? 'text-emerald-300' : 'text-zinc-400'}`}>{delta > 0 ? '+' : ''}{delta.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% em relação à última compra</p>}</div>
+                  {delta!==null && delta>0.1 && (() => {
+                    const qty=number(item.purchaseQty)||1;
+                    const impact=compareToReference(currentPrice,suggestion.price,qty);
+                    return impact ? <p role="status" className="w-full text-[11px] font-bold text-amber-300">Acima do último preço: +{brl(currentPrice-suggestion.price)}/un · {brl(impact.absolute)} nesta compra ({qty}). Referência histórica, não cotação garantida. Disponibilidade e frete precisam ser considerados.</p> : null;
+                  })()}
+                  {!samePrice && <button type="button" aria-label={`Usar último preço de ${item.name}`} onClick={() => update(item.id, { purchasePrice: numberToBRLInput(suggestion.price) })} className="min-h-10 shrink-0 rounded-lg border border-emerald-500/30 px-3 py-2 text-[11px] font-black text-emerald-300">Usar preço</button>}
                 </div>;
               })()}
 
               {weightedPackage ? (
-                <label className="mt-2 block text-[10px] font-bold text-zinc-400">
+                <label className="mt-2 block text-[11px] font-bold text-zinc-400">
                   Peso de cada pacote (g)*
                   <input inputMode="numeric" value={item.conversion ? text(number(item.conversion)*(item.unit==='kg'?1000:1)) : ''} onChange={event=>{
                     const digits=event.target.value.replace(/\D/g,'');
@@ -1303,7 +1303,7 @@ function AccountStockSupplyForm({
                 </label>
               ) : (!product || !product.presentations?.length) &&
                 item.purchase_unit !== 'un' && (
-                  <label className="mt-2 block text-[10px] font-bold text-zinc-500">
+                  <label className="mt-2 block text-[11px] font-bold text-zinc-500">
                     Unidades dentro de cada pacote*
                     <input
                       inputMode="decimal"
@@ -1329,7 +1329,7 @@ function AccountStockSupplyForm({
                 )}
 
               <div className="mt-3 rounded-2xl border border-emerald-500/15 bg-emerald-500/[.04] p-3">
-                <p className="flex items-center gap-2 text-[10px] font-black text-emerald-400">
+                <p className="flex items-center gap-2 text-[11px] font-black text-emerald-400">
                   <Calculator size={13} />
                   Entrada prevista no estoque
                 </p>
@@ -1340,7 +1340,7 @@ function AccountStockSupplyForm({
                 </p>
                 {weight && <p className="mt-1 text-xs font-semibold text-emerald-200" role="status">Peso total: {weight.kilograms.toLocaleString('pt-BR',{maximumFractionDigits:4})} kg{weight.total>0?` · ${brl(weight.costPerKg)}/kg`:''}</p>}
                 {line > 0 && base > 0 && (
-                  <p className="mt-1 text-[10px] text-zinc-500">
+                  <p className="mt-1 text-[11px] text-zinc-500">
                     Total {brl(line)} · custo real{' '}
                     {brl(line / base)} por{' '}
                     {SUPPLY_UNIT_LABELS[
@@ -1349,10 +1349,44 @@ function AccountStockSupplyForm({
                   </p>
                 )}
               </div>
+              </div>
             </article>
           );
         })}
       </section>
+
+      <PurchasePriceInsight entries={items.flatMap((item): PurchasePriceEntry[] => {
+        const factor = number(item.conversion);
+        const currentUnit = moneyToNumber(item.purchasePrice);
+        if (item.receiptSource || !item.stock_product_id || !(factor > 0) || !(currentUnit > 0)) return [];
+        const quantity = number(item.purchaseQty) || 1;
+        // DS05: comparação por fornecedor para o mesmo produto e apresentação. Economia é potencial.
+        const comparison = productPurchaseComparison({
+          supplies: historicalSupplies,
+          key: supplierPriceKey({ ...item, conversion_quantity: factor }),
+          excludeSupplyId: initial?.id,
+          currentUnit,
+          quantity,
+          currentSupplierName: supplierText.trim() || 'Compra atual',
+        });
+        return [{ id: item.id, name: products.find((current) => current.id === item.stock_product_id)?.name || item.name, currentUnit, quantity, reference: historicalPrice(item)?.price ?? null, comparison }];
+      })}/>
+
+      <div>
+        <p className="mb-2 text-xs font-bold text-zinc-400">
+          Responsável pela compra <span className="font-normal text-zinc-600">(opcional)</span>
+        </p>
+        <TeamMemberPicker
+          value={purchaserId}
+          explicitOnly
+          historicalName={purchaserName}
+          onClear={()=>{setPurchaserId('');setPurchaserName('');}}
+          onChange={(member) => {
+            setPurchaserId(member.id);
+            setPurchaserName(member.name);
+          }}
+        />
+      </div>
 
       {receiptDocument&&<section id="receipt-reconciliation" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3 space-y-2">
         <h2 className="text-sm font-black text-amber-200">Conciliação do cupom</h2>
@@ -1364,11 +1398,52 @@ function AccountStockSupplyForm({
         {receiptDocument.fiscal_key_digest&&receiptMatches.length===0&&<p className="text-xs text-zinc-500">Nenhuma coincidência nas compras carregadas. Isso não garante unicidade entre aparelhos.</p>}
         {(reasonRequired||receiptReason)&&<label className="block text-xs font-bold text-zinc-300">Motivo da divergência ou revisão<textarea value={receiptReason} onChange={e=>setReceiptReason(e.target.value)} maxLength={500} rows={2} placeholder="Ex.: outro custo, item não adquirido, desconto corrigido" className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100"/></label>}
       </section>}
+      <details data-purchase-section="costs" className="group border-t border-zinc-800 pt-3" open={costsOpen} onToggle={event=>setCostsOpen(event.currentTarget.open)}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3"><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">Custos adicionais</span><span className="block truncate text-xs text-zinc-500">{[freight?'Frete '+brl(freight):'',extras?'Outros '+brl(extras):''].filter(Boolean).join(' · ')||'Frete, coleta e outros valores'}</span></span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-zinc-400 transition-transform group-open:rotate-90"/></summary>
+        <div className="mt-2 flex flex-col gap-4">
       {!collectionMode&&freightSection}
-      <section aria-label="Custos adicionais da compra" className="rounded-2xl border border-zinc-800 bg-zinc-900/20 p-3">
-        <button type="button" aria-expanded={extraCostsExpanded||extras!==0} disabled={extras!==0} onClick={()=>setExtraCostsExpanded(v=>!v)} className="flex min-h-10 w-full items-center gap-2 text-left text-xs font-bold text-zinc-300"><Plus size={15} className="shrink-0 text-zinc-400"/><span className="flex-1">Outros custos <span className="font-normal text-zinc-500">· opcional</span></span>{extras!==0?<span className="tabular-nums text-zinc-200">{brl(extras)}</span>:<ChevronRight size={15} className={extraCostsExpanded?'rotate-90':''}/>}</button>
-        {(extraCostsExpanded||extras!==0)&&<div className="mt-2 space-y-2 border-t border-zinc-800 pt-3"><p className="text-xs text-zinc-400">Somente despesas adicionais desta compra. Não repita o frete informado acima.</p><MoneyField label="Valor adicional (sem frete)" value={otherCosts} set={setOtherCosts}/></div>}
-      </section>
+      <MoneyField label="Valor adicional (sem frete)" value={otherCosts} set={setOtherCosts}/>
+      <p className="text-xs text-zinc-500">Somente despesas adicionais desta compra. Não repita o frete informado acima.</p>
+
+        </div>
+      </details>
+      <div className="border-t border-zinc-800 pt-3"><label className="block text-xs font-bold text-zinc-400">Observação <span className="font-normal text-zinc-500">(opcional)</span><textarea value={observation} onChange={(event) => setObservation(event.target.value)} rows={3} className="mt-2 w-full rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-100 outline-none focus:border-amber-500" /></label></div>
+      <details data-purchase-section="data" className="group border-t border-zinc-800 pt-3" open={initial?true:undefined}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3"><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">Dados da compra</span><span className="block truncate text-xs text-zinc-500">{[occurredAt?new Date(occurredAt).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Sem data',SUPPLY_STATUS_LABELS[status],payment?PAYMENT_NAMES[payment]:'Pagamento não informado'].join(' · ')}</span></span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-zinc-400 transition-transform group-open:rotate-90"/></summary>
+        <div className="mt-2 flex flex-col gap-4">
+      <div id="purchase-date">
+        <div className="space-y-1.5 text-xs font-bold text-zinc-400">
+          <p>Data e hora*</p>
+          <PurchaseDateTimePicker
+            value={occurredAt}
+            onChange={setOccurredAt}
+          />
+        </div>
+        {attempted && !occurredAt && (
+          <ErrorText>Informe a data e a hora da compra.</ErrorText>
+        )}
+      </div>
+
+      <div>
+        <p className="mb-2 text-xs font-bold text-zinc-400">Situação</p>
+        <div className="grid grid-cols-2 gap-2">
+          {/* "Conferido" só nasce da conferência que lança no estoque; escolhê-lo aqui deixava a compra presa fora do saldo. */}
+          {Object.entries(SUPPLY_STATUS_LABELS).filter(([key]) => key !== 'conferido' || initial?.status === 'conferido').map(([key, label]) => (
+            <button
+              type="button"
+              key={key}
+              onClick={() => setStatus(key as StockSupplyStatus)}
+              className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold ${
+                status === key
+                  ? 'border-amber-500/50 bg-amber-500/10 text-amber-400'
+                  : 'border-zinc-800 bg-zinc-900 text-zinc-500'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div>
         <p className="mb-2 text-xs font-bold text-zinc-400">
@@ -1400,21 +1475,23 @@ function AccountStockSupplyForm({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.05] p-4">
-        <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold text-zinc-300">Total da compra</span><span className="font-heading text-2xl font-black tabular-nums text-emerald-300">{brl(total)}</span></div>
-        <div className="mt-3 space-y-1.5 border-t border-emerald-500/15 pt-3 text-xs text-zinc-400"><div className="flex justify-between gap-2"><span>Produtos</span><span className="tabular-nums text-zinc-200">{brl(productsAmount)}</span></div>{freight!==0&&<div className="flex justify-between gap-2"><span>Frete / coleta</span><span className="tabular-nums text-zinc-200">{brl(freight)}</span></div>}{extras!==0&&<div className="flex justify-between gap-2"><span>Outros custos</span><span className="tabular-nums text-zinc-200">{brl(extras)}</span></div>}</div>
-      </div>
+        </div>
+      </details>
+      {/* O total fica só na barra fixa; aqui, apenas o que o compõe quando há algo a explicar. */}
+      {(() => {
+        const only = items.length === 1 ? items[0] : null;
+        const qty = only ? number(only.purchaseQty) || 0 : 0;
+        const unitCost = only && qty > 0 && total > 0 ? { value: total / qty, unit: only.purchase_unit || only.unit } : null;
+        const hasParts = freight !== 0 || extras !== 0;
+        if (!hasParts && !unitCost) return null;
+        return <div aria-label="Composição do total" role="group" className="space-y-1.5 px-1 text-xs text-zinc-400">
+          {hasParts && <div className="flex justify-between gap-2"><span>Produtos</span><span className="tabular-nums text-zinc-200">{brl(productsAmount)}</span></div>}
+          {freight !== 0 && <div className="flex justify-between gap-2"><span>Frete / coleta</span><span className="tabular-nums text-zinc-200">{brl(freight)}</span></div>}
+          {extras !== 0 && <div className="flex justify-between gap-2"><span>Outros custos</span><span className="tabular-nums text-zinc-200">{brl(extras)}</span></div>}
+          {unitCost && <p className="text-zinc-300">Custo efetivo: <b className="tabular-nums text-emerald-200">{brl(unitCost.value)}</b> por {unitCost.unit}</p>}
+        </div>;
+      })()}
 
-      <label className="text-xs font-bold text-zinc-400">
-        Observação{' '}
-        <span className="font-normal text-zinc-600">(opcional)</span>
-        <textarea
-          value={observation}
-          onChange={(event) => setObservation(event.target.value)}
-          rows={3}
-          className="mt-2 w-full rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-100 outline-none focus:border-amber-500"
-        />
-      </label>
 
       {attempted && hasErrors && (
         <div className="flex items-start gap-2 rounded-2xl border border-red-500/25 bg-red-500/[.06] p-3">
@@ -1422,23 +1499,31 @@ function AccountStockSupplyForm({
             size={16}
             className="mt-0.5 shrink-0 text-red-400"
           />
-          <p className="text-[10px] font-bold leading-relaxed text-red-300">
+          <p className="text-[11px] font-bold leading-relaxed text-red-300">
             Existem campos obrigatórios pendentes. Corrija os destaques em vermelho e tente novamente.
           </p>
         </div>
       )}
 
-      <button
-        type="submit"
-        disabled={busy || submitting || revisionConflict}
-        aria-busy={busy || submitting}
-        className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-black text-zinc-950 disabled:opacity-40"
-      >
-        <Save size={18} />
-        {busy || submitting ? 'Aguardando confirmação…' : submitLabel}
-      </button>
+      {/* CP08: total e ação principal sempre ao alcance. */}
+      <div data-purchase-bar className="sticky bottom-[82px] z-30 -mx-1 flex items-center justify-between gap-3 border-t border-zinc-800 bg-zinc-950/95 px-1 py-3 backdrop-blur">
+        <p className="min-w-0"><span className="block text-xs text-zinc-500">Total da compra</span><span className="block break-words text-xl font-bold tabular-nums text-zinc-50">{brl(total)}</span></p>
+        <button
+          type="submit"
+          disabled={busy || submitting || revisionConflict}
+          aria-busy={busy || submitting}
+          className="flex min-h-14 shrink-0 items-center justify-center gap-2 rounded-2xl px-5 bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+        >
+          <Save size={18} />
+          {busy || submitting ? 'Aguardando confirmação…' : needsReview ? 'Revisar compra' : submitLabel}
+        </button>
+      </div>
 
       {submitting && slowPurchaseConfirmation && <p role="status" aria-live="polite" className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-200">Compra preparada. A confirmação do servidor está demorando; mantenha esta tela aberta. O rascunho permanece protegido e ainda não é uma gravação confirmada.</p>}
+      {reviewOpen&&<PurchaseReviewSheet
+        supplier={supplierText.trim()} total={brl(total)} status={SUPPLY_STATUS_LABELS[status]} payment={payment?PAYMENT_NAMES[payment]:'Não informado'} confirmLabel={submitLabel}
+        lines={[...items.map(item=>({label:(products.find(p=>p.id===item.stock_product_id)?.name||item.name||'Produto')+' · '+(item.purchaseQty||'0'),value:brl(draftAmount(item))})),...(freight?[{label:'Frete',value:brl(freight)}]:[]),...(extras?[{label:'Outros custos',value:brl(extras)}]:[])]}
+        onClose={()=>setReviewOpen(false)} onConfirm={()=>{setReviewOpen(false);reviewedRef.current=true;formRef.current?.requestSubmit();}}/>}
       {leaveOpen && typeof document !== 'undefined' && createPortal(
         <div
           className="fixed inset-0 z-[180] flex max-h-[100dvh] items-end overflow-y-auto overscroll-contain bg-black/80 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:justify-center"
@@ -1447,7 +1532,7 @@ function AccountStockSupplyForm({
           }}
         >
           <div className="mx-auto max-h-[calc(100dvh-28px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl">
-            <p className="text-[10px] font-black uppercase tracking-[.18em] text-amber-400">
+            <p className="text-[11px] font-black text-amber-400">
               Compra não salva
             </p>
             <h3 className="mt-2 font-heading text-lg font-black text-zinc-100">
@@ -1468,7 +1553,7 @@ function AccountStockSupplyForm({
                 type="button"
                 disabled={busy || submitting}
                 onClick={() => leaveForm(false)}
-                className="h-12 rounded-xl bg-amber-500 text-sm font-black text-zinc-950"
+                className="h-12 text-sm rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
               >
                 Salvar rascunho e sair
               </button>

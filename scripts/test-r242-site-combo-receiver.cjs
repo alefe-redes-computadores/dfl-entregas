@@ -122,6 +122,7 @@ const beverage=loadTs('lib/operation/beverage-normalization.ts');
 const site=loadTs('lib/integration/site-order.ts',{
  './site-combo-unit-guard':guard,
  './contracts': {INTEGRATION_SCHEMA_VERSION:1,isIntegrationEventEnvelope:(x)=>!!x&&typeof x==='object'&&x.schema_version===1&&typeof x.event_type==='string'&&typeof x.entity_id==='string'},
+ '@/lib/operation/order-composition':require('./helpers/region.cjs')['@/lib/operation/order-composition'],
  '@/lib/operation/beverage-normalization':beverage,
 });
 const payload={orderId:'mock-r242',sourceSystem:'dfl_site',orderSchemaVersion:2,userId:'guest-r242',customerSnapshot:null,

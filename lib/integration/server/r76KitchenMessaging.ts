@@ -1,8 +1,11 @@
 import 'server-only';
+import { recipientOptedOut } from '@/lib/integration/server/customerPreference';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
 import { r76KitchenPlan, r76KitchenAudienceAllowed, type KitchenStage } from '@/lib/integration/r76KitchenPolicy';
 import { confirmedDelivery } from '@/lib/tracking/gate1/storage';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 export type KitchenNotice = {status:'off'|'skipped'|'queued'|'duplicate'|'review_required';reason?:string};
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 const enabled=()=>process.env.DFL_R76_KITCHEN_ENABLED==='true'&&process.env.DFL_R76_KITCHEN_KILL_SWITCH==='false'&&
@@ -13,7 +16,7 @@ function site(){
   const raw=process.env.DFL_SITE_INTEGRATION_URL?.trim(),secret=process.env.DFL_INTEGRATION_SIGNING_SECRET?.trim();
   if(!raw||!secret)return null;
   try{const url=new URL(raw);if(url.protocol!=='https:'||url.port||url.search||url.hash||
-    !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname))return null;
+    !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)||refusedByIsolation(url))return null;
     return {url:`${url.origin}/api/integration/manual-messaging`,secret};
   }catch{return null;}
 }
@@ -28,6 +31,7 @@ export async function notifyR76KitchenStage(deliveryId:string,stage:KitchenStage
   const plan=r76KitchenPlan(confirmed.data,stage,Date.now(),confirmed.route);
   if(!plan.eligible)return {status:'skipped',reason:plan.reason};
   if(!r76KitchenAudienceAllowed(process.env,plan.phone))return {status:'skipped',reason:'r76_pilot_only'};
+  if(await recipientOptedOut(plan.phone))return {status:'skipped',reason:'customer_opted_out'};
   const created=Date.parse(String(confirmed.data.created_at||confirmed.data.createdAt||''));
   if(!Number.isFinite(created)||created<activation||Date.parse(plan.at)<activation)return {status:'skipped',reason:'predates_rollout'};
   const transitionKey=hash(`r76-kitchen-v1|${deliveryId}|${stage}|${plan.at}`);
@@ -46,7 +50,7 @@ export async function notifyR76KitchenStage(deliveryId:string,stage:KitchenStage
     const signature=createHmac('sha256',target.secret).update(`${timestamp}.${body}`,'utf8').digest('hex');
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),14000);
     try{
-      const reply=await fetch(target.url,{method:'POST',headers:{'content-type':'application/json','x-dfl-timestamp':timestamp,
+      const reply=await siteFetch(target.url,{method:'POST',headers:{'content-type':'application/json','x-dfl-timestamp':timestamp,
         'x-dfl-event-id':eventId,'x-dfl-signature':signature},body,signal:controller.signal,cache:'no-store',redirect:'error'});
       const json=await reply.json().catch(()=>null) as {ok?:boolean;queued?:boolean;duplicate?:boolean}|null;
       if(reply.ok&&json?.ok===true&&json.queued===true){await settle('queued');return {status:'queued'};}

@@ -7,6 +7,8 @@ import {normalizeManualMessagePhone} from '@/lib/integration/manualMessagingPoli
 import {manualPickupItems} from '@/lib/integration/manualPickupPolicy';
 import {inspectManualTracking,sendManualTrackingInitial} from '@/lib/tracking/manualTrackingAuto';
 import type {Delivery,Route} from '@/types';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const native=new Set(['https://localhost','http://localhost','capacitor://localhost']);
@@ -19,7 +21,7 @@ export async function POST(req:NextRequest){
  if(!bearer.startsWith('Bearer '))return reply(req,{ok:false},401);
  let actorUid='';
  try{const actor=await adminAuth.verifyIdToken(bearer.slice(7),true);if(!isSuperadminUid(actor.uid))return reply(req,{ok:false},403);actorUid=actor.uid;}catch{return reply(req,{ok:false},401);}
- if(process.env.DFL_BOT_RECOVERY_ENABLED!=='true'||process.env.DFL_MANUAL_MESSAGING_ENABLED!=='true'||process.env.DFL_MANUAL_MESSAGING_KILL_SWITCH!=='false')return reply(req,{ok:true,status:'off'});
+ if(process.env.DFL_BOT_RECOVERY_ENABLED!=='true'||process.env.DFL_MANUAL_MESSAGING_ENABLED!=='true'||process.env.DFL_MANUAL_MESSAGING_KILL_SWITCH!=='false')return reply(req,{ok:true,status:'off',reason:'recovery_off'});
  let input:Record<string,unknown>;
  try{const raw=await req.text();if(raw.length>2048)throw Error();input=JSON.parse(raw);if(!input||typeof input!=='object'||Array.isArray(input))throw Error();}catch{return reply(req,{ok:false},422);}
  const id=String(input.deliveryId||'');
@@ -29,7 +31,7 @@ export async function POST(req:NextRequest){
  const configured=process.env.DFL_SITE_INTEGRATION_URL||'',secret=process.env.DFL_INTEGRATION_SIGNING_SECRET||'';
  try{
   const target=new URL(configured);
-  if(!secret||target.protocol!=='https:'||!['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(target.hostname)||target.port||target.username||target.password)return reply(req,{ok:false},503);
+  if(!secret||target.protocol!=='https:'||!['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(target.hostname)||refusedByIsolation(target)||target.port||target.username||target.password)return reply(req,{ok:false},503);
   const snap=await adminDb.collection('deliveries').doc(id).get();
   if(!snap.exists)return reply(req,{ok:true,status:'skipped'});
   const d={...snap.data(),id} as Delivery;
@@ -48,9 +50,9 @@ export async function POST(req:NextRequest){
   // queued or uncertain stages. Never send or issue a grant in review.
   const reviewEvent='bot-review-'+randomUUID(),reviewBody=JSON.stringify({event_id:reviewEvent,order_key:'entregas:'+id,events:current.map(s=>s.eventType)});
   const reviewStamp=String(Date.now()),reviewSig=createHmac('sha256',secret).update(reviewStamp+'.'+reviewBody).digest('hex');
-  const response=await fetch(target.origin+'/api/integration/manual-recovery-review',{method:'POST',headers:{'content-type':'application/json','x-dfl-timestamp':reviewStamp,'x-dfl-signature':reviewSig,'x-dfl-event-id':reviewEvent},body:reviewBody,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
+  const response=await siteFetch(target.origin+'/api/integration/manual-recovery-review',{method:'POST',headers:{'content-type':'application/json','x-dfl-timestamp':reviewStamp,'x-dfl-signature':reviewSig,'x-dfl-event-id':reviewEvent},body:reviewBody,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
   const ack=await response.json().catch(()=>null);
-  if(!response.ok||ack?.ok!==true||!Array.isArray(ack.available))return reply(req,{ok:false,status:'review_required'},503);
+  if(!response.ok||ack?.ok!==true||!Array.isArray(ack.available))return reply(req,{ok:false,status:'review_required',reason:'site_review_unavailable'},503);
   const eligible=current.filter(s=>ack.available.includes(s.eventType));
   const trackingAvailable=!d.completed&&current.length>0&&['delivery','pickup'].includes(String(d.fulfillment_mode))&&
      (await inspectManualTracking(id))?.status==='not_attempted';
@@ -66,13 +68,13 @@ export async function POST(req:NextRequest){
       stage_occurred_at:stage.occurredAt,recovery_requested_at:requested,
       delivery_id:id,fulfillment_mode:d.fulfillment_mode,origin:d.origin,logistics_provider:d.logistics_provider||'dfl',
       manual_messaging_opt_in_v1:true,notify_whatsapp:true,completed:d.completed===true,
-      order_number:d.order_id||'',total:Number(d.customer_charge??d.value)||0,payment_method:d.payment_method,payment_state:d.payment_state||'',is_paid:d.is_paid===true,
+      order_number:d.order_id||'',total:Number(d.customer_charge??d.value)||0,payment_method:d.payment_method,...(d.deferred_payment?{}:{payment_state:d.payment_state||'',is_paid:d.is_paid===true}),
       ...(stage.eventType==='order.created'?{items:manualPickupItems(d.manual_order_items),observation:d.observation||'',address:d.address_string||'',change_for:d.change_for}:{}),
       ...(stage.previousStopCompletedAt?{previous_stop_completed:true,previous_stop_completed_at:stage.previousStopCompletedAt}:{}),
     }};
     const body=JSON.stringify(event),stamp=String(Date.now());
     const signature=createHmac('sha256',secret).update(stamp+'.'+body,'utf8').digest('hex');
-    const res=await fetch(target.origin+'/api/integration/manual-messaging',{method:'POST',headers:{'content-type':'application/json','x-dfl-timestamp':stamp,'x-dfl-signature':signature,'x-dfl-event-id':eventId},body,signal:AbortSignal.timeout(14000),cache:'no-store',redirect:'error'});
+    const res=await siteFetch(target.origin+'/api/integration/manual-messaging',{method:'POST',headers:{'content-type':'application/json','x-dfl-timestamp':stamp,'x-dfl-signature':signature,'x-dfl-event-id':eventId},body,signal:AbortSignal.timeout(14000),cache:'no-store',redirect:'error'});
     const ack=await res.json().catch(()=>null);
     if(!res.ok||ack?.ok!==true){results.push({stage:stage.eventType,status:'review_required'});break;}
     results.push({stage:stage.eventType,status:ack.duplicate?'duplicate':ack.queued?'queued':'review_required'});

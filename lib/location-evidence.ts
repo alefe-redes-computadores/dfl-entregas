@@ -1,4 +1,5 @@
 import { mapPointEvidence,trustedMapsLink,cleanAddressForMaps } from '@/lib/maps';
+import { locationOrigin } from '@/lib/operation/resolved-location';
 
 export type EvidenceKind = 'coordinate' | 'link' | 'numbered' | 'approximate' | 'missing';
 export type LocationEvidence = { kind: EvidenceKind; title: string; explanation: string; mapsUrl: string | null };
@@ -10,7 +11,7 @@ function explicitHouseNumber(value:string):boolean{
  return /[A-Za-zÀ-ÿ]/.test(street)&&/(?:,\s*|\s+)(?:n[º°o]\.?\s*)?\d{1,5}[a-z]?(?=\s*(?:$|[-,/]))/i.test(street);
 }
 export function locationEvidence(address: string, mapsLink?: string | null): LocationEvidence {
- const clean=String(address||'').trim(),link=String(mapsLink||'').trim();
+ const clean=String(address||'').trim(),saved=String(mapsLink||'').trim(),link=locationOrigin(saved)==='text'?'':saved;
  const trusted=trustedMapsLink(link),evidence=mapPointEvidence(link);
  const mapsUrl=trusted?link:clean?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(cleanAddressForMaps(clean)):null;
  if(evidence?.kind==='destination')return {kind:'coordinate',title:'Destino com coordenadas',explanation:'O link informa um destino por coordenadas. Confira a entrada do imóvel; a leitura não confirma a precisão do pin.',mapsUrl};

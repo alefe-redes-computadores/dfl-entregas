@@ -1,8 +1,8 @@
 const fs=require('fs');
 
 const editor=fs.readFileSync('components/stock/StockPresentationEditor.tsx','utf8');
-const novo=fs.readFileSync('app/estoque/novo/page.tsx','utf8');
-const editar=fs.readFileSync('app/estoque/editar/page.tsx','utf8');
+const novo=fs.readFileSync('app/estoque/novo/page.tsx','utf8')+fs.readFileSync('components/stock/StockProductForm.tsx','utf8');
+const editar=fs.readFileSync('app/estoque/editar/page.tsx','utf8')+fs.readFileSync('components/stock/StockProductForm.tsx','utf8');
 const mover=fs.readFileSync('app/estoque/movimentar/page.tsx','utf8');
 
 const checks=[

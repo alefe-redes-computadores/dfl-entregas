@@ -1,10 +1,15 @@
+import { DEFAULT_REGION, mentionsRegionCity, operationRegion, regionSuffix } from '@/lib/operation-region';
 import type { LatLngPoint } from '@/lib/maps';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
+import { rememberGeoEvidence } from '@/lib/operation/geo-evidence';
+import { chooseGeoCandidate, type GeoCandidate, type GeoMatch } from '@/lib/operation/geo-validation';
 
 const GEO_CACHE_TTL_MS = 10 * 60 * 1000;
 const GEO_CACHE_MAX_ENTRIES = 80;
-const addressCache = new Map<string, { point: LatLngPoint; expiresAt: number }>();
-const pendingGeocodes = new Map<string, Promise<LatLngPoint>>();
+const GEO_STORE_KEY = 'dfl-geo-cache-v1';
+const GEO_STORE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const addressCache = new Map<string, GeoMatch & { expiresAt: number }>();
+const pendingGeocodes = new Map<string, Promise<GeoMatch>>();
 let mapsLoader: Promise<void> | null = null;
 
 const PATOS_CENTER = {
@@ -20,6 +25,8 @@ const PATOS_BOUNDS = {
 };
 
 function inPatosBounds(point: LatLngPoint) {
+  // Limites conhecidos só do município padrão; em outro, a validação é por nome e via.
+  if (operationRegion().city !== DEFAULT_REGION.city) return true;
   return (
     point.lat >= PATOS_BOUNDS.lat1 &&
     point.lat <= PATOS_BOUNDS.lat2 &&
@@ -85,17 +92,19 @@ function queryCandidates(address: string) {
   const candidates = [address.trim(), canonical]
     .filter(Boolean)
     .map((item) =>
-      /patos de minas/i.test(item)
+      mentionsRegionCity(item)
         ? item
-        : `${item}, Patos de Minas - MG, Brasil`,
+        : `${item}, ${regionSuffix()}, Brasil`,
     );
 
   return Array.from(new Set(candidates));
 }
 
-async function geocodeWithGeoapify(query: string): Promise<LatLngPoint | null> {
+const GEOAPIFY_LEVEL: Record<string, GeoCandidate['level']> = { building: 'address', amenity: 'address', street: 'street' };
+
+async function geocodeWithGeoapify(query: string): Promise<GeoCandidate[] | null> {
   const key = process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY?.trim();
-  if (!key) return null;
+  if (!key) return null; // fonte não configurada: não respondeu
 
   const params = new URLSearchParams({
     text: query,
@@ -122,30 +131,32 @@ async function geocodeWithGeoapify(query: string): Promise<LatLngPoint | null> {
   const data = await response.json();
   const features = Array.isArray(data?.features) ? data.features : [];
 
-  for (const feature of features) {
+  return features.flatMap((feature: { properties?: Record<string, unknown>; geometry?: { coordinates?: number[] } }) => {
     const props = feature?.properties || {};
     const lat = Number(props.lat ?? feature?.geometry?.coordinates?.[1]);
     const lng = Number(props.lon ?? feature?.geometry?.coordinates?.[0]);
-
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-
-    const point = { lat, lng };
-    if (inPatosBounds(point)) return point;
-  }
-
-  return null;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inPatosBounds({ lat, lng })) return [];
+    return [{
+      point: { lat, lng },
+      level: GEOAPIFY_LEVEL[String(props.result_type || '')] || 'area',
+      city: props.city ? String(props.city) : undefined,
+      street: props.street ? String(props.street) : undefined,
+      number: props.housenumber ? String(props.housenumber) : undefined,
+      neighborhood: props.suburb || props.district ? String(props.suburb || props.district) : undefined,
+    } satisfies GeoCandidate];
+  });
 }
 
-async function geocodeWithGoogle(query: string): Promise<LatLngPoint | null> {
+async function geocodeWithGoogle(query: string): Promise<GeoCandidate[] | null> {
   try {
     await loadGoogleMaps();
   } catch {
-    return null;
+    return null; // serviço não carregou: não é "endereço não encontrado"
   }
 
   const geocoder = new window.google.maps.Geocoder();
 
-  const result = await new Promise<google.maps.GeocoderResult | null>(
+  const results = await new Promise<google.maps.GeocoderResult[]>(
     (resolve) => {
       geocoder.geocode(
         {
@@ -155,92 +166,93 @@ async function geocodeWithGoogle(query: string): Promise<LatLngPoint | null> {
             country: 'BR',
           },
         },
-        (results, status) => {
-          if (status === 'OK' && results?.[0]) resolve(results[0]);
-          else resolve(null);
+        (found, status) => {
+          resolve(status === 'OK' && found ? found : []);
         },
       );
     },
   );
 
-  if (!result) return null;
-
-  const point = {
-    lat: result.geometry.location.lat(),
-    lng: result.geometry.location.lng(),
-  };
-
-  return inPatosBounds(point) ? point : null;
+  return results.flatMap((result) => {
+    const point = { lat: result.geometry.location.lat(), lng: result.geometry.location.lng() };
+    if (!inPatosBounds(point)) return [];
+    const part = (...types: string[]) => result.address_components?.find(c => types.some(t => c.types.includes(t)))?.long_name;
+    const types = result.types || [];
+    return [{
+      point,
+      level: types.some(t => ['street_address', 'premise', 'subpremise', 'establishment'].includes(t)) ? 'address' as const
+        : types.includes('route') ? 'street' as const : 'area' as const,
+      city: part('administrative_area_level_2', 'locality'),
+      street: part('route'),
+      number: part('street_number'),
+      neighborhood: part('sublocality', 'sublocality_level_1', 'neighborhood'),
+    }];
+  });
 }
 
-async function resolveGeocodeAddress(address: string, key: string): Promise<LatLngPoint> {
-  const canonical = canonicalizeOperationalAddress(address).address;
-
-  if (!canonical) {
-    throw new Error('Endereço vazio ou inválido.');
+// HF12: resultados válidos sobrevivem a recarregar e funcionam sem internet.
+function storedMatches(): Record<string, GeoMatch & { expiresAt: number }> {
+  try { return JSON.parse(window.localStorage.getItem(GEO_STORE_KEY) || '{}') || {}; } catch { return {}; }
+}
+function remember(key: string, match: GeoMatch) {
+  addressCache.delete(key);
+  addressCache.set(key, { ...match, expiresAt: Date.now() + GEO_CACHE_TTL_MS });
+  if (addressCache.size > GEO_CACHE_MAX_ENTRIES) {
+    const oldestKey = addressCache.keys().next().value;
+    if (oldestKey) addressCache.delete(oldestKey);
   }
+  if (typeof window === 'undefined') return;
+  try {
+    const entries = Object.entries({ ...storedMatches(), [key]: { ...match, expiresAt: Date.now() + GEO_STORE_TTL_MS } });
+    window.localStorage.setItem(GEO_STORE_KEY, JSON.stringify(Object.fromEntries(entries.slice(-200))));
+  } catch { /* armazenamento cheio ou bloqueado: segue só em memória */ }
+}
 
-  const candidates = queryCandidates(address);
+async function resolveGeocodeAddress(address: string, key: string): Promise<GeoMatch> {
+  const canonical = canonicalizeOperationalAddress(address);
+  const wanted = { address: canonical.address, neighborhood: canonical.neighborhood };
   const failures: string[] = [];
+  let answered = false;
 
-  // O autocomplete do app já usa Geoapify. O organizador passa a usar
-  // a mesma fonte primeiro, evitando "dois cérebros" incompatíveis.
-  for (const query of candidates) {
-    try {
-      const point = await geocodeWithGeoapify(query);
-      if (point) {
-        addressCache.delete(key);
-        addressCache.set(key, { point, expiresAt: Date.now() + GEO_CACHE_TTL_MS });
-        if (addressCache.size > GEO_CACHE_MAX_ENTRIES) {
-          const oldestKey = addressCache.keys().next().value;
-          if (oldestKey) addressCache.delete(oldestKey);
+  // Geoapify primeiro (a mesma fonte do autocomplete); Google como segunda fonte.
+  for (const source of [geocodeWithGeoapify, geocodeWithGoogle]) {
+    for (const query of queryCandidates(address)) {
+      try {
+        const candidates = await source(query);
+        if (candidates) answered = true;
+        const match = chooseGeoCandidate(wanted, candidates || []);
+        if (match) {
+          remember(key, match);
+          rememberGeoEvidence(address, { kind: match.precision, point: match.point });
+          return match;
         }
-        return point;
+      } catch (error) {
+        failures.push(error instanceof Error ? error.message : 'Falha do serviço de mapas');
       }
-      failures.push(`Geoapify sem resultado: ${query}`);
-    } catch (error) {
-      failures.push(
-        error instanceof Error ? error.message : 'Falha Geoapify',
-      );
     }
   }
 
-  // Google fica como segunda fonte, nunca como única chance.
-  for (const query of candidates) {
-    try {
-      const point = await geocodeWithGoogle(query);
-      if (point) {
-        addressCache.delete(key);
-        addressCache.set(key, { point, expiresAt: Date.now() + GEO_CACHE_TTL_MS });
-        if (addressCache.size > GEO_CACHE_MAX_ENTRIES) {
-          const oldestKey = addressCache.keys().next().value;
-          if (oldestKey) addressCache.delete(oldestKey);
-        }
-        return point;
-      }
-      failures.push(`Google sem resultado: ${query}`);
-    } catch (error) {
-      failures.push(
-        error instanceof Error ? error.message : 'Falha Google',
-      );
-    }
-  }
-
+  // Só registra "não encontrado" quando alguma fonte respondeu e nenhuma falhou.
+  if (answered && !failures.length) rememberGeoEvidence(address, { kind: 'not_found' });
   const reason = failures.slice(-2).join(' · ');
   throw new Error(
     reason
       ? `Endereço não localizado. ${reason}`
-      : 'Endereço não localizado pelas fontes disponíveis.',
+      : 'Endereço não localizado com segurança nesta cidade.',
   );
 }
 
-export async function geocodeAddress(address: string): Promise<LatLngPoint> {
+export async function geocodeAddressDetailed(address: string): Promise<GeoMatch> {
   const canonical = canonicalizeOperationalAddress(address).address;
   if (!canonical) throw new Error('Endereço vazio ou inválido.');
   const key = canonical.toLocaleLowerCase('pt-BR').trim();
   const cached = addressCache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.point;
+  if (cached && cached.expiresAt > Date.now()) return { point: cached.point, precision: cached.precision };
   if (cached) addressCache.delete(key);
+  if (typeof window !== 'undefined') {
+    const stored = storedMatches()[key];
+    if (stored && stored.expiresAt > Date.now()) return { point: stored.point, precision: stored.precision };
+  }
 
   const running = pendingGeocodes.get(key);
   if (running) return running;
@@ -251,6 +263,10 @@ export async function geocodeAddress(address: string): Promise<LatLngPoint> {
   } finally {
     if (pendingGeocodes.get(key) === request) pendingGeocodes.delete(key);
   }
+}
+
+export async function geocodeAddress(address: string): Promise<LatLngPoint> {
+  return (await geocodeAddressDetailed(address)).point;
 }
 
 export const geocodeStoreAddress = geocodeAddress;

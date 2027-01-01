@@ -14,7 +14,7 @@ function moduleFromTs(code, file) {
   const transpiled = ts.transpileModule(code,{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020},reportDiagnostics:true});
   ok(!transpiled.diagnostics.some(d => d.category===ts.DiagnosticCategory.Error),file+' sintaxe');
   const module={exports:{}};
-  vm.runInNewContext(transpiled.outputText,{module,exports:module.exports,encodeURIComponent,String,RegExp}, {filename:file});
+  vm.runInNewContext(transpiled.outputText,{module,exports:module.exports,require:id=>require('./helpers/region.cjs')[id],encodeURIComponent,String,RegExp}, {filename:file});
   return module.exports;
 }
 const fastlane=moduleFromTs(helper,'delivery-create-fastlane.ts');

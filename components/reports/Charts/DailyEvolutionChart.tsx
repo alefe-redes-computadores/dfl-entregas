@@ -1,5 +1,6 @@
 'use client';
 
+import { amountBR } from '@/lib/format-money';
 import { useEffect, useState } from 'react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { Calendar, Maximize2, Minimize2 } from 'lucide-react';
@@ -24,7 +25,7 @@ export function DailyEvolutionChart({ data, onSelectDay }: DailyEvolutionChartPr
           <p className="text-sm font-bold text-emerald-400 mb-1">{`Dia ${label} (Toque para ver detalhes)`}</p>
           {payload.map((entry: any, index: number) => (
             <p key={index} className="text-sm" style={{ color: entry.color }}>
-              {entry.name}: {entry.name === 'Entregas' ? entry.value : `R$ ${entry.value.toFixed(2)}`}
+              {entry.name}: {entry.name === 'Entregas' ? entry.value : `R$ ${amountBR(entry.value)}`}
             </p>
           ))}
         </div>

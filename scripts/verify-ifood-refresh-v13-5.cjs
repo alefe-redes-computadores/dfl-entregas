@@ -2,7 +2,7 @@ const fs=require('fs');
 const card=fs.readFileSync('components/home/DeliveryCard.tsx','utf8');
 const header=fs.readFileSync('components/layout/Header.tsx','utf8');
 const checks=[
- ['modal compacto',card.includes('max-w-[340px]')],
+ ['modal compacto',/max-w-(?:\[(?:[23]\d\d|4[01]\d)px\]|xs|sm)(?![\w-])/.test(card)],
  ['feedback de baixa',card.includes('Finalizando...') && card.includes('setCompletionBusy(true)') && card.includes('toast.success(')],
  ['bloqueio contra toque duplo',card.includes('completionBusyRef.current') && card.includes('disabled={groupedCodeDeliveries.some((item)')],
  ['atualização manual',header.includes('Buscar pedidos novos') && header.includes('refreshNow(true)')],

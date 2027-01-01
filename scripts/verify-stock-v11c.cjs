@@ -1,7 +1,7 @@
 const fs=require('fs');
 const r=f=>fs.readFileSync(f,'utf8');
 const ok=(v,m)=>{if(!v)throw new Error('FALHOU: '+m);console.log('OK',m)};
-const home=r('app/estoque/page.tsx'), novo=r('app/estoque/novo/page.tsx'), edit=r('app/estoque/editar/page.tsx'), banner=r('components/stock/StockCriticalBanner.tsx');
+const home=r('app/estoque/page.tsx'), novo=r('app/estoque/novo/page.tsx')+r('components/stock/StockProductForm.tsx'), edit=r('app/estoque/editar/page.tsx')+r('components/stock/StockProductForm.tsx'), banner=r('components/stock/StockCriticalBanner.tsx');
 ok(home.includes("import { StockCriticalBanner }"),'import do alerta');
 ok(home.includes('<StockCriticalBanner products={active} />'),'alerta integrado após cabeçalho real');
 ok((home.match(/<StockCriticalBanner products=/g)||[]).length===1,'alerta sem duplicação');

@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('assert'),fs=require('fs'),path=require('path'),ts=require('typescript');
+const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(path.resolve(__dirname,'../lib/stock-consumption-trend.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports,()=>({}));
+const {fasterConsumption}=m.exports;
+const now=Date.parse('2026-12-27T12:00:00Z'),day=86_400_000;
+const out=(days,quantity,extra={})=>({product_id:'f',type:'saida',quantity,created_at:new Date(now-days*day).toISOString(),...extra});
+const products=[{id:'f',name:'Refrigerante',unit:'un',active:true,current_quantity:8}];
+const history=[out(40,1),out(25,12),out(18,16),out(11,20),out(3,24)];
+const trend=fasterConsumption({products,movements:history,now});
+assert.deepEqual(trend.weeks,[12,16,20,24]);
+assert.equal(trend.growthPercent,57);assert.equal(trend.suggested,16);
+assert.equal(fasterConsumption({products,movements:history,now,committed:new Map([['f',16]])}),null,'compra aberta cobre');
+assert.equal(fasterConsumption({products,movements:history.slice(1),now}),null,'histórico carregado menor que o período');
+assert.equal(fasterConsumption({products,movements:[out(40,1),out(25,20),out(18,20),out(11,20),out(3,20)],now}),null,'ritmo estável não alerta');
+assert.equal(fasterConsumption({products,movements:[out(40,1),out(3,50)],now}),null,'um pico isolado não é tendência');
+assert.equal(fasterConsumption({products,movements:history.map(x=>({...x,type:'ajuste'})),now}),null,'ajuste não é saída');
+console.log('RITMO DE SAÍDA: PASS');

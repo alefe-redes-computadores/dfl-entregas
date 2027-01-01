@@ -1,7 +1,22 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { HML_SITE_ORIGIN, isIsolatedEnvironment } from "@/lib/environment-isolation";
 
 const ADMIN_PACKAGE = "br.com.dafamilialanches.admin";
-const ADMIN_ORIGIN = "https://admin.dafamilialanches.com.br";
+// Na homologação o Admin é o do Site de homologação; o Admin real nunca é aberto de lá.
+const ADMIN_ORIGIN = isIsolatedEnvironment ? HML_SITE_ORIGIN : "https://admin.dafamilialanches.com.br";
+
+/** O que a tela diz antes de sair: nunca chamar de oficial o que é teste, nem o contrário. */
+export const adminEnvironmentCopy = isIsolatedEnvironment ? {
+  action: "Abrir Admin de teste",
+  badge: "Teste",
+  summary: "Ambiente de teste · nada chega a clientes",
+  explanation: "Abre o Admin do Site de homologação. O que for feito lá é de teste e não chega a clientes.",
+} : {
+  action: "Abrir Admin do Site",
+  badge: "Oficial",
+  summary: "Admin real · o que publicar vale para clientes",
+  explanation: "Abre o Admin real do Site, com sessão própria. O que for publicado lá vale para clientes.",
+};
 
 export type AdminOpenResult = {
   opened: boolean;
@@ -35,12 +50,14 @@ function adminPath(externalOrderId?: unknown, stage = "expedicao") {
 export function adminOrderIntentUrl(externalOrderId: unknown, stage = "expedicao") {
   const path = adminPath(externalOrderId, stage);
   const fallback = `${ADMIN_ORIGIN}${path}`;
+  if (isIsolatedEnvironment) return fallback;
   return `intent://admin.dafamilialanches.com.br${path}#Intent;scheme=https;package=${ADMIN_PACKAGE};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
 }
 
 export function adminHomeIntentUrl() {
   const path = "/admin";
   const fallback = `${ADMIN_ORIGIN}${path}`;
+  if (isIsolatedEnvironment) return fallback;
   return `intent://admin.dafamilialanches.com.br${path}#Intent;scheme=https;package=${ADMIN_PACKAGE};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
 }
 
@@ -58,7 +75,8 @@ export async function openDflAdmin(
 
   const url = adminWebUrl(externalOrderId, stage);
 
-  if (!Capacitor.isNativePlatform()) {
+  // O lançador nativo abre o aplicativo do Admin real: na homologação, só o navegador.
+  if (!Capacitor.isNativePlatform() || isIsolatedEnvironment) {
     const popup = window.open(url, "_blank", "noopener,noreferrer");
     if (popup) return { opened: true, target: "web" };
 

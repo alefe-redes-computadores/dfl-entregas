@@ -1,4 +1,4 @@
-// DFL Entregas — App Shell Offline V6
+// DFL Entregas — App Shell Offline V7
 //
 // Contrato:
 // - uma nova versão deste arquivo invalida os caches antigos;
@@ -7,7 +7,7 @@
 // - SW/manifest nunca ficam presos em cache antigo;
 // - Firebase/Maps/iFood e terceiros não são interceptados.
 
-const VERSION = 'dfl-entregas-v6';
+const VERSION = 'dfl-entregas-v7';
 const CORE_CACHE = `${VERSION}-core`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const ASSET_CACHE = `${VERSION}-assets`;
@@ -16,14 +16,15 @@ const APP_CACHE_PREFIX = 'dfl-entregas-';
 
 const CORE_URLS = [
   '/',
-  '/manifest.json?v=2',
-  '/favicon.ico?v=2',
-  '/icon-192.png?v=2',
-  '/icon-512.png?v=2',
-  '/icon-maskable-192.png?v=2',
-  '/icon-maskable-512.png?v=2',
-  '/apple-touch-icon.png?v=2',
-  '/brand/dfl-entregas.png?v=2',
+  '/manifest.json?v=3',
+  '/favicon.ico?v=3',
+  '/icon-192.png?v=3',
+  '/icon-512.png?v=3',
+  '/icon-maskable-192.png?v=3',
+  '/icon-maskable-512.png?v=3',
+  '/apple-touch-icon.png?v=3',
+  '/brand/dfl-entregas.png?v=3',
+  '/brand/dfl-entregas-dark.png?v=3',
 ];
 
 self.addEventListener('install', (event) => {

@@ -8,7 +8,8 @@ const make=(product:StockProduct,severity:StockCatalogIssue['severity'],title:st
 export function stockCatalogIssues(products:StockProduct[]):StockCatalogIssue[]{
  const active=products.filter(product=>product.active);const names=new Map<string,StockProduct[]>();active.forEach(product=>names.set(norm(product.name),[...(names.get(norm(product.name))||[]),product]));const out:StockCatalogIssue[]=[];
  active.forEach(product=>{const current=Number(product.current_quantity),minimum=Number(product.minimum_quantity),ideal=Number(product.ideal_quantity||0),lead=Number(product.lead_time_days),cost=Number(product.average_cost||0);const presentations=(product.presentations||[]).filter(item=>item.active);const commercialStatus=commercialProductStatus(product);
-  if(!Number.isFinite(current)||current<0)out.push(make(product,'critical','Saldo inválido','Faça uma contagem física e corrija o saldo.','Bloqueia uma recomendação de compra confiável.'));
+  if(current<0)out.push(make(product,'critical','Saldo negativo','Uma venda saiu sem saldo registrado; reconcilie com a contagem física.','Bloqueia uma recomendação de compra confiável.'));
+  if(!Number.isFinite(current))out.push(make(product,'critical','Saldo inválido','Faça uma contagem física e corrija o saldo.','Bloqueia uma recomendação de compra confiável.'));
   if(!Number.isFinite(minimum)||minimum<0)out.push(make(product,'critical','Mínimo inválido','Informe um nível mínimo maior ou igual a zero.','O alerta de ruptura deixa de representar o estoque real.'));
   if(ideal>0&&ideal<minimum)out.push(make(product,'critical','Meta abaixo do mínimo','Ajuste “Repor até” para igual ou acima do mínimo.','A compra pode terminar sem retirar o produto da zona de risco.'));
   if(minimum<=0&&ideal<=0)out.push(make(product,'attention','Sem regra de reposição','Defina quando avisar e até onde repor.','O produto não entra nas sugestões automáticas de compra.'));

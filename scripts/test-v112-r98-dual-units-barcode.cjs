@@ -43,7 +43,7 @@ const paths=['app/estoque/movimentar/page.tsx','app/estoque/page.tsx','app/estoq
 for(const path of paths){ const str=fs.readFileSync(path,'utf8');const ast=ts.createSourceFile(path,str,ts.ScriptTarget.Latest,true,path.endsWith('.tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);ok(!ast.parseDiagnostics.length,`sintaxe ${path}: ${ast.parseDiagnostics.map(x=>x.messageText).join(',')}`); }
 const movement=fs.readFileSync('app/estoque/movimentar/page.tsx','utf8');
 for(const marker of ['looseMovementPresentation(product)','stockMovementBaseQuantity(typed, conversion','stockExitExceeds(rawAmount, product.current_quantity, product.unit)','await operation;','savingRef.current = true','toast.error(']) ok(movement.includes(marker),'movimento mantém '+marker);
-const edit=fs.readFileSync('app/estoque/editar/page.tsx','utf8');
+const edit=fs.readFileSync('app/estoque/editar/page.tsx','utf8')+fs.readFileSync('components/stock/StockProductForm.tsx','utf8');
 ok(edit.includes('barcode:barcode.trim().toUpperCase()')&&edit.includes('item.barcode?.trim().toUpperCase()'),'cadastro persiste código e bloqueia colisão local');
 ok((edit.match(/const presentationIssue=validateCommercialPresentations\(presentations\);/g)||[]).length===1,'cadastro valida apresentação exatamente uma vez');
 ok(edit.includes('if(looseUnits.trim() && (!Number.isInteger(Number(looseUnits))'),'validação de unidades avulsas incluída antes da apresentação');

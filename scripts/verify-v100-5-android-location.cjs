@@ -10,7 +10,7 @@ const device = read('lib/device-location.ts');
 const origin = read('lib/store-origin.ts');
 const store = read('store/useAppStore.ts');
 const loja = read('app/loja/page.tsx');
-const routes = read('components/home/RouteAccordion.tsx');
+const routes=[read('components/home/RouteAccordion.tsx'),read('hooks/useRouteOrganizer.tsx'),read('components/routes/RouteToolsPanel.tsx')].join('\n');
 const css = read('app/globals.css');
 const guide = read('components/location/LocationPermissionGuide.tsx');
 

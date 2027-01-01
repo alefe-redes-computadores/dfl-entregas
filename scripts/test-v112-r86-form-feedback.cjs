@@ -29,16 +29,18 @@ for(const path of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx','
 for(const path of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){
  const s=read(path);
  ok(s.includes('firstRequiredDeliveryIssue({')&&s.includes('showFormIssue(requiredIssue.field, requiredIssue.message)'),`erro por campo em ${path}`);
- ok(s.includes('id="dfl-delivery-route"')&&s.includes('aria-invalid={formIssue?.field === \'route\'}'),`rota ancorada e acessível ${path}`);
- ok(s.includes('id="dfl-delivery-address"')&&s.includes('id="dfl-delivery-value"'),`destino/valor com foco real ${path}`);
+ const routeField=s.includes('<RoutePickerSheet')?s.includes('invalid={formIssue?.field === \'route\'}')&&require('node:fs').readFileSync('components/deliveries/RoutePickerSheet.tsx','utf8').includes('aria-invalid={invalid}'):s.includes('aria-invalid={formIssue?.field === \'route\'}');
+ ok(s.includes('id="dfl-delivery-route"')&&routeField,`rota ancorada e acessível ${path}`);
+ ok(s.includes('<DeliveryDestination')&&s.includes('<DeliveryValueFields')&&read('components/deliveries/form/DeliveryDestination.tsx').includes('id="dfl-delivery-address"')&&read('components/deliveries/form/DeliveryValueFields.tsx').includes('id="dfl-delivery-value"'),`destino/valor com foco real ${path}`);
  ok(s.includes('bg-red-500/[.105]')&&s.includes('role="alert"'),`alerta vermelho contextual ${path}`);
- ok(s.includes('Capacitor.isNativePlatform()')&&s.includes('ImpactStyle.Light'),`haptico leve sem regressão ${path}`);
+ const touch=s.includes('<RoutePickerSheet')?require('node:fs').readFileSync('components/ui/TemporalSelectionSheet.tsx','utf8')+require('node:fs').readFileSync('components/deliveries/RoutePickerSheet.tsx','utf8'):s;
+ ok(touch.includes('Capacitor.isNativePlatform()')&&touch.includes('ImpactStyle.Light')&&(touch===s||touch.includes('temporalTouch(); onSelect(chosen.id)')),`haptico leve sem regressão ${path}`);
  ok(!s.includes('Preencha os campos obrigatórios (Rota, Valor e Rua)'),`texto genérico removido ${path}`);
 }
 const card=read('components/home/DeliveryCard.tsx'),route=read('components/home/RouteAccordion.tsx');
-ok(card.includes('relative overflow-hidden rounded-[18px] transition-colors duration-150'),'card entrega não anima layout');
+ok(require('./lib/design-contracts.cjs').cardAnimatesColorOnly(card),'card entrega não anima layout');
 ok(card.includes('transition-[opacity,color,transform] duration-150'),'swipe leve preservado');
-ok(route.includes('overflow-hidden rounded-[20px] border transition-colors duration-150 relative'),'card rota não anima layout');
+ok(require('./lib/design-contracts.cjs').cardAnimatesColorOnly(route),'card rota não anima layout');
 const feedback=read('lib/operational-toast.ts');
 ok(feedback.includes('NotificationType.Error')&&feedback.includes('Capacitor.isNativePlatform()'),'notificação de erro só nativo, sem vibração duplicada');
 const pre=read('scripts/pre-apk.cjs');

@@ -1,7 +1,7 @@
 const fs=require('fs');
 const page=fs.readFileSync('app/estoque/page.tsx','utf8');
 const details=fs.readFileSync('app/estoque/detalhes/page.tsx','utf8');
-const edit=fs.readFileSync('app/estoque/editar/page.tsx','utf8');
+const edit=fs.readFileSync('app/estoque/editar/page.tsx','utf8')+fs.readFileSync('components/stock/StockProductForm.tsx','utf8');
 const display=fs.readFileSync('lib/stock-commercial-display-v2.ts','utf8');
 
 const checks=[

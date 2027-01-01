@@ -73,7 +73,7 @@ const security = {
   trackingCodeEnabled:()=>false,trackingCustomerEnabled:()=>false, trackingTenant:()=>null,
 };
 const storage = loaded('lib/tracking/gate1/storage.ts',{
-  '@/lib/integration/server/admin':{adminDb},'./security':security,'./core':core,
+  '@/lib/integration/server/admin':{adminDb},'./security':security,'./core':core,'@/lib/operation/return-to-store':loaded('lib/operation/return-to-store.ts',{}),
 });
 const tenant='companyAlpha';
 const cap={tenant,mode:'OFF',kill_switch:true,public_tracking:false,issue_tracking_link:false,

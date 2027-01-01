@@ -5,7 +5,7 @@ function load(file,mocks={}) {
  const s=fs.readFileSync(file,'utf8');
  const compiled=ts.transpileModule(s,{fileName:file,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
  assert.equal(compiled.diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,file);
- const m={exports:{}};new Function('require','module','exports',compiled.outputText)(id=>{if(!Object.hasOwn(mocks,id))throw Error(id);return mocks[id]},m,m.exports);return m.exports;
+ const m={exports:{}};new Function('require','module','exports',compiled.outputText)(id=>{if(require('./helpers/region.cjs')[id])return require('./helpers/region.cjs')[id];if(!Object.hasOwn(mocks,id))throw Error(id);return mocks[id]},m,m.exports);return m.exports;
 }
 const events=[];const haptics=[];const sonner={dismiss:()=>{}};
 for(const kind of ['success','error','warning','info','message','loading'])sonner[kind]=(message,opts)=>events.push({kind,message,opts});
@@ -40,7 +40,7 @@ const maps=load('lib/maps.ts');const stops=Array.from({length:9},(_,i)=>'-18.'+(
 
 const photos=load('lib/operation/owner-profile.ts');const acct={uid:'a',photoURL:'https://example.test/auth.jpg',providerData:[{providerId:'google.com',photoURL:'https://example.test/google.jpg'}]};const profile={uid:'a',linkedMemberId:'m',photoData:'data:image/jpeg;base64,YWJj',revision:1};assert.deepEqual(photos.ownerPhotoCandidates(acct,profile),[profile.photoData,'https://example.test/google.jpg','https://example.test/auth.jpg']);assert.deepEqual(photos.memberPhotoCandidates({id:'other'},acct,profile),[]);assert.deepEqual(photos.memberPhotoCandidates({id:'m'},acct,profile),photos.ownerPhotoCandidates(acct,profile));
 
-for(const file of ['components/customers/CustomerForm.tsx','components/motoboys/MotoboyForm.tsx','app/estoque/novo/page.tsx','app/estoque/editar/page.tsx']){const src=fs.readFileSync(file,'utf8');assert.ok(src.includes('useEntityFormSession')&&src.includes('data-dfl-unsaved-form')&&src.includes('session.tryBegin()'),file+' draft and submit contract');}
+for(const file of ['components/customers/CustomerForm.tsx','components/motoboys/MotoboyForm.tsx','components/stock/StockProductForm.tsx']){const src=fs.readFileSync(file,'utf8');assert.ok(src.includes('useEntityFormSession')&&src.includes('data-dfl-unsaved-form')&&src.includes('session.tryBegin()'),file+' draft and submit contract');}
 
 const rev=load('lib/store/guardedEntityUpdate.ts',{'firebase/firestore':{}});assert.doesNotThrow(()=>rev.assertEntityRevision({},null));assert.throws(()=>rev.assertEntityRevision({updated_at:'v2'},'v1'),/alterado/);assert.throws(()=>rev.assertEntityRevision({updated_at:'v2'},null),/alterado/);assert.equal(rev.nextEntityRevision('2026-01-01T00:00:00.000Z',Date.parse('2026-01-01T00:00:00.000Z')),'2026-01-01T00:00:00.001Z');
 
@@ -79,7 +79,7 @@ assert(editRev.editDraftStillCurrent(legacyDraft,'a',{id:'legacy'}));
 assert(!editRev.editDraftStillCurrent(legacyDraft,'a',{id:'legacy',updated_at:'r1'}));
 const editSrc=fs.readFileSync('app/entregas/editar/page.tsx','utf8'),editStore=fs.readFileSync('store/useAppStore.ts','utf8');
 assert(editSrc.includes('mutationFlight.current=true')&&editSrc.includes('assertDraftCurrent()')&&editSrc.includes('selectedData,linkedContactPatch,baseline!.revision'));
-assert(editStore.includes('assertEntityRevision(deliveryToUpdate,expectedUpdatedAt)')&&editStore.includes('if(local.id===deliveryId)assertEntityRevision(remote,expectedUpdatedAt)'));
+assert(editStore.includes('assertEntityRevision(deliveryToUpdate,expectedUpdatedAt)')&&editStore.includes('if(local.id===deliveryId)assertEntityRevision(remote,revisionAfterSiteNotices(local,remote,expectedUpdatedAt))'));
 
 const oldSite={id:'site-a',source_system:'dfl_site',updated_at:'r1',site_contact_revision:'',phone:'34900000000',value:35,observation:'preserve'};
 const newSite={...oldSite,updated_at:'r2',phone:'+5534999990000',site_contact_revision:'contact-r85-'+'a'.repeat(64),site_contact_consent:true,site_contact_corrected_at:'2026-12-09T15:00:00Z'};

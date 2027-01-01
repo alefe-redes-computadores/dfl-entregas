@@ -64,7 +64,7 @@ for(const origin of ['/','/entregas?date=2026-11-29&motoboy=driver-1&status=pend
 {
  const mirror={exports:{}};
  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- new Function('require','module','exports',js)(()=>({}),mirror,mirror.exports);
+ new Function('require','module','exports',js)(id=>id==='@/lib/operation/order-composition'?require('./helpers/region.cjs')[id]:({}),mirror,mirror.exports);
  const snapshot=mirror.exports.commercialSnapshotFromSite;
  for(const tipoEntrega of ['pickup','delivery']){
    const order={tipoEntrega,itens:[{name:'Lanche',quantity:1,unitPrice:12,observation:'Sem cebola'}],observacao:'  Separar em duas sacolas  '};

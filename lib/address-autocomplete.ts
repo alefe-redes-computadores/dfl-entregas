@@ -1,4 +1,5 @@
 // lib/address-autocomplete.ts
+import { DEFAULT_REGION, mentionsRegionCity, operationRegion, regionLabel } from '@/lib/operation-region';
 import { normalizeAddressText } from '@/lib/maps';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
 
@@ -243,11 +244,14 @@ export async function fetchAddressSuggestions(
   // A API responde melhor quando a cidade/UF fazem parte da intenção textual.
   // O endereço persistido continua compacto: cidade, UF, Brasil e CEP são
   // removidos pela autoridade canônica antes de entrar na operação.
-  const localizedQuery = /patos\s+de\s+minas/i.test(query)
+  // Centro e limites conhecidos são só do município padrão; outro município filtra por nome.
+  const region = operationRegion();
+  const defaultRegion = region.city === DEFAULT_REGION.city && region.uf === DEFAULT_REGION.uf;
+  const localizedQuery = mentionsRegionCity(query)
     ? query
-    : `${query}, Patos de Minas, MG`;
+    : `${query}, ${regionLabel()}`;
 
-  const cacheKey = query.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+  const cacheKey = `${regionLabel()}|${query}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
   const cached = suggestionCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.items;
 
@@ -260,8 +264,10 @@ export async function fetchAddressSuggestions(
     format: 'geojson',
     lang: 'pt',
     limit: '6',
-    filter: `rect:${PATOS_BOUNDS.lon1},${PATOS_BOUNDS.lat1},${PATOS_BOUNDS.lon2},${PATOS_BOUNDS.lat2}`,
-    bias: `proximity:${PATOS_CENTER.longitude},${PATOS_CENTER.latitude}`,
+    ...(defaultRegion ? {
+      filter: `rect:${PATOS_BOUNDS.lon1},${PATOS_BOUNDS.lat1},${PATOS_BOUNDS.lon2},${PATOS_BOUNDS.lat2}`,
+      bias: `proximity:${PATOS_CENTER.longitude},${PATOS_CENTER.latitude}`,
+    } : { filter: 'countrycode:br' }),
   });
 
   try {
@@ -308,9 +314,9 @@ export async function fetchAddressSuggestions(
 
       const coordinates = featureCoordinates(feature);
       const hasCoords = Number.isFinite(coordinates.latitude) && Number.isFinite(coordinates.longitude);
-      const withinBounds = !hasCoords || (coordinates.latitude! >= PATOS_BOUNDS.lat1 && coordinates.latitude! <= PATOS_BOUNDS.lat2 && coordinates.longitude! >= PATOS_BOUNDS.lon1 && coordinates.longitude! <= PATOS_BOUNDS.lon2);
+      const withinBounds = !defaultRegion || !hasCoords || (coordinates.latitude! >= PATOS_BOUNDS.lat1 && coordinates.latitude! <= PATOS_BOUNDS.lat2 && coordinates.longitude! >= PATOS_BOUNDS.lon1 && coordinates.longitude! <= PATOS_BOUNDS.lon2);
       const city = String(props.city || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-      return (!countryCode || countryCode === 'br') && (!city || city === 'patos de minas') && withinBounds;
+      return (!countryCode || countryCode === 'br') && (!city || city === region.city.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()) && withinBounds;
     })
     .map((feature, index) => {
       const compact = compactSuggestionParts(feature);

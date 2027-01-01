@@ -29,7 +29,7 @@ const tests=[
 [panel.includes('focusedId'),'deep link para pedido'],
 [panel.includes('useAppStore'),'dados ja sincronizados'],
 [inbox.includes('SiteInboxPanel'),'nova aba integrada a Caixa'],
-[inbox.includes("channel==='manual'"),'rascunhos iFood/WhatsApp preservados'],
+[inbox.includes("['manual','Importar'")&&inbox.includes('<PlatformImport'),'rascunhos iFood/WhatsApp preservados'],
 [!home.includes("routesDoDia.push({ id: 'rota-site-aguardando-confirmacao'"),'sem rota ficticia site'],
 [!home.includes("routesDoDia.push({ id: 'rota-aguardando-vinculo'"),'sem rota ficticia sem vinculo'],
 [!home.includes("routesDoDia.push({ id: 'rota-resgate-recuperada'"),'rota corrompida nao e rota ficticia'],

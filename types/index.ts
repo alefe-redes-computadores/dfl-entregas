@@ -256,6 +256,8 @@ export type TeamMemberRole = 'administracao' | 'compras' | 'cozinha' | 'atendime
 export interface TeamMember {
   id: string;
   name: string;
+  /** Mesma pessoa no cadastro de motoboys; vínculo explícito e reversível. */
+  motoboy_id?: string;
   role: TeamMemberRole;
   phone?: string;
   photo_url?: string;
@@ -304,7 +306,7 @@ export interface StockMovement {
   unit_cost?: number;
   reason?: string;
   /** Rastreabilidade de baixas sugeridas pela operação, sem nova consulta. */
-  source_kind?: 'delivery_beverage_review';
+  source_kind?: 'delivery_beverage_review' | 'delivery_beverage_auto';
   source_delivery_ids?: string[];
   source_labels?: string[];
   source_confidence?: 'alta' | 'media';
@@ -339,6 +341,8 @@ export interface Route {
   motoboy_id?: string;
   assembly_member_id?: string;
   assembly_member_name?: string;
+  /** Ordem das paradas só desta rota; sem valor, vale a preferência da Loja. */
+  ordering_mode?: 'manual' | 'smart';
   created_by_uid?: string;
   departure_time?: string; // Legado: novas rotas usam started_at como saída real
   started_at?: string;
@@ -350,6 +354,10 @@ export interface Route {
   departure_ready_by_uid?: string | null;
   departure_ready_signature?: string | null;
   departure_ready_count?: number;
+  /** Confirmed task fingerprints, never a substitute for the full departure CAS. */
+  departure_task_receipts?: Partial<Record<"packages"|"beverages"|"card"|"cash"|"instructions",string>> | null;
+  /** O que foi copiado por último para o motoboy (rota completa ou atualizações). */
+  shared_snapshot?: import('@/lib/operation/route-updates').SharedRouteSnapshot | null;
   departure_ready_revision?: number;
   departure_ready_revoked_at?: string | null;
   departure_ready_last_confirmed_at?: string | null;
@@ -372,7 +380,21 @@ export interface SiteOrderAddonSnapshot {
   price: number;
 }
 
+/** Composição por lanche informada pelo Site. Vale para CADA um dos `quantity` combos da linha.
+ * `unassigned` são porções sem lanche definido: a divisão nunca é presumida. */
+export interface SiteUnitComposition {
+  version: 1;
+  sandwichesPerCombo: number;
+  units: { unit: number; name: string; added: { id: string; name: string; quantity: number }[]; removed: string[] }[];
+  unassigned: { id: string; name: string; quantity: number }[];
+}
+
+export type PreparationReviewTask = {id:string; kind:'added'|'removed'|'legacy'; item_key:string; label:string; details?:string[]};
+
 export interface SiteOrderItemSnapshot {
+  composition?: SiteUnitComposition;
+  compositionSnapshotVersion?: 2;
+  compositionMissingCount?: number;
   components?: {id:string;name:string;quantity:number;category:string|null;origin:string|null;note:string|null}[];
   id?: string;
   name: string;
@@ -413,6 +435,15 @@ export interface SiteOrderTimelineEntry {
 }
 
 export interface Delivery {
+  /** Recebimento registrado pela própria conclusão (padrão); distinto de confirmação explícita anterior. */
+  completion_receipt_at?: string;
+  deferred_payment?: DeferredPayment;
+  /** Exceção justificada: entrega confirmada de um pedido que tinha voltado. */
+  return_handover?: import('@/lib/operation/returned-handover').ReturnHandover;
+  /** O Site informou finalização enquanto o pedido estava na loja; exige conferência. */
+  site_finalized_while_returned?: { attempt_id: string; at: string } | null;
+  /** L28: fatos combinados com o cliente no Site; ver parseSiteAgreement em lib/integration/site-order.ts. */
+  site_agreement?: import('@/lib/integration/site-order').SiteAgreement;
   id: string;
   /** Local operational destination at explicit link confirmation; historical, never inferred from an address. */
   selected_place?: import('@/lib/operation/delivery-form-draft').DeliveryPlaceSelection;
@@ -426,10 +457,22 @@ export interface Delivery {
   fulfillment_mode?: FulfillmentMode; // legado sem campo = delivery
   /** Responsável físico pela entrega. Ausente em registros legados = DFL. */
   logistics_provider?: LogisticsProvider;
+  /** Entrega feita pela plataforma com pagamento recebido pela loja. Ausente = plataforma. */
+  receipt_authority?: 'store' | 'platform' | null;
+  /** Forma que a plataforma informou, só como registro: não é recebimento da loja nem cobrança. */
+  platform_informed_method?: PaymentMethod | null;
+  /** Correção rastreável de um recebimento registrado por engano como sendo da loja. */
+  receipt_correction?: { at: string; actor_uid: string; previous_payment_method: PaymentMethod | null; previous_payment_state: DeliveryPaymentState | null; previous_is_paid: boolean };
+  /** Modalidade corrigida depois da baixa: guarda o que estava lançado. Dinheiro e baixa não mudam. */
+  classification_correction?: { at: string; actor_uid: string; previous_fulfillment_mode: FulfillmentMode | null; previous_logistics_provider: string | null; previous_route_id?: string | null; settlement_recorded?: boolean };
   /** Prontidão real da retirada; não equivale à conclusão. */
   pickup_ready_at?: string | null;
   /** Etapas de cozinha confirmadas manualmente, nunca deduzidas pela saída da rota. */
   preparation_started_at?: string | null;
+  /** Itens do pedido já separados na cozinha (chaves de lib/preparation-checklist); apoio visual, não altera o fluxo. */
+  preparation_checklist?: string[];
+  /** Site commercial revision after preparation started; acknowledgement belongs only to this event. */
+  preparation_review?: {event_id:string; occurred_at:string; added:number; removed:number; tasks?: PreparationReviewTask[]; acknowledged_at?:string};
   preparation_ready_at?: string | null;
   stop_group_id?: string;
   customer_charge?: number;
@@ -465,11 +508,14 @@ export interface Delivery {
    */
   external_order_schema_version?: number;
   /** Snapshot comercial somente-leitura recebido do DFL Site. */
+  site_commercial_revision_fence?: {orderId:string;eventId:string;revision:number;baseCents:number;nextCents:number}|null;
+  site_commercial_revision_ref?: {revision:number;eventId:string};
   site_order_commercial?: SiteOrderCommercialSnapshot;
   site_contact_revision?: string;
   site_contact_corrected_at?: string;
   site_contact_consent?: boolean;
   site_order_status?: string;
+  site_pix_moment?: 'antecipado' | 'entrega';
   site_order_status_updated_at?: string | null;
   site_order_accepted_at?: string;
   site_order_last_event_at?: string;
@@ -479,8 +525,11 @@ export interface Delivery {
   site_order_items?: SiteOrderItemSnapshot[];
   site_order_subtotal?: number;
   site_order_delivery_fee?: number;
+  /** Taxa de entrega informada no lançamento: ausente = não informada; 0 = grátis. Parte de `value`. */
+  charged_delivery_fee?: number;
   site_order_discount?: number;
   site_order_coupon?: string | null;
+  site_order_campaign_origin?: string | null;
   site_order_reward_id?: string | null;
 
   origin: OrderOrigin;
@@ -512,6 +561,25 @@ export interface Delivery {
   delivery_attempts?: import('@/lib/delivery-attempts').DeliveryAttempt[];
   /** Devolvido fisicamente a loja, sem baixa, venda nova ou cancelamento. */
   return_to_store?: import('@/lib/operation/return-to-store').DeliveryReturnToStore | null;
+  /** Pedido de nova tentativa feito pelo cliente; só o servidor recebe e a loja decide. */
+  redelivery_request?: import('@/lib/operation/redelivery-request').RedeliveryRequest | null;
+  /** Destinos anteriores quando uma nova tentativa trouxe ponto ou referência melhores. */
+  destination_history?: import('@/lib/operation/redelivery-destination').DestinationSnapshot[];
+  /** Recebimentos confirmados da taxa de nova tentativa; o valor original do pedido não muda. */
+  redelivery_fee_receipts?: import('@/lib/delivery-finance').RedeliveryFeeReceipt[] | null;
+  redelivery_fee_sync_pending?: boolean;
+  /** Encerramento humano de um retorno, com o reembolso anotado quando o pedido estava pago. */
+  redelivery_closure?: import('@/lib/operation/redelivery-closure').RedeliveryClosure | null;
+  /** DS23: cancelamento feito no Entregas (pedido preservado). */
+  site_order_cancelled_at?: string;
+  order_cancellation?: import('@/lib/operation/order-cancellation').OrderCancellation | null;
+  /** V31: opcionais e separados das observações; o endereço continua sendo a autoridade da parada. */
+  address_complement?: string;
+  address_reference?: string;
+  /** L09: visita logística comum (mesmo prédio). Só organiza a sequência: parada, pagamento e remuneração seguem por pedido/endereço. Vazio desfaz. */
+  visit_group_id?: string;
+  /** Reinserção após devolução: a nova saída informa qual tentativa ela retoma. */
+  redispatch?: { after_attempt_id: string; at: string } | null;
   drinks?: string;
   /** Explicit local catalog selections; legacy drinks text retains commercial authority. */
   drinks_catalog_links?: import('@/lib/operation/beverage-normalization').BeverageCatalogLink[];
@@ -537,6 +605,7 @@ export interface Delivery {
   pix_confirmation_notify_requested?: boolean;
   manual_pix_confirmed_at?: string;
   site_pix_key_copied_at?: string;
+  site_pix_informed_at?: string;
   site_payment_confirmed_at?: string;
   site_payment_confirmation_event_id?: string;
   /** FIN01: immutable local payment conversion evidence; Site ACK is separate. */
@@ -586,6 +655,23 @@ export interface Delivery {
 export interface CustomerPhone { id: string; number: string; label?: string; primary?: boolean; }
 export interface CustomerAddress { id: string; address: string; neighborhood?: string; maps_link?: string; reference?: string; label?: string; primary?: boolean; }
 
+/** Escopos independentes (EN02/EN24). Cliente = permanente; endereço = destino; pedido = exclusivo. */
+export type CustomerRelationshipScope = 'customer' | 'address' | 'order';
+export interface CustomerRelationshipNote {
+  id: string;
+  scope: CustomerRelationshipScope;
+  text: string;
+  created_at: string;
+  /** Obrigatório no escopo address; o vínculo é o ID do destino, nunca o texto do endereço. */
+  address_id?: string;
+  /** Texto do destino no momento do registro. IDs de endereço legados são posicionais: se o texto atual
+   *  do destino com esse ID for outro, a nota não acompanha o novo endereço (mesmo padrão de address_snapshot dos locais). */
+  address_snapshot?: string;
+  /** Obrigatório no escopo order. */
+  delivery_id?: string;
+  actor_uid?: string;
+}
+
 export type CustomerReviewState = 'normal' | 'observacao' | 'revisado';
 export type CustomerReviewCategory = 'positive' | 'informative' | 'attention';
 export interface CustomerOperationalReviewEvent {
@@ -606,12 +692,25 @@ export interface CustomerOperationalReview {
   events: CustomerOperationalReviewEvent[];
 }
 
+/** Recebimento de um pedido combinado para depois. Valores em centavos; `id` é a chave de idempotência. */
+export interface DeferredReceipt { id: string; cents: number; at: string; actor_uid: string }
+/** Pedido concluído para receber depois, por autorização individual do cliente. Interno: nunca vai ao Site, Bão ou BOT. */
+export interface DeferredPayment { at: string; actor_uid: string; customer_id: string; receipts: DeferredReceipt[];
+  /** Previsão combinada (data civil AAAA-MM-DD). Não altera o pedido. */
+  due_date?: string | null;
+  /** Previsões anteriores, preservadas a cada renegociação. */
+  due_history?: { date: string; replaced_at: string }[];
+  /** Autorização excepcional só deste pedido, acima do limite. Não altera o limite do cliente. */
+  limit_override?: { at: string; actor_uid: string; limit_cents: number; balance_before_cents: number; order_cents: number } }
+
 export interface Customer {
   id: string;
   /** Alias preservado para auditoria e reversão; não é cadastro ativo. */
   merged_into?: string;
   identity_merge_id?: string;
   name: string;
+  /** Outros nomes já confirmados pelo dono para esta pessoa; o nome escolhido continua sendo `name`. */
+  name_aliases?: string[];
   phone?: string;
   phones?: CustomerPhone[];
   addresses?: CustomerAddress[];
@@ -624,7 +723,10 @@ export interface Customer {
   neighborhood?: string;
   address?: string;
   maps_link?: string;
+  /** Observação permanente do CLIENTE (legado). Nunca copiada de pedidos. */
   observation?: string;
+  /** Histórico por escopo (cliente / endereço / pedido), máximo 200 registros. */
+  relationship_notes?: CustomerRelationshipNote[];
   last_confirmation_code?: string;
   /** Revisão humana registrada em transação. Nunca representa score de fraude. */
   operational_review?: CustomerOperationalReview;
@@ -633,6 +735,14 @@ export interface Customer {
   updated_at?: string;
   orderCount?: number;
   totalSpent?: number;
+  /** Preferência financeira privada; ausente = não pode receber depois. Nunca herdada em união de cadastros. */
+  receivable_authority?: { allowed: boolean; updated_at: string; actor_uid: string;
+    /** Limite em centavos; ausente ou nulo = sem limite definido. */
+    limit_cents?: number | null;
+    /** Lembretes: preferência guardada para a integração futura. Nada é enviado hoje. */
+    reminders?: boolean; reminder_interval_days?: 0 | 2 | 3 | 7;
+    /** Serializa concessões feitas ao mesmo tempo em aparelhos diferentes. */
+    revision?: number };
 }
 
 export interface Motoboy {

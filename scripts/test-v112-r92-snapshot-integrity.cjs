@@ -55,7 +55,7 @@ for(const [term,label] of [
  ['captureOperationalBaseline(get().routes, operationalRouteSignature)', 'baseline de rotas antes do download'],
  ['preserveInFlightLocalEdits(mergeCloudFirstById(fbRoutes', 'rota cloud-first + edição concorrente'],
  ['preserveInFlightLocalEdits(mergeDeliveriesPreservingExpansion(fbDeliveries', 'entrega cloud-first + edição concorrente'],
- ['const FIRESTORE_INCREMENTAL_OVERLAP_MS = 5 * 60 * 1000;', 'janela de sobreposição preservada'],
+ ['const sinceMs = incrementalSince(trustedIncrementalCheckpoint(localItems, timestampOf, Date.now()), lastSyncMs);', 'janela de sobreposição preservada e presa à última sincronização'],
  ['let initDataInFlight = false;', 'lock de initData preservado'],
  ['mergeCloudFirstById(fbCustomers', 'clientes seguem sem mudança'],
  ['mergeById(fbStockMovements', 'estoque mantém contrato'],

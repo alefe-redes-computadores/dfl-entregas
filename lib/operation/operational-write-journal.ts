@@ -4,7 +4,7 @@
  * nem credenciais. Uma operação pendente após reinício é NÃO VERIFICADA, jamais
  * 'confirmada' ou automaticamente repetida.
  */
-export type WriteKind = 'delivery' | 'route_order' | 'purchase' | 'stock_movement' | 'stock_integration' | 'route_departure' | 'delivery_completion';
+export type WriteKind = 'delivery' | 'route_order' | 'purchase' | 'stock_movement' | 'stock_integration' | 'route_departure' | 'delivery_completion' | 'route_change';
 export type WriteStatus = 'pending' | 'confirmed' | 'failed' | 'unverified' | 'reviewed';
 export type WriteReceipt = { token: string; kind: WriteKind; status: WriteStatus; at: string; finishedAt?: string };
 export const WRITE_JOURNAL_EVENT = 'dfl:operational-write-journal';
@@ -12,7 +12,7 @@ const PREFIX = 'dfl-write-journal-v230:';
 // Limite somente para recibos encerrados/revisados. Pendências não expiram.
 const MAX_RESOLVED_ENTRIES = 40;
 const MAX_AGE_MS = 7 * 86400_000;
-const KINDS: readonly WriteKind[] = ['delivery','route_order','purchase','stock_movement','stock_integration','route_departure','delivery_completion'];
+const KINDS: readonly WriteKind[] = ['delivery','route_order','purchase','stock_movement','stock_integration','route_departure','delivery_completion','route_change'];
 const STATUSES: readonly WriteStatus[] = ['pending','confirmed','failed','unverified','reviewed'];
 const live = new Set<string>();
 let serial = 0;

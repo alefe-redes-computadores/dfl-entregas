@@ -89,13 +89,13 @@ ok(motoboyForm.includes('Não exigir acerto financeiro') && motoboyForm.includes
 ok(read('lib/motoboy-settlement-tasks.ts').includes('motoboy.settlement_required !== false'), 'fila de acerto respeita dispensa sem ignorar entrega real');
 
 const card = read('components/home/DeliveryCard.tsx');
-ok(card.includes('className="grid h-10 min-w-[40px] flex-1 place-items-center') && !card.includes('<span className="truncate">{copyBusy ?'), 'card compacto tem ação copiar por ícone com área de toque');
+ok(/aria-label=[^>]*[Cc]opi/.test(card) && /min-w-\[(?:4\d|[5-9]\d)px\]/.test(card) && require('./lib/design-contracts.cjs').touchTarget(card) && !card.includes('<span className="truncate">{copyBusy ?'), 'card compacto tem ação copiar por ícone com área de toque');
 ok(card.includes("aria-label={copyBusy ? 'Copiando mensagem'") && card.includes('void copyStop();'), 'cópia preserva acessibilidade e handler');
 ok(card.includes("if (dx < 0 && swipeCanCompleteOrUndo) void handleTriggerAction('complete')"), 'desfazer baixa por arrasto não foi removido');
 
 const chart = read('components/reports/ReportChartCard.tsx');
-ok(chart.includes("layout={mobileCategoryBars ? 'vertical' : 'horizontal'}") && chart.includes("dataKey={mobileCategoryBars ? 'label' : undefined}"), 'gráficos longos passam a barras horizontais');
-ok(chart.includes('visibleBars = mobileCategoryBars ? chartData.slice(0, 8) : chartData') && chart.includes('onExplore'), 'gráfico compacto não perde exploração completa');
+ok(chart.includes('<ShareBars') && read('components/charts/ChartParts.tsx').includes('block h-2 overflow-hidden rounded-full'), 'categorias usam barras horizontais finas, de espessura fixa');
+ok(chart.includes('const visibleBars = chartData.slice(0, 8);') && chart.includes('onExplore'), 'gráfico compacto não perde exploração completa');
 
 const sequence = read('lib/delivery-intelligence/buildRouteSequenceMemory.ts');
 ok(sequence.includes('value >= 0.5 &&') && sequence.includes('value <= 180'), '0,0 min não vira evidência de deslocamento');
@@ -105,12 +105,13 @@ const wa = read('lib/whatsapp.ts');
 ok(wa.includes('IFOOD_DRIVER_CONFIRMATION_URL') && wa.includes('ifoodPortalLines('), 'iFood conserva portal e códigos individuais');
 ok(!wa.includes('msg2.push(`💰 *Dinheiro da rota:* conferir a Mensagem 3`)'), 'checklist não repete recado financeiro');
 ok(!wa.includes("msg2.push('   ↳ 🔴 Confirmar pelo portal ao fim do checklist.')"), 'checklist sem aviso portal por parada');
-ok(wa.includes('*Cobrar:* R$ ${valueStr}') && wa.includes("📝 *Referência:* ${delivery.observation}"), 'pagamento e observação com rótulos sem ambiguidade');
+{const M=require('./helpers/driver-message.cjs'),text=M.single({payment_method:'dinheiro',observation:'Portão azul'});ok(/Cobrar R\$ 40,00 em dinheiro/.test(text)&&text.includes('📝 Portão azul'), 'pagamento e observação sem ambiguidade');}
 const image = read('lib/route-share-card.ts');
-ok(image.includes('requiredChecks') && image.includes('Sem códigos ou Pix pendentes'), 'imagem não apresenta falsa pendência de zero códigos');
+ok(image.includes('requiredChecks') && image.includes('pendingCodes > 0 ?') && !image.includes('Sem códigos ou Pix pendentes'), 'imagem não apresenta falsa pendência de zero códigos nem "sem pendências" ao lado de um ID que falta');
 const settlement = read('app/motoboys/acerto/page.tsx');
 ok(settlement.includes('const displayAdjustments=existing?.settlement_adjustments||adjustments;'), 'texto/imagem usam snapshot de ajustes do registro de acerto');
-ok(settlement.includes('displayAdjustments.filter(item=>item.direction') && (settlement.match(/settlementAdjustmentText\(adjustmentKindLabel\(item\),item\.description\)/g)||[]).length===2 && read('lib/motoboy-settlement-visual.ts').includes('Motivo não informado'), 'motivos de abatimento e acréscimo aparecem após registro');
+// Comunicação GOLD (27/12): o texto do acerto sai de lib/operation/settlement-message.ts, item a item.
+ok(settlement.includes('const payableAdjustments=displayAdjustments.filter(') && settlement.includes('payableAdjustments.map(item=>({label:settlementAdjustmentText(adjustmentKindLabel(item),item.description)') && settlement.includes('entries:previewEntries()') && read('lib/motoboy-settlement-visual.ts').includes('Motivo não informado'), 'motivos de abatimento e acréscimo aparecem após registro');
 const receiptSource=ts.transpileModule(read('lib/settlement-receipt-presentation.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
 const receiptModule={exports:{}};new Function('module','exports',receiptSource)(receiptModule,receiptModule.exports);
 const rp=receiptModule.exports;const threeRoutes=[1,2,3].flatMap(route=>[{type:'header',id:'r'+route},...Array.from({length:18},(_,i)=>({type:'detail',meta:'r'+route+'p'+i}))]);

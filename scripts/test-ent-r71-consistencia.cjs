@@ -19,6 +19,7 @@ const db={collection:name=>{
  throw Error('unexpected Firestore collection '+name);
 },runTransaction:async()=>{writes++;throw Error('public reader must not write')}};
 const storage=load('lib/tracking/gate1/storage.ts',{
+ '@/lib/operation/return-to-store':load('lib/operation/return-to-store.ts',{}),
  'server-only':{},'@/lib/integration/server/admin':{adminDb:db},'./core':core,
  './security':{hexSha256:v=>crypto.createHash('sha256').update(v).digest('hex'),randomSecret:()=>{throw Error('no grant')},trackingCustomerEnabled:()=>true,trackingTenant:()=> 'tenant71',trackingCodeEnabled:()=>true},
 });

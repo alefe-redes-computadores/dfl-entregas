@@ -37,3 +37,20 @@ export function appendDeliveryAttempt(history: DeliveryAttempt[] | undefined, it
   const normalizedNote = String(note || '').trim().slice(0, 240);
   return [...previous, { ...base, ...(normalizedNote ? { note: normalizedNote } : {}) }];
 }
+
+/** Uma linha por tentativa registrada, em ordem de ocorrência; nenhuma sobrescreve outra. */
+export function deliveryAttemptTimeline(history: DeliveryAttempt[] | undefined) {
+  return deliveryAttemptSummary(history).history.reverse().map((item, index) => ({
+    key: 'attempt:' + item.id,
+    at: item.at,
+    label: `${index + 1}ª tentativa não concluída`,
+    detail: [deliveryAttemptLabel(item.reason), item.motoboy_name, item.returned_to_store ? 'voltou à loja' : '', item.note].filter(Boolean).join(' · '),
+  }));
+}
+
+/** A identidade da nova tentativa em uma só frase, para rota, parada, ficha, conferência e histórico.
+ * Vazio fora de uma nova saída (inclusive quando o pedido voltou outra vez e espera decisão). */
+export function retryAttemptLabel(delivery: { redispatch?: { after_attempt_id?: string } | null; return_to_store?: unknown; delivery_attempts?: readonly unknown[] }): string {
+  if (!delivery.redispatch?.after_attempt_id || delivery.return_to_store) return '';
+  return `${(delivery.delivery_attempts?.length || 1) + 1}ª tentativa`;
+}

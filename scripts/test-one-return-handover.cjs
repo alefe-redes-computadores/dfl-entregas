@@ -1,0 +1,20 @@
+// Pedido parado na loja não é concluído em nenhuma origem sem motivo, autor, horário e tentativa.
+const assert=require('assert'),fs=require('fs'),ts=require('typescript'),vm=require('vm');
+const box={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/operation/returned-handover.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,box);
+const {completionBlockedByReturn:blocked,buildReturnHandover:build,unresolvedReturn}=box.exports,at='2026-12-25T20:00:00Z';
+const returned={completed:false,route_id:'r1',return_to_store:{attempt_id:'a1',route_id:'r1'}};
+assert.equal(blocked(returned,{completed:true}),true);
+assert.equal(blocked(returned,{completed:true,return_to_store:null}),true,'limpar o retorno na mesma gravação não libera');
+assert.equal(blocked(returned,{value:1}),false);
+const ok=build(returned,'Retirou na loja',"op-1",at);
+assert.equal(blocked(returned,{completed:true,return_handover:ok}),false);
+for(const bad of [{...ok,attempt_id:'a0'},{...ok,reason:'ok'},{...ok,by:''},{...ok,at:'ontem'}])assert.equal(blocked(returned,{completed:true,return_handover:bad}),true,JSON.stringify(bad));
+assert.throws(()=>build(returned,'',"op-1",at));assert.throws(()=>build(returned,'Retirou na loja',undefined,at));
+assert.equal(unresolvedReturn({...returned,route_id:'r2'}),false,'já replanejado em outra rota');
+assert.equal(blocked({completed:false,route_id:'r1'},{completed:true}),false,'pedido comum segue igual');
+const read=f=>fs.readFileSync(f,'utf8');
+assert.match(read('store/useAppStore.ts'),/if \(completionBlockedByReturn\(deliveryToUpdate, updatedData\)\) \{\s*throw/);
+assert.match(read('lib/operation/remoteOperationGuards.ts'),/if \(completionBlockedByReturn\(remote, updated\)\) \{\s*throw/);
+assert.match(read('lib/integration/server/siteOrderPersistence.ts'),/siteFinalized && !delivery\.completed && !unresolvedReturn\(delivery\)/);
+assert.match(read('app/api/integration/diagnostic/repair-site-finalization/route.ts'),/if \(unresolvedReturn\(/);
+console.log('ONE return handover PASS');

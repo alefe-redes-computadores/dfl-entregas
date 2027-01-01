@@ -12,7 +12,8 @@ function load(file,mocks={}){
  vm.runInNewContext(js,{module:out,exports:out.exports,require:key=>{if(key in mocks)return mocks[key];throw new Error('Import inesperado: '+key)},Map,Set,Error,Boolean},{filename:file});
  return out.exports;
 }
-const {assertRemoteDeliveryTransition:transition,assertRouteClosureStable:close,assertRemoteSettlementAdjustment:adjust,isRevisionOnlyAdvance,isDeliveryRevisionOnlyAdvance}=load('lib/operation/remoteOperationGuards.ts',{
+const {assertRemoteDeliveryTransition:transition,assertRouteClosureStable:close,assertRemoteSettlementAdjustment:adjust,isRevisionOnlyAdvance,isDeliveryRevisionOnlyAdvance,isSiteNoticeOnlyAdvance}=load('lib/operation/remoteOperationGuards.ts',{
+ './returned-handover':load('lib/operation/returned-handover.ts'),
  '@/lib/integration/site-order':{isCancelledSiteDelivery:d=>d.source_system==='dfl_site'&&['cancelado','cancelada','cancelled','canceled'].includes(d.site_order_status)}
 });
 const delivery={id:'d1',route_id:'r1',completed:false,updated_at:'2026-10-24T11:00:00.000Z',source_system:'dfl_entregas'};
@@ -53,7 +54,7 @@ rejects(()=>adjust(a,undefined),'outro aparelho');
 const store=read('store/useAppStore.ts'),pre=read('scripts/pre-apk.cjs');
 for(const [part,label] of [
  ['if (criticalOperation)', 'conclusao, reabertura, mudanca e retorno exigem leitura remota'],
- ['const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;', 'retorno, edição com revisão explícita e novo vínculo integram fronteira crítica transacional'],
+ ["const criticalOperation = (deliveryToUpdate.source_system==='dfl_site'&&!isLocalSafeSitePatch(updatedData)) || isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;", 'prontidão Site, retorno, edição com revisão explícita e novo vínculo integram fronteira crítica transacional'],
  ['assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute)', 'autoridade remota chamada'],
  ['assertActiveCustomerLinks([customerLinkChanged ? nextDelivery.customer_id : undefined]', 'novo vínculo revalidado na transação'],
  ['assertActiveCustomerLinks(prepared.map(item => item.customer_id)', 'lote confere todos os vínculos antes de criar pedidos'],
@@ -83,7 +84,7 @@ for(let i=0;i<6000;i++){
 }
 console.log(`R95: ${n} contratos/casos aprovados. Sem conexão Firebase nem escrita.`);
 
-assert.ok(store.includes('if(remoteDelivery)assertEntityRevision(remoteDelivery,expectedUpdatedAt)'),'CAS explícito inclui revisão legada nula');
+assert.ok(store.includes('if(remoteDelivery)assertEntityRevision(remoteDelivery,revisionAfterSiteNotices(deliveryToUpdate,remoteDelivery,expectedUpdatedAt))'),'CAS explícito inclui revisão legada nula');
 
 assert.ok(store.includes('if(convertingCashToPix)safeData.change_for=deleteField()'),'conversao quitada remove troco no mesmo commit critico');
 
@@ -100,7 +101,9 @@ assert.equal(isRevisionOnlyAdvance({...prior,x:new Date(1)},{...advanced,x:new D
 assert.throws(()=>transition(prior,advanced,{completed:true},route,true),/outro aparelho/);
 transition({...prior,updated_at:advanced.updated_at},advanced,{completed:true},route,true);
 assert.throws(()=>transition({...prior,updated_at:advanced.updated_at},advanced,{completed:true},{...route,status:'fechada'},true),/rota/);
-assert.ok(store.includes("Object.keys(updatedData).length===1 && updatedData.completed===true"));
+// EF01 (27/12/2026): a baixa simples do Site também pode levar o código de confirmação e conviver com
+// avisos do próprio Site; qualquer outra edição ou mudança financeira continua exigindo sincronizar.
+assert.ok(store.includes("updatedData.completed===true && Object.keys(updatedData).every(key=>key==='completed'||key==='confirmation_code')"));
 assert.ok(store.includes("isDeliveryRevisionOnlyAdvance(deliveryToUpdate,remoteDelivery)"));
 console.log('VI revision-only contract PASS (synthetic)');
 
@@ -108,3 +111,14 @@ assert.equal(isDeliveryRevisionOnlyAdvance({...prior,is_expanded:true},advanced)
 assert.equal(isDeliveryRevisionOnlyAdvance({...prior,is_expanded:true},{...advanced,value:99}),false,'UI normalization never hides a financial change');
 assert.equal(isDeliveryRevisionOnlyAdvance({...prior,is_expanded:'invalid'},advanced),false);
 assert.ok(store.includes('persist:commitCritical')&&store.includes("queueEntityWrite('customers', customer.id, commitWithConfirmation)"),'readback wrapper preserves actual serialized transaction');
+
+// EF01: aviso do Site entre a tela e a baixa não derruba a primeira tentativa.
+{
+  const site={id:'s1',source_system:'dfl_site',value:50,is_paid:false,completed:false,site_order_status:'Em preparo',site_order_timeline:[],updated_at:'2026-12-27T10:00:00.000Z'};
+  const notice={...site,site_order_status:'Saiu para entrega',site_order_timeline:[{event_id:'e',status:'Saiu para entrega',occurred_at:'x'}],analytics_sync_pending:false,updated_at:'2026-12-27T10:01:00.000Z'};
+  assert.equal(isSiteNoticeOnlyAdvance(site,notice),true);
+  for(const change of [{value:60},{is_paid:true},{completed:true},{route_id:'r'},{address:'outro'},{site_order_status:'cancelado'},{site_order_commercial:{total:1}}])
+    assert.equal(isSiteNoticeOnlyAdvance(site,{...notice,...change}),false,JSON.stringify(change));
+  assert.equal(isSiteNoticeOnlyAdvance({...site,source_system:'manual'},notice),false);
+  console.log('EF01 aviso do Site PASS');
+}

@@ -14,7 +14,7 @@ for(const path of [file,'app/api/integration/manual-tracking/route.ts','app/api/
 }
 ok(src.includes('.create({tenant_id:')&&src.includes("state:'reserved'"),'durable reservation before issue');
 ok(src.indexOf("state:'reserved'")<src.indexOf('const issued=await issueGrant'),'reserve before issue');
-ok(src.indexOf("await settle('issued_pending_provider'")<src.indexOf('outcome=await fetch('),'receipt before sending');
+ok(src.indexOf("await settle('issued_pending_provider'")<src.indexOf('outcome=await siteFetch('),'receipt before sending');
 ok(!/console\.|localStorage|sessionStorage/.test(src),'no logging token/phone');
 ok(manual.includes('sendManualTrackingInitial(data.deliveryId,ownerUid)'),'existing save kick now triggers automatic link');
 ok(manual.includes('tracking_status:tracking.status'),'legacy message response preserved');
@@ -32,7 +32,11 @@ const db={collection:()=>({doc:id=>({
  async update(patch){if(!docs.has(id))throw Error('not_exists');docs.set(id,{...docs.get(id),...patch});},
  async get(){const item=docs.get(id);return {exists:!!item,data:()=>item};},
  })})};
+// Isolamento real da homologação: com o ambiente de teste (produção) não recusa nada.
+const real=(file,deps={})=>{const m={exports:{}};new Function('require','module','exports','process',require('typescript').transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9}}).outputText)(id=>deps[id],m,m.exports,{env:{}});return m.exports;};
 const mocked={
+ '@/lib/environment-isolation':real('lib/environment-isolation.ts',{'@/lib/app-variant':real('lib/app-variant.ts')}),
+ '@/lib/integration/server/siteFetch':{siteFetch:(url,init)=>global.fetch(url,init)},
  'server-only':{}, 'node:crypto':crypto,
  './publicTrackingReady':{publicTrackingReady:async()=>{domainProbes++;return domainReady;}},
  '@/lib/integration/server/admin':{adminDb:db},
@@ -47,7 +51,7 @@ const mocked={
    issueGrant:async()=>{grants++;return {state:'issued',grant_id:'a'.repeat(64),token:'b'.repeat(43),expires_at:new Date(Date.now()+90*60000).toISOString()};},
  },
 };
-function load(){const m={exports:{}};new Function('require','module','exports',js)(id=>{if(id in mocked)return mocked[id];throw Error('unexpected module '+id)},m,m.exports);return m.exports;}
+function load(){const m={exports:{}};new Function('require','module','exports',js)(id=>{if(id in mocked)return mocked[id];if(require('./helpers/new-modules.cjs')[id])return require('./helpers/new-modules.cjs')[id];throw Error('unexpected module '+id)},m,m.exports);return m.exports;}
 const x=load();const prev=process.env;
 (async()=>{
  process.env={...env,DFL_MANUAL_MESSAGING_ENABLED:'false'};

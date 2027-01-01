@@ -39,7 +39,7 @@ for (const phrase of [
   "const knownIfoodIds = new Set(deliveries.filter(item => item.origin === 'ifood')",
   "return normalizedId.length === 8 && knownIfoodIds.has(normalizedId);",
   "showFormIssue('order', 'Este ID iFood já foi cadastrado.",
-  "registrationStage='pedido';\n        try {\n          await addDeliveries(deliveriesToCreate);",
+  "registrationStage='pedido';\n        try {\n          pendingAttempt=recovery.reserve(deliveriesToCreate",
   'void updateDelivery(stopSource.id, { stop_group_id: stopGroupId }).catch(',
   '!isCancelledSiteDelivery(candidate)',
   '!isCancelledSiteDelivery(sameStopSource)',
@@ -47,6 +47,6 @@ for (const phrase of [
 ])ok(page.includes(phrase),'page contract '+phrase.slice(0,48));
 ok(!page.includes('const knownBusinessError = /^(Este pedido já foi importado'),'obsolete generic handler removed');
 ok(page.indexOf('const knownIfoodIds') < page.indexOf('submitFlight.current = true;'),'pre-check before any save attempt');
-ok(page.indexOf("registrationStage='pedido';\n        try {\n          await addDeliveries") < page.indexOf('await addDeliveries(deliveriesToCreate);'),'correct stage prior to batch write');
+ok(page.indexOf("registrationStage='pedido';\n        try {\n          pendingAttempt=recovery.reserve") < page.indexOf('await addDeliveries(deliveriesToCreate);'),'correct stage prior to batch write');
 ok(!/(?:fetch\(|getDocs\(|setDoc\(|onSnapshot\()/.test(source),'classifier pure, no I/O');
 console.log(`R68 FIX1 ID IFOOD: ${checks} contratos hermeticos OK; sem Firestore, sem envio.`);

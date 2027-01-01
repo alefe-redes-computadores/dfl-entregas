@@ -36,7 +36,9 @@ assert.deepEqual(badge(2,3,false,false),{total:5,label:'5',tone:'neutral'});
 assert.equal(badge(100,1,true,true).label,'99+');assert.equal(badge(100,1,true,true).total,101);
 const bell=alerts.slice(alerts.indexOf('export function OperationalAlertBell'),alerts.indexOf('export function OperationalNotifications'));
 assert.equal((bell.match(/<span data-dfl-inbox-badge=/g)||[]).length,1,'one visual badge');
-assert(bell.includes('signal.total>0&&')&&bell.includes('headerInboxSignal(actionCount,notices.unread,critical,attention)'));
+assert(bell.includes('signal.total>0&&')&&bell.includes('headerInboxSignal(actionCount,0,critical,attention)'));
+// NT09 (27/12/2026): o número do sino é o que exige ação; atividade não lida vira só um ponto.
+assert(bell.includes('data-dfl-activity-dot')&&bell.includes('data-dfl-unread-count'));
 assert(!bell.includes('<span data-dfl-alert-count')&&!bell.includes('<span data-dfl-unread-count'),'source counts are button metadata only');
 console.log('ONE INBOX HEADER: consolidated badge, independent counts, severity and overflow PASS');
 assert(!alerts.includes('setInterval(')&&alerts.includes('nextExpiry')&&alerts.includes('dfl:native-back-request'));

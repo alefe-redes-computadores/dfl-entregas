@@ -2,8 +2,8 @@ const fs = require('node:fs');
 const read = (path) => fs.readFileSync(path, 'utf8');
 const files = {
   money: read('components/routes/MoneyDraftInput.tsx'),
-  nova: read('app/rotas/nova/page.tsx'),
-  edit: read('app/rotas/editar/page.tsx'),
+  nova: read('app/rotas/nova/page.tsx') + read('components/routes/RouteFields.tsx'),
+  edit: read('app/rotas/editar/page.tsx') + read('components/routes/RouteFields.tsx'),
   presentation: read('lib/delivery-presentation.ts'),
   address: read('lib/operational-address.ts'),
   details: read('app/entregas/details/page.tsx'),

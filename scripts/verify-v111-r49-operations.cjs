@@ -13,7 +13,7 @@ for(const heavy of ['routeOutstandingPayment(delivery)','groupDeliveriesByStop(l
 check(render.includes('rows.slice(0, progressiveCount(rows.length, visibleLimit)).map('),'janela aplicada antes de agregar');
 check(route.includes('const counts = useMemo(')&&route.includes('for (const route of dayRoutes)'),'contagens completas preservadas');
 check(route.includes('role="progressbar"')&&route.includes('aria-valuenow={completed}'),'progresso acessível');
-check(route.includes('{stops} parada')&&route.includes('{completed}/{linked.length} pedidos'),'paradas e pedidos separados');
+check(route.includes("{stops} {stops===1?'parada':'paradas'}")&&route.includes("{completed}/{linked.length} {linked.length===1?'pedido':'pedidos'}"),'paradas e pedidos separados');
 const purchase=source('app/estoque/compras/page.tsx');for(const part of ['const purchaseSubmitLock = useRef(false)','if (busy || purchaseSubmitLock.current || recovered || purchaseCommitted.current) return','if (!claimSubmission(purchaseSubmitLock)) return','setBusy(true)','await addStockSupply(supply)','releaseSubmission(purchaseSubmitLock)','selectedProducts','invalidSelected','chosen'])check(purchase.includes(part),'compra idempotência UI '+part);
 check(purchase.indexOf('claimSubmission(purchaseSubmitLock)')<purchase.indexOf('await addStockSupply(supply)'),'lock precede persistência');
 check(purchase.indexOf('invalidSelected.length')<purchase.indexOf('claimSubmission(purchaseSubmitLock)'),'validação antes de bloquear');

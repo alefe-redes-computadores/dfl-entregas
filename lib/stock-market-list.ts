@@ -104,7 +104,7 @@ export function stockMarketText(
 ): string {
   const out = [
     `DA FAMILIA LANCHES - LISTA DE MERCADO`,
-    `Data: ${date.toLocaleDateString('pt-BR')} | ${rows.length} produto(s)`,
+    `Data: ${date.toLocaleDateString('pt-BR')} | ${rows.length} ${rows.length===1?'produto':'produtos'}`,
     `Planejamento: conferir quantidades no mercado. Nao registra entrada no estoque.`,
   ];
   let category = '';

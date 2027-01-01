@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
+import { retireProvenSiteTerminalDeadLetters } from '@/lib/integration/server/reverseOutboxRepository';
+import { collectStoreWeather } from '@/lib/weather/server';
 import { relayStageSucceeded, recoveryCheckpointEligible, shouldAttemptDailyReports, reportsCheckpointEligible } from '@/lib/integration/worker-health';
 import { reconcileReverseTrackingOutbox, type ReverseReconcileOptions } from '@/lib/integration/server/reverseReconciler';
 import {
@@ -180,6 +182,12 @@ async function run(req: NextRequest) {
   const terminalRelay=terminalEventIds.length
     ? await stage('terminal-relay',()=>drainReverseIntegrationEventIds(terminalEventIds,{respectBackoff:true,recoverTerminalObligation:true}))
     : null;
+  // Existing tracking cadence only; disposition is not the relay and cannot send.
+  const terminalDisposition = reconcileOptions?.tracking
+    ? await stage('terminal-disposition', () => retireProvenSiteTerminalDeadLetters())
+    : null;
+  // Previsão do tempo: o agendador da VPS é o coletor; falha aqui nunca interrompe as entregas.
+  if (mode === 'auto') await stage('weather', collectStoreWeather);
   // Drain global permanece somente como rede de segurança da outbox.
   const relay = await stage('relay', () => drainReverseIntegrationOutbox());
 
@@ -208,6 +216,7 @@ async function run(req: NextRequest) {
     statusRecoveryRelayOk &&
     statusRecoveryCheckpointOk &&
     relayStageSucceeded(terminalRelay) &&
+    (terminalDisposition === null || terminalDisposition.ok) &&
     analyticsComplete &&
     reportsCheckpointOk &&
     relayDeliveryOk;
@@ -222,6 +231,7 @@ async function run(req: NextRequest) {
     (reconciliation !== null && !reconciliation.ok && reconciliation.resourceExhausted) ||
     (reportsCheckpoint !== null && !reportsCheckpoint.ok && reportsCheckpoint.resourceExhausted) ||
     (terminalRelay!==null && !terminalRelay.ok && terminalRelay.resourceExhausted) ||
+    (terminalDisposition!==null && !terminalDisposition.ok && terminalDisposition.resourceExhausted) ||
     (analyticsRelay!==null&&!analyticsRelay.ok&&analyticsRelay.resourceExhausted) ||
     (analyticsRemaining!==null&&!analyticsRemaining.ok&&analyticsRemaining.resourceExhausted) ||
     (!relay.ok && relay.resourceExhausted);
@@ -238,6 +248,7 @@ async function run(req: NextRequest) {
       statusRecoveryRelay,
       statusRecoveryCheckpoint,
       terminalRelay,
+      terminalDisposition,
       analyticsRelay,
       analyticsRemaining,
       reportsCheckpoint,

@@ -1,5 +1,6 @@
 import 'server-only';
 import { adminDb } from './admin';
+import { integrationEventFingerprint, assertIntegrationReceipt } from './receiptIntegrity';
 import { externalIdentityLinkId, INTEGRATION_COLLECTIONS } from '../identity';
 import type { IntegrationEventEnvelope } from '../contracts';
 import { siteDeliveryId } from '../site-order';
@@ -15,6 +16,7 @@ export async function consumeSiteContactCorrection(event:IntegrationEventEnvelop
     revision===previousRevision||event.causation_id!==revision||!phone||phone!==p.phoneE164||
     typeof p.consent!=='boolean'||at!==event.occurred_at||!Number.isFinite(Date.parse(at)))
     throw Error('Espelho de contato inválido.');
+  const fingerprint=integrationEventFingerprint(event);
   const ref=adminDb.collection('deliveries').doc(id);
   const inbox=adminDb.collection(INTEGRATION_COLLECTIONS.inbox).doc(encodeURIComponent(event.event_id));
   const identity=adminDb.collection(INTEGRATION_COLLECTIONS.identities).doc(externalIdentityLinkId({
@@ -26,6 +28,7 @@ export async function consumeSiteContactCorrection(event:IntegrationEventEnvelop
       link.source_system!=='dfl_site'||link.external_entity_type!=='order'||link.external_entity_id!==orderId||
       link.local_entity_type!=='delivery'||link.local_entity_id!==id)throw Error('Vínculo externo inconsistente.');
     if(seen.exists){
+      assertIntegrationReceipt(event,seen.data(),'delivery',id,fingerprint);
       if(seen.data()?.contact_revision!==revision||seen.data()?.local_entity_id!==id)throw Error('Recibo conflitante.');
       return {already_processed:true};
     }
@@ -36,7 +39,7 @@ export async function consumeSiteContactCorrection(event:IntegrationEventEnvelop
       site_contact_consent:p.consent,updated_at:now});
     // O ID do Customer permanece intacto, não sobrescreve telefones de outros pedidos.
     tx.create(inbox,{event_id:event.event_id,event_type:event.event_type,source_system:event.source_system,
-      entity_type:event.entity_type,entity_id:event.entity_id,schema_version:event.schema_version,
+      entity_type:event.entity_type,entity_id:event.entity_id,schema_version:event.schema_version,event_fingerprint_v1:fingerprint,
       local_entity_type:'delivery',local_entity_id:id,contact_revision:revision,status:'processed',
       received_at:now,processed_at:now,updated_at:now});
     return {already_processed:decision==='duplicate'};

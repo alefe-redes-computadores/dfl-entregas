@@ -56,7 +56,7 @@ export function planStockSupplyLedger(
   for (const [productId, entries] of groups) {
     const original = products.get(productId);
     if (!original) throw new Error(`Produto do estoque não encontrado: ${entries[0].name}.`);
-    if (!Number.isFinite(original.current_quantity) || original.current_quantity < 0) {
+    if (!Number.isFinite(original.current_quantity)) {
       throw new Error(`Saldo inválido no estoque de ${original.name}.`);
     }
     // Estornos seguem a ordem inversa do lançamento: custos e saldos permanecem
@@ -79,7 +79,8 @@ export function planStockSupplyLedger(
         // Custo histórico desconhecido não equivale a custo zero.
         const previousCost = typeof averageCost === 'number' && Number.isFinite(averageCost) && averageCost >= 0
           ? averageCost : cost;
-        averageCost = Number(((balance * previousCost + effectiveQuantity * cost) / nextBalance).toFixed(4));
+        // Comprar sobre saldo negativo (E13) não pondera o que já saiu.
+        averageCost = balance <= 0 ? cost : Number(((balance * previousCost + effectiveQuantity * cost) / nextBalance).toFixed(4));
       }
       if (mode === 'reverse') {
         if (nextBalance <= 0) averageCost = undefined;

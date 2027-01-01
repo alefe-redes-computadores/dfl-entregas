@@ -5,7 +5,7 @@ import {
 } from '@/lib/motoboy-analytics';
 import { isInternalOperationalMotoboy } from '@/lib/operational-exclusions';
 import { routeOperationalDateKey } from '@/lib/operational-time';
-import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
+import { courierDeliveries } from '@/lib/route-closure-eligibility';
 
 export function settlementReminderMode(motoboy:Pick<Motoboy,'type'|'payment_rule'|'settlement_required'>):'shift'|'route'|'review'|'none' {
   if(motoboy.settlement_required===false)return 'none';
@@ -31,7 +31,7 @@ export function buildPendingMotoboySettlements(input:{
   // cancelamento comercial fica no histórico, mas não vira pendência nem diária.
   const dayRoutes=input.routes.filter((route)=>routeOperationalDateKey(route)===date);
   const activeByRoute=new Map<string,Delivery[]>();
-  for(const delivery of activeRouteDeliveries(input.deliveries)){
+  for(const delivery of courierDeliveries(input.deliveries)){
     if(!activeByRoute.has(delivery.route_id))activeByRoute.set(delivery.route_id,[]);
     activeByRoute.get(delivery.route_id)!.push(delivery);
   }

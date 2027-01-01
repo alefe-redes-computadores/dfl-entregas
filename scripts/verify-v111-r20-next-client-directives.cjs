@@ -37,7 +37,7 @@ function walk(dir){
  }
 }
 for(const root of roots)walk(root);
-for(const file of ['app/estoque/novo/page.tsx','app/estoque/editar/page.tsx']){
+for(const file of ['components/stock/StockProductForm.tsx']){
  assert.ok(fs.existsSync(file),`Arquivo crítico ausente: ${file}`);
  const body=fs.readFileSync(file,'utf8');
  assert.ok(body.startsWith("'use client';\n"),`Diretiva não está no início: ${file}`);

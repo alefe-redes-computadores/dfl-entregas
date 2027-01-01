@@ -53,7 +53,7 @@ export function SiteFutureRoutePlanner({ now }: { now: number }) {
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-300"><CalendarClock size={19}/></span>
         <span className="min-w-0 flex-1">
           <strong className="block text-[12px] font-black text-sky-100">Planejar rotas antecipadamente</strong>
-          <small className="mt-0.5 block text-[10px] leading-relaxed text-zinc-400">{plans.length} pedido(s) aprovado(s) com janela futura · {reservedCount} reserva(s)</small>
+          <small className="mt-0.5 block text-[11px] leading-relaxed text-zinc-400">{plans.length} {plans.length===1?'pedido aprovado':'pedidos aprovados'} com janela futura · {reservedCount} {reservedCount===1?'reserva':'reservas'}</small>
         </span>
         <ChevronDown size={17} className={`shrink-0 text-sky-300 transition-transform ${expanded ? 'rotate-180' : ''}`}/>
       </button>
@@ -69,20 +69,20 @@ export function SiteFutureRoutePlanner({ now }: { now: number }) {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[12px] font-black text-zinc-100">{delivery.customer_name || 'Pedido do Site'}</p>
-                <p className="text-[10px] font-semibold text-sky-300">{siteOrderDisplayReference(delivery)}</p>
+                <p className="text-[11px] font-semibold text-sky-300">{siteOrderDisplayReference(delivery)}</p>
               </div>
-              <span className="shrink-0 rounded-lg bg-sky-500/10 px-2 py-1 text-[10px] font-bold text-sky-200">{new Date(plan.releaseAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'})}</span>
+              <span className="shrink-0 rounded-lg bg-sky-500/10 px-2 py-1 text-[11px] font-bold text-sky-200">{new Date(plan.releaseAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'})}</span>
             </div>
-            {current && <p className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300"><CheckCircle2 size={13}/> Reservada: {currentRoute?.name || 'Rota temporariamente indisponível'}</p>}
-            {plan.issue && <p role="alert" className="rounded-lg bg-amber-500/10 px-2 py-2 text-[10px] font-bold text-amber-200">{plan.issue}. Revise antes de criar uma nova reserva.</p>}
-            {!plan.candidates.length && <p className="text-[10px] text-zinc-400">Sem rota aberta e ainda não iniciada para essa data. Crie ou confira a rota antes de planejar.</p>}
+            {current && <p className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300"><CheckCircle2 size={13}/> Reservada: {currentRoute?.name || 'Rota temporariamente indisponível'}</p>}
+            {plan.issue && <p role="alert" className="rounded-lg bg-amber-500/10 px-2 py-2 text-[11px] font-bold text-amber-200">{plan.issue}. Revise antes de criar uma nova reserva.</p>}
+            {!plan.candidates.length && <p className="text-[11px] text-zinc-400">Sem rota aberta e ainda não iniciada para essa data. Crie ou confira a rota antes de planejar.</p>}
             {plan.candidates.length > 0 && !plan.issue && <div className="flex flex-col gap-2 sm:flex-row">
-              <div className="min-w-0 flex-1 text-[10px] font-semibold text-zinc-400"><p className="mb-1.5">Rota de planejamento</p>
+              <div className="min-w-0 flex-1 text-[11px] font-semibold text-zinc-400"><p className="mb-1.5">Rota de planejamento</p>
                 <PremiumChoicePicker label={`Rota futura de ${delivery.customer_name || 'pedido'}`} value={chosen} disabled={locked} onChange={value => setSelected(old => ({...old,[delivery.id]:value}))} options={[{value:'',label:'Escolha uma rota'},...plan.candidates.map(route=>({value:route.id,label:`${route.name} · ${route.motoboy_name || 'Sem responsável'}`}))]} />
               </div>
               <button type="button" disabled={locked || !chosen || chosen === current} onClick={() => void apply(delivery.id, chosen)} className="min-h-11 self-end rounded-xl border border-sky-500/35 bg-sky-500/15 px-3 text-[11px] font-black text-sky-100 disabled:opacity-35"><RouteIcon size={13} className="mr-1 inline"/>{busy === delivery.id ? 'Salvando...' : 'Reservar'}</button>
             </div>}
-            {current && <button type="button" disabled={locked} onClick={() => void apply(delivery.id, null)} className="flex min-h-10 w-full items-center justify-center gap-1 rounded-lg border border-zinc-700/70 text-[10px] font-bold text-zinc-300 disabled:opacity-40"><X size={13}/> Cancelar reserva sem alterar pedido</button>}
+            {current && <button type="button" disabled={locked} onClick={() => void apply(delivery.id, null)} className="flex min-h-10 w-full items-center justify-center gap-1 rounded-lg border border-zinc-700/70 text-[11px] font-bold text-zinc-300 disabled:opacity-40"><X size={13}/> Cancelar reserva sem alterar pedido</button>}
           </article>;
         })}
       </div>}

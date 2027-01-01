@@ -36,11 +36,14 @@ const page=read('app/entregas/nova/page.tsx');
 ok(page.includes('recommendRouteForNewDelivery(openRoutes, remembered)'),'formulário delega decisão à política');
 ok(page.includes('routeSelectionTouched.current || !hasHydrated'),'seleção explícita preservada e hydration aguardada');
 ok(page.includes('rankedOpenRoutes.map(r =>'),'opções ordenadas pela fase da rota');
-ok(page.includes("routeStartedAt(r) ? 'Na rua' : 'Montando'"),'estado visível em cada opção');
+const picker=require('node:fs').readFileSync('components/deliveries/RoutePickerSheet.tsx','utf8');
+// E12 (27/12/2026): as opções viraram a lista relacional compartilhada; o estado continua em cada uma.
+const list=require('node:fs').readFileSync('components/deliveries/RouteChoiceList.tsx','utf8');
+ok(picker.includes('<RouteChoiceList')&&list.includes("route.started ? 'Na rua' : 'Em montagem'")&&page.includes('...routeChoice(r, deliveries)')&&require('node:fs').readFileSync('lib/operation/routeChoice.ts','utf8').includes('started: Boolean(routeStartedAt(route))'),'estado visível em cada opção');
 ok(page.includes('Todas as rotas abertas já saíram'),'aviso ao selecionar rota despachada');
 ok(page.includes('Somente rotas abertas')===false || page.includes('Somente rotas abertas da operação de hoje')===false,'não promete escolha automática de rotas despachadas');
 const card=read('components/home/DeliveryCard.tsx');
-ok(card.includes('flex min-w-0 flex-wrap items-stretch gap-1.5')&&card.includes('min-w-[40px] flex-1'),'linha de ações responsiva e sem espaço morto');
+ok(require('./lib/design-contracts.cjs').completionRowAdapts(card),'linha de ações responsiva e sem espaço morto');
 ok(card.includes('self-stretch flex-col items-center')&&card.includes('<DeliveryOriginBadge channel={visualOrigin} square/>')&&!card.includes('min-h-[65px] w-7 flex-1'),'faixa da origem acompanha altura do card');
 ok(card.includes('role="group" aria-label="Subir ou descer parada"'),'reordenação e acessibilidade preservadas');
 const suite=read('scripts/test-r228-operation-polish.cjs');
@@ -65,6 +68,7 @@ const routeExports={};
 vm.runInNewContext(routeJs,{exports:routeExports,require:name=>{
  if(name==='@/lib/maps')return{distanceMeters:(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng)*1000,extractLatLngFromMapsUrl:()=>null,navigationDestinationPoint:()=>null};
  if(name==='@/lib/route-stops')return{deliveryStopKey:d=>d.id};
+ if(name==='@/lib/operation/neighborhood-intelligence')return (()=>{const m={exports:{}};new Function('require','module','exports',ts.transpileModule(require('node:fs').readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(id=>require('./helpers/region.cjs')[id],m,m.exports);return m.exports;})();
  throw Error('Unexpected dependency: '+name);
 }});
 const {buildReturnAwareRoutePreview:preview,geometricCircuitMeters:meters,buildSmartRouteOrder:smart,neighborMetadata}=routeExports;
@@ -105,14 +109,14 @@ malformedMatrix.sources_to_targets[1][2].distance=10;malformedMatrix.sources_to_
 ok(parseRoadMatrix(roadIds,malformedMatrix)===null,'índice de resposta incorreto é rejeitado');
 ok(parseRoadMatrix(roadIds,{...payload,distance_units:'miles'})===null,'não mistura unidades');
 ok(parseRoadMatrix(['a','a','c'],payload)===null,'não aceita parada duplicada');
-const accordion=read('components/home/RouteAccordion.tsx');
+const accordion=[read('components/home/RouteAccordion.tsx'),read('hooks/useRouteOrganizer.tsx'),read('components/routes/RouteToolsPanel.tsx')].join('\n');
 ok(accordion.includes('fetchRoadMatrix(current.point,smartStops)')&&accordion.includes('optimizerRoadMatrix?roadCircuitMeters'),'UI compara a matriz realmente usada');
 ok(accordion.includes('previewSignature(latestGroups)!==optimizerSignature')&&accordion.includes('!acceptWorseCircuit'),'não aplica prévia desatualizada nem piora sem aceite');
 ok(accordion.includes('order_locked:g.locked,is_urgent:g.urgent'),'grupo físico respeita travas e urgência de todos os pedidos');
 console.log('R85 road matrix: validated directional fixture and preview integration');
 
 // IV-R3 — insertion into fixed routes and cash-to-Pix consent/compatibility.
-function ivr3Load(path){const m={exports:{}};new Function('module','exports',ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);return m.exports;}
+function ivr3Load(path){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>require('./helpers/region.cjs')[id],m,m.exports);return m.exports;}
 const insertion=ivr3Load('lib/operation/route-sparse-order.ts');
 const fixedOrders=[0,1,2,3].map(order_index=>({id:'fixed'+order_index,order_index,order_locked:true,order_source:'smart'}));
 ok(insertion.routeHasProtectedOrder(fixedOrders),'legacy smart pins prevent automatic rearrangement');

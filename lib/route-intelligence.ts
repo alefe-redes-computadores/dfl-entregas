@@ -1,3 +1,4 @@
+import { neighborhoodForReport, neighborhoodKey as territoryKey } from '@/lib/operation/neighborhood-intelligence';
 import type { Customer, Delivery } from '@/types';
 import { distanceMeters, navigationDestinationPoint, type LatLngPoint } from '@/lib/maps';
 import { deliveryStopKey } from '@/lib/route-stops';
@@ -11,12 +12,13 @@ const createdTime = (delivery: Delivery) => {
 
 const normalizeKey = (value?: string) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const neighborhoodOf = (stop: RouteStop) => {
-  if (stop.customer?.neighborhood?.trim()) return stop.customer.neighborhood.trim();
+  const registered = neighborhoodForReport(stop.customer?.neighborhood);
+  if (registered) return registered;
   const address = stop.delivery.address_string || stop.customer?.address || '';
   const parts = address.split(/\s+-\s+/).map(part => part.trim()).filter(Boolean);
-  return parts.length > 1 ? parts[parts.length - 1] : '';
+  return parts.length > 1 ? neighborhoodForReport(parts[parts.length - 1]) || '' : '';
 };
-const groupKey = (stop: RouteStop) => normalizeKey(neighborhoodOf(stop)) || `__${stop.delivery.id}`;
+const groupKey = (stop: RouteStop) => territoryKey(neighborhoodOf(stop)) || `__${stop.delivery.id}`;
 
 const validPoint=(point:LatLngPoint|null|undefined):point is LatLngPoint=>Boolean(point&&Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&Math.abs(point.lat)<=90&&Math.abs(point.lng)<=180);
 export const deliveryPoint = (delivery: Delivery, customer?: Customer) => {
@@ -154,7 +156,7 @@ export function buildReturnAwareRoutePreview(origin: LatLngPoint, stops: RouteSt
 /** The provider matrix is directional, in meters, with origin at index 0.
  * Only explicit preview actions call the provider; never use an incomplete matrix.
  * 10 physical stops + origin bounds a request to 121 cells. */
-export type RoadMatrix = { ids: string[]; distances: number[][] };
+export type RoadMatrix = { ids: string[]; distances: number[][]; times?: number[][] };
 export function parseRoadMatrix(ids: string[], value: unknown): RoadMatrix | null {
   const n=ids.length+1;
   if(!ids.length||ids.length>10||new Set(ids).size!==ids.length)return null;
@@ -172,7 +174,9 @@ export function parseRoadMatrix(ids: string[], value: unknown): RoadMatrix | nul
     }
     distances.push(parsed);
   }
-  return {ids:[...ids],distances};
+  // Tempo de direção (segundos) só quando o provedor informa todas as células; nunca é deduzido.
+  const times=(payload.sources_to_targets as unknown[][]).map(row=>row.map(cell=>(cell as {time?:unknown}).time));
+  return times.every(row=>row.every(t=>typeof t==='number'&&Number.isFinite(t)&&t>=0))?{ids:[...ids],distances,times:times as number[][]}:{ids:[...ids],distances};
 }
 export function roadCircuitMeters(matrix:RoadMatrix, ids:readonly string[]):number|null{
   if(ids.length!==matrix.ids.length||new Set(ids).size!==ids.length)return null;

@@ -27,6 +27,7 @@ const tones = {
   emerald: { label: 'Verde', className: 'bg-emerald-500/10 text-emerald-400', dot: 'bg-emerald-400' },
   amber: { label: 'Âmbar', className: 'bg-amber-500/10 text-amber-300', dot: 'bg-amber-400' },
   orange: { label: 'Laranja', className: 'bg-orange-500/10 text-orange-300', dot: 'bg-orange-400' },
+  yellow: { label: 'Amarelo', className: 'bg-keeta/10 text-keeta-soft', dot: 'bg-keeta' },
   violet: { label: 'Violeta', className: 'bg-violet-500/10 text-violet-300', dot: 'bg-violet-400' },
   red: { label: 'Vermelho', className: 'bg-red-500/10 text-red-400', dot: 'bg-red-400' },
   zinc: { label: 'Neutro', className: 'bg-zinc-800 text-zinc-400', dot: 'bg-zinc-400' },
@@ -58,7 +59,7 @@ export function ProfileAvatarPicker({value,onChange,fallbackIcon='user',fallback
   return <details className="group rounded-[20px] border border-zinc-800 bg-zinc-900/35 p-3">
     <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3">
       <ProfileAvatar value={value} fallbackIcon={fallbackIcon} fallbackTone={fallbackTone}/>
-      <span className="min-w-0 flex-1"><b className="block text-xs font-black text-zinc-200">Ícone e cor do perfil</b><small className="text-[10px] text-zinc-500">Personalização opcional</small></span>
+      <span className="min-w-0 flex-1"><b className="block text-xs font-black text-zinc-200">Ícone e cor do perfil</b><small className="text-[11px] text-zinc-500">Personalização opcional</small></span>
       <ChevronDown size={16} className="text-zinc-500 transition-transform group-open:rotate-180"/>
     </summary>
     <div className="mt-3 space-y-3 border-t border-zinc-800 pt-3" aria-label="Personalização visual do perfil">

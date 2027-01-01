@@ -24,8 +24,8 @@ for(const file of [cardPath,routePath,inboxPath]) {
 const compact=card.split('{/* VISUALIZAÇÃO COMPACTA — operação em duas linhas')[1]?.split('{/* VISUALIZAÇÃO EXPANDIDA */}')[0]||'';
 check('compacto em duas linhas sem preview ou MiniMap',compact.includes('Ações rápidas da parada') && !compact.includes('LocationEvidencePreview') && !compact.includes('<MiniMap'));
 check('origem vertical pequena',card.includes('self-start')&&card.includes('h-[65px]'));
-check('Pix e baixa presentes',compact.includes('Pix pendente') && compact.includes('Dar baixa'));
-check('WhatsApp e expandir presentes',compact.includes('wa.me/') && compact.includes('Expandir detalhes da parada'));
+check('Pix e baixa presentes',compact.includes('paymentStateLabel') && compact.includes('Dar baixa'));
+check('WhatsApp e expandir presentes',compact.includes('wa.me/') && card.includes("if (dx > 0) void handleTriggerAction('expand');"));
 check('setas e limites preservados',compact.includes('aria-label="Subir ou descer parada"')&&compact.includes('disabled={reorderBusy || orderLocked || (position || 1) <= 1}')&&compact.includes('disabled={reorderBusy || orderLocked || (position || 1) >= pendingCount}'));
 check('sem drag de rota',!card.includes('onPointerMove={handleReorderPointerMove}'));
 check('baixa/agrupamento/tentativas presentes',card.includes('groupedCodeDeliveries')&&card.includes('pendingGroupedDeliveries')&&card.includes('Registrar tentativa (sem dar baixa)'));

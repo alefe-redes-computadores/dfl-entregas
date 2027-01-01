@@ -1,4 +1,7 @@
+import { setOperationRegion } from '@/lib/operation-region';
+import { STALE_RECOVERED_MESSAGE, dropConfirmedAbsent, incrementalSince, isStaleRecordError, transferAlreadyApplied, withReadableMessage, openIdsToVerify, unionById } from '@/lib/operation/open-set-reconciliation';
 import {transitionShift,normalizeShiftRoster,currentOpenShift,shiftForNewRecord,assertSameOpenShift,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
+import { readStockProduct } from '@/lib/stock';
 import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
 import {assertBeverageCatalogLinks} from '@/lib/operation/beverage-normalization';
 import {prepareSelectedPlaceOrder} from '@/lib/customer-places-store';
@@ -7,19 +10,21 @@ import { futureRoutePlan } from '@/lib/operation/future-route-planning';
 import { create } from 'zustand';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { toast } from '@/lib/operational-toast';
-import { createJSONStorage, persist } from 'zustand/middleware';
-import { exactWriteStorage } from '@/lib/store/exactWriteStorage';
+import { persist } from 'zustand/middleware';
+import { operationalPersistStorage, stableHead } from '@/lib/store/operationalPersistStorage';
 import { archiveNativeLegacyOperationalCache } from '@/lib/operation/financial-cache-archive';
 import {compatibleFinancialClaims,financialEpochBuild,FINANCIAL_CACHE_KEY,newFinancialEncoding} from '@/lib/operation/financial-epoch';
 import {assertNewFinancialEncodingAuthorized} from '@/lib/operation/financial-epoch-client';
-import { collection, doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, waitForPendingWrites, updateDoc, deleteDoc, writeBatch, deleteField, arrayUnion, arrayRemove, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
 import {assertReceiptDocumentConsistent} from '@/lib/operation/purchase-receipt';
+import { confirmPreparationReview, hasPendingPreparationReview } from '@/lib/preparation-checklist';
 import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
+import { isLocalSafeSitePatch, isOfflineFailure } from '@/lib/operation/siteLocalFirst';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
-import { beginOperationalWrite, finishOperationalWrite } from '@/lib/operation/operational-write-journal';
+import { beginOperationalWrite, finishOperationalWrite, observeOperationalWrite } from '@/lib/operation/operational-write-journal';
 import { confirmCriticalWrite, confirmsDeparture, confirmsSiteCompletion, newCriticalAttemptId, CriticalWriteUnverified } from '@/lib/operation/critical-write-confirmation';
 import { changedRouteOrderDocuments, routeSequenceValue, nextRouteInsertionIndex, routeHasProtectedOrder } from '@/lib/operation/route-sparse-order';
 import {parseRouteSequence,routeSequenceClaimKey,routeSequenceClaimNames,reserveRouteSequence} from '@/lib/operation/next-route-name';
@@ -73,34 +78,47 @@ import {
   normalizeCustomerPhone,
 } from '@/lib/customer-identity';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
+import { needsManualOrderNumber, withManualOrderNumber } from '@/lib/manual-order-number';
+import { deliverySplitStatus } from '@/lib/delivery-payment-split';
+import { ensureDeviceSlot, manualNumberLedger, manualNumberTag } from '@/lib/device-slot';
+import { appendRelationshipNote, relationshipNotes, RELATIONSHIP_NOTES_STORED_MAX, type RelationshipNoteInput } from '@/lib/customer-relationship-notes';
 import { stockProductCategory, suggestStockCategory } from '@/lib/stock-categories';
 import { deliveryStopKey, expandStopOrder, groupDeliveriesByStop, keepPinnedStopPositions, moveStopToIndex, stopDeliveryIds } from '@/lib/route-stops';
 import { rollbackRouteOrderFields, withRouteOrderWriteLock } from '@/lib/route-order-write-guard';
 import { validOriginPoint } from '@/lib/store-origin';
-import { deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof } from '@/lib/delivery-finance';
-import { isSiteOrderAwaitingConfirmation, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
-import { recordSyncDiagnostic } from '@/lib/sync-diagnostics';
+import { assertClassificationPatch } from '@/lib/operation/classification-correction';
+import { canMoveReceiptToPlatform, isPlatformManagedPayment, deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof, isCanonicalPlatformEncoding, completionReceiptPatch, sitePixConfirmedByCompletion } from '@/lib/delivery-finance';
+import { applyReceipt, balanceCents, canReceiveLater, limitCheck, newDeferredPayment, receivedCents } from '@/lib/operation/receivables';
+import { textIdentityKey } from '@/lib/operation/text-identity';
+import { isSiteOrderAwaitingConfirmation, isSitePixAwaitingAdvance, SITE_PIX_HOLD_MESSAGE, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
+import { latestSyncDiagnostic, recordSyncDiagnostic } from '@/lib/sync-diagnostics';
 import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-attempt';
 import { assertRemoteSyncSnapshots } from '@/lib/operation/snapshot-sync-safety';
-import { mergeCloudFirstById, mergeDeliveriesPreservingExpansion } from '@/lib/operation/snapshotMerge';
+import { keepSameContent, keepUnchanged, mergeCloudFirstById, mergeDeliveriesPreservingExpansion } from '@/lib/operation/snapshotMerge';
 import { deliveriesForRouteIndexed, findByIdIndexed } from '@/lib/operation/collection-lookup-index';
-import { assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance } from '@/lib/operation/remoteOperationGuards';
+import { assertPreparationReviewTransition, assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, sameData, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance, isSiteNoticeOnlyAdvance, observedWithSiteNotices, siteNoticeFields, revisionAfterSiteNotices } from '@/lib/operation/remoteOperationGuards';
+import { redispatchNeedsAcceptance } from '@/lib/operation/redelivery-request';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { concludesOnSiteDeparture } from '@/lib/operation/site-logistics';
+import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE } from '@/lib/operation/returned-handover';
 import { assertRouteStopTransfer, appendRouteTransferAudit, type StopTransferAudit } from '@/lib/operation/route-stop-transfer-policy';
+import { resolveDestination, destinationNeedsCheck } from '@/lib/operation/destination-authority';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { captureOperationalBaseline, operationalDeliverySignature, operationalRouteSignature, preserveInFlightLocalEdits, trustedIncrementalCheckpoint, syncOwnerStillCurrent } from '@/lib/operation/snapshot-sync-safety';
 import { markUnreadSiteOrders, readUnreadSiteOrderIds } from '@/lib/site-order-inbox';
 import { shouldAlertSiteOrderNow } from '@/lib/operation/site-order-alert-policy';
 import { buildSmartRouteOrder, deliveryPoint } from '@/lib/route-intelligence';
 import { kickSiteRoute } from '@/lib/integration/client/routeKick';
+import { hmlRelayKick } from '@/lib/integration/client/hmlRelayKick';
 import { buildAtomicManualPixRecord, buildAtomicSitePixRecord } from '@/lib/integration/atomicPixRecord';
+import { buildAtomicPreparationReviewRecord } from '@/lib/integration/atomicPreparationReviewRecord';
 import {
   clampStockExit,
   roundStockQuantity,
   stockExitExceeds,
 } from '@/lib/stock-precision';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { isRouteDepartureReady, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,membershipReceipt,RouteDepartureConflict,recoverRouteDepartureConflict,reconcileDepartureSignature } from '@/lib/operation/route-departure-readiness';
+import { isRouteDepartureReady, pendingPreparationReviews, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,membershipReceipt,RouteDepartureConflict,recoverRouteDepartureConflict,reconcileDepartureSignature,departureRevisionOnly,departureRouteRevisionOnly,departureAckProjection,departureTaskFingerprints,assertDepartureDraftVersion,partialDeparturePatch,type DepartureDraftVersion,type DepartureTaskReceipts } from '@/lib/operation/route-departure-readiness';
 import { assertSiteRouteAllocation, siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { activeRouteDeliveries, canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { groupStockSupplyItems, planStockSupplyLedger } from '@/lib/stock-supply-ledger';
@@ -255,6 +273,9 @@ const sameExternalDelivery = (left: Delivery, right: Delivery) => {
   const right99 = right.origin === 'food99' ? (right.order_id || '').replace(/\D/g, '') : '';
   const rightKeeta = right.origin === 'keeta' ? (right.order_id || '').trim().toUpperCase() : '';
   if (!(left99 && right99 && left99 === right99) && !(leftKeeta && rightKeeta && leftKeeta === rightKeeta)) return false;
+  // Rascunhos recuperados mantêm a data comercial no ID; a data operacional é a do cadastro.
+  const leftCanonical=deliveryImportDocumentId(left),rightCanonical=deliveryImportDocumentId(right);
+  if(leftCanonical&&rightCanonical)return leftCanonical===rightCanonical;
   const leftDate = deliveryDate(left);
   const rightDate = deliveryDate(right);
   return Boolean(leftDate && rightDate && dateKey(leftDate) === dateKey(rightDate));
@@ -380,6 +401,10 @@ interface AppState {
   selectedDate: Date;
   isSyncing: boolean;
   syncError: boolean;
+  /** Uma sincronização já terminou nesta sessão (com sucesso ou falha). Nunca persistido. */
+  syncSettled: boolean;
+  /** R19: última busca integral confirmada pelo servidor, por conta. */
+  syncCheckpoint: { uid: string; at: string } | null;
   isPrivacyMode: boolean;
   routeAlertsEnabled: boolean;
   theme: 'dark' | 'light' | 'system';
@@ -392,10 +417,19 @@ interface AppState {
     activeDays: number[]; // Legado
     alertsEnabled: boolean;
     storeAddress?: string;
+    /** Município da operação (busca e mapas). Ausente = Patos de Minas/MG. */
+    operationCity?: string;
+    operationUf?: string;
     storeLatitude?: number;
     storeLongitude?: number;
     storeMapsLink?: string;
     routeOrderingMode?: 'manual' | 'smart';
+    /** L18: valor por km declarado pelo dono; 0 ou ausente = sem estimativa. */
+    displacementCostPerKm?: number;
+    /** LI02: previsão do tempo no Início; ligada por padrão. */
+    weatherEnabled?: boolean;
+    /** HF11: taxa inicial de pedido manual novo ('gratis', '' não informada, 'R:5,00'). Ausente = grátis. */
+    manualDeliveryFeeDefault?: string;
     routeReminderEnabled?: boolean;
     routeReminderLeadMinutes?: 5|10|15|30|60;
     routeDurationReminderMinutes?: 15|30|60|90|120;
@@ -405,6 +439,8 @@ interface AppState {
     notificationPreferences?: NotificationPreferences;
     /** Plataforma entrega ou DFL entrega; ausencia preserva o padrao anterior. */
     marketplaceDeliveryModes?: { ifood: 'dfl' | 'platform'; food99: 'dfl' | 'platform'; keeta?: 'dfl' | 'platform' };
+    /** Divergências com o Site que o gestor decidiu manter (chave → fato visto). */
+    siteKnowledgeKept?: Record<string, string>;
     directCommercialChannelDefault?: 'store' | 'whatsapp';
     purchasePlanningTime?: string;
     stockReviewTime?: string;
@@ -431,6 +467,7 @@ interface AppState {
   addRoute: (route: Route, options?:{suggestedSequence?:boolean}) => Promise<void>;
   updateRoute: (routeId: string, data: Partial<Route>, expectedUpdatedAt?: string|null) => Promise<void>;
   /** Persistência transacional; nunca confirmar prontidão apenas no cache offline. */
+  saveRouteDepartureTaskDraft: (routeId:string, expected:DepartureDraftVersion, receipts:DepartureTaskReceipts) => Promise<void>;
   setRouteDepartureReady: (routeId: string, ready: boolean, expectedSignature?:string) => Promise<void>;
   startRoute: (routeId: string, expectedSignature?:string) => Promise<void>;
   deleteRoute: (routeId: string) => Promise<void>;
@@ -466,6 +503,13 @@ interface AppState {
   toggleDeliveryExpansion: (id: string, isExpanded: boolean) => void;
   addCustomer: (customer: Customer) => Promise<void>;
   updateCustomer: (id: string, updatedData: Partial<Customer>, expectedUpdatedAt?: string|null) => Promise<void>;
+  registerReceivablePayment: (batchId: string, parts: { id: string; cents: number }[]) => Promise<void>;
+  setReceivableDueDate: (deliveryId: string, date: string | null) => Promise<void>;
+  /** Histórico de relacionamento por escopo (cliente/endereço/pedido); transacional e idempotente por id. */
+  addCustomerRelationshipNote: (customerId: string, input: RelationshipNoteInput, noteId?: string) => Promise<void>;
+  /** Marca/desmarca um item do checklist de preparo sem reescrever a lista inteira (arrayUnion/arrayRemove). */
+  togglePreparationItem: (deliveryId: string, key: string, checked: boolean) => Promise<void>;
+  acknowledgePreparationReview: (deliveryId:string,eventId:string,selected:readonly string[])=>Promise<void>;
   mergeCustomers: (sourceId: string, targetId: string) => Promise<{ deliveriesMoved: number }>;
   addMotoboy: (motoboy: Motoboy) => Promise<void>;
   updateMotoboy: (id: string, updatedData: Partial<Motoboy>, expectedUpdatedAt?: string|null) => Promise<void>;
@@ -545,6 +589,13 @@ const sanitizeForFirebase = (value: any): any => {
   return value;
 };
 
+/** Edição parcial: campo enviado como `undefined` é um campo APAGADO pela pessoa.
+ * Sem isto o Firestore ignora a chave, a tela mostra vazio e o valor antigo volta na próxima leitura. */
+const patchForFirebase = (patch: object): any => ({
+  ...sanitizeForFirebase(patch),
+  ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value === undefined).map(([key]) => [key, deleteField()])),
+});
+
 // Gerador do schedule padrão caso o usuário seja novo
 const defaultSchedule = Object.fromEntries(
   [0, 1, 2, 3, 4, 5, 6].map(day => [
@@ -580,29 +631,26 @@ const queueEntityWrite = createKeyedWriteQueue();
  * Sem cache local válido, o comportamento continua sendo bootstrap completo,
  * portanto instalação nova / storage limpo não perde histórico.
  */
-const FIRESTORE_INCREMENTAL_OVERLAP_MS = 5 * 60 * 1000;
-
 const incrementalCollection = <T>(
   collectionName: string,
   localItems: T[],
   timestampField: string,
   timestampOf: (item: T) => string | undefined | null,
+  lastSyncMs: number,
 ) => {
   if (!localItems.length) {
     return collection(db, collectionName);
   }
 
-  // Relógio de aparelho adiantado não pode criar buraco no checkpoint.
-  // O overlap de 5 minutos continua aplicado abaixo normalmente.
-  const newestLocalMs = trustedIncrementalCheckpoint(localItems, timestampOf, Date.now());
+  // R19: o ponto de partida nunca passa da última sincronização confirmada. Uma gravação
+  // recente deste aparelho não pode esconder o que outro escreveu antes dela.
+  const sinceMs = incrementalSince(trustedIncrementalCheckpoint(localItems, timestampOf, Date.now()), lastSyncMs);
 
-  if (!newestLocalMs) {
+  if (!sinceMs) {
     return collection(db, collectionName);
   }
 
-  const since = new Date(
-    Math.max(0, newestLocalMs - FIRESTORE_INCREMENTAL_OVERLAP_MS),
-  ).toISOString();
+  const since = new Date(sinceMs).toISOString();
 
   return query(
     collection(db, collectionName),
@@ -657,6 +705,8 @@ export const useAppStore = create<AppState>()(
       selectedDate: new Date(),
       isSyncing: false,
       syncError: false,
+      syncSettled: false,
+      syncCheckpoint: null,
       isPrivacyMode: false,
       routeAlertsEnabled: false,
       theme: 'system',
@@ -766,7 +816,7 @@ export const useAppStore = create<AppState>()(
       logout: async () => {
         try {
           await signOut(auth);
-          set({ routes: [], deliveries: [], customers: [], motoboys: [], fuelings: [], stockSupplies: [], stockSuppliers: [], teamMembers: [], stockProducts: [], stockMovements: [], user: null });
+          set({ routes: [], deliveries: [], customers: [], motoboys: [], fuelings: [], stockSupplies: [], stockSuppliers: [], teamMembers: [], stockProducts: [], stockMovements: [], user: null, syncCheckpoint: null });
         } catch (error) { console.error('Erro no logout:', error); }
       },
 
@@ -778,6 +828,8 @@ export const useAppStore = create<AppState>()(
         // Chamadas explícitas posteriores são permitidas, mas nunca concorrentes.
         if (initDataInFlight || get().isSyncing) return;
         initDataInFlight = true;
+        // Espaço de numeração deste aparelho: alocação única e transacional; falha/offline nunca bloqueia.
+        void ensureDeviceSlot(db).catch(() => undefined);
 
         const syncStartedAt = new Date().toISOString();
         // A consulta assíncrona não pode reaplicar dados de uma conta anterior.
@@ -807,54 +859,66 @@ export const useAppStore = create<AppState>()(
           siteOrderWatchReady = false;
         }
         set({ isSyncing: true, syncError: false });
-          const [routesSnap, deliveriesSnap, customersSnap, motoboysSnap, fuelingsSnap, stockSuppliesSnap, stockSuppliersSnap, teamMembersSnap, stockProductsSnap, stockMovementsSnap, pendingConfirmationsSnap, operationalExpensesSnap, motoboyAdjustmentsSnap, storeSnap] = await Promise.all([
-            getDocs(incrementalCollection('routes', get().routes, 'updated_at', (item) => item.updated_at || item.created_at)),
+          const checkpoint = get().syncCheckpoint;
+          const lastSyncMs = checkpoint && checkpoint.uid === syncOwnerUid ? Date.parse(checkpoint.at) || 0 : 0;
+          const [openRoutesSnap, openDeliveriesSnap, routesSnap, deliveriesSnap, customersSnap, motoboysSnap, fuelingsSnap, stockSuppliesSnap, stockSuppliersSnap, teamMembersSnap, stockProductsSnap, stockMovementsSnap, pendingConfirmationsSnap, operationalExpensesSnap, motoboyAdjustmentsSnap, storeSnap] = await Promise.all([
+            // O que está em andamento vem sempre do servidor, sem ponto de partida.
+            getDocs(query(collection(db, 'routes'), where('status', '==', 'aberta'))),
+            getDocs(query(collection(db, 'deliveries'), where('completed', '==', false))),
+            getDocs(incrementalCollection('routes', get().routes, 'updated_at', (item) => item.updated_at || item.created_at, lastSyncMs)),
             getDocs(incrementalCollection(
               'deliveries',
               get().deliveries,
               'updated_at',
               (item) => item.updated_at || item.created_at || item.createdAt,
+              lastSyncMs,
             )),
             getDocs(incrementalCollection(
               'customers',
               get().customers,
               'updated_at',
               (item) => item.updated_at,
+              lastSyncMs,
             )),
-            getDocs(incrementalCollection('motoboys', get().motoboys, 'updated_at', (item) => item.updated_at || item.createdAt)),
+            getDocs(incrementalCollection('motoboys', get().motoboys, 'updated_at', (item) => item.updated_at || item.createdAt, lastSyncMs)),
             getDocs(incrementalCollection(
               'fuelings',
               get().fuelings,
               'updated_at',
               (item) => item.updated_at || item.created_at || item.occurred_at,
+              lastSyncMs,
             )),
             getDocs(incrementalCollection(
               'stock_supplies',
               get().stockSupplies,
               'updated_at',
               (item) => item.updated_at || item.created_at || item.occurred_at,
+              lastSyncMs,
             )),
-            getDocs(incrementalCollection('stock_suppliers', get().stockSuppliers, 'updated_at', (item) => item.updated_at || item.created_at)),
-            getDocs(incrementalCollection('team_members', get().teamMembers, 'updated_at', (item) => item.updated_at || item.created_at)),
-            getDocs(incrementalCollection('stock_products', get().stockProducts, 'updated_at', (item) => item.updated_at || item.created_at)),
+            getDocs(incrementalCollection('stock_suppliers', get().stockSuppliers, 'updated_at', (item) => item.updated_at || item.created_at, lastSyncMs)),
+            getDocs(incrementalCollection('team_members', get().teamMembers, 'updated_at', (item) => item.updated_at || item.created_at, lastSyncMs)),
+            getDocs(incrementalCollection('stock_products', get().stockProducts, 'updated_at', (item) => item.updated_at || item.created_at, lastSyncMs)),
             getDocs(incrementalCollection(
               'stock_movements',
               get().stockMovements,
               'created_at',
               (item) => item.created_at || item.occurred_at,
+              lastSyncMs,
             )),
-            getDocs(incrementalCollection('ifood_pending_confirmations', get().ifoodPendingConfirmations, 'updated_at', (item) => item.updated_at || item.created_at)),
+            getDocs(incrementalCollection('ifood_pending_confirmations', get().ifoodPendingConfirmations, 'updated_at', (item) => item.updated_at || item.created_at, lastSyncMs)),
             getDocs(incrementalCollection(
               'operational_expenses',
               get().operationalExpenses,
               'updated_at',
               (item) => item.updated_at || item.created_at || item.occurred_at,
+              lastSyncMs,
             )),
             getDocs(incrementalCollection(
               'motoboy_adjustments',
               get().motoboyAdjustments,
               'updated_at',
               (item) => item.updated_at || item.created_at,
+              lastSyncMs,
             )),
             getDoc(doc(db, 'store', 'store_settings'))
           ]);
@@ -868,7 +932,7 @@ export const useAppStore = create<AppState>()(
 
           // getDocs/getDoc podem retornar cache. Não tratar cache ou overlays
           // locais como snapshot confirmado, nem executar migrações sobre eles.
-          assertRemoteSyncSnapshots([routesSnap, deliveriesSnap, customersSnap, motoboysSnap, fuelingsSnap, stockSuppliesSnap, stockSuppliersSnap, teamMembersSnap, stockProductsSnap, stockMovementsSnap, pendingConfirmationsSnap, operationalExpensesSnap, motoboyAdjustmentsSnap, storeSnap]);
+          assertRemoteSyncSnapshots([openRoutesSnap, openDeliveriesSnap, routesSnap, deliveriesSnap, customersSnap, motoboysSnap, fuelingsSnap, stockSuppliesSnap, stockSuppliersSnap, teamMembersSnap, stockProductsSnap, stockMovementsSnap, pendingConfirmationsSnap, operationalExpensesSnap, motoboyAdjustmentsSnap, storeSnap]);
           const syncCollections: Record<string, number> = {
             routes: routesSnap.size,
             deliveries: deliveriesSnap.size,
@@ -886,15 +950,42 @@ export const useAppStore = create<AppState>()(
             store_settings: storeSnap.exists() ? 1 : 0,
           };
 
-          const fbRoutes = routesSnap.docs.map(d => d.data() as Route);
-          const fbDeliveries = deliveriesSnap.docs.map(d => d.data() as Delivery);
+          let fbRoutes = unionById(routesSnap.docs.map(d => d.data() as Route), openRoutesSnap.docs.map(d => d.data() as Route));
+          let fbDeliveries = unionById(deliveriesSnap.docs.map(d => d.data() as Delivery), openDeliveriesSnap.docs.map(d => d.data() as Delivery));
+          // O que este aparelho ainda julga aberto e o servidor não devolveu é conferido um a um.
+          const absentRoutes = new Set<string>(), absentDeliveries = new Set<string>();
+          const verify = async <T extends { id: string }>(name: string, ids: string[], absent: Set<string>) => {
+            const found: T[] = [];
+            for (let i = 0; i < ids.length; i += 20) {
+              await Promise.all(ids.slice(i, i + 20).map(async (id) => {
+                const snap = await getDocFromServer(doc(db, name, id));
+                if (snap.exists()) found.push(snap.data() as T); else absent.add(id);
+              }));
+            }
+            return found;
+          };
+          const [checkedRoutes, checkedDeliveries] = await Promise.all([
+            verify<Route>('routes', openIdsToVerify(get().routes.filter(r => !isSyntheticOperationalRoute(r)), fbRoutes, r => r.status === 'aberta'), absentRoutes),
+            verify<Delivery>('deliveries', openIdsToVerify(get().deliveries, fbDeliveries, d => d.completed !== true), absentDeliveries),
+          ]);
+          fbRoutes = unionById(fbRoutes, checkedRoutes);
+          fbDeliveries = unionById(fbDeliveries, checkedDeliveries);
+          // Ausência só vale com a fila de gravações vazia: criação ainda não enviada é preservada.
+          if ((absentRoutes.size || absentDeliveries.size) && !await Promise.race([
+            waitForPendingWrites(db).then(() => true),
+            new Promise<boolean>(done => setTimeout(() => done(false), 1500)),
+          ])) { absentRoutes.clear(); absentDeliveries.clear(); }
+          if (!syncOwnerStillCurrent(syncOwnerUid, get().user?.uid)) {
+            set({ isSyncing: false });
+            return;
+          }
           const fbCustomers = customersSnap.docs.map(d => d.data() as Customer);
           const fbMotoboys = motoboysSnap.docs.map(d => d.data() as Motoboy);
           const fbFuelings = fuelingsSnap.docs.map(d => d.data() as Fueling);
           const fbStockSupplies = stockSuppliesSnap.docs.map(d => d.data() as StockSupply);
           const fbStockSuppliers = stockSuppliersSnap.docs.map(d => d.data() as StockSupplier);
           const fbTeamMembers = teamMembersSnap.docs.map(d => d.data() as TeamMember);
-          const fbStockProducts = stockProductsSnap.docs.map(d => d.data() as StockProduct);
+          const fbStockProducts = stockProductsSnap.docs.map(d => readStockProduct(d.data() as StockProduct));
           const fbStockMovements = stockMovementsSnap.docs.map(d => d.data() as StockMovement);
           const fbOperationalExpenses = operationalExpensesSnap.docs.map(d => d.data() as OperationalExpense);
           const fbMotoboyAdjustments = motoboyAdjustmentsSnap.docs.map(d => d.data() as MotoboyAdjustment);
@@ -908,8 +999,8 @@ export const useAppStore = create<AppState>()(
           // No Firestore reads or writes are added by this merge.
           // Cloud-first permanece a regra. Só edições feitas DURANTE esta
           // consulta vencem um snapshot remoto anterior; não criar writes extras.
-          const mergedRoutes = preserveInFlightLocalEdits(mergeCloudFirstById(fbRoutes, get().routes), get().routes, routeBaseline, operationalRouteSignature);
-          let mergedDeliveries = preserveInFlightLocalEdits(mergeDeliveriesPreservingExpansion(fbDeliveries, get().deliveries), get().deliveries, deliveryBaseline, operationalDeliverySignature);
+          const mergedRoutes = dropConfirmedAbsent(preserveInFlightLocalEdits(mergeCloudFirstById(fbRoutes, get().routes), get().routes, routeBaseline, operationalRouteSignature), absentRoutes, routeBaseline, operationalRouteSignature);
+          let mergedDeliveries = dropConfirmedAbsent(preserveInFlightLocalEdits(mergeDeliveriesPreservingExpansion(fbDeliveries, get().deliveries), get().deliveries, deliveryBaseline, operationalDeliverySignature), absentDeliveries, deliveryBaseline, operationalDeliverySignature);
 
           mergedDeliveries.sort((a, b) => {
              const orderA = a.order_index !== undefined ? a.order_index : new Date(a.updated_at || 0).getTime();
@@ -933,7 +1024,7 @@ export const useAppStore = create<AppState>()(
           const mergeById = mergeCloudFirstById;
           const mergedTeamMembers = mergeById(fbTeamMembers, get().teamMembers).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
           const mergedStockSuppliers = mergeById(fbStockSuppliers, get().stockSuppliers).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-          const mergedStockProducts = mergeById(fbStockProducts, get().stockProducts).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+          const mergedStockProducts = mergeById(fbStockProducts, get().stockProducts).map(readStockProduct).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 
           // Migração conservadora de categorias antigas.
           // Depois que existe uma categoria explícita válida, ela é soberana.
@@ -1133,24 +1224,26 @@ export const useAppStore = create<AppState>()(
           }
 
           set({
-            routes: mergedRoutes,
-            deliveries: mergedDeliveries,
-            customers: mergedCustomers,
-            motoboys: mergedMotoboys,
-            fuelings: mergedFuelings,
-            stockSupplies: mergedStockSupplies,
-            stockSuppliers: mergedStockSuppliers,
-            teamMembers: mergedTeamMembers,
-            stockProducts: mergedStockProducts,
-            stockMovements: mergedStockMovements,
-            ifoodPendingConfirmations: mergedPendingConfirmations,
-            operationalExpenses: mergeById(fbOperationalExpenses, get().operationalExpenses)
-              .sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime()),
-            motoboyAdjustments: mergeById(fbMotoboyAdjustments, get().motoboyAdjustments)
-              .sort((a, b) => b.created_at.localeCompare(a.created_at)),
-            storeSettings: finalStoreSettings as any,
+            routes: keepUnchanged(get().routes, mergedRoutes),
+            deliveries: keepUnchanged(get().deliveries, mergedDeliveries),
+            customers: keepUnchanged(get().customers, mergedCustomers),
+            motoboys: keepUnchanged(get().motoboys, mergedMotoboys),
+            fuelings: keepUnchanged(get().fuelings, mergedFuelings),
+            stockSupplies: keepUnchanged(get().stockSupplies, mergedStockSupplies),
+            stockSuppliers: keepUnchanged(get().stockSuppliers, mergedStockSuppliers),
+            teamMembers: keepUnchanged(get().teamMembers, mergedTeamMembers),
+            stockProducts: keepUnchanged(get().stockProducts, mergedStockProducts),
+            stockMovements: keepUnchanged(get().stockMovements, mergedStockMovements),
+            ifoodPendingConfirmations: keepUnchanged(get().ifoodPendingConfirmations, mergedPendingConfirmations),
+            operationalExpenses: keepUnchanged(get().operationalExpenses, mergeById(fbOperationalExpenses, get().operationalExpenses)
+              .sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime())),
+            motoboyAdjustments: keepUnchanged(get().motoboyAdjustments, mergeById(fbMotoboyAdjustments, get().motoboyAdjustments)
+              .sort((a, b) => b.created_at.localeCompare(a.created_at))),
+            storeSettings: keepSameContent(get().storeSettings, finalStoreSettings as any),
             isSyncing: false,
-            syncError: false
+            syncError: false,
+            syncCheckpoint: syncOwnerUid ? { uid: syncOwnerUid, at: syncStartedAt } : null,
+            syncSettled: true
           });
           recordSyncDiagnostic({
             startedAt: syncStartedAt,
@@ -1172,6 +1265,8 @@ export const useAppStore = create<AppState>()(
           // Record the original failure before a second persist attempt can throw.
           const diagnosticMessage = error instanceof Error ? error.name + ': ' + error.message : 'Falha desconhecida';
           console.error('Erro ao sincronizar:', error);
+          // Uma falha isolada aparece no cabeçalho; só a repetida vira notificação.
+          const repeatedFailure = latestSyncDiagnostic(syncOwnerUid ?? null)?.status === 'error';
           recordSyncDiagnostic({
             startedAt: syncStartedAt,
             finishedAt: new Date().toISOString(),
@@ -1181,9 +1276,9 @@ export const useAppStore = create<AppState>()(
             collections: {},
             message: diagnosticMessage,
           },syncOwnerUid??null);
-          try { set({ isSyncing: false, syncError: true }); }
+          try { set({ isSyncing: false, syncError: true, syncSettled: true }); }
           catch { console.error('Falha ao persistir o estado de sincronização.'); }
-          void notifySyncFailure(
+          if (repeatedFailure) void notifySyncFailure(
             get().storeSettings.notificationPreferences,
           );
         } finally {
@@ -1311,6 +1406,38 @@ export const useAppStore = create<AppState>()(
         }
       },
 
+      saveRouteDepartureTaskDraft: async(routeId,expected,receipts)=>{
+        const current=get().routes.find(r=>r.id===routeId);
+        if(!current||isSyntheticOperationalRoute(routeId))throw Error('Rota operacional inexistente.');
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Faça login antes de salvar a conferência.');
+        // Authoritative receipt CAS: no optimistic persisted state, no implicit ready/start.
+        const ref=doc(db,'routes',routeId);
+        const patch=await queueEntityWrite('routes',routeId,async()=>{
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
+          assertDepartureDraftVersion(current,expected);
+          const memberRefs=(await getDocsFromServer(query(collection(db,'deliveries'),where('route_id','==',routeId)))).docs.map(s=>s.ref);
+          if(memberRefs.length>250)throw Error('Rota extensa. Revise os pedidos antes de conferir.');
+          return runTransaction(db,async tx=>{
+            const [snapshot,...memberSnapshots]=await Promise.all([tx.get(ref),...memberRefs.map(member=>tx.get(member))]);
+            if(!snapshot.exists())throw new RouteDepartureConflict();
+            const remote={...snapshot.data(),id:snapshot.id} as Route;
+            const remoteItems=memberSnapshots.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
+            const fields=partialDeparturePatch(remote,remoteItems,expected,receipts,nextEntityRevision(remote.updated_at??null));
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
+            tx.update(ref,sanitizeForFirebase(fields));
+            return {...remote,...fields};
+          });
+        }).catch(error=>recoverRouteDepartureConflict({error,refresh:()=>get().initData(),stillCurrent:()=>syncOwnerStillCurrent(actorUid,get().user?.uid),syncing:()=>get().isSyncing,syncFailed:()=>get().syncError}));
+        if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou após a conferência. Consulte a rota na conta original.');
+        set(state=>({routes:state.routes.map(r=>r.id===routeId&&
+          (r.updated_at??null)===expected.updated_at&&(r.departure_ready_revision??0)===expected.ready_revision?patch:r)}));
+        const projected=get().routes.find(r=>r.id===routeId);
+        if(!projected||projected.departure_ready_revision!==patch.departure_ready_revision||
+          !sameData(projected.departure_task_receipts,patch.departure_task_receipts))
+          throw Error('Conferência gravada, mas a rota recebeu outra atualização. Confira o estado atual antes de repetir.');
+      },
+
       setRouteDepartureReady: async (routeId, ready, expectedSignature) => {
         const current = get().routes.find(r => r.id === routeId);
         if (!current || isSyntheticOperationalRoute(routeId)) throw new Error('Rota operacional inexistente.');
@@ -1321,9 +1448,11 @@ export const useAppStore = create<AppState>()(
         if (!actorUid) throw new Error('Faça login antes de confirmar a rota.');
         const items = get().deliveries.filter(d => d.route_id === routeId && !isCancelledSiteDelivery(d));
         const active = routeDepartureActiveDeliveries(current, items);
+        if (ready && active.some(isSitePixAwaitingAdvance)) throw new Error(SITE_PIX_HOLD_MESSAGE);
         if (ready && (!active.length || active.some(d => isSiteOrderAwaitingConfirmation(d) || isFutureScheduledDelivery(d)))) {
           throw new Error('A rota precisa ter entregas liberadas e confirmadas para sair.');
         }
+        if(ready&&pendingPreparationReviews(active).length)throw Error('Confira as revisões de preparo antes de liberar a rota.');
         const signature = ready ? routeDepartureSignature(current, items) : null;
         if (ready && (!signature||expectedSignature!==signature)) throw new Error('A conferência não corresponde aos pedidos atuais. Confira novamente.');
         const expectedUpdate = current.updated_at || null;
@@ -1341,42 +1470,51 @@ export const useAppStore = create<AppState>()(
           if (!snapshot.exists()) throw new Error('Rota removida no servidor. Atualize a tela.');
           const remote = {...snapshot.data(),id:snapshot.id} as Route;
           let confirmedSignature=signature;
+          let confirmedTaskReceipts:Route["departure_task_receipts"]=null;
           if(ready){
             const remoteItems=remoteRows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
-            confirmedSignature=reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance);
-            if(!confirmedSignature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isFutureScheduledDelivery(d))))throw new RouteDepartureConflict();
-            confirmedMemberRevisions=confirmedSignature===signature?[]:remoteItems.filter(row=>{const before=items.find(d=>d.id===row.id);return before&&isDeliveryRevisionOnlyAdvance(before,row);});
+            confirmedSignature=reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance,reason=>{throw new RouteDepartureConflict(reason);});
+            if(!confirmedSignature)throw new RouteDepartureConflict('manifest');
+            if(routeDepartureActiveDeliveries(remote,remoteItems).some(d=>isSiteOrderAwaitingConfirmation(d)||isSitePixAwaitingAdvance(d)||isFutureScheduledDelivery(d)))throw new RouteDepartureConflict('blocked');
+            confirmedTaskReceipts=departureTaskFingerprints(remote,remoteItems);
+            confirmedMemberRevisions=confirmedSignature===signature?[]:remoteItems.filter(row=>{const before=items.find(d=>d.id===row.id);return before&&(departureRevisionOnly(before,row,isDeliveryRevisionOnlyAdvance));});
           }
           if (remote.status !== 'aberta' || routeStartedAt(remote)) {
-            throw new RouteDepartureConflict();
+            throw new RouteDepartureConflict('route_state');
           }
           if ((remote.updated_at || null) !== expectedUpdate) {
             // Revocation remains strict; unchanged confirmation may reconcile.
-            if (!ready || !isRevisionOnlyAdvance(current, remote) ||
-                Date.parse(remote.updated_at || '') >= Date.parse(now)) throw new RouteDepartureConflict();
+            if (!ready || !departureRouteRevisionOnly(current,remote,isRevisionOnlyAdvance)) throw new RouteDepartureConflict('route_revision');
           }
+          const revision = nextEntityRevision(remote.updated_at ?? null);
           const fields: Partial<Route> = {
             departure_ready_at: ready ? now : null,
             departure_ready_by_uid: ready ? actorUid : null,
             departure_ready_signature: ready ? confirmedSignature : null,
+            departure_task_receipts: confirmedTaskReceipts,
             departure_ready_count: ready ? active.length : 0,
             departure_ready_revision: (remote.departure_ready_revision || 0) + 1,
-            departure_ready_revoked_at: ready ? null : now,
+            departure_ready_revoked_at: ready ? null : revision,
             departure_ready_last_confirmed_at: ready ? now : remote.departure_ready_at || remote.departure_ready_last_confirmed_at || null,
-            updated_at: now,
+            updated_at: revision,
           };
           if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
           tx.update(ref, sanitizeForFirebase(fields));
-          return fields;
+          return {...remote,...fields};
           });
         }).catch(error=>recoverRouteDepartureConflict({error,refresh:()=>get().initData(),stillCurrent:()=>syncOwnerStillCurrent(actorUid,get().user?.uid),syncing:()=>get().isSyncing,syncFailed:()=>get().syncError}));
         if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou após a conferência. Consulte a rota na conta original.');
         const observedById=new Map(items.map(row=>[row.id,row] as const));
         const confirmedById=new Map(confirmedMemberRevisions.map(row=>[row.id,row] as const));
         set(state => ({
-          routes: state.routes.map(r => r.id === routeId && (r.updated_at||null)===expectedUpdate ? { ...r, ...patch } : r),
+          routes: state.routes.map(r => r.id === routeId && (r.updated_at||null)===expectedUpdate ? patch : r),
           deliveries:confirmedById.size?state.deliveries.map(row=>row===observedById.get(row.id)&&confirmedById.has(row.id)?{...confirmedById.get(row.id)!,is_expanded:row.is_expanded}:row):state.deliveries
         }));
+        const projected=get().routes.find(r=>r.id===routeId);
+        if(!projected||projected.departure_ready_revision!==patch.departure_ready_revision||
+          projected.departure_ready_signature!==patch.departure_ready_signature||
+          projected.departure_ready_at!==patch.departure_ready_at)
+          throw Error('Conferência gravada, mas a rota recebeu outra atualização. Confira o estado atual antes de repetir.');
       },
 
       startRoute: async (routeId, expectedSignature) => {
@@ -1387,9 +1525,12 @@ export const useAppStore = create<AppState>()(
           throw new Error('Este agrupador operacional não é uma rota real. Vincule os pedidos a uma rota antes de iniciar.');
         }
         if (current.status === 'fechada') throw new Error('Reabra a rota antes de iniciá-la.');
-        const routeDeliveries = get().deliveries.filter((delivery) => delivery.route_id === routeId && !isCancelledSiteDelivery(delivery));
+        const routeDeliveries = routeStartedAt(current)
+          ? get().deliveries.filter(delivery=>delivery.route_id===routeId&&!isCancelledSiteDelivery(delivery))
+          : routeDepartureActiveDeliveries(current,get().deliveries);
         if (routeDeliveries.length === 0) throw new Error('Adicione pelo menos uma entrega antes de iniciar a rota.');
         if (routeDeliveries.some(isSiteOrderAwaitingConfirmation)) throw new Error('Há pedido do Site aguardando confirmação da loja. Confirme no Admin antes de iniciar a rota.');
+        if (!routeStartedAt(current) && routeDeliveries.some(isSitePixAwaitingAdvance)) throw new Error(SITE_PIX_HOLD_MESSAGE);
         if (routeDeliveries.some((delivery) => isFutureScheduledDelivery(delivery))) {
           throw new Error('Há pedido agendado nesta rota que ainda não foi liberado para operação.');
         }
@@ -1413,8 +1554,18 @@ export const useAppStore = create<AppState>()(
           return;
         }
 
+        if(pendingPreparationReviews(routeDepartureActiveDeliveries(current,routeDeliveries)).length)throw Error('Confira as revisões de preparo antes de iniciar a rota.');
         const signature=routeDepartureSignature(current,routeDeliveries);
         if(!signature||signature!==expectedSignature)throw Error('Confira os itens da rota antes de iniciar.');
+        // F07: autoridade de gravação exige localização confirmada em todo destino ativo antes da saída.
+        const activeForGate = routeDepartureActiveDeliveries(current, routeDeliveries);
+        const unresolvedStops = activeForGate.filter((d) => {
+          const customer = d.customer_id ? get().customers.find((c) => c.id === d.customer_id) : undefined;
+          return destinationNeedsCheck(resolveDestination(d, customer).state);
+        });
+        if (unresolvedStops.length > 0) {
+          throw new Error(`Confirme a localização de ${unresolvedStops.length} ${unresolvedStops.length === 1 ? 'destino' : 'destinos'} antes de iniciar a rota.`);
+        }
         const actor = get().user;
         if(!actor?.uid)throw Error('Faça login antes de iniciar a rota.');
         const startedByName = actor?.displayName?.trim() || actor?.email?.split('@')[0] || 'Usuário logado';
@@ -1439,19 +1590,20 @@ export const useAppStore = create<AppState>()(
               const [routeSnap,...rows]=await Promise.all([tx.get(ref),...memberRefs.map(r=>tx.get(r))]);
               if(!routeSnap.exists())throw Error('Rota não encontrada no servidor.');
               const remote={...routeSnap.data(),id:routeSnap.id} as Route;
-              if(remote.status!=='aberta'||routeStartedAt(remote))throw new RouteDepartureConflict();
+              if(remote.status!=='aberta'||routeStartedAt(remote))throw new RouteDepartureConflict('route_state');
               try{assertEntityRevision(remote,current.updated_at??null);}catch{
                 // Membership revisions and other material changes still conflict.
-                if(!isRevisionOnlyAdvance(current,remote))throw new RouteDepartureConflict();
+                if(!departureRouteRevisionOnly(current,remote,isRevisionOnlyAdvance))throw new RouteDepartureConflict('route_revision');
               }
               const remoteItems=rows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
-              const confirmedSignature=reconcileDepartureSignature(remote,routeDeliveries,remoteItems,signature,isDeliveryRevisionOnlyAdvance);
-              if(!confirmedSignature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isFutureScheduledDelivery(d))))throw new RouteDepartureConflict();
+              const confirmedSignature=reconcileDepartureSignature(remote,routeDeliveries,remoteItems,signature,isDeliveryRevisionOnlyAdvance,reason=>{throw new RouteDepartureConflict(reason);});
+              if(!confirmedSignature)throw new RouteDepartureConflict('manifest');
+              if(routeDepartureActiveDeliveries(remote,remoteItems).some(d=>isSiteOrderAwaitingConfirmation(d)||isSitePixAwaitingAdvance(d)||isFutureScheduledDelivery(d)))throw new RouteDepartureConflict('blocked');
               committedDepartureSignature=confirmedSignature;
               if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
               const now=new Date().toISOString();
               const fields={started_at:now,departure_time:now,departure_operation_id:departureAttempt,updated_at:nextEntityRevision(remote.updated_at??null),...audit,
-                departure_ready_at:now,departure_ready_by_uid:actor.uid,departure_ready_signature:confirmedSignature,departure_ready_count:routeDepartureActiveDeliveries(remote,remoteItems).length,
+                departure_ready_at:now,departure_ready_by_uid:actor.uid,departure_ready_signature:confirmedSignature,departure_ready_count:routeDepartureActiveDeliveries(remote,remoteItems).length,departure_task_receipts:departureTaskFingerprints(remote,remoteItems),
                 departure_ready_revision:(remote.departure_ready_revision||0)+1,departure_ready_revoked_at:null,departure_ready_last_confirmed_at:now};
               tx.update(ref,sanitizeForFirebase(fields));
               return {...remote,...fields};
@@ -1467,18 +1619,26 @@ export const useAppStore = create<AppState>()(
           departureConfirmed=true;
           finishOperationalWrite(actor.uid,departureReceipt,'confirmed');
           if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou após a confirmação. Consulte a rota na conta original.');
-          set(state=>({routes:state.routes.map(r=>r.id===routeId&&r.updated_at===current.updated_at?saved:r)}));
-          if(saved.status!=='aberta')return;
+          const projectAck=(ack:Route,verifiedRead=false)=>set(state=>({routes:state.routes.map(r=>r.id===routeId?(departureAckProjection(r,ack,verifiedRead?current:undefined,isRevisionOnlyAdvance)??r):r)}));
+          projectAck(saved);
+          const hasAck=()=>{const r=get().routes.find(row=>row.id===routeId);return Boolean(r&&r.departure_operation_id===departureAttempt&&r.started_at===saved.started_at&&r.departure_time===saved.departure_time&&r.started_by_uid===saved.started_by_uid&&r.departure_ready_signature===saved.departure_ready_signature);};
+          if(!hasAck()){
+            // A newer local document cannot erase or overwrite an ACK. Read
+            // the authoritative document once, never repeat this departure.
+            const snap=await getDocFromServer(doc(db,'routes',routeId)).catch(()=>null);
+            if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou após a confirmação. Consulte a rota na conta original.');
+            if(snap?.exists()&&!snap.metadata.hasPendingWrites){
+              const latest={...snap.data(),id:snap.id} as Route;
+              if(latest.departure_operation_id===departureAttempt&&latest.started_at===saved.started_at&&latest.departure_time===saved.departure_time)projectAck(latest,true);
+            }
+          }
+          // The transaction ACK is authoritative for the departure and its
+          // once-only side effects, even if local convergence needs refresh.
+          if(saved.status!=='aberta'){
+            if(!hasAck())throw Error('Saída confirmada no servidor; atualização local pendente. Sincronize a rota, sem repetir a saída.');
+            return;
+          }
 
-          /*
-           * Fast lane reverso:
-           *
-           * A persistência da rota é autoridade local. A sincronização com o
-           * Site acontece logo depois e possui retry curto/event-driven.
-           * Se ainda falhar, a rota NÃO volta atrás: o operador recebe
-           * feedback visível e o botão "Sincronizar Site" permanece como
-           * recuperação manual.
-           */
           void kickSiteRoute(routeId, {
               reason: 'route_started',
               maxAttempts: 3,
@@ -1497,7 +1657,7 @@ export const useAppStore = create<AppState>()(
             );
             toast.warning('Rota iniciada; Site aguardando sincronização.', {
               description:
-                'A saída foi salva. Se o aviso não aparecer no Site, use Reprocessar integração nas ferramentas da rota.',
+                'A saída foi salva. Se o aviso não aparecer no Site, use Reprocessar integração do Site nas ferramentas da rota.',
               duration: 5000,
             });
             });
@@ -1505,6 +1665,7 @@ export const useAppStore = create<AppState>()(
           const stops = groupDeliveriesByStop(routeDeliveries).length;
           void notifyRouteStarted(routeId, current.name || 'Rota', current.motoboy_name || '', startedByName, stops, routeDeliveries.length, get().storeSettings.notificationPreferences);
           void scheduleRouteDurationReminder(saved, get().storeSettings.notificationPreferences,get().storeSettings);
+          if(!hasAck())throw Error('Saída confirmada no servidor; atualização local pendente. Sincronize a rota, sem repetir a saída.');
         } catch (error) {
           // No optimistic departure to roll back: the real start is only projected after ACK.
           if(!departureConfirmed)finishOperationalWrite(actor.uid,departureReceipt,error instanceof CriticalWriteUnverified?'unverified':'failed');
@@ -1558,7 +1719,7 @@ export const useAppStore = create<AppState>()(
           motoboys: state.motoboys.map((m) => m.id === id ? optimisticMotoboy : m)
         }));
         try {
-          const safeData = sanitizeForFirebase(dataWithTimestamp);
+          const safeData = patchForFirebase(dataWithTimestamp);
           await queueEntityWrite('motoboys', id, () => expectedUpdatedAt===undefined ? updateDoc(doc(db, 'motoboys', id), safeData) : guardedEntityUpdate(db,'motoboys',id,safeData,expectedUpdatedAt));
         } catch (error) {
           set((state) => ({ motoboys: rollbackUpdatedEntity(state.motoboys, previousMotoboy, optimisticMotoboy) }));
@@ -1639,7 +1800,7 @@ export const useAppStore = create<AppState>()(
           ),
         }));
         try {
-          await queueEntityWrite('fuelings', id, () => updateDoc(doc(db, 'fuelings', id), sanitizeForFirebase(dataWithTimestamp)));
+          await queueEntityWrite('fuelings', id, () => updateDoc(doc(db, 'fuelings', id), patchForFirebase(dataWithTimestamp)));
         } catch (error) {
           set((state) => ({ fuelings: rollbackUpdatedEntity(state.fuelings, previousFueling, optimisticFueling) }));
           console.error('Erro ao atualizar compra de estoque:', error);
@@ -1773,7 +1934,7 @@ export const useAppStore = create<AppState>()(
           const remote=snapshot.data() as StockSupply;
           if(structuredFreight(remote)||remote.freight_posted_at||remote.stock_integrated_at||remote.updated_at!==current.updated_at)throw Error('Compra alterada em outro aparelho. Atualize a tela.');
           if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
-          transaction.update(ref,sanitizeForFirebase(next));
+          transaction.update(ref,patchForFirebase(next));
         })
           .then(() => {
             if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
@@ -1865,7 +2026,7 @@ export const useAppStore = create<AppState>()(
       },
 
       addStockSupplier: async (supplier) => {
-        const normalize=(v:unknown)=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim().replace(/\s+/g,' ');
+        const normalize=textIdentityKey;
         if(get().stockSuppliers.some(existing=>existing.id!==supplier.id&&normalize(existing.name)===normalize(supplier.name)&&(!normalize(existing.address)||!normalize(supplier.address)||normalize(existing.address)===normalize(supplier.address))))throw Error('Já existe fornecedor com este nome. Revise o cadastro existente.');
         set((state) => ({ stockSuppliers: [...state.stockSuppliers, supplier].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) }));
         try { await setDoc(doc(db, 'stock_suppliers', supplier.id), sanitizeForFirebase(supplier)); }
@@ -1881,7 +2042,7 @@ export const useAppStore = create<AppState>()(
         const next = { ...data, updated_at: new Date().toISOString() };
         const optimistic = { ...current, ...next };
         set((state) => ({ stockSuppliers: state.stockSuppliers.map((item) => item.id === id ? optimistic : item) }));
-        try { await queueEntityWrite('stock_suppliers', id, () => updateDoc(doc(db, 'stock_suppliers', id), sanitizeForFirebase(next))); }
+        try { await queueEntityWrite('stock_suppliers', id, () => updateDoc(doc(db, 'stock_suppliers', id), patchForFirebase(next))); }
         catch (error) {
           set((state) => ({ stockSuppliers: rollbackUpdatedEntity(state.stockSuppliers, current, optimistic) }));
           throw error;
@@ -1920,7 +2081,7 @@ export const useAppStore = create<AppState>()(
         const next = { ...data, updated_at: new Date().toISOString() };
         const optimistic = { ...current, ...next };
         set((state) => ({ teamMembers: state.teamMembers.map((item) => item.id === id ? optimistic : item) }));
-        try { await queueEntityWrite('team_members', id, () => updateDoc(doc(db, 'team_members', id), sanitizeForFirebase(next))); }
+        try { await queueEntityWrite('team_members', id, () => updateDoc(doc(db, 'team_members', id), patchForFirebase(next))); }
         catch (error) {
           set((state) => ({ teamMembers: rollbackUpdatedEntity(state.teamMembers, current, optimistic) }));
           throw error;
@@ -1968,7 +2129,7 @@ export const useAppStore = create<AppState>()(
         const next = { ...data, updated_at: nextEntityRevision(expectedUpdatedAt) };
         const optimistic = { ...current, ...next };
         set((state) => ({ stockProducts: state.stockProducts.map((item) => item.id === id ? optimistic : item) }));
-        try { await queueEntityWrite('stock_products', id, () => expectedUpdatedAt===undefined ? updateDoc(doc(db, 'stock_products', id), sanitizeForFirebase(next)) : guardedEntityUpdate(db,'stock_products',id,sanitizeForFirebase(next),expectedUpdatedAt)); }
+        try { await queueEntityWrite('stock_products', id, () => expectedUpdatedAt===undefined ? updateDoc(doc(db, 'stock_products', id), patchForFirebase(next)) : guardedEntityUpdate(db,'stock_products',id,patchForFirebase(next),expectedUpdatedAt)); }
         catch (error) { set((state) => ({ stockProducts: rollbackUpdatedEntity(state.stockProducts, current, optimistic) })); throw error; }
       },
 
@@ -2295,6 +2456,10 @@ export const useAppStore = create<AppState>()(
         if (get().deliveries.some((current) => sameExternalDelivery(current, delivery))) {
           throw new Error('Este pedido já foi importado. Abra a entrega existente.');
         }
+        // Autoridade única do número de pedido manual: o Entregas gera na criação; mensageria só propaga.
+        // Só depois das validações síncronas, para tentativas recusadas não consumirem números da sequência.
+        // Reenvio do mesmo pedido (mesmo id) reutiliza o número já reservado no ledger.
+        delivery = withManualOrderNumber(delivery, get().deliveries, new Date(), [], manualNumberTag(), manualNumberLedger());
         deliveryMutationLocks.add(mutationKey);
         const now = new Date().toISOString();
         const actorUid=get().user?.uid;
@@ -2389,7 +2554,7 @@ export const useAppStore = create<AppState>()(
                const r227ArrangeStartedAt = Date.now();
               try {
                  if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
-                 await autoOrganizeLoadedRouteAfterInsert(deliveryWithTimestamp.route_id, get().deliveries, get().customers, get().storeSettings);
+                 await autoOrganizeLoadedRouteAfterInsert(deliveryWithTimestamp.route_id, get().deliveries, get().customers, {...get().storeSettings, routeOrderingMode: get().routes.find((r) => r.id === deliveryWithTimestamp.route_id)?.ordering_mode ?? get().storeSettings.routeOrderingMode});
                  recordActionLatency('route_auto_order', Date.now() - r227ArrangeStartedAt, 'confirmed');
                } catch (arrangeError) {
                  recordActionLatency('route_auto_order', Date.now() - r227ArrangeStartedAt, 'failed');
@@ -2448,7 +2613,10 @@ export const useAppStore = create<AppState>()(
           routeTail.set(item.route_id, Math.max(routeTail.get(item.route_id) ?? -1, index));
           routeHead.set(item.route_id, Math.min(routeHead.get(item.route_id) ?? 0, index));
         });
-        const prepared = items.map((delivery) => {
+        const reservedManualNumbers: string[] = [];
+        const prepared = items.map((rawDelivery) => {
+          const delivery = withManualOrderNumber(rawDelivery, get().deliveries, new Date(now), reservedManualNumbers, manualNumberTag(), manualNumberLedger());
+          if (delivery.order_id && delivery.order_id !== rawDelivery.order_id) reservedManualNumbers.push(delivery.order_id);
           const tail = routeTail.get(delivery.route_id) ?? -1;
           const head = routeHead.get(delivery.route_id) ?? 0;
           const nextIndex = nextRouteInsertionIndex(delivery.is_urgent?head:tail,Boolean(delivery.is_urgent));
@@ -2593,7 +2761,8 @@ export const useAppStore = create<AppState>()(
             }
             if (!deliverySnap.exists()) throw new Error('Pedido não encontrado no Firestore. Sincronize a Caixa.');
             const remoteDelivery = { ...deliverySnap.data(), id: deliverySnap.id } as Delivery;
-            if(target.expectedUpdatedAt!==undefined)assertEntityRevision(remoteDelivery,target.expectedUpdatedAt);
+            const onScreen=get().deliveries.find(d=>d.id===remoteDelivery.id);
+            if(target.expectedUpdatedAt!==undefined)assertEntityRevision(remoteDelivery,revisionAfterSiteNotices(onScreen,remoteDelivery,target.expectedUpdatedAt));
             let route: Route;
             if ('newRoute' in target) {
               if (routeSnap.exists()) throw new Error('Identificador de rota já utilizado. Tente novamente.');
@@ -2680,6 +2849,7 @@ export const useAppStore = create<AppState>()(
           allSource: state.deliveries.filter(d => d.route_id === sourceId),
           from, to: to || null, destinationId, selectedPatch,
         });
+        if (to && routeStartedAt(to) && (locals as Delivery[]).some(isSitePixAwaitingAdvance)) throw new Error(SITE_PIX_HOLD_MESSAGE);
         const lockKey = `p12:stop:${sourceId}:${deliveryStopKey(selected)}`;
         if (deliveryMutationLocks.has(lockKey)) throw new Error('Essa parada já está sendo transferida.');
         deliveryMutationLocks.add(lockKey);
@@ -2713,6 +2883,7 @@ export const useAppStore = create<AppState>()(
               assertAssociationStartState(from,remoteFrom);if(remoteTo)assertAssociationStartState(to,remoteTo);
               const remotes = snapshots.map(s => s.exists() ? { ...s.data(), id: s.id } as Delivery : null);
               if (remotes.some(d => !d)) throw new Error('Um pedido desapareceu do servidor. Sincronize.');
+              if (transferAlreadyApplied(remotes as Delivery[], operationId, destinationId)) return new Map((remotes as Delivery[]).map(d => [d.id, d]));
               assertRouteStopTransfer({
                 selectedId: deliveryId, members: remotes as Delivery[],
                 allSource: remotes as Delivery[], from: remoteFrom, to: remoteTo,
@@ -2727,9 +2898,9 @@ export const useAppStore = create<AppState>()(
               const indices = targetPending.map(routeSequenceValue);
               const baseIndex = nextRouteInsertionIndex(indices.length?Math.max(...indices):-1);
               for (let index = 0; index < ids.length; index++) {
-                const local = locals[index] as Delivery;
                 const remote = remotes[index] as Delivery;
-                if(local.id===deliveryId)assertEntityRevision(remote,expectedUpdatedAt);
+                const local = locals[index] as Delivery;
+                if(local.id===deliveryId)assertEntityRevision(remote,revisionAfterSiteNotices(local,remote,expectedUpdatedAt));
                 assertRemoteDeliveryTransition(local, remote, { route_id: destinationId }, remoteTo, Boolean(destinationId));
                 const patch = {
                   ...(remote.id === deliveryId ? selectedPatch : {}),
@@ -2780,31 +2951,53 @@ export const useAppStore = create<AppState>()(
         const state = get();
         const deliveryToUpdate = state.deliveries.find((d) => d.id === id);
         if (!deliveryToUpdate) throw new Error('Entrega não encontrada.');
+        assertPreparationReviewTransition(deliveryToUpdate,updatedData);
         if(updatedData.completion_operation_id!==undefined)throw Error('A identidade da conclusão é gerenciada pela operação.');
+        // Pedido de plataforma convertido para Loja recebe número manual próprio (nunca o código da plataforma).
+        // Pedidos Loja já existentes nunca são renumerados.
+        if(updatedData.origin==='loja'&&deliveryToUpdate.origin!=='loja'){
+          const converted={...deliveryToUpdate,...updatedData,order_id:updatedData.order_id};
+          if(needsManualOrderNumber(converted))updatedData={...updatedData,order_id:withManualOrderNumber(converted,state.deliveries.filter(item=>item.id!==id),new Date(),[],manualNumberTag(),manualNumberLedger()).order_id};
+        }
         const simpleSiteCompletion=deliveryToUpdate.source_system==='dfl_site'&&updatedData.completed===true&&
           expectedUpdatedAt===undefined&&!linkedContactPatch&&Object.keys(updatedData).every(k=>k==='completed'||k==='confirmation_code');
         if(simpleSiteCompletion&&deliveryToUpdate.completed===true)throw Error('Pedido já consta concluído. Confira o histórico; nenhuma nova baixa foi enviada.');
         assertEntityRevision(deliveryToUpdate,expectedUpdatedAt);
-        // External logistics do not authorize direct receipts. Preserve historical evidence
-        // when editing an already external order, including old imports.
-        const wasExternal=deliveryToUpdate.fulfillment_mode==='external_delivery';
-        const nextExternal=(updatedData.fulfillment_mode??deliveryToUpdate.fulfillment_mode)==='external_delivery';
+        const correcting=updatedData.classification_correction!==undefined&&updatedData.classification_correction!==deliveryToUpdate.classification_correction;
+        if(correcting)assertClassificationPatch(deliveryToUpdate,updatedData);
+        // Quem entrega não autoriza nem impede recebimento direto: manda a autoridade registrada.
+        // Preserve historical evidence when editing an already platform order, including old imports.
+        const wasPlatform=isPlatformManagedPayment(deliveryToUpdate);
+        const nextPlatform=isPlatformManagedPayment({...deliveryToUpdate,...updatedData});
         if(!newFinancialEncoding(deliveryToUpdate)&&newFinancialEncoding({...deliveryToUpdate,...updatedData}))await assertNewFinancialEncodingAuthorized();
-        if(nextExternal){
-          if(wasExternal){
+        if(correcting){
+          // Já conferida acima: quem recebeu e a situação permanecem, só muda a forma de registrar.
+        }else if(nextPlatform){
+          if(wasPlatform){
             for(const field of ['is_paid','payment_method','payment_state','payment_splits','change_for','pix_confirmation_notify_requested'] as const){
-              if(updatedData[field]!==undefined&&JSON.stringify(updatedData[field])!==JSON.stringify(deliveryToUpdate[field]))throw Error('O recebimento deste pedido pertence à plataforma.');
+              if(updatedData[field]!==undefined&&!sameData(updatedData[field],deliveryToUpdate[field])&&
+                !isCanonicalPlatformEncoding(deliveryToUpdate,{...deliveryToUpdate,...updatedData}))throw Error('O recebimento deste pedido pertence à plataforma.');
             }
-          }else if(updatedData.payment_method!==null||updatedData.payment_state!=='platform_managed'||updatedData.is_paid!==false||updatedData.payment_splits?.length||Number(updatedData.change_for)>0||
-            deliveryToUpdate.is_paid||deliveryToUpdate.payment_state==='paid'||deliveryToUpdate.payment_splits?.length||Number(deliveryToUpdate.change_for)>0||deliveryToUpdate.site_payment_confirmed_at||deliveryToUpdate.manual_pix_confirmed_at)throw Error('Concilie os dados financeiros antes de alterar a responsabilidade.');
-        }else if(wasExternal&&(updatedData.payment_method==null||updatedData.payment_state==='platform_managed')){
-          throw Error('Informe uma forma de pagamento real para a operação DFL.');
+          }else if(!isCanonicalPlatformEncoding(deliveryToUpdate,{...deliveryToUpdate,...updatedData})||updatedData.payment_method!==null||updatedData.payment_splits?.length||Number(updatedData.change_for)>0||
+            !canMoveReceiptToPlatform(deliveryToUpdate,updatedData.receipt_correction)){
+            throw Error('Concilie os dados financeiros antes de alterar a responsabilidade.');
+          }
+        }else if(wasPlatform&&(updatedData.payment_method==null||updatedData.payment_state==='platform_managed')){
+          throw Error('Informe uma forma de pagamento real para o recebimento pela loja.');
         }
 
-        if (isCancelledSiteDelivery(deliveryToUpdate)) {
+        // Cancelado é somente leitura; a única mudança aceita é registrar o estorno que ficou pendente (DS23).
+        const settlesCancellation = Boolean(deliveryToUpdate.order_cancellation) && Object.keys(updatedData).join() === 'order_cancellation';
+        if (isCancelledSiteDelivery(deliveryToUpdate) && !settlesCancellation) {
           throw new Error(
             'Pedido cancelado: alterações operacionais bloqueadas. O histórico comercial deve ser preservado.',
           );
+        }
+        // Divisão de pagamento sempre fecha com o valor cobrado: uma divisão divergente some do caixa da rota e do acerto.
+        if(updatedData.customer_charge!==undefined||updatedData.value!==undefined||updatedData.payment_splits!==undefined){
+          const merged={...deliveryToUpdate,...updatedData};
+          const nextSplit=deliverySplitStatus(merged),previousSplit=deliverySplitStatus(deliveryToUpdate);
+          if(nextSplit&&!nextSplit.valid&&(!previousSplit||previousSplit.valid))throw Error('A divisão do pagamento não fecha com o valor cobrado. Ajuste as parcelas antes de salvar.');
         }
 
         const nextRouteId =
@@ -2822,7 +3015,7 @@ export const useAppStore = create<AppState>()(
           }
         }
 
-        if (routeChanged && deliveryToUpdate.completed === true) {
+        if (routeChanged && deliveryToUpdate.completed === true && !correcting) {
           throw new Error(
             'Desfaça a baixa antes de mover uma entrega concluída para outra rota.',
           );
@@ -2839,7 +3032,10 @@ export const useAppStore = create<AppState>()(
           if (!targetRoute) {
             throw new Error('A rota de destino não existe.');
           }
-          if (targetRoute.status !== 'aberta') {
+          if (routeStartedAt(targetRoute) && !correcting && isSitePixAwaitingAdvance({ ...deliveryToUpdate, ...updatedData })) {
+            throw new Error(SITE_PIX_HOLD_MESSAGE);
+          }
+          if (targetRoute.status !== 'aberta' && !correcting) {
             throw new Error('A rota de destino precisa estar aberta.');
           }
 
@@ -2857,8 +3053,15 @@ export const useAppStore = create<AppState>()(
 
         const previousRouteId = deliveryToUpdate.route_id;
 
+        // Retirada e balcão: entregar ao cliente é a saída; Pix antecipado precisa estar confirmado.
+        if (updatedData.completed === true && deliveryToUpdate.completed !== true && updatedData.is_paid !== true &&
+            (deliveryToUpdate.fulfillment_mode === 'pickup' || deliveryToUpdate.fulfillment_mode === 'counter') &&
+            isSitePixAwaitingAdvance({ ...deliveryToUpdate, ...updatedData, completed: false })) {
+          throw new Error(SITE_PIX_HOLD_MESSAGE);
+        }
+
         const now = new Date().toISOString();
-        const confirmingSitePix=deliveryToUpdate.source_system==='dfl_site'&&updatedData.is_paid===true&&
+        let confirmingSitePix=deliveryToUpdate.source_system==='dfl_site'&&updatedData.is_paid===true&&
           deliveryToUpdate.is_paid!==true&&(updatedData.payment_method??deliveryToUpdate.payment_method)==='pix'&&
           !(updatedData.payment_splits??deliveryToUpdate.payment_splits)?.length;
         const confirmingManualPix=isManualPixConfirmationTransition(deliveryToUpdate,updatedData);
@@ -2876,8 +3079,9 @@ export const useAppStore = create<AppState>()(
            Math.round(Number(updatedData.value??deliveryToUpdate.value)*100)!==deliveryToUpdate.site_cash_pix_conversion_v1.amount_cents||
            (updatedData.fulfillment_mode??deliveryToUpdate.fulfillment_mode)!==deliveryToUpdate.fulfillment_mode))throw Error('O valor de um Pix convertido exige conciliação financeira.');
         const convertingCashToPix=deliveryToUpdate.payment_method==='dinheiro'&&updatedData.payment_method==='pix'&&updatedData.is_paid===true;
-        if(convertingCashToPix&&(deliveryToUpdate.is_paid===true||deliveryToUpdate.payment_state==='paid'||deliveryToUpdate.payment_splits?.length||deliveryToUpdate.manual_pix_confirmed_at||deliveryToUpdate.site_payment_confirmed_at))throw Error('Pagamento anterior registrado. Concilie antes de alterar a forma.');
-        // Explicit operator confirmation only. Never infer payment from completion.
+        // A baixa automática da conclusão não é confirmação explícita: a forma ainda pode ser corrigida.
+        if(convertingCashToPix&&((deliveryToUpdate.is_paid===true&&!deliveryToUpdate.completion_receipt_at)||(deliveryToUpdate.payment_state==='paid'&&!deliveryToUpdate.completion_receipt_at)||deliveryToUpdate.payment_splits?.length||deliveryToUpdate.manual_pix_confirmed_at||deliveryToUpdate.site_payment_confirmed_at))throw Error('Pagamento anterior registrado. Concilie antes de alterar a forma.');
+        // EF02: concluir registra o recebimento direto (abaixo); avisos de Pix continuam só por confirmação explícita.
         if(deliveryToUpdate.site_payment_confirmed_at&&(updatedData.is_paid===false||
           (updatedData.payment_method!==undefined&&updatedData.payment_method!=='pix')))
           throw new Error('Pix confirmado pelo contrato de integração. Reversão exige conciliação financeira.');
@@ -2898,7 +3102,8 @@ export const useAppStore = create<AppState>()(
             : nextRouteInsertionIndex(targetIndexes.length?Math.max(...targetIndexes):-1)
           : undefined;
 
-        if (isCompleting && isDeliveryFulfillment(deliveryToUpdate)) {
+        if (isCompleting && isDeliveryFulfillment(deliveryToUpdate) &&
+            (Boolean(deliveryToUpdate.redispatch) || !(!routeChanged && concludesOnSiteDeparture(deliveryToUpdate, state.routes.find(route => route.id === deliveryToUpdate.route_id))))) {
           const operationalRouteId = nextRouteId?.trim();
 
           if (!operationalRouteId || isSyntheticOperationalRoute(operationalRouteId)) {
@@ -2928,6 +3133,12 @@ export const useAppStore = create<AppState>()(
               'Inicie a rota antes de dar baixa nesta entrega.',
             );
           }
+          // F06: segunda tentativa (após retorno) exige checklist confirmado para esta saída.
+          if (deliveryToUpdate.redispatch && (!operationalRoute.departure_ready_at || !operationalRoute.departure_ready_signature)) {
+            throw new Error(
+              'Confira o checklist da rota antes de concluir esta segunda tentativa.',
+            );
+          }
         }
 
         const urgentPlacementNeeded = Boolean(
@@ -2952,13 +3163,58 @@ export const useAppStore = create<AppState>()(
             (deliveryToUpdate.analytics_sync_pending===true||!!deliveryToUpdate.analytics_synced_at||
               !isDeliveryFulfillment(deliveryToUpdate)||state.routes.some(route=>route.id===deliveryToUpdate.route_id&&route.status==='fechada')))
         );
+        if (completionBlockedByReturn(deliveryToUpdate, updatedData)) {
+          throw new Error(RETURN_BLOCK_MESSAGE);
+        }
+        if (deliveryToUpdate.redelivery_closure && (routeChanged || updatedData.return_to_store === null || updatedData.completed === true)) {
+          throw new Error('Este retorno foi encerrado. Crie um novo pedido se houver outra entrega.');
+        }
+        if (deliveryToUpdate.return_to_store && redispatchNeedsAcceptance(deliveryToUpdate) &&
+            (updatedData.return_to_store === null || (routeChanged && isAwaitingRedelivery(deliveryToUpdate)))) {
+          throw new Error('O cliente ainda não aceitou a taxa da nova tentativa. Aguarde o aceite ou dispense a taxa.');
+        }
+        // Recebimento posterior: só na conclusão, para o cliente autorizado; depois, só recebimentos o alteram.
+        const agreeingLater=Boolean(updatedData.deferred_payment)&&!deliveryToUpdate.deferred_payment;
+        if(deliveryToUpdate.deferred_payment){
+          const open=balanceCents(deliveryToUpdate);
+          if(updatedData.customer_id!==undefined&&updatedData.customer_id!==deliveryToUpdate.customer_id&&updatedData.classification_correction===undefined)throw Error('Este pedido tem valor combinado com o cliente. Registre o recebimento antes de trocar o cadastro.');
+          const charge=updatedData.customer_charge??updatedData.value;
+          if(charge!==undefined&&Math.round(Number(charge)*100)<receivedCents(deliveryToUpdate))throw Error('O valor ficaria menor que o já recebido deste pedido.');
+          if(updatedData.is_paid===false&&!open)throw Error('Este pedido já teve o recebimento registrado na ficha do cliente.');
+          if(updatedData.deferred_payment&&updatedData.deferred_payment.receipts.length<deliveryToUpdate.deferred_payment.receipts.length)throw Error('Recebimentos registrados não podem ser apagados.');
+        }
+        const exceptionalLimit=agreeingLater&&Boolean(updatedData.deferred_payment?.limit_override);
+        if(agreeingLater){
+          const owner=state.customers.find(item=>item.id===deliveryToUpdate.customer_id);
+          if(!isSuperadminUid(state.user?.uid)||!(updatedData.completed===true&&deliveryToUpdate.completed!==true)||!canReceiveLater(owner,deliveryToUpdate))
+            throw Error('Receber depois não está liberado para este pedido.');
+          updatedData={...updatedData,is_paid:false,payment_state:'pending',deferred_payment:newDeferredPayment(owner!.id,state.user!.uid,now)};
+        }
+        const completingNow=updatedData.completed===true&&deliveryToUpdate.completed!==true;
+        const autoReceipt=completingNow?completionReceiptPatch({...deliveryToUpdate,...updatedData},now):null;
+        // Regra soberana do Pix: na entrega, a própria baixa confirma o recebimento e o Site é avisado.
+        if(autoReceipt&&sitePixConfirmedByCompletion({...deliveryToUpdate,...updatedData}))confirmingSitePix=true;
+        const undoingAutoReceipt=updatedData.completed===false&&deliveryToUpdate.completed===true&&Boolean(deliveryToUpdate.completion_receipt_at)&&
+          !deliveryToUpdate.manual_pix_confirmed_at&&!deliveryToUpdate.site_payment_confirmed_at;
+        const clearingAutoReceipt=undoingAutoReceipt||(updatedData.is_paid===false&&Boolean(deliveryToUpdate.completion_receipt_at));
         const dataWithTimestamp: Partial<Delivery> = {
           ...updatedData,
+          ...(autoReceipt??{}),
+          ...(undoingAutoReceipt?{is_paid:false,payment_state:paymentStateForInput(deliveryToUpdate.payment_method||'pix',false,deliveryToUpdate.fulfillment_mode==='external_delivery')}:{}),
+          ...(clearingAutoReceipt?{completion_receipt_at:undefined}:{}),
+          // Confirmar o recebimento por outro caminho quita o saldo com registro, nunca em silêncio.
+          ...(deliveryToUpdate.deferred_payment&&updatedData.is_paid===true&&updatedData.deferred_payment===undefined&&balanceCents(deliveryToUpdate)>0
+            ? applyReceipt(deliveryToUpdate,{id:'full-'+deliveryToUpdate.id+'-'+deliveryToUpdate.deferred_payment.receipts.length,cents:balanceCents(deliveryToUpdate),at:now,actor_uid:state.user?.uid||''})??{}
+            : {}),
+          // Reaberto sem nenhum recebimento: o combinado é desfeito junto com a conclusão.
+          ...(updatedData.completed===false&&deliveryToUpdate.deferred_payment&&!deliveryToUpdate.deferred_payment.receipts.length?{deferred_payment:undefined,is_paid:false}:{}),
           ...(confirmingSitePix?{site_payment_confirmed_at:now,payment_state:'paid' as const}:{}),
           ...(confirmingManualPix?{manual_pix_confirmed_at:now,payment_state:'paid' as const}:{}),
           ...(siteCashProof?{site_cash_pix_conversion_v1:siteCashProof}:{}),
           ...(convertingCashToPix?{change_for:undefined}:{}),
           ...(routeChanged && isAwaitingRedelivery(deliveryToUpdate) ? {return_to_store:null} : {}),
+          ...(deliveryToUpdate.return_to_store && (updatedData.return_to_store === null || (routeChanged && isAwaitingRedelivery(deliveryToUpdate)))
+            ? {redispatch:{after_attempt_id:deliveryToUpdate.return_to_store.attempt_id,at:now}} : {}),
           ...(routeChanged && nextRouteId
             ? {
                 order_index: movedOrderIndex,
@@ -3030,7 +3286,11 @@ export const useAppStore = create<AppState>()(
         const optimisticCustomer: Customer | undefined = updatedCustomerData && customer
           ? { ...customer, ...updatedCustomerData }
           : undefined;
-        set((current) => ({
+        // Decisão sobre retorno só aparece como feita depois da resposta do servidor:
+        // outro aparelho pode ter decidido antes e a conexão pode falhar.
+        const awaitsServer = updatedData.redelivery_request !== undefined || updatedData.redelivery_closure !== undefined ||
+          (updatedData.return_to_store === null && Boolean(deliveryToUpdate.return_to_store));
+        if (!awaitsServer) set((current) => ({
           deliveries: current.deliveries.map((d) => d.id === id ? nextDelivery : d),
           customers: optimisticCustomer
             ? current.customers.map((item) => item.id === optimisticCustomer.id ? optimisticCustomer : item)
@@ -3042,15 +3302,17 @@ export const useAppStore = create<AppState>()(
         let recoveredCompletion:Delivery|undefined;
         let recoveredCustomer:Customer|null|undefined;
         const completionReceipt=completionAttempt?beginOperationalWrite('delivery_completion',state.user?.uid):null;
-        const conflictSnapshot:{delivery?:Delivery}={};
+        const conflictSnapshot:{delivery?:Delivery;notices?:Partial<Delivery>}={};
         const customerLinkChanged = updatedData.customer_id !== undefined && updatedData.customer_id !== deliveryToUpdate.customer_id;
-        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
+        const criticalOperation = (deliveryToUpdate.source_system==='dfl_site'&&!isLocalSafeSitePatch(updatedData)) || isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
         try {
           const batch = writeBatch(db);
           const safeData: Record<string, unknown> = sanitizeForFirebase(dataWithTimestamp);
           if(convertingCashToPix)safeData.change_for=deleteField();
+          for(const field of ['completion_receipt_at','deferred_payment'] as const)
+            if(field in dataWithTimestamp&&dataWithTimestamp[field]===undefined)safeData[field]=deleteField();
           if (isReopening) {
             safeData.completed_at = deleteField();
             if(nextDelivery.source_system==='dfl_site')safeData.completion_operation_id=deleteField();
@@ -3090,41 +3352,66 @@ export const useAppStore = create<AppState>()(
                 const remote=contactSnap?.data();
                 assertActiveCustomerRecord(contactSnap?.exists() ? {...remote, id: contactSnap.id} as Customer : undefined, linkedContactPatch.id);
                 const expected=linkedContactPatch.expected;
-                if(!contactSnap?.exists()||JSON.stringify(remote?.phone??null)!==JSON.stringify(expected.phone??null)||
-                  JSON.stringify(remote?.phones??[])!==JSON.stringify(expected.phones??[])||(remote?.updated_at||'')!==(expected.updated_at||''))
+                if(!contactSnap?.exists()||!sameData(remote?.phone,expected.phone)||
+                  !sameData(remote?.phones??[],expected.phones??[])||(remote?.updated_at||'')!==(expected.updated_at||''))
                   throw Error('Contato atualizado em outro aparelho. Sincronize antes de salvar.');
               }
               if(pixSnap?.exists())throw Error('Confirmação Pix já registrada. Sincronize antes de salvar.');
               const remoteDelivery = currentSnap.exists() ? { ...currentSnap.data(), id: currentSnap.id } as Delivery : null;
+              if(remoteDelivery?.site_commercial_revision_fence)throw Error('Revisão comercial em andamento. Aguarde a conciliação do Site.');
               const remoteRoute = routeSnap?.exists() ? { ...routeSnap.data(), id: nextRouteId } as Route : null;
               const previousRef=routeChanged&&previousRouteId&&!isSyntheticOperationalRoute(previousRouteId)?doc(db,'routes',previousRouteId):null;
               const previousSnap=previousRef?await transaction.get(previousRef):null;
               const previousRemote=previousSnap?.exists()?{...previousSnap.data(),id:previousSnap.id} as Route:null;
               if(routeChanged&&remoteRoute)assertAssociationStartState(state.routes.find(r=>r.id===nextRouteId),remoteRoute);
               if(previousRemote)assertAssociationStartState(state.routes.find(r=>r.id===previousRouteId),previousRemote);
+              // A autorização vale pelo que está no servidor, não pela tela.
+              let grantRevision:number|null=null;
+              if(agreeingLater){
+                const customerId=dataWithTimestamp.deferred_payment!.customer_id;
+                const snap=await transaction.get(doc(db,'customers',customerId));
+                const authority=snap.data() as Customer|undefined;
+                if(authority?.receivable_authority?.allowed!==true||authority?.merged_into)throw Error('Receber depois não está mais liberado para este cliente.');
+                // Saldo lido do servidor a cada tentativa; a revisão no cadastro faz duas concessões simultâneas se verem.
+                const owed=(await getDocsFromServer(query(collection(db,'deliveries'),where('customer_id','==',customerId)))).docs
+                  .map(item=>({...item.data(),id:item.id}) as Delivery);
+                const check=limitCheck({...authority,id:customerId},nextDelivery,owed);
+                dataWithTimestamp.deferred_payment={...dataWithTimestamp.deferred_payment!};
+                delete dataWithTimestamp.deferred_payment.limit_override;
+                if(check&&check.overCents>0){
+                  if(!exceptionalLimit)throw Error('O limite deste cliente foi ultrapassado. Autorize este pedido ou receba normalmente.');
+                  const override={at:dataWithTimestamp.deferred_payment!.at,actor_uid:dataWithTimestamp.deferred_payment!.actor_uid,limit_cents:check.limitCents,balance_before_cents:check.balanceCents,order_cents:check.orderCents};
+                  dataWithTimestamp.deferred_payment.limit_override=override;
+                }
+                nextDelivery.deferred_payment=dataWithTimestamp.deferred_payment;
+                safeData.deferred_payment=sanitizeForFirebase(dataWithTimestamp.deferred_payment);
+                grantRevision=(authority.receivable_authority.revision||0)+1;
+              }
               delete conflictSnapshot.delivery;
               try {
                  // No second write. Reconcile only a plain Site completion with
                  // identical remote content, not explicit edits or financial changes.
                  if(remoteDelivery && expectedUpdatedAt===undefined && !linkedContactPatch &&
                     isCompleting && deliveryToUpdate.source_system==='dfl_site' &&
-                    Object.keys(updatedData).length===1 && updatedData.completed===true &&
-                    isDeliveryRevisionOnlyAdvance(deliveryToUpdate,remoteDelivery) &&
+                    updatedData.completed===true && Object.keys(updatedData).every(key=>key==='completed'||key==='confirmation_code') &&
+                    (isDeliveryRevisionOnlyAdvance(deliveryToUpdate,remoteDelivery)||isSiteNoticeOnlyAdvance(deliveryToUpdate,remoteDelivery)) &&
                     Date.parse(remoteDelivery.updated_at||'')<Date.parse(now)){
                    assertRemoteDeliveryTransition({...deliveryToUpdate,updated_at:remoteDelivery.updated_at},remoteDelivery,dataWithTimestamp,remoteRoute,needsRoute);
                    assertEntityRevision(remoteDelivery,remoteDelivery.updated_at??null);
                  }else{
-                   assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); if(remoteDelivery)assertEntityRevision(remoteDelivery,expectedUpdatedAt);
+                   assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); if(remoteDelivery)assertEntityRevision(remoteDelivery,revisionAfterSiteNotices(deliveryToUpdate,remoteDelivery,expectedUpdatedAt));
+                   const observed=remoteDelivery?observedWithSiteNotices(deliveryToUpdate,remoteDelivery):deliveryToUpdate;
+                   conflictSnapshot.notices=observed!==deliveryToUpdate?siteNoticeFields(observed):undefined;
                  }
                }
               catch (error) {
                 // Guard remains strict. Keep the already-read server revision so
                 // an incremental sync gap cannot trap this one order forever.
-                if(remoteDelivery&&remoteDelivery.id===id&&(remoteDelivery.updated_at!==deliveryToUpdate.updated_at||remoteDelivery.route_id!==deliveryToUpdate.route_id||Boolean(remoteDelivery.completed)!==Boolean(deliveryToUpdate.completed)||isCancelledSiteDelivery(remoteDelivery)))conflictSnapshot.delivery=remoteDelivery;
+                if(remoteDelivery&&remoteDelivery.id===id&&(remoteDelivery.updated_at!==deliveryToUpdate.updated_at||remoteDelivery.route_id!==deliveryToUpdate.route_id||Boolean(remoteDelivery.completed)!==Boolean(deliveryToUpdate.completed)||!sameData(remoteDelivery.return_to_store??null,deliveryToUpdate.return_to_store??null)||isCancelledSiteDelivery(remoteDelivery)))conflictSnapshot.delivery=remoteDelivery;
                 throw error;
               }
               const persistedCashProof=dataWithTimestamp.site_cash_pix_conversion_v1;
-              if(persistedCashProof&&(!remoteDelivery||JSON.stringify(buildSiteCashPixProof(remoteDelivery,persistedCashProof.confirmed_at))!==JSON.stringify(persistedCashProof)))throw Error('A prova do pedido em dinheiro mudou. Sincronize antes de confirmar.');
+              if(persistedCashProof&&(!remoteDelivery||!sameData(buildSiteCashPixProof(remoteDelivery,persistedCashProof.confirmed_at),persistedCashProof)))throw Error('A prova do pedido em dinheiro mudou. Sincronize antes de confirmar.');
               if(dataWithTimestamp.drinks_catalog_links!==undefined&&remoteDelivery)await assertBeverageCatalogLinks([{raw:nextDelivery.drinks||'',links:dataWithTimestamp.drinks_catalog_links,previous:remoteDelivery.drinks_catalog_links}],async id=>{
                 const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });
@@ -3138,6 +3425,7 @@ export const useAppStore = create<AppState>()(
                if(routeChanged&&remoteRoute)transaction.update(doc(db,'routes',remoteRoute.id),sanitizeForFirebase(membership.stage(remoteRoute,nextEntityRevision(remoteRoute.updated_at??null))));
               if(previousRef&&previousRemote)transaction.update(previousRef,sanitizeForFirebase(membership.stage(previousRemote,nextEntityRevision(previousRemote.updated_at??null))));
               transaction.update(deliveryRef, safeData);
+              if(grantRevision!==null)transaction.update(doc(db,'customers',dataWithTimestamp.deferred_payment!.customer_id),{'receivable_authority.revision':grantRevision});
               if(pixRef&&pixRecord)transaction.set(pixRef,pixRecord);
               const projectionCustomerActive = Boolean(contactSnap?.exists() && !contactSnap.data()?.merged_into && remoteDelivery?.customer_id === customer?.id);
               if (customerRef && updatedCustomerData && projectionCustomerActive) {
@@ -3170,6 +3458,9 @@ export const useAppStore = create<AppState>()(
                 ? queueEntityWrite('customers', customer.id, commitWithConfirmation)
                 : commitWithConfirmation()
             );
+          // R19: o andamento que o Site gravou e a transação aceitou passa a valer também no aparelho.
+          if(conflictSnapshot.notices&&syncOwnerStillCurrent(state.user?.uid,get().user?.uid))
+            set(current=>({deliveries:current.deliveries.map(d=>d.id===id?{...d,...conflictSnapshot.notices}:d)}));
           if(routeChanged&&syncOwnerStillCurrent(state.user?.uid,get().user?.uid)){
             try { set(current=>({routes:membership.apply(current.routes)})); }
             catch { void get().initData().catch(()=>undefined); }
@@ -3180,6 +3471,8 @@ export const useAppStore = create<AppState>()(
           deliveryCommitCompleted = true;
           finishOperationalWrite(state.user?.uid,completionReceipt,'confirmed');
           if(criticalOperation&&!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou após a confirmação. Consulte o pedido na conta original.');
+          // Confirmado: aplica agora, sem passar por cima de uma revisão mais nova já recebida.
+          if(awaitsServer)set(current=>({deliveries:current.deliveries.map(d=>d.id===id&&d.updated_at===deliveryToUpdate.updated_at?{...nextDelivery,...conflictSnapshot.notices}:d)}));
           if(recoveredCompletion){
             const authoritative=mergeDeliveriesPreservingExpansion([recoveredCompletion],[deliveryToUpdate])[0];
             set(current=>({
@@ -3206,6 +3499,8 @@ export const useAppStore = create<AppState>()(
           }else if(confirmingManualPix&&!pixRecord){
             toast.warning('Pix registrado. Este pedido não é elegível ao aviso automático.');
           }
+          // Homologação: sem agendador, falha, retorno e nova tentativa também precisam chegar ao Site. Inerte fora da conta de teste.
+          if (nextDelivery.source_system === 'dfl_site' && !confirmingSitePix) void hmlRelayKick();
           if(confirmingSitePix){
             void import('@/lib/integration/client/r76KitchenKick').then(({kickSitePixConfirmation})=>kickSitePixConfirmation(id)).then(result=>{
               if(!result.ok)toast.warning('Pix registrado. Sincronização financeira do Site ainda não confirmada.');
@@ -3291,7 +3586,7 @@ export const useAppStore = create<AppState>()(
                   'Entrega concluída; Site aguardando sincronização.',
                   {
                     description:
-                      'A baixa foi salva. Use Sincronizar Site na rota se a atualização não aparecer.',
+                      'A baixa foi salva. Se o Site não atualizar, use Reprocessar integração do Site nas ferramentas da rota.',
                     duration: 5000,
                   },
                 );
@@ -3466,6 +3761,7 @@ export const useAppStore = create<AppState>()(
         const state = get();
         const deliveryToDelete = state.deliveries.find((delivery) => delivery.id === id);
         if (!deliveryToDelete) throw new Error('Entrega não encontrada.');
+        if (deliveryToDelete.deferred_payment) throw new Error('Este pedido tem recebimento combinado com o cliente. Ele permanece no histórico.');
 
         if (isCancelledSiteDelivery(deliveryToDelete)) {
           throw new Error(
@@ -4238,7 +4534,7 @@ export const useAppStore = create<AppState>()(
           assertEntityRevision(remote,expectedUpdatedAt);
           if(remote.source_id?.startsWith('purchase-freight:'))throw Error('Despesa vinculada a compra. Corrija pela origem.');
           if (isClosedSettlement(remote)) throw new Error('Acerto fechado em outro aparelho não pode ser editado.');
-          transaction.update(ref, sanitizeForFirebase(next));
+          transaction.update(ref, patchForFirebase(next));
         });
         set((state) => ({ operationalExpenses: state.operationalExpenses.map((item) =>
           item.id === id ? { ...item, ...next } : item),
@@ -4537,6 +4833,7 @@ export const useAppStore = create<AppState>()(
         const previousCustomer = get().customers.find((item) => item.id === id);
         if (!previousCustomer) throw new Error('Cliente não encontrado.');
         assertEntityRevision(previousCustomer, expectedUpdatedAt);
+        if (updatedData.receivable_authority !== undefined && !isSuperadminUid(get().user?.uid)) throw new Error('Somente o responsável pela loja pode liberar o recebimento posterior.');
         const dataWithTimestamp: Partial<Customer> = { ...updatedData, updated_at: nextEntityRevision(expectedUpdatedAt) };
         const optimisticCustomer: Customer = { ...previousCustomer, ...dataWithTimestamp };
         set((state) => ({
@@ -4548,6 +4845,131 @@ export const useAppStore = create<AppState>()(
         } catch (error) {
           set((state) => ({ customers: rollbackUpdatedEntity(state.customers, previousCustomer, optimisticCustomer) }));
           console.error(error);
+          throw error;
+        }
+      },
+
+      addCustomerRelationshipNote: async (customerId, input, noteId) => {
+        const previous = get().customers.find(item => item.id === customerId);
+        if (!previous || !activeCustomer(previous)) throw new Error('Cliente não encontrado.');
+        const id = noteId || `rn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        const notes = relationshipNotes(previous);
+        if ((previous.relationship_notes ?? []).length >= RELATIONSHIP_NOTES_STORED_MAX) throw new Error('Este cliente atingiu o limite de registros de relacionamento. Revise o histórico antes de registrar outro.');
+        const next = appendRelationshipNote(notes, { ...input, actorUid: get().user?.uid }, id, new Date().toISOString());
+        // Idempotente: mesmo id ou mesmo texto no mesmo escopo. Não comparar tamanhos: no limite
+        // (RELATIONSHIP_NOTES_MAX) o registro novo entra e o mais antigo sai, e o tamanho não muda.
+        const added = next.find(note => note.id === id);
+        if (!added || notes.some(note => note.id === id)) return;
+        // A cópia local acompanha exatamente o servidor (arrayUnion só acrescenta): sem corte local que divergiria.
+        const optimistic: Customer = { ...previous, relationship_notes: [...(previous.relationship_notes ?? []), added], updated_at: nextEntityRevision(previous.updated_at ?? null) };
+        // Registro local imediato; a escrita usa a fila durável e arrayUnion (sem sobrescrever outras anotações).
+        set(state => ({ customers: state.customers.map(item => item.id === customerId ? optimistic : item) }));
+        try {
+          await queueEntityWrite('customers', customerId, () =>
+            updateDoc(doc(db, 'customers', customerId), { relationship_notes: arrayUnion(added), updated_at: optimistic.updated_at }));
+        } catch (error) {
+          // Desfaz só a nota que falhou: outra nota registrada logo depois (ainda pendente ou já gravada) é preservada.
+          set(state => ({ customers: state.customers.map(item => item.id !== customerId ? item : {
+            ...item,
+            relationship_notes: (item.relationship_notes ?? []).filter(note => note?.id !== id),
+            ...(item.updated_at === optimistic.updated_at ? { updated_at: previous.updated_at } : {}),
+          }) }));
+          console.error(error);
+          throw error;
+        }
+      },
+
+      registerReceivablePayment: async (batchId, parts) => {
+        const owner=get().user?.uid;
+        if(!owner||!isSuperadminUid(owner))throw Error('Somente o responsável pela loja registra recebimentos.');
+        if(!parts.length)return;
+        const at=new Date().toISOString();
+        // Todos os pedidos escolhidos na mesma transação: ou entram juntos, ou nenhum.
+        const results=await queueEntityWrite('deliveries',parts[0].id,()=>runTransaction(db,async tx=>{
+          if(!syncOwnerStillCurrent(owner,get().user?.uid))throw Error('A conta mudou. Reabra a ficha.');
+          const refs=parts.map(part=>doc(db,'deliveries',part.id));
+          const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
+          return parts.flatMap((part,index)=>{
+            const snap=snaps[index];
+            if(!snap.exists())throw Error('Um dos pedidos não foi encontrado. Sincronize e confira.');
+            const current={...snap.data(),id:snap.id} as Delivery;
+            const patch=applyReceipt(current,{id:batchId,cents:part.cents,at,actor_uid:owner});
+            if(!patch)return [{id:part.id,patch:{deferred_payment:current.deferred_payment,is_paid:current.is_paid,payment_state:current.payment_state} as Partial<Delivery>}];
+            const stamped={...patch,updated_at:nextEntityRevision(current.updated_at??null)};
+            tx.update(refs[index],sanitizeForFirebase(stamped));
+            return [{id:part.id,patch:stamped}];
+          });
+        }));
+        set(state=>({deliveries:state.deliveries.map(item=>{const found=results.find(result=>result.id===item.id);return found?{...item,...found.patch}:item;})}));
+      },
+
+      setReceivableDueDate: async (deliveryId, date) => {
+        const owner=get().user?.uid;
+        if(!owner||!isSuperadminUid(owner))throw Error('Somente o responsável pela loja define a previsão.');
+        if(date!==null&&!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Confira a data.');
+        const patch=await queueEntityWrite('deliveries',deliveryId,()=>runTransaction(db,async tx=>{
+          if(!syncOwnerStillCurrent(owner,get().user?.uid))throw Error('A conta mudou. Reabra a ficha.');
+          const ref=doc(db,'deliveries',deliveryId),snap=await tx.get(ref);
+          const current=snap.exists()?snap.data() as Delivery:undefined;
+          if(!current?.deferred_payment)throw Error('Este pedido não está combinado para receber depois.');
+          const previous=current.deferred_payment.due_date;
+          const next={deferred_payment:{...current.deferred_payment,due_date:date,...(previous&&previous!==date?{due_history:[...(current.deferred_payment.due_history??[]),{date:previous,replaced_at:new Date().toISOString()}]}:{})},updated_at:nextEntityRevision(current.updated_at??null)};
+          tx.update(ref,sanitizeForFirebase(next));
+          return next;
+        }));
+        set(state=>({deliveries:state.deliveries.map(item=>item.id===deliveryId?{...item,...patch}:item)}));
+      },
+
+      acknowledgePreparationReview: async (deliveryId,eventId,selected) => {
+        const owner=get().user?.uid;
+        const acknowledged = await queueEntityWrite('deliveries',deliveryId,()=>runTransaction(db,async tx=>{
+          if(!syncOwnerStillCurrent(owner,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
+          const ref=doc(db,'deliveries',deliveryId),snap=await tx.get(ref);
+          const current=snap.exists()?{...snap.data(),id:snap.id} as Delivery:undefined;
+          if(!owner||!current||current.completed||current.site_commercial_revision_fence||isCancelledSiteDelivery(current))throw Error('Pedido indisponível para revisão.');
+          const patch=confirmPreparationReview(current,eventId,selected,new Date().toISOString());
+          const record=buildAtomicPreparationReviewRecord({...current,...patch});
+          const out=record?doc(db,'integration_outbox',encodeURIComponent(record.event_id)):null;
+          const existing=out?await tx.get(out):null;
+          if(existing?.exists()&&(!record||existing.data()?.causation_id!==record.causation_id||
+            existing.data()?.occurred_at!==record.occurred_at||existing.data()?.entity_id!==deliveryId))throw Error('Confirmação de revisão conflitante.');
+          if(!syncOwnerStillCurrent(owner,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
+          if(patch)tx.update(ref,patch);
+          if(out&&record&&!existing?.exists())tx.set(out,record);
+          return patch??{preparation_review:current.preparation_review,preparation_checklist:current.preparation_checklist??[]};
+        }));
+        set(state=>({deliveries:state.deliveries.map(item=>item.id===deliveryId&&item.preparation_review?.event_id===eventId?{...item,...acknowledged}:item)}));
+      },
+
+      togglePreparationItem: async (deliveryId, key, checked) => {
+        const previous = get().deliveries.find(item => item.id === deliveryId);
+        if (!previous) throw new Error('Entrega não encontrada.');
+        if (previous.preparation_ready_at||previous.pickup_ready_at) throw new Error('Pedido já marcado como pronto.');
+        if(previous.site_commercial_revision_fence||hasPendingPreparationReview(previous))throw Error('Confira primeiro a revisão atual.');
+        const current = new Set(previous.preparation_checklist ?? []);
+        if (current.has(key) === checked) return;
+        const now = new Date().toISOString();
+        const applyKey = (list: readonly string[] | undefined, on: boolean) => { const next = new Set(list ?? []); if (on) next.add(key); else next.delete(key); return [...next]; };
+        // Local imediato; no servidor só este item muda (dois aparelhos marcando itens diferentes não se sobrescrevem).
+        set(state => ({ deliveries: state.deliveries.map(item => item.id === deliveryId ? { ...item, preparation_checklist: applyKey(item.preparation_checklist, checked), updated_at: now } : item) }));
+        try {
+          await queueEntityWrite('deliveries', deliveryId, () => {
+            const ref=doc(db,'deliveries',deliveryId);
+            const fields={preparation_checklist: checked ? arrayUnion(key) : arrayRemove(key),updated_at:now};
+            if(previous.source_system!=='dfl_site')return updateDoc(ref,fields);
+            // Com conexão a marca é conferida contra a revisão; sem conexão ela entra
+            // na fila local: prontidão e saída continuam exigindo leitura remota.
+            return runTransaction(db,async tx=>{
+              const current=await tx.get(ref);
+              if(!current.exists()||current.data().site_commercial_revision_fence||hasPendingPreparationReview({...current.data(),id:deliveryId} as Delivery))throw Error('Confira a revisão comercial antes de continuar.');
+              tx.update(ref,fields);
+            }).catch(error=>{
+              if(!isOfflineFailure(error,typeof navigator==='undefined'||navigator.onLine))throw error;
+              return updateDoc(ref,fields);
+            });
+          });
+        } catch (error) {
+          set(state => ({ deliveries: state.deliveries.map(item => item.id === deliveryId ? { ...item, preparation_checklist: applyKey(item.preparation_checklist, !checked), ...(item.updated_at === now ? { updated_at: previous.updated_at } : {}) } : item) }));
           throw error;
         }
       },
@@ -4731,10 +5153,8 @@ export const useAppStore = create<AppState>()(
               details.confirmationCode.trim();
           }
 
-          if (details?.observation?.trim() && details.observation.trim() !== customer.observation) {
-            updatedFields.observation =
-              details.observation.trim();
-          }
+          // EN02: a observação digitada num PEDIDO pertence ao pedido. Nunca é gravada no
+          // cadastro do cliente (seria herdada por outros endereços e pedidos).
 
           if (derivedNeighborhood && !customer.neighborhood) {
             updatedFields.neighborhood = derivedNeighborhood;
@@ -4812,9 +5232,7 @@ export const useAppStore = create<AppState>()(
             details?.confirmationCode?.trim() ||
             undefined,
 
-          observation:
-            details?.observation?.trim() ||
-            undefined,
+          // EN02: observação do pedido não vira observação permanente do cliente.
 
           phone:
             normalizedPhone.length >= 10 ? normalizedPhone : undefined,
@@ -4872,21 +5290,23 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: financialEpochBuild?FINANCIAL_CACHE_KEY:'dfl-entregas-cofre-offline',
-      storage: createJSONStorage(() => exactWriteStorage(window.localStorage)),
+      // No servidor (sem window) a abertura falha e o persist fica inativo, como antes.
+      storage: typeof window === 'undefined' ? undefined : operationalPersistStorage(() => window.localStorage),
       partialize: (state) => ({
         routes: state.routes,
         deliveries: state.deliveries,
+        syncCheckpoint: state.syncCheckpoint,
         customers: state.customers,
         motoboys: state.motoboys,
         fuelings: state.fuelings,
         // Cache local operacional: mantém a experiência offline,
         // mas evita serializar indefinidamente históricos grandes
         // a cada atualização do Zustand.
-        stockSupplies: state.stockSupplies.slice(0, 150),
+        stockSupplies: stableHead(state.stockSupplies, 150),
         stockSuppliers: state.stockSuppliers,
         teamMembers: state.teamMembers,
         stockProducts: state.stockProducts,
-        stockMovements: state.stockMovements.slice(0, 500),
+        stockMovements: stableHead(state.stockMovements, 500),
         ifoodPendingConfirmations: state.ifoodPendingConfirmations,
         operationalExpenses: state.operationalExpenses,
         motoboyAdjustments: state.motoboyAdjustments,
@@ -4896,8 +5316,38 @@ export const useAppStore = create<AppState>()(
         storeSettings: state.storeSettings
       }),
       onRehydrateStorage: () => (state) => {
+        // O cache local de versões antigas passa pela mesma leitura de ativo × arquivado.
+        if (state?.stockProducts) state.stockProducts = state.stockProducts.map(readStockProduct);
         state?.setHasHydrated(true);
       },
     }
   )
 );
+
+// Busca, mapas e validação leem o município da mesma configuração.
+useAppStore.subscribe(state => setOperationRegion(state.storeSettings.operationCity, state.storeSettings.operationUf));
+
+/** R19 — mudança de rota interrompida (app fechado, rede caída) deixa recibo: vira aviso, nunca sumiço. */
+for (const name of ['moveRouteStop', 'updateRoute', 'deleteRoute', 'closeRoute'] as const) {
+  const action = useAppStore.getState()[name] as (...args: unknown[]) => Promise<unknown>;
+  useAppStore.setState({
+    [name]: (...args: unknown[]) => observeOperationalWrite('route_change', useAppStore.getState().user?.uid, () => action(...args)),
+  } as Partial<AppState>);
+}
+
+/** R19 — recusa por cópia velha se resolve sozinha: relê o servidor e pede um novo toque.
+ * Nenhuma gravação é repetida automaticamente. */
+for (const name of ['updateDelivery', 'moveRouteStop', 'updateRoute', 'deleteRoute', 'closeRoute', 'setRouteDepartureReady', 'startRoute'] as const) {
+  const action = useAppStore.getState()[name] as (...args: unknown[]) => Promise<unknown>;
+  useAppStore.setState({
+    [name]: async (...args: unknown[]) => {
+      try { return await action(...args); }
+      catch (error) {
+        if (!isStaleRecordError(error)) throw withReadableMessage(error);
+        await useAppStore.getState().initData();
+        if (useAppStore.getState().syncError) throw error;
+        throw new Error(STALE_RECOVERED_MESSAGE);
+      }
+    },
+  } as Partial<AppState>);
+}

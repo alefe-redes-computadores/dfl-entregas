@@ -10,7 +10,8 @@ const load = (filename, mocks={}) => {
  mod._compile(js,mod.filename);return mod.exports;
 };
 const search=load('lib/stock-search.ts');
-const suppliers=load('lib/stock-supplier-insights.ts',{'@/lib/stock-search':search});
+const identity=load('lib/operation/text-identity.ts');
+const suppliers=load('lib/stock-supplier-insights.ts',{'@/lib/stock-search':search,'@/lib/operation/text-identity':identity});
 const shopping=load('lib/stock-shopping-session-state.ts',{'@/lib/money-input':load('lib/money-input.ts')});
 const supply=(id,date,status,name,items,supplierId)=>({id,occurred_at:date,status,items,supplier:name,supplier_id:supplierId});
 const item=(product='ovo',quantity=10,presentation='cartela',price=12)=>({id:'a',name:'Ovo',stock_product_id:product,presentation_id:presentation,purchase_unit:'cx',unit:'un',purchase_quantity:quantity,conversion_quantity:30,quantity:quantity*30,purchase_unit_price:price,total_price:price*quantity});

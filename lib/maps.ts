@@ -1,3 +1,4 @@
+import { mentionsRegionCity, regionLabel, regionSuffix } from '@/lib/operation-region';
 /** Recognized navigation hosts only. Never use userinfo, arbitrary redirects or
  * a URL that merely contains a plausible latitude and longitude. */
 export function trustedMapsLink(value?:string|null):URL|null{
@@ -64,18 +65,18 @@ export function normalizeAddressText(rawAddress: string): string {
  * Não transforma o primeiro número depois de uma vírgula em número da casa.
  */
 export function cleanAddressForMaps(rawAddress: string): string {
-  if (!rawAddress?.trim()) return 'Patos de Minas, MG';
+  if (!rawAddress?.trim()) return regionLabel();
   const clean = normalizeAddressText(rawAddress)
     .replace(/\|/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!clean) return 'Patos de Minas, MG';
+  if (!clean) return regionLabel();
   // Coordenadas já informadas (por exemplo, origem da rota) não são endereços.
   if (parseCoordinateString(clean)) return clean;
-  const hasLocality = /\bpatos de minas\b/i.test(clean) ||
+  const hasLocality = mentionsRegionCity(clean) ||
     /(?:,\s*|\s[-–—/]\s*)(?:AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b/i.test(clean) ||
     /\bminas gerais\b/i.test(clean);
-  return hasLocality ? clean : clean + ', Patos de Minas - MG';
+  return hasLocality ? clean : clean + ', ' + regionSuffix();
 }
 
 /**

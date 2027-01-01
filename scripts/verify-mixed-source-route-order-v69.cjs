@@ -20,6 +20,7 @@ const sandbox = {
     if (id === '@/lib/customer-identity') {
       return { normalizeCustomerAddress: (value) => String(value || '').trim().toLowerCase() };
     }
+    if (id === '@/lib/operation/visit-group') return require('./helpers/new-modules.cjs')[id];
     throw new Error('Dependência inesperada: ' + id);
   },
 };

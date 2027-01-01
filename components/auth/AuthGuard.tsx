@@ -1,5 +1,6 @@
 'use client';
 
+import { BrandOpening } from '@/components/brand/BrandOpening';
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { auth } from '@/lib/firebase';
@@ -8,11 +9,12 @@ import {compatibleFinancialClaims,financialEpochBuild,LegacyCutoverPendingError}
 import {enrollFinancialSession} from '@/lib/operation/financial-epoch-client';
 import {archiveDraftsAndCarryAttempts} from '@/lib/operation/financial-cutover-recovery';
 import { LogIn, LockKeyhole, LogOut } from 'lucide-react';
-import { isSuperadminUid } from '@/lib/access/roles';
+import { DFL_SUPERADMIN_UID, isSuperadminUid } from '@/lib/access/roles';
 import { StaffPortal } from '@/components/access/StaffPortal';
 import { StaffLinkRequest } from '@/components/access/StaffLinkRequest';
 import { isIsolatedStaffOrigin } from '@/lib/access/staffOrigin';
 import { Capacitor } from '@capacitor/core';
+import { HmlTesterGate, hmlClientBuild } from '@/components/hml/HmlTesterGate';
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const user = useAppStore((state) => state.user);
@@ -22,6 +24,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const logout = useAppStore((state) => state.logout);
 
   const [enrollmentUser,setEnrollmentUser]=useState<User|null>(null);
+  const [hmlOperator,setHmlOperator]=useState<string|null>(null);
   const hasInitializedRef = useRef(false);
   const initializedUidRef = useRef<string | null>(null);
 
@@ -42,7 +45,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         setEnrollmentUser(!allowed?currentUser:null);
         useAppStore.setState({user:operationalUser,authLoaded:true});
       };
-      if(financialEpochBuild&&currentUser&&isSuperadminUid(currentUser.uid)){
+      if(financialEpochBuild&&currentUser&&currentUser.uid===DFL_SUPERADMIN_UID){
         // Never leave a previous account operational while checking a new UID.
         const previous=useAppStore.getState().user;
         if(previous&&previous.uid!==currentUser.uid){
@@ -75,7 +78,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       });
       return () => { window.cancelAnimationFrame(frame); if(timer!==undefined)clearTimeout(timer); };
     }
-  }, [user, authLoaded, hasHydrated]);
+  }, [user, authLoaded, hasHydrated, hmlOperator]);
 
   if (!authLoaded || !hasHydrated) return <StartupScreen authLoaded={authLoaded} hasHydrated={hasHydrated}/>;
 
@@ -86,13 +89,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 p-6">
         <div className="mb-7">
-          <img
-            src="/brand/dfl-entregas.png?v=2"
-            alt="DFL Entregas"
-            width={128}
-            height={128}
-            className="h-28 w-28 object-contain"
-          />
+          <BrandOpening size={132} loading={false} />
         </div>
         <h1 className="mb-2 font-heading text-3xl font-bold text-zinc-50">DFL Entregas</h1>
         <p className="mb-12 text-center text-zinc-400">
@@ -118,7 +115,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     return <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 p-6 text-center text-zinc-100"><h1 className="text-xl font-bold">Area exclusiva da equipe</h1><p className="mt-3 text-sm text-zinc-400">Para gerenciar o aplicativo, acesse o endereco administrativo.</p><button type="button" onClick={() => void logout()} className="mt-6 rounded-xl border border-zinc-700 px-6 py-3">Sair da conta</button></div>;
   }
 
-  if (!isSuperadminUid(user.uid)) {
+  // Comparação literal: a concessão HML nunca pula a consulta ao servidor nem desmonta o gate.
+  if (user.uid !== DFL_SUPERADMIN_UID) {
     // Trava dupla: o Portal so monta com flag EXPLICITA no build.
     // Sem rules homologadas, nenhuma conta le staff_accounts.
     if (process.env.NEXT_PUBLIC_DFL_STAFF_PORTAL_ENABLED === 'true'
@@ -127,7 +125,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         && !Capacitor.isNativePlatform()) {
       return <StaffPortal uid={user.uid} />;
     }
-    return (
+    const denied = (
       <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 px-7 text-center text-zinc-100">
         <div className="mb-5 grid h-16 w-16 place-items-center rounded-3xl border border-amber-500/25 bg-amber-500/10 text-amber-400"><LockKeyhole size={29} /></div>
         <h1 className="font-heading text-2xl font-black">Acesso nao liberado</h1>
@@ -139,6 +137,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         <button type="button" onClick={() => void logout()} className="mt-7 flex h-12 items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900 px-6 text-sm font-bold text-zinc-100"><LogOut size={16}/> Sair da conta</button>
       </div>
     );
+    // Conta de teste HML: decisão do servidor (hmlAccess); em produção o build nem consulta (fallback imediato).
+    return hmlClientBuild() ? <HmlTesterGate key={user.uid} uid={user.uid} fallback={denied} logout={logout} onGranted={setHmlOperator}>{children}</HmlTesterGate> : denied;
   }
 
   return <>{children}</>;
@@ -150,10 +150,9 @@ function StartupScreen({authLoaded,hasHydrated}:{authLoaded:boolean;hasHydrated:
  const message=authLoaded?'Organizando sua operação':'Verificando acesso';
  const detail=authLoaded?'Aguardando os dados salvos neste dispositivo.':'Aguardando a confirmação da sessão.';
  return <div role="status" aria-live="polite" aria-busy={!authLoaded||!hasHydrated} className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-zinc-950 px-6 text-center text-zinc-100">
-  <img src="/brand/dfl-entregas.png?v=2" alt="DFL Entregas" width={112} height={112} className="h-28 w-28 object-contain"/>
-  <h1 className="font-heading text-2xl font-black tracking-tight">DFL Entregas</h1>
+  <BrandOpening size={168} />
+  <h1 className="sr-only">DFL Entregas</h1>
   <div data-startup-stage={stage} className="min-h-[48px]"><p className="text-sm font-black">{message}</p><p className="mt-1 text-xs text-zinc-400">{detail}</p></div>
-  <div aria-hidden="true" className="h-1 w-28 overflow-hidden rounded-full bg-zinc-800"><div className="dfl-splash-progress h-full w-1/3 rounded-full bg-emerald-400"/></div>
  </div>;
 }
 
@@ -173,7 +172,7 @@ function FinancialEnrollment({uid,logout}:{uid:string;logout:()=>Promise<void>})
   lock.current=true;setBusy(true);
   try{
    const result=archiveDraftsAndCarryAttempts(window.localStorage,window.sessionStorage,uid,crypto.randomUUID());
-   setNotice(result.drafts+' rascunho(s) arquivado(s). '+result.attempts+' tentativa(s) preservada(s) para conferência na nova versão. Nenhum pedido foi registrado.');
+   setNotice(result.drafts+' '+(result.drafts===1?'rascunho arquivado':'rascunhos arquivados')+'. '+result.attempts+' '+(result.attempts===1?'tentativa preservada':'tentativas preservadas')+' para conferência na nova versão. Nenhum pedido foi registrado.');
    setPending(false);setReview(false);setError('');
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir a recuperação. Preserve os dados deste aparelho.');}
   finally{lock.current=false;setBusy(false);}

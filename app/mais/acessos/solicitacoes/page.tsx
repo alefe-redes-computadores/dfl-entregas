@@ -85,9 +85,9 @@ export default function StaffOperationRequestsPage(){
       const disabled=Boolean(busy)||loading;
       return <article key={row.id} className="space-y-3 rounded-[23px] border border-zinc-800 bg-zinc-900/50 p-4">
         <div className="flex items-start gap-3"><span className={`grid h-11 w-11 shrink-0 place-items-center rounded-[16px] ${delivery?'bg-sky-500/10 text-sky-300':'bg-amber-500/10 text-amber-300'}`}><Icon size={20}/></span>
-          <div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-[.12em] text-zinc-500">{delivery?'Logística':'Estoque e compras'}</p><h2 className="mt-1 text-sm font-black">{delivery?'Confirmação de entrega':'Lançamento solicitado'}</h2><p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><Clock3 size={12}/>{row.actorName} · {validTime(row.createdAt)}</p></div>
-          <span className="shrink-0 rounded-lg bg-zinc-800 px-2 py-1 text-[10px] font-bold text-zinc-300">Pendente</span></div>
-        <div className="rounded-xl bg-zinc-950/55 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">{delivery?'Entrega vinculada':'Produto vinculado'}</p><p className="mt-1 break-all font-mono text-xs font-bold text-zinc-200">{row.targetId}</p>
+          <div className="min-w-0 flex-1"><p className="text-[11px] font-bold text-zinc-500">{delivery?'Logística':'Estoque e compras'}</p><h2 className="mt-1 text-sm font-black">{delivery?'Confirmação de entrega':'Lançamento solicitado'}</h2><p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><Clock3 size={12}/>{row.actorName} · {validTime(row.createdAt)}</p></div>
+          <span className="shrink-0 rounded-lg bg-zinc-800 px-2 py-1 text-[11px] font-bold text-zinc-300">Pendente</span></div>
+        <div className="rounded-xl bg-zinc-950/55 p-3"><p className="text-[11px] font-bold text-zinc-500">{delivery?'Entrega vinculada':'Produto vinculado'}</p><p className="mt-1 break-all font-mono text-xs font-bold text-zinc-200">{row.targetId}</p>
           {!delivery&&row.quantity!==undefined&&<p className="mt-2 text-sm font-black text-amber-200">{String(row.quantity).replace('.',',')} {row.unit||''}</p>}
           {row.note&&<p className="mt-2 text-xs leading-relaxed text-zinc-400">{row.note}</p>}
         </div>
@@ -98,7 +98,7 @@ export default function StaffOperationRequestsPage(){
           <button type="button" disabled={disabled} aria-expanded={expandedSupply===row.id} aria-label={`Selecionar compra integrada para ${row.targetId}`}
             onClick={()=>{staffTouch();setExpandedSupply(current=>current===row.id?null:row.id);}} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-left text-xs text-zinc-200 disabled:opacity-40"><span className="truncate">{selected?`${selected.supplier||'Compra'} · ${selected.id.slice(0,14)}`:'Selecionar compra conferida'}</span><ChevronDown size={16}/></button>
           {expandedSupply===row.id&&<div className="max-h-48 space-y-1 overflow-auto rounded-xl border border-zinc-700 bg-zinc-950 p-1.5" role="group" aria-label="Compras integradas disponíveis">
-            {matched.map(item=><button key={item.id} type="button" onClick={()=>{staffTouch();setSelectedSupplies(current=>({...current,[row.id]:item.id}));setExpandedSupply(null);}} className="min-h-11 w-full rounded-lg px-3 text-left text-xs text-zinc-200 hover:bg-zinc-800"><span className="block truncate font-bold">{item.supplier||'Compra integrada'}</span><span className="block truncate text-[10px] text-zinc-500">{item.id}</span></button>)}
+            {matched.map(item=><button key={item.id} type="button" onClick={()=>{staffTouch();setSelectedSupplies(current=>({...current,[row.id]:item.id}));setExpandedSupply(null);}} className="min-h-11 w-full rounded-lg px-3 text-left text-xs text-zinc-200 hover:bg-zinc-800"><span className="block truncate font-bold">{item.supplier||'Compra integrada'}</span><span className="block truncate text-[11px] text-zinc-500">{item.id}</span></button>)}
             {!matched.length&&<p className="p-3 text-xs text-zinc-400">Nenhuma compra integrada correspondente.</p>}
           </div>}
           {!matched.length&&<p className="text-[11px] leading-relaxed text-zinc-400">Integre a compra em Compras e sincronize antes de conferir aqui.</p>}
@@ -111,7 +111,7 @@ export default function StaffOperationRequestsPage(){
       </article>;
     })}</div>
     <StaffPanel title="Acesso ainda bloqueado" tone="neutral" icon={LockKeyhole}
-      subtitle="A aplicação canônica exige DFL_STAFF_OWNER_CANONICAL_APPLY_ENABLED=true no servidor. O portal de funcionários e as regras de produção permanecem protegidos."/>
+      subtitle="Confirmar solicitações da equipe ainda está desligado no servidor. O portal de funcionários e as regras de produção permanecem protegidos."/>
     {pending&&<StaffConfirmDialog title={confirmation[pending.decision].title} description={confirmation[pending.decision].description}
       detail={`${pending.row.kind==='delivery_confirmation'?'Entrega':'Produto'}: ${pending.row.targetId} · Solicitante: ${pending.row.actorName}`}
       confirmLabel={confirmation[pending.decision].confirmLabel}

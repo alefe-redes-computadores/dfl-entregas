@@ -10,7 +10,7 @@ let n=0;
 function check(value,label) { assert.ok(value,`R299 P1: ${label}`); n++; }
 function eq(value,expected,label) {assert.deepEqual(value,expected,`R299 P1: ${label}`);n++;}
 const read=p=>fs.readFileSync(p,'utf8');
-function load(p,mocks={}) {
+function load(p,mocks={}) {mocks=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(mocks||{})));
  const source=read(p);
  const ast=ts.createSourceFile(p,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
  eq(ast.parseDiagnostics.length,0,'AST '+p+': '+ast.parseDiagnostics.map(x=>x.messageText).join(' / '));
@@ -73,7 +73,7 @@ for(const file of ['app/clientes/page.tsx','app/clientes/details/page.tsx','comp
 const clients=read('app/clientes/page.tsx');
 check(clients.includes("['keeta','Keeta']")&&clients.includes("customerOrigin==='keeta'"),'clientes com filtro e identidade Keeta');
 const detail=read('app/clientes/details/page.tsx');
-check(detail.includes("customer.origin==='keeta'?'Keeta':'Loja'"),'ficha de cliente identifica Keeta corretamente');
+check(detail.includes("customer.origin==='keeta'?'Keeta':")&&detail.includes("'não registrada'"),'ficha de cliente identifica Keeta corretamente');
 const card=read('components/home/DeliveryCard.tsx');
 check(!card.includes('Vizinha {neighborPosition'),'card nao confunde pedido agrupado com endereco proximo');
 const routeCard=read('components/home/RouteAccordion.tsx');

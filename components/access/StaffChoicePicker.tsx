@@ -28,7 +28,7 @@ export function StaffChoicePicker({label,value,options,onChange,placeholder='Sel
         {visible.map(o=><button type="button" role="option" aria-selected={value===o.value} key={o.value}
           onClick={()=>{staffTouch();onChange(o.value);setOpen(false);setFilter('')}}
           className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs ${value===o.value?'bg-emerald-500/10 text-emerald-300':'text-zinc-200 active:bg-zinc-900'}`}>
-          <span className="min-w-0 flex-1"><span className="block font-bold">{o.label}</span>{o.description&&<span className="mt-0.5 block text-[10px] text-zinc-500">{o.description}</span>}</span>
+          <span className="min-w-0 flex-1"><span className="block font-bold">{o.label}</span>{o.description&&<span className="mt-0.5 block text-[11px] text-zinc-500">{o.description}</span>}</span>
           {value===o.value&&<Check size={16} className="shrink-0 text-emerald-400"/>}
         </button>)}
       </div>

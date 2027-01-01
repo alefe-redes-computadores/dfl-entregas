@@ -8,6 +8,10 @@ export const SUPPLY_STATUS_LABELS: Record<StockSupplyStatus, string> = {
   conferido: 'Conferido',
 };
 
+/** Registro antigo ou externo pode trazer um estado fora da lista; a tela nunca mostra vazio nem "undefined". */
+export const supplyStatusLabel = (status: string | null | undefined): string =>
+  SUPPLY_STATUS_LABELS[status as StockSupplyStatus] || 'Situação não informada';
+
 export const SUPPLY_UNIT_LABELS: Record<StockSupplyUnit, string> = {
   un: 'Unidade', kg: 'Quilo', g: 'Grama', l: 'Litro', ml: 'Mililitro',
   cx: 'Caixa', pct: 'Pacote', fardo: 'Fardo',

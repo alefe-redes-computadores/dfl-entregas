@@ -10,7 +10,7 @@ for(const file of ['components/home/DeliveryCard.tsx','components/home/RouteAcco
 }
 const card=read('components/home/DeliveryCard.tsx'),route=read('components/home/RouteAccordion.tsx'),stock=read('app/estoque/page.tsx'),store=read('store/useAppStore.ts');
 ok(!card.includes('handleReorderPointerDown')&&!card.includes('GripVertical')&&!card.includes('setPointerCapture(event.pointerId)'),'arraste e alça removidos por completo');
-ok(card.includes('role="group" aria-label="Subir ou descer parada" className="flex')&&card.includes('Mover para…')&&card.includes('Fixar'),'setas visíveis com seletor e trava');
+ok(require('./lib/design-contracts.cjs').visibleGroup(card,'Subir ou descer parada')&&card.includes('Mover para…')&&card.includes('Fixar'),'setas visíveis com seletor e trava');
 ok(card.includes('disabled={reorderBusy || (position || 1) <= 1}')&&card.includes('disabled={reorderBusy || (position || 1) >= pendingCount}'),'limites, operação concorrente e clique duplo protegidos');
 ok(route.includes('stopGroup.pending[0] || stopGroup.representative')&&route.includes('stopDeliveries={stopGroup.deliveries}'),'parada ainda pendente representada corretamente após baixar um pedido agrupado');
 ok(store.includes('moveStopToIndex(pending, deliveryId, rawTarget)')&&store.includes('keepPinnedStopPositions(pending, finalPendingIds)'),'autoridade transacional preservada');
@@ -20,7 +20,7 @@ ok(card.includes('Registrar tentativa (sem dar baixa)')&&card.includes('delivery
 ok(card.includes('pendingGroupedDeliveries.map(item => ({value:item.id')&&card.includes('attemptTargetId')&&card.includes('label="Pedido desta parada"'),'parada agrupada permite escolher pedido individual');
 ok(card.includes('attemptMoveLast')&&card.includes('void saveAttempt()'),'tentativa pode sugerir mover parada por motor existente');
 ok(!/onSnapshot\(|getDocs\(|runTransaction\(/.test([card,route,stock].join('\n')),'UI sem consultas remotas novas');
-function load(file,deps={}){const src=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${src}
+function load(file,deps={}){deps=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(deps||{})));const src=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${src}
 })`,{}, {filename:file})(key=>{if(!(key in deps))throw Error('import inesperado '+key);return deps[key]},mod,mod.exports);return mod.exports}
 const attempts=load('lib/delivery-attempts.ts');
 const a={id:'a',reason:'customer_absent',at:'2026-10-23T10:00:00.000Z',note:' Sem resposta '};

@@ -6,11 +6,16 @@ export interface StockCommittedQuantity { productId: string; quantity: number; }
 
 const OPEN_SUPPLY_STATUSES = new Set<StockSupply['status']>(['solicitado', 'em_compra']);
 
-export function committedStockQuantityMap(supplies: StockSupply[], options: { excludeSupplyId?: string } = {}) {
+export function isOpenStockPurchase(supply: StockSupply): boolean {
+  return !supply.stock_integrated_at && !supply.stock_reversed_at && (OPEN_SUPPLY_STATUSES.has(supply.status) || supply.status === "recebido");
+}
+
+export function committedStockQuantityMap(supplies: readonly StockSupply[], options: { excludeSupplyId?: string } = {}) {
   const committed = new Map<string, number>();
   supplies.forEach((supply) => {
     if (options.excludeSupplyId && supply.id === options.excludeSupplyId) return;
-    if (!OPEN_SUPPLY_STATUSES.has(supply.status) || supply.stock_reversed_at) return;
+    // Recebido e ainda não lançado já está na loja: ignorá-lo mandava comprar o mesmo item de novo.
+    if (!isOpenStockPurchase(supply)) return;
     supply.items.forEach((item) => {
       if (!item.stock_product_id) return;
       const quantity = Number(item.quantity);

@@ -27,7 +27,7 @@ const ok = (value, message) => {
 
 ok(
   reconciler.includes(
-    "eventIds: candidates.map((candidate) => candidate.eventId)",
+    "eventIds: [...candidates.map((candidate) => candidate.eventId),...positionEventIds]",
   ),
   "reconciliador não devolve eventIds",
 );

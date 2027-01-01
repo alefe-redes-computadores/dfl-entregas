@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { compareToReference, effectiveCost } from '../../lib/stock-effective-cost';
+const r2 = (n: number) => Math.round(n * 100) / 100;
+assert.equal(r2(effectiveCost({ quantity: 100, unitPrice: 0.8 })!.total), 80);
+const e = effectiveCost({ quantity: 40, unitPrice: 0.8, freight: 5 })!;
+assert.equal(r2(e.total), 37); assert.equal(e.unit, 0.925, 'custo unitário com frete');
+for (const [price, abs] of [[1.05, 25], [1.5, 70], [2, 120]] as const) assert.equal(r2(compareToReference(price, 0.8, 100)!.absolute), abs);
+assert.equal(r2(compareToReference(1.5, 1.05, 100)!.absolute), 45);
+assert.equal(compareToReference(0.7, 0.8, 100)!.potentialSaving, 0, 'preço menor não é economia a recuperar');
+assert.equal(compareToReference(1, 0, 10), null, 'sem histórico ≠ zero');
+assert.equal(effectiveCost({ quantity: 0, unitPrice: 1 }), null);
+assert.equal(r2(effectiveCost({ quantity: 10, unitPrice: 2, discount: 3, otherCosts: 1 })!.total), 18);
+console.log('stock-effective-cost OK');

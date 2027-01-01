@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, LockKeyhole, X } from 'lucide-react';
 import { staffTouch } from '@/lib/access/staffTouch';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 
 type Tone = 'safe' | 'caution' | 'danger';
 export type StaffConfirmDialogProps = {
@@ -23,15 +24,9 @@ export function StaffConfirmDialog({
   const titleId = useId();
   const descId = useId();
   const [written, setWritten] = useState('');
+  const panelRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    cancelRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onCancel();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [busy, onCancel]);
+  useOperationalDialog(panelRef, () => { if (!busy) onCancel(); }, { priority: 90, initialFocus: cancelRef });
   const confirmable = !busy && (!requirePhrase || written.trim().toUpperCase() === requirePhrase);
   const Icon = tone === 'danger' ? AlertTriangle : tone === 'caution' ? LockKeyhole : CheckCircle2;
   const color = tone === 'danger' ? 'text-rose-300' : tone === 'caution' ? 'text-amber-300' : 'text-emerald-300';
@@ -39,7 +34,7 @@ export function StaffConfirmDialog({
   const action = tone === 'danger' ? 'bg-rose-500 text-zinc-950' : tone === 'caution' ? 'bg-amber-400 text-zinc-950' : 'bg-emerald-400 text-zinc-950';
   return <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/80 p-2 backdrop-blur-[4px] sm:items-center sm:p-5"
     onMouseDown={event => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
-    <div role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descId}
+    <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descId}
       className="w-full max-w-md overflow-y-auto rounded-[28px] border border-zinc-700/80 bg-zinc-950 p-5 pb-[max(20px,env(safe-area-inset-bottom))] text-zinc-100 shadow-2xl sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-[18px] border ${fill} ${color}`}><Icon size={23}/></div>

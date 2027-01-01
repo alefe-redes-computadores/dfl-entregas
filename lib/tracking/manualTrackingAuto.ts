@@ -4,6 +4,7 @@
  * No raw phone, URL, opaque token or provider request is persisted or logged.
  */
 import 'server-only';
+import { recipientOptedOut } from '@/lib/integration/server/customerPreference';
 import {publicTrackingReady} from './publicTrackingReady';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
@@ -11,6 +12,8 @@ import { planManualMessage, normalizeManualMessagePhone, type ManualDeliveryReco
 import { planManualPickup, manualPickupRecipientAccess } from '@/lib/integration/manualPickupPolicy';
 import type { Delivery } from '@/types';
 import { canonicalOrderKey, mayIssueNewTrackingGrant } from '@/lib/tracking/gate1/core';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 import { capabilities, belongsToTenant, canAccessCustomer, confirmedDelivery,
   confirmInternalDelivery, issueGrant } from '@/lib/tracking/gate1/storage';
 
@@ -37,7 +40,7 @@ const siteTarget=()=>{
   try {
     const url=new URL(raw);
     if(url.protocol!=='https:'||url.port||url.username||url.password||url.search||url.hash||
-      !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname))return null;
+      !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)||refusedByIsolation(url))return null;
     return {url:`${url.origin}/api/integration/manual-tracking`,secret};
   }catch{return null;}
 };
@@ -70,6 +73,7 @@ export async function sendManualTrackingInitial(deliveryId:string,ownerUid:strin
     ? planManualPickup({delivery:{...snap.data,id:deliveryId} as Delivery,reason:'created',now:Date.now()})
     : planManualMessage({delivery,reason:'created'});
   if(!plan.eligible)return {status:'skipped',reason:plan.reason};
+  if(await recipientOptedOut(plan.phone))return {status:'skipped',reason:'customer_opted_out'};
   if(pickup && !manualPickupRecipientAccess(process.env,plan.phone).allowed)
     return {status:'off',reason:'pickup_recipient_not_authorized'};
   const createdAt=Date.parse(String(delivery.created_at||delivery.createdAt||''));
@@ -129,7 +133,7 @@ export async function sendManualTrackingInitial(deliveryId:string,ownerUid:strin
     const signature=createHmac('sha256',target.secret).update(`${timestamp}.${body}`,'utf8').digest('hex');
     let outcome:Response;
     try {
-      outcome=await fetch(target.url,{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
+      outcome=await siteFetch(target.url,{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
         signal:AbortSignal.timeout(8500),headers:{'content-type':'application/json',
           'x-dfl-event-id':envelope.event_id,'x-dfl-timestamp':timestamp,'x-dfl-signature':signature},body});
     }catch {

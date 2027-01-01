@@ -2,6 +2,7 @@ import { randomUUID, createHash, createHmac } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/integration/server/admin';
 import { isSuperadminUid } from '@/lib/access/roles';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,7 @@ function target(){
     const secret=process.env.DFL_INTEGRATION_SIGNING_SECRET?.trim()||'';
     if(!raw||!secret)return null;
     const url=new URL(raw);
-    if(url.protocol!=='https:'||!['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname))return null;
+    if(url.protocol!=='https:'||!['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)||refusedByIsolation(url))return null;
     return {url:`${url.origin}/api/integration/messaging-commission`,secret};
   }catch{return null;}
 }

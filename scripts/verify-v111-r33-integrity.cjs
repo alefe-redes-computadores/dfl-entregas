@@ -80,7 +80,7 @@ pass(front.includes('Não libera funcionários'),'Mensagem de bloqueio de ativac
 pass(!/onSnapshot\(|setInterval\(/.test(front),'Sem listeners ou polling na auditoria');
 pass(rdy.includes("router.push(`/mais/acessos/integridade?uid=${encodeURIComponent(account.uid)}`)"),'Link por conta na prontidao');
 pass(rdy.includes('Auditar projeções'),'Acao visivel no painel');
-for(const s of ['getIdToken(true)','credentials:\'omit\'','cache:\'no-store\'','encodeURIComponent(uid)','data.uid!==uid'])pass(c.includes(s),'Cliente seguro '+s);
+for(const s of ['getIdToken(true)','credentials:clientCredentials()','cache:\'no-store\'','encodeURIComponent(uid)','data.uid!==uid'])pass(c.includes(s),'Cliente seguro '+s);
 pass(read('scripts/pre-apk.cjs').includes("'scripts/verify-v111-r33-integrity.cjs'"),'Suite R33 registrada');
 pass(read('security/firestore.v111-r26-candidate.rules').includes('allow create, update, delete: if false;'),'Regras candidatas sem escrita de funcionarios');
 console.log(`R33: ${checks} checagens aprovadas — integridade limitada, sem ativacao e sem escrita.`);

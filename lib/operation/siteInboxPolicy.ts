@@ -16,6 +16,8 @@ export function siteInboxState(delivery: Delivery, now = Date.now()): SiteInboxS
   if (getFulfillmentMode(delivery) !== 'delivery') return 'retirada';
   if (delivery.route_id?.trim()) return 'alocado';
   const status = normalizeSiteOrderStatus(delivery.site_order_status);
+  // Saída dada pelo Site é estado conhecido: segue alocável e a baixa fica na ficha.
+  if (status.includes('saiu')) return 'pronto';
   // R84: aceite comprovado por S2S no Firestore do Entregas libera roteirização,
   // mas um texto pendente sem prova segue bloqueado. Não deduzir aceite do cliente.
   const acceptance=String((delivery as Delivery & {site_order_accepted_at?:unknown}).site_order_accepted_at||'');

@@ -75,10 +75,15 @@ export function routeCashScopeMessage(routeName:string,deliveries:Delivery[],ini
     }
     rows.push('',`Subtotal bruto: ${money(total(lines))}`);
   }
-  rows.push('','📊 *RESUMO*',`Fundo inicial cadastrado: ${money(plan.flow.initialCash)}`,`Bruto de pendentes: *${money(total(pending))}*`);
-  if(scope==='all')rows.push(`Bruto cadastrado de baixadas: ${money(total(completed))}`,`Total bruto cadastrado: *${money(total(plan.lines))}*`,'Baixa da entrega não comprova recebimento. Conferir valores já recebidos e pagamentos confirmados no acerto; não cobrar novamente.');
-  else rows.push(`Troco em espécie previsto: ${money(plan.flow.plannedCashChange)}`,`Troco via Pix previsto: *${money(plan.flow.plannedPixChange)}*`,`Retorno físico projetado do recorte: ${money(plan.flow.expectedPhysicalReturn)}`,'Não presume reaproveitamento de cédulas. Se a rota já começou, conferir o fundo físico disponível.');
-  rows.push('','Troco e fundo inicial são tratados separadamente no acerto. Valores previstos não comprovam recebimento físico.');
+  // Só o que existe: fundo e troco zerados não viram linha.
+  const summary=[
+    plan.flow.initialCash>0?`Fundo de troco: ${money(plan.flow.initialCash)}`:'',
+    total(pending)>0?`A receber em dinheiro: *${money(total(pending))}*`:'',
+    ...(scope==='all'?[total(completed)>0?`Já baixadas: ${money(total(completed))}`:'',total(plan.lines)>0?`Total da rota: *${money(total(plan.lines))}*`:'']
+      :[plan.flow.plannedCashChange>0?`Troco em espécie previsto: ${money(plan.flow.plannedCashChange)}`:'',plan.flow.plannedPixChange>0?`Troco via Pix previsto: *${money(plan.flow.plannedPixChange)}*`:'',plan.flow.expectedPhysicalReturn>0?`Retorno em dinheiro previsto: ${money(plan.flow.expectedPhysicalReturn)}`:''])
+  ].filter(Boolean);
+  if(summary.length)rows.push('','📊 *Resumo*',...summary);
+  if(plan.lines.length)rows.push('',scope==='all'?'_Entrega baixada não comprova recebimento. Não cobrar de novo._':'_Valores previstos; confira o fundo que está com você._');
   if(!plan.lines.length)rows.push('Nenhuma cobrança física em dinheiro identificada neste recorte.');
   return rows.join('\n');
 }

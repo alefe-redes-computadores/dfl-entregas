@@ -15,11 +15,11 @@ function load(name,overrides={}) {
   const out=ts.transpileModule(input,{fileName:name,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}});
   eq((out.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,`${name} sem diagnóstico TS`);
   const mod=new Module(name,module);mod.filename=`${process.cwd()}/${name}`;mod.paths=module.paths;
-  mod.require=id=>Object.prototype.hasOwnProperty.call(overrides,id)?overrides[id]:require(id);
+  mod.require=id=>Object.prototype.hasOwnProperty.call(overrides,id)?overrides[id]:require('./helpers/region.cjs')[id]||require(id);
   mod._compile(out.outputText,mod.filename);return mod.exports;
 }
 const normalize=load('lib/operation/searchR99.ts');
-const m=load('lib/operation/assistant-search-premium.ts',{'@/lib/operation/searchR99':normalize});
+const m=load('lib/operation/assistant-search-premium.ts',{'@/lib/delivery-presentation':require('./helpers/load-ts.cjs')('lib/delivery-presentation.ts'),'@/lib/operation/searchR99':normalize,'@/lib/operation/neighborhood-intelligence':(()=>{const m={exports:{}};new Function('require','module','exports',ts.transpileModule(require('node:fs').readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(id=>require('./helpers/region.cjs')[id],m,m.exports);return m.exports;})()});
 for(const [q,h,min,around] of [
  ['Pedidos às 15:00',15,0,false],['pedidos as 15h',15,0,false],
  ['Pedidos por volta das 19:30',19,30,true],['pedidos perto das 00:05',0,5,true],

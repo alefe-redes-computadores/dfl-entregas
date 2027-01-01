@@ -59,8 +59,8 @@ async function run(){
   }
   {
     const q=createKeyedWriteQueue();
-    await assert.rejects(q('','some',async()=>undefined),/R93/);checks++;
-    await assert.rejects(q('routes',' ',async()=>undefined),/R93/);checks++;
+    await assert.rejects(q('','some',async()=>undefined),/registro não identificado/);checks++;
+    await assert.rejects(q('routes',' ',async()=>undefined),/registro não identificado/);checks++;
     check(await q('routes','safe',async()=>7)===7,'rejeições não contaminam próximas operações');
   }
   {
@@ -77,7 +77,7 @@ async function run(){
   check(store.includes("import { createKeyedWriteQueue } from '@/lib/store/keyedWriteQueue';"),'store importa fila nova');
   check(store.includes('const queueEntityWrite = createKeyedWriteQueue();'),'fila compartilhada por escopo do store');
   const targets=[
-   ['routes','routeId',5],['motoboys','id',2],['customers','id',1],
+   ['routes','routeId',6],['motoboys','id',2],['customers','id',1],
    ['stock_suppliers','id',1],['team_members','id',1],['stock_products','id',1],['fuelings','id',2],
   ];
   for(const [collection,id,count] of targets){
@@ -88,8 +88,8 @@ async function run(){
     'R266: prontidão presente no store');
   const prepare=store.slice(store.indexOf('setRouteDepartureReady: async'),store.indexOf('startRoute: async'));
   const dispatch=store.slice(store.indexOf('startRoute: async'),store.indexOf('deleteRoute: async'));
-  check(prepare.includes("await queueEntityWrite('routes', routeId, async () =>")&&prepare.includes('return runTransaction(db, async tx =>')&&prepare.includes('reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance)')&&prepare.includes('if(!confirmedSignature||'),'R266: conferência serializada, transacional e validada');
-  check(dispatch.includes("await queueEntityWrite('routes',routeId,async()=>")&&dispatch.includes('return confirmCriticalWrite<Route>({')&&dispatch.includes('persist:()=>runTransaction(db,async tx=>')&&dispatch.includes('readVerified:async()=>')&&dispatch.includes('confirmsDeparture(remote,')&&dispatch.includes('reconcileDepartureSignature(remote,routeDeliveries,remoteItems,signature,isDeliveryRevisionOnlyAdvance)')&&dispatch.includes('assertEntityRevision(remote,current.updated_at??null)'),'saída serializada e protegida por revisão');
+  check(prepare.includes("await queueEntityWrite('routes', routeId, async () =>")&&prepare.includes('return runTransaction(db, async tx =>')&&prepare.includes('reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance,reason=>')&&prepare.includes("if(!confirmedSignature)throw new RouteDepartureConflict('manifest')"),'R266: conferência serializada, transacional e validada');
+  check(dispatch.includes("await queueEntityWrite('routes',routeId,async()=>")&&dispatch.includes('return confirmCriticalWrite<Route>({')&&dispatch.includes('persist:()=>runTransaction(db,async tx=>')&&dispatch.includes('readVerified:async()=>')&&dispatch.includes('confirmsDeparture(remote,')&&dispatch.includes('reconcileDepartureSignature(remote,routeDeliveries,remoteItems,signature,isDeliveryRevisionOnlyAdvance,reason=>')&&dispatch.includes('assertEntityRevision(remote,current.updated_at??null)'),'saída serializada e protegida por revisão');
   // R95-R3: contrato reforçado de reabertura, exatamente uma vez.
   const reopenStart=store.indexOf('      reopenRoute: async (routeId) => {');
   const reopenEnd=store.indexOf('      reorderDelivery: async',reopenStart);

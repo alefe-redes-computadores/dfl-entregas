@@ -1,6 +1,6 @@
 import type {Customer} from '@/types';
 import {customerAddresses,customerPhones} from '@/lib/customer-contact-book';
-import {customerBaseName,normalizeCustomerName,sameCustomerIdentityAddress} from '@/lib/customer-identity';
+import {customerBaseName,knownByName,normalizeCustomerName,sameCustomerIdentityAddress} from '@/lib/customer-identity';
 import {explicitBrazilPhone} from '@/lib/phone';
 export const activeCustomer=(c:Customer)=>!c.merged_into;
 const identityCandidate=(c:Customer)=>activeCustomer(c)&&!c.internal_owner_verified&&!c.exclude_from_analytics&&!c.exclude_from_rankings;
@@ -32,8 +32,11 @@ export function identityDecision(a:Customer,b:Customer):'strong'|'review'|'disti
 }
 export function findStrongCustomer(customers:Customer[],name:string,details?:{address?:string;phone?:string}){
  const draft:Customer={id:'__incoming__',name,phone:details?.phone,address:details?.address};
- const exact=customers.filter(c=>identityCandidate(c)&&(
- identityDecision(c,draft)==='strong'||(!details?.address?.trim()&&normalizeCustomerName(c.name)===normalizeCustomerName(name)&&phones(c).size===1&&phones(c).has(explicitBrazilPhone(details?.phone)))));
+ const exact=customers.filter(c=>{
+ if(!identityCandidate(c))return false;
+ // Nome alternativo já confirmado vale como o nome do cadastro, sob as mesmas provas.
+ const incoming=knownByName(c,name)?{...draft,name:c.name}:draft;
+ return identityDecision(c,incoming)==='strong'||(!details?.address?.trim()&&knownByName(c,name)&&phones(c).size===1&&phones(c).has(explicitBrazilPhone(details?.phone)));});
  return exact.length===1?exact[0]:undefined;
 }
 export function strongCustomerPairs(customers:Customer[]){

@@ -18,6 +18,7 @@ const localStorage={
 const sandbox={exports:{},module:{exports:{}},process:{env:{NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1:'false'}},require(name){
  if(name==='@/lib/ifood-parser-quality')return loadPure('lib/ifood-parser-quality.ts');
  if(name==='@/lib/operation/marketplace-text-parser')return loadPure('lib/operation/marketplace-text-parser.ts');
+ if(name==='@/lib/operation/delivery-import-identity')return loadPure('lib/operation/delivery-import-identity.ts');
  throw Error('Import inesperado no contrato R218: '+name);
 },localStorage,window:{},console,Date,Intl,Math,Number,String,JSON,Set,Map};
 vm.runInNewContext(output,sandbox,{timeout:3000,filename:file});

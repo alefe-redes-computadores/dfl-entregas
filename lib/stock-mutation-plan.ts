@@ -27,14 +27,18 @@ export type StockCountPlan = {
 
 const finiteNonNegative = (value: number) => Number.isFinite(value) && value >= 0;
 
+/** Venda realizada baixa o estoque mesmo sem saldo registrado (E13): negativo é divergência, não erro. */
+const isSaleDeduction = (draft: StockMovementDraft) =>
+  draft.type === 'saida' && (draft.source_kind === 'delivery_beverage_auto' || draft.source_kind === 'delivery_beverage_review');
+
 const ensureBalance = (product: StockProduct) => {
-  if (!finiteNonNegative(product.current_quantity)) throw new Error(`Saldo inválido de ${product.name} no servidor.`);
+  if (!Number.isFinite(product.current_quantity)) throw new Error(`Saldo inválido de ${product.name} no servidor.`);
   return roundStockQuantity(product.current_quantity);
 };
 
 const checkExpected = (product: StockProduct, actual: number, expected: number | undefined) => {
   if (expected === undefined) return;
-  if (!finiteNonNegative(expected)) throw new Error('Saldo de referência inválido. Atualize o produto.');
+  if (!Number.isFinite(expected)) throw new Error('Saldo de referência inválido. Atualize o produto.');
   if (roundStockQuantity(expected) !== actual) {
     throw new Error(`O saldo de ${product.name} mudou em outro aparelho (${actual} ${product.unit}). Atualize a tela antes de confirmar.`);
   }
@@ -61,25 +65,28 @@ export function planStockMovement(
   checkExpected(original, before, draft.expected_balance);
   const exit = draft.type === 'saida' || draft.type === 'perda';
   const quantity = roundStockQuantity(draft.quantity);
-  if (exit && stockExitExceeds(quantity, before, original.unit)) {
+  const sale = isSaleDeduction(draft);
+  if (exit && !sale && stockExitExceeds(quantity, before, original.unit)) {
     throw new Error(`Saldo insuficiente para ${original.name}. Disponível: ${before} ${original.unit}.`);
   }
   if (quantity <= 0 && draft.type !== 'contagem' && draft.type !== 'ajuste') {
     throw new Error('A quantidade é pequena demais para a precisão do estoque.');
   }
-  const actualQuantity = exit ? clampStockExit(quantity, before, original.unit) : quantity;
+  const actualQuantity = exit && !sale ? clampStockExit(quantity, before, original.unit) : quantity;
   if (exit && actualQuantity <= 0) throw new Error('Não há saldo disponível para esta saída.');
   const after = roundStockQuantity(
     draft.type === 'ajuste' || draft.type === 'contagem'
       ? actualQuantity
       : draft.type === 'entrada' ? before + actualQuantity : before - actualQuantity,
   );
-  if (!finiteNonNegative(after)) throw new Error('Saldo resultante inválido.');
+  // Sem venda, só a entrada sobre um saldo já negativo pode continuar negativa.
+  if (!Number.isFinite(after) || (after < 0 && !sale && !(draft.type === 'entrada' && before < 0))) throw new Error('Saldo resultante inválido.');
 
   let averageCost = original.average_cost;
   if (draft.type === 'entrada' && draft.unit_cost !== undefined && draft.unit_cost > 0) {
     const previous = finiteNonNegative(averageCost as number) ? averageCost! : draft.unit_cost;
-    averageCost = Number(((before * previous + actualQuantity * draft.unit_cost) / after).toFixed(4));
+    // Saldo negativo não pondera custo: o que existe em estoque é o que acabou de entrar.
+    averageCost = before <= 0 ? draft.unit_cost : Number(((before * previous + actualQuantity * draft.unit_cost) / after).toFixed(4));
   }
   const changed: StockProduct = {
     ...original,
@@ -120,7 +127,7 @@ export function planStockCount(
     const original = products.get(count.product_id);
     if (!original) throw new Error('Produto da contagem não encontrado no servidor.');
     const oldBalance = ensureBalance(original);
-    if (!finiteNonNegative(count.expected_quantity)) throw new Error('Saldo de referência inválido. Atualize o produto.');
+    if (!Number.isFinite(count.expected_quantity)) throw new Error('Saldo de referência inválido. Atualize o produto.');
     checkExpected(original, oldBalance, count.expected_quantity);
     if (!finiteNonNegative(count.quantity)) throw new Error(`Contagem inválida para ${original.name}.`);
     const quantity = roundStockQuantity(count.quantity);

@@ -1,6 +1,8 @@
 import type { Customer, Delivery, Route, StockSupply } from '@/types';
 
-export type ReportPeriodKey = 'today' | '7d' | '14d' | '30d' | 'all';
+export interface ReportScope { orders: number; ownDelivery: number; otherDelivery: number; cancelled: number; outside: number }
+
+export type ReportPeriodKey = 'today' | 'yesterday' | '7d' | '14d' | '30d' | 'month' | 'lastMonth' | 'custom' | 'all';
 
 export type ReportDelivery = Delivery & {
   reportDate: Date | null;
@@ -78,14 +80,31 @@ export interface StockSupplyReportModel {
 export interface ReportModel {
   period: ReportPeriod;
   deliveries: ReportDelivery[];
+  /** Populações exatas das agregações, usadas também pelos detalhes. */
+  commercialDeliveries: ReportDelivery[];
+  customerDeliveries: ReportDelivery[];
+  logisticsDeliveries: ReportDelivery[];
   previousDeliveries: ReportDelivery[];
   metrics: {
     totalDeliveries: number;
+    scope: ReportScope;
+    completedDeliveries: number;
+    openDeliveries: number;
+    closedWithoutCompletionDeliveries: number;
+    /** Universo comercial, excluindo cancelamentos. */
+    openOrders: number;
+    orderPartition: { completed: number; open: number; closedWithoutCompletion: number };
     totalRevenue: number;
     totalCustomerCharge: number;
     totalIfoodSubsidy: number;
+    totalRedeliveryFees?: number;
+    deliveryFees?: import('@/lib/operation/delivery-fee').FeeSummary;
+    totalRefunds?: number;
+    sales: { current: { count: number; revenue: number }; previous: { count: number; revenue: number } };
     averageTicket: number;
     deliveryVariation: number | null;
+    /** Origem de cada entrega DFL nos dois períodos, na mesma população do indicador. */
+    deliveryOrigins: { current: { origin?: string }[]; previous: { origin?: string }[] };
     revenueVariation: number | null;
     validDateCount: number;
     ignoredDateCount: number;

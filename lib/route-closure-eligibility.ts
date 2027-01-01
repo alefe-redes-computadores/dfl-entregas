@@ -1,5 +1,6 @@
 import type { Delivery, Route } from '@/types';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { countsForCourier } from '@/lib/operation/order-cancellation';
 import { routeStartedAt } from '@/lib/operational-time';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 
@@ -9,6 +10,9 @@ import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
  */
 export const activeRouteDeliveries = (deliveries: Delivery[]): Delivery[] =>
   deliveries.filter((delivery) => !isCancelledSiteDelivery(delivery));
+
+/** Pagamento e dinheiro do motoboy: inclui o que foi entregue antes de cancelar (o serviço foi prestado). */
+export const courierDeliveries = (deliveries: Delivery[]): Delivery[] => deliveries.filter(countsForCourier);
 
 /**
  * Fechamento AUTOMÁTICO exige pelo menos uma entrega real concluída.

@@ -8,12 +8,12 @@ const load=(name,overrides={})=>{
   const text=fs.readFileSync(name,'utf8');
   const out=ts.transpileModule(text,{fileName:name,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
   const mod=new Module(name,module);mod.filename=process.cwd()+'/'+name;mod.paths=module.paths;
-  mod.require=id=>Object.hasOwn(overrides,id)?overrides[id]:require(id);
+  mod.require=id=>Object.hasOwn(overrides,id)?overrides[id]:require('./helpers/region.cjs')[id]||require(id);
   mod._compile(out.outputText,mod.filename);
   return mod.exports;
 };
 const searchR99=load('lib/operation/searchR99.ts');
-const intel=load('lib/operation/assistant-search-premium.ts',{'@/lib/operation/searchR99':searchR99});
+const intel=load('lib/operation/assistant-search-premium.ts',{'@/lib/delivery-presentation':require('./helpers/load-ts.cjs')('lib/delivery-presentation.ts'),'@/lib/operation/searchR99':searchR99,'@/lib/operation/neighborhood-intelligence':(()=>{const m={exports:{}};new Function('require','module','exports',ts.transpileModule(require('node:fs').readFileSync('lib/operation/neighborhood-intelligence.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(id=>require('./helpers/region.cjs')[id],m,m.exports);return m.exports;})()});
 const order=(id,day)=>({id,customer_id:'c1',customer_name:'Michele',created_at:`2026-11-${String(day).padStart(2,'0')}T21:00:00.000Z`,completed:true,order_id:'p-'+id});
 const snapshot={customers:[{id:'c1',name:'Michele'}],deliveries:[order('old',1),order('mid',16),order('new',28)],routes:[],motoboys:[],products:[]};
 const before=JSON.stringify(snapshot);
@@ -67,14 +67,14 @@ assert.equal(stock.purchaseWeightPreview('kg',5,.3,-12),null);
 console.log('R85 GOLD: sugestao comercial e conversao fracionada aprovadas; nenhum dado produtivo.');
 
 const parser=load('lib/ifood-order-parser.ts',{'@/lib/operational-address':{canonicalizeOperationalAddress:v=>({address:String(v||''),observations:[]})}});
-const normalize99=load('lib/food99-order.ts');
+const fields=load('lib/operation/order-field-reader.ts',{'@/lib/ifood-order-parser':parser});
 const keeta=load('lib/keeta-order.ts');
-const editParser=load('lib/operation/marketplace-text-parser.ts',{'@/lib/ifood-order-parser':parser,'@/lib/food99-order':normalize99,'@/lib/keeta-order':keeta});
+const editParser=load('lib/operation/marketplace-text-parser.ts',{'@/lib/ifood-order-parser':parser,'@/lib/operation/order-field-reader':fields,'@/lib/keeta-order':keeta});
 for(const [line,change,review] of [['50 (troco para 100)','100,00',false],['50 (troco pra 10)','',true],['50 troco 10','60,00',false]]){
   const raw='Pedido: #123456\nCliente: Teste Laboratório\n'+line;
   const create=parser.parseIfoodOrdersText(raw)[0];
   const edit=editParser.parseMarketplaceText('ifood',raw);
-  const create99=normalize99.normalizeFood99Order(raw,create);
+  const create99=editParser.parseMarketplaceOrders('food99',raw)[0];
   const edit99=editParser.parseMarketplaceText('food99',raw);
   for(const parsed of [create,edit,create99,edit99]){
     assert.equal(parsed.customerCharge,'50,00',line+' conserva cobrança');
@@ -83,5 +83,19 @@ for(const [line,change,review] of [['50 (troco para 100)','100,00',false],['50 (
   }
 }
 const keetaRaw='Keeta\nPedido: LAB-123\nCliente: Teste Laboratório\nTotal: R$ 50,00\nPagamento: pix';
-assert.deepEqual(keeta.parseKeetaOrdersText(keetaRaw)[0],editParser.parseMarketplaceText('keeta',keetaRaw),'mesmo parser Keeta nos dois fluxos');
+assert.deepEqual(editParser.parseMarketplaceOrders('keeta',keetaRaw)[0],editParser.parseMarketplaceText('keeta',keetaRaw),'mesmo leitor Keeta na criação e na edição');
 console.log('R85 GOLD: paridade de troco e importação real em criação/edição aprovada.');
+
+// Cadastro + pedido do mesmo cliente: o pedido aparece como pedido, não como segundo cliente.
+{
+  const fs=require('fs'),path=require('path'),assert=require('assert'),ts=require('typescript'),root=path.resolve(__dirname,'..'),cache={};
+  const load=file=>{if(cache[file])return cache[file].exports;const m={exports:{}};cache[file]=m;
+    new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9,esModuleInterop:true}}).outputText)(id=>{
+      const base=id.startsWith('@/')?path.join(root,id.slice(2)):id.startsWith('.')?path.join(path.dirname(file),id):null;return base?load(base+'.ts'):require(id);},m,m.exports);return m.exports;};
+  const {searchAssistantSnapshotPremium:search}=load(path.join(root,'lib/operation/assistant-search-premium.ts'));
+  const snapshot={deliveries:[{id:'d1',order_id:'9001',customer_id:'c1',customer_name:'Maria Teste',address_string:'Rua A, 1'}],customers:[{id:'c1',name:'Maria Teste'}],routes:[],products:[]};
+  const found=search('Maria',snapshot);
+  assert.deepStrictEqual(found.map(r=>r.title).sort(),['Maria Teste','Pedido 9001 · Maria Teste']);
+  assert.strictEqual(search('Maria',{...snapshot,customers:[]})[0].title,'Maria Teste','sem cadastro, o título segue o nome');
+  console.log('busca: cadastro e pedido distinguidos');
+}

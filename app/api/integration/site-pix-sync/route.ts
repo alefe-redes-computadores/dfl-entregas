@@ -18,7 +18,7 @@ export async function GET(r:NextRequest){
  const bearer=r.headers.get('authorization')||'';
  if(!bearer.startsWith('Bearer '))return reply(r,{ok:false},401);
  try{const actor=await adminAuth.verifyIdToken(bearer.slice(7),true);if(!isSuperadminUid(actor.uid))return reply(r,{ok:false},403);}catch{return reply(r,{ok:false},401);}
- return reply(r,{ok:true,notifyEnabled:process.env.DFL_BOT_PIX_CONFIRMATION_V2_ENABLED==='true',cashToPixEnabled:process.env.DFL_SITE_CASH_PIX_V1_ENABLED==='true'&&process.env.DFL_BOT_PIX_SYNC_ENABLED==='true'});
+ return reply(r,{ok:true,notifyEnabled:process.env.DFL_BOT_PIX_CONFIRMATION_V2_ENABLED==='true',cashToPixEnabled:process.env.DFL_SITE_CASH_PIX_V1_ENABLED==='true'});
 }
 export async function POST(r:NextRequest){
  const bearer=r.headers.get('authorization')||'';
@@ -47,7 +47,6 @@ export async function POST(r:NextRequest){
    const ack=await drainReverseIntegrationEventIds([result]);
    return reply(r,{ok:ack.ok,status:ack.ok?'queued':'review_required'},ack.ok?200:503);
   }
-  if(process.env.DFL_BOT_PIX_SYNC_ENABLED!=='true')return reply(r,{ok:true,status:'off'});
   if(!isSiteDeliveryId(id)||Object.keys(p).length!==1)return reply(r,{ok:false},422);
   const result=await adminDb.runTransaction(async tx=>{
    const snap=await tx.get(adminDb.collection('deliveries').doc(id)),d=snap.data()||{};

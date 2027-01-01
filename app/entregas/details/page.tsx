@@ -1,5 +1,22 @@
 // app/entregas/details/page.tsx
 'use client';
+import { siteLogisticsNotice, concludesOnSiteDeparture } from '@/lib/operation/site-logistics';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { resolveDestination } from '@/lib/operation/destination-authority';
+import { reallocationTargets } from '@/lib/operation/reallocation';
+import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
+import { addressDetailsLine } from '@/lib/operation/address-reference';
+import { ReallocateSheet } from '@/components/operation/ReallocateSheet';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
+import { OrderCancellationSheet, REFUND_METHODS } from '@/components/operation/OrderCancellationSheet';
+import { cancellationChannel, settleCancellationRefund } from '@/lib/operation/order-cancellation';
+import { writeClipboardText } from '@/lib/native/clipboard';
+import { agreementLine } from '@/lib/integration/site-order';
+import { operationalAttentionTasks } from '@/lib/operational-attention';
+import { pixPriorityReason, siteDivergence } from '@/lib/operation/ligeiro-signals';
+import { PixReceiptCheck } from '@/components/operation/PixReceiptCheck';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
+import { LocationStatusCard } from '@/components/deliveries/LocationStatusCard';
 import {kickManualPixConfirmation,kickSitePixConfirmation} from '@/lib/integration/client/r76KitchenKick';
 import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveries/DeliveryOriginBadge';
 
@@ -11,16 +28,17 @@ import { CustomerReviewPanel } from '@/components/customers/CustomerReviewPanel'
 import { isOperationalCustomer } from '@/lib/customer-analytics';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import {
+import { Ban, Share2, History,
   AlertTriangle,
   Banknote,
   Bike,
   CheckCircle2,
+  Circle,
   CheckCheck,
   PackageCheck,
   Loader2,
   ChevronRight,
-  ChevronLeft,
+
   Clock3,
   CreditCard,
   CupSoda,
@@ -39,14 +57,23 @@ import {
   UserRound,
   ShieldCheck,
   X,
-} from 'lucide-react';
+  MoreHorizontal,
+  ChefHat,
+  RotateCcw, Shuffle, Route as RouteIcon } from 'lucide-react';
+import { groupDeliveriesByStop } from '@/lib/route-stops';
+import { deliveryAttemptTimeline, retryAttemptLabel } from '@/lib/delivery-attempts';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { deliveryMessageText } from '@/lib/whatsapp';
-import { toast } from '@/lib/operational-toast';
+import { operationalErrorExplanation, readableError, toast } from '@/lib/operational-toast';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
 import { useAppStore } from '@/store/useAppStore';
+import { OrderDetailPane, OrderDetailTabBar, type OrderDetailTab } from '@/components/deliveries/OrderDetailTabs';
+import { CustomerRelationshipHistory } from '@/components/customers/CustomerRelationshipHistory';
+import { customerAddresses } from '@/lib/customer-contact-book';
+import { preparationItems, preparationProgress, hasPendingPreparationReview } from '@/lib/preparation-checklist';
+import { PreparationReviewNotice } from '@/components/deliveries/PreparationReviewNotice';
 import {
   fulfillmentLabel,
   fulfillmentOperationalLabel,
@@ -55,17 +82,19 @@ import {
 } from '@/lib/delivery-mode';
 import { firstValidTimestamp, type TimestampLike } from '@/lib/reports/time';
 import { routeStartedAt } from '@/lib/operational-time';
+import { TrackingLinkLine } from '@/components/tracking/TrackingLinkLine';
+import { AttemptEntry } from '@/components/operation/AttemptEntry';
 import { openDflAdmin as openDflAdminBridge } from '@/lib/native/admin-bridge';
 import {
   deliveryChannel,
   deliveryChannelLabel,
   deliveryReferenceLabel,
   operationalAddressLabel,
-  operationalMapsUrl,
   siteStatusLabel,
   deliveryCustomerDisplayName,
 } from '@/lib/delivery-presentation';
 import { canMarkSitePickupReady, isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { isSitePixAwaitingAdvance, SITE_PIX_HOLD_MESSAGE } from '@/lib/integration/site-order';
 import { canMarkManualPickupReady } from '@/lib/integration/site-order';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { kickManualPickup, manualPickupResultDescription, kickBotRecovery } from '@/lib/integration/client/manualMessagingKick';
@@ -73,7 +102,18 @@ import { kickR76KitchenStage, kickSiteKitchenStage, kickSitePickupStage } from '
 import { r76KitchenPlan } from '@/lib/integration/r76KitchenPolicy';
 import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy';
 import { detailActionState } from '@/lib/operation/detail-action-state';
-import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import { ReceiveLaterChoice, receiveLaterPatch, type ReceiveChoice } from '@/components/customers/ReceiveLaterChoice';
+import { isPlatformManagedPayment, deriveDeliveryPaymentState, platformPaymentLabel, deliveryPaymentStateLabel } from '@/lib/delivery-finance';
+import { receiptPaymentLabel } from '@/lib/settlement-receipt-presentation';
+import { OrderFinanceSummary } from '@/components/operation/OrderFinanceSummary';
+import { ObservationQuickEdit } from '@/components/deliveries/ObservationQuickEdit';
+import { addressConfidence, addressConfidenceText } from '@/lib/operation/address-confidence';
+import { LearnedDestinationCard } from '@/components/customers/LearnedDestinationCard';
+import { redeliveryFeeDueCents } from '@/lib/delivery-finance';
+import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { buildReturnHandover, RETURN_HANDOVER_REASONS } from '@/lib/operation/returned-handover';
+import { deliveryAttemptLabel } from '@/lib/delivery-attempts';
+import { knownDeliveryFee } from '@/lib/operation/delivery-fee';
 import {OrderCommunicationPanel} from '@/components/messaging/OrderCommunicationPanel';
 import {orderRecipient,maskContact} from '@/lib/operation/order-contact-scope';
 
@@ -112,6 +152,13 @@ function DeliveryDetailsContent() {
     state.customers.find((item) => item.id === delivery?.customer_id),
   );
   const allDeliveries = useAppStore(state=>state.deliveries);
+  const previousOrders = delivery?.customer_id ? allDeliveries.filter(item => item.customer_id === delivery.customer_id && item.id !== delivery.id && item.developer_test !== true).length : 0;
+  const routeStop = (() => {
+    if (!delivery?.route_id) return null;
+    const stops = groupDeliveriesByStop(allDeliveries.filter(item => item.route_id === delivery.route_id && !isCancelledSiteDelivery(item) && !isAwaitingRedelivery(item)));
+    const index = stops.findIndex(stop => stop.deliveries.some(item => item.id === delivery.id));
+    return index < 0 ? null : { position: index + 1, total: stops.length };
+  })();
   const stockProducts=useAppStore(state=>state.stockProducts);
   const beverageProducts=useMemo(()=>new Set(stockProducts.map(product=>product.id)),[stockProducts]);
   const beverageLinks=useMemo(()=>reconcileBeverageCatalogLinks(delivery?.drinks||'',delivery?.drinks_catalog_links),[delivery?.drinks,delivery?.drinks_catalog_links]);
@@ -119,19 +166,30 @@ function DeliveryDetailsContent() {
   const assemblyMember = useAppStore((state) => state.teamMembers.find((item) => item.id === route?.assembly_member_id));
   const isTrackingOwner = isSuperadminUid(useAppStore((state) => state.user?.uid));
   const updateDelivery = useAppStore((state) => state.updateDelivery);
+  const allRoutes = useAppStore((state) => state.routes);
+  const [reallocateOpen, setReallocateOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const togglePreparationItem = useAppStore((state) => state.togglePreparationItem);
+  const acknowledgePreparationReview = useAppStore(state=>state.acknowledgePreparationReview);
+  const [reviewBusy,setReviewBusy]=useState(false);
   const ifoodPendingConfirmations = useAppStore(
     (state) => state.ifoodPendingConfirmations,
   );
-  const [pixConfirmOpen,setPixConfirmOpen]=useState(false);
-  const [pixConfirmBusy,setPixConfirmBusy]=useState(false);
+  const [orderTabRaw,setOrderTab]=useState<OrderDetailTab>('pedido');
+  const [moreOpen,setMoreOpen]=useState(false);
   const [pixSiteSyncBusy,setPixSiteSyncBusy]=useState(false);
-  const pixConfirmLock=useRef(false);
   const [pixRecoveryBusy,setPixRecoveryBusy]=useState(false);
   const [pixRecoveryOpen,setPixRecoveryOpen]=useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
+  const [isUndoing, setIsUndoing] = useState(false);
+  const [receiveChoice, setReceiveChoice] = useState<ReceiveChoice>('now');
   const [isMarkingReady, setIsMarkingReady] = useState(false);
   const [isMarkingKitchen, setIsMarkingKitchen] = useState(false);
   const [confirmCardPaymentOpen, setConfirmCardPaymentOpen] = useState(false);
+  const confirmCardPaymentRef = useRef<HTMLElement>(null);
+  useOperationalDialog(confirmCardPaymentRef, () => { if (!confirmCardPaymentBusy) setConfirmCardPaymentOpen(false); }, { enabled: confirmCardPaymentOpen, priority: 180 });
+  const [handoverOpen, setHandoverOpen] = useState(false);
+  const [handoverReason, setHandoverReason] = useState('');
   const [confirmCardPaymentBusy, setConfirmCardPaymentBusy] = useState(false);
   const cardPaymentLock = useRef(false);
   const readyLock = useRef(false);
@@ -167,17 +225,23 @@ function DeliveryDetailsContent() {
   const phone = orderRecipient(delivery);
   const mode = getFulfillmentMode(delivery);
   const paymentConfirmed = deriveDeliveryPaymentState(delivery) === 'paid';
+  // Retirada e balcão: entregar ao cliente é a saída; a loja recusa enquanto o Pix antecipado não for confirmado.
+  const pixHold = !cancelled && !delivery.completed && (mode === 'pickup' || mode === 'counter') && isSitePixAwaitingAdvance(delivery);
+  const orderTabs: OrderDetailTab[] = ['pedido', ...(customer && isTrackingOwner && !isOperationalCustomer(customer) ? ['cliente' as const] : []), ...(isTrackingOwner ? ['mensagens' as const] : [])];
+  const orderTab: OrderDetailTab = orderTabs.includes(orderTabRaw) ? orderTabRaw : 'pedido';
+  // Pendência crítica nunca fica escondida: aba Pedido sinaliza Pix aguardando conferência.
+  const orderTabAttention: OrderDetailTab[] = !cancelled && !isPlatformManagedPayment(delivery) && delivery.payment_method === 'pix' && !paymentConfirmed ? ['pedido'] : [];
   const isCardPickup = mode === 'pickup' && ['cartao', 'cartao_credito', 'cartao_debito'].includes(delivery.payment_method||'');
   const logistics = isDeliveryFulfillment(delivery);
   const modeLabel = fulfillmentLabel(delivery);
   const ModeIcon = mode === 'pickup' || mode === 'external_delivery' ? ShoppingBag : mode === 'counter' ? Store : Bike;
 
-  const mapsUrl = logistics ? operationalMapsUrl(delivery) : '';
+  const mapsUrl = logistics ? resolveDestination(delivery, customer).url : '';
 
   const customerCharge = delivery.customer_charge ?? delivery.value;
   const subsidy = delivery.ifood_subsidy || 0;
   // Uma linha por marco semântico, cronologia baseada em datas realmente gravadas.
-  const historyRows = new Map<string,{key:string;label:string;at:Date;Icon:typeof Clock3;tone:string}>();
+  const historyRows = new Map<string,{key:string;label:string;at:Date;Icon:typeof Clock3;tone:string;detail?:string}>();
   const recordHistory=(key:string,label:string,Icon:typeof Clock3,tone:string,...values:TimestampLike[])=>{
     const at=firstValidTimestamp(...values);if(!at)return;
     const old=historyRows.get(key);if(!old||at.getTime()<old.at.getTime())historyRows.set(key,{key,label,at,Icon,tone});
@@ -198,25 +262,27 @@ function DeliveryDetailsContent() {
   recordHistory('prep','Início do preparo',Clock3,'text-amber-300',delivery.preparation_started_at);
   recordHistory('ready',mode==='pickup'?'Pronto para retirada':'Pedido pronto',PackageCheck,'text-violet-300',delivery.pickup_ready_at,delivery.preparation_ready_at);
   recordHistory('copy','Chave Pix copiada',Copy,'text-cyan-300',delivery.site_pix_key_copied_at);
+  recordHistory('informed','Cliente avisou que pagou',QrCode,'text-amber-300',delivery.site_pix_informed_at);
   recordHistory('paid','Pix confirmado',QrCode,'text-emerald-300',delivery.site_payment_confirmed_at,delivery.manual_pix_confirmed_at);
   if(logistics&&route)recordHistory('route','Saiu para entrega',Bike,'text-sky-300',routeStartedAt(route));
-  if(delivery.completed&&!cancelled)recordHistory('done','Pedido concluído',CheckCircle2,'text-emerald-300',delivery.completed_at);
+  if(delivery.completed&&!cancelled)recordHistory('done',delivery.return_handover?'Concluído após retorno · '+delivery.return_handover.reason:'Pedido concluído',CheckCircle2,'text-emerald-300',delivery.completed_at);
+  const attempts=deliveryAttemptTimeline(delivery.delivery_attempts);
+  // Taxa de nova tentativa: recebida, aceita a receber, proposta sem aceite ou inexistente. Nunca soma ao pedido original.
+  const retryReceived=(delivery.redelivery_fee_receipts||[]).reduce((sum,item)=>sum+item.amount_cents,0);
+  const retryDue=redeliveryFeeDueCents(delivery),retryRequest=delivery.redelivery_request;
+  const retryFeeText=retryDue?`${money(retryDue/100)} aceita, a receber`
+    :retryRequest?.fee_state==='proposed'&&!delivery.redelivery_closure?`${money((retryRequest.fee_cents||0)/100)} aguardando o aceite do cliente`
+    :retryReceived?`${money(retryReceived/100)} recebida`
+    :'Sem cobrança adicional registrada';
+  for(const attempt of attempts){const at=firstValidTimestamp(attempt.at);if(at)historyRows.set(attempt.key,{key:attempt.key,label:attempt.label,at,Icon:RotateCcw,tone:'text-amber-300',detail:attempt.detail});}
+  // Uma jornada só: pedido de nova tentativa, decisão da loja e destino melhorado entram na mesma linha do tempo.
+  const redispatched=firstValidTimestamp(delivery.redispatch?.at);
+  if(redispatched&&retryAttemptLabel(delivery))historyRows.set('retry-out',{key:'retry-out',label:`${retryAttemptLabel(delivery)} ${delivery.completed?'entregue':'programada'}`,at:redispatched,Icon:RotateCcw,tone:'text-amber-300',detail:''});
+  const retryAsked=firstValidTimestamp(retryRequest?.requested_at),retryDecided=firstValidTimestamp(retryRequest?.decided_at);
+  if(retryAsked)historyRows.set('retry-asked',{key:'retry-asked',label:'Cliente pediu nova tentativa',at:retryAsked,Icon:RotateCcw,tone:'text-sky-300',detail:retryRequest?.note||retryRequest?.reference||''});
+  if(retryDecided)historyRows.set('retry-decided',{key:'retry-decided',label:retryRequest?.status==='declined'?'Loja recusou a nova tentativa':'Loja confirmou a nova tentativa',at:retryDecided,Icon:CheckCircle2,tone:'text-emerald-300',detail:''});
+  (delivery.destination_history||[]).forEach((item,index)=>{const at=firstValidTimestamp(item.at);if(at)historyRows.set('destination-'+index,{key:'destination-'+index,label:'Localização ou referência atualizada',at,Icon:RotateCcw,tone:'text-sky-300',detail:item.source==='site'?'Enviada pelo cliente no Site':item.source==='ligacao'?'Informada por ligação':item.source==='whatsapp'?'Informada pelo WhatsApp':'Informada ao operador'});});
   const chronologicalHistory=[...historyRows.values()].sort((a,b)=>a.at.getTime()-b.at.getTime()||a.key.localeCompare(b.key));
-
-  const canConfirmPix=mode!=='external_delivery'&&isTrackingOwner&&!cancelled&&delivery.payment_method==='pix'&&!paymentConfirmed&&!delivery.payment_splits?.length&&Number.isFinite(customerCharge)&&customerCharge>0&&(delivery.source_system==='dfl_site'||(!delivery.external_order_id&&!delivery.operational_dismissed_at&&!delivery.developer_test&&!delivery.owner_order_context));
-  const canRequestPixNotice=delivery.source_system==='dfl_site'||(!delivery.completed&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode));
-  const confirmPixReceipt=async()=>{
-    if(!canConfirmPix||pixConfirmLock.current)return;
-    pixConfirmLock.current=true;setPixConfirmBusy(true);
-    try{
-      const requestNotice=canRequestPixNotice;
-      const latest=useAppStore.getState().deliveries.find(d=>d.id===delivery.id);
-      if(!latest||latest.fulfillment_mode==='external_delivery'||latest.updated_at!==delivery.updated_at||latest.payment_method!=='pix'||deriveDeliveryPaymentState(latest)==='paid'||isCancelledSiteDelivery(latest)||latest.payment_splits?.length){setPixConfirmOpen(false);toast.warning('O pedido mudou. Confira os dados atualizados antes de confirmar.');return;}
-      await updateDelivery(delivery.id,{is_paid:true,payment_state:'paid',pix_confirmation_notify_requested:requestNotice});
-      setPixConfirmOpen(false);toast.success('Pix registrado. Confira a sincronização e o aviso na auditoria.');
-    }catch(error){toast.error('Não foi possível registrar o Pix.',{description:error instanceof Error?error.message:'Confira o estado do pedido antes de tentar novamente.'});}
-    finally{pixConfirmLock.current=false;setPixConfirmBusy(false);}
-  };
 
   const paymentIcon =
     delivery.payment_method === 'dinheiro'
@@ -246,7 +312,10 @@ function DeliveryDetailsContent() {
   const confirmationReturn =
     `/entregas/details?id=${encodeURIComponent(delivery.id)}${dateSuffix}`;
   const routeIsClosed = logistics && route?.status === 'fechada';
+  // Pedido que voltou está na loja: a ficha leva ao retorno, sem sugerir a baixa como próximo passo.
+  const returnedToStore = !cancelled && isAwaitingRedelivery(delivery);
   const operationalStartedAt = route ? routeStartedAt(route) : '';
+  const siteNotice = siteLogisticsNotice(delivery, Boolean(operationalStartedAt), mode === 'pickup');
   const routeNotStarted =
     logistics && (!route || (route.status === 'aberta' && !operationalStartedAt));
   // R303: um CTA contextual, preservando as duas autoridades de prontidão.
@@ -261,7 +330,9 @@ function DeliveryDetailsContent() {
   const canManageKitchen = !cancelled && !delivery.completed &&
     (mode === 'pickup' || mode === 'counter' || mode === 'delivery' || (mode==='external_delivery'&&['ifood','food99','keeta'].includes(String(delivery.origin)))) && !operationalStartedAt && !delivery.pickup_ready_at &&
     !(delivery.source_system === 'dfl_site' && /cancel|finaliz|saiu/.test(siteKitchenStatus));
+  const siteDeparture = concludesOnSiteDeparture(delivery, route);
   const actionState = detailActionState({
+    siteDeparture,
     pickup: mode === 'pickup', completed: delivery.completed === true, cancelled,
     ready: Boolean(delivery.pickup_ready_at), canMarkReady: canSetReady,
     logistics, routeAvailable: Boolean(route),
@@ -319,7 +390,7 @@ function DeliveryDetailsContent() {
 
     try {
       await vibrate(ImpactStyle.Light);
-      await navigator.clipboard.writeText(value);
+      await writeClipboardText(value);
       toast.success(`${label} copiado.`);
     } catch {
       toast.error(`Não foi possível copiar ${label.toLowerCase()}.`);
@@ -331,7 +402,7 @@ function DeliveryDetailsContent() {
 
     if (normalizedIfoodId.length === 8) {
       try {
-        await navigator.clipboard.writeText(normalizedIfoodId);
+        await writeClipboardText(normalizedIfoodId);
       } catch {
         // Os dados permanecem visíveis e copiáveis na tela do portal.
       }
@@ -350,6 +421,7 @@ function DeliveryDetailsContent() {
 
   const markKitchenStage = async (step:'preparing'|'ready') => {
     if(!canManageKitchen || kitchenLock.current || isMarkingKitchen) return;
+    if(step==='ready'&&hasPendingPreparationReview(delivery)){toast.info('Confira as alterações do pedido antes de marcar pronto.');return;}
     if(step==='ready' && ((mode!=='delivery'&&mode!=='external_delivery'&&mode!=='counter') || !(delivery.preparation_started_at || siteKitchenPreparing))) {
       toast.info('Registre o início do preparo antes de marcar pronto.');return;
     }
@@ -402,6 +474,7 @@ function DeliveryDetailsContent() {
 
   const markPickupReady = async () => {
     if (readyLock.current) return;
+    if(hasPendingPreparationReview(delivery)){toast.info('Confira as alterações do pedido antes de marcar pronto.');return;}
     if (delivery.source_system === 'dfl_site') {
       if (!canMarkSitePickupReady(delivery) || isMarkingReady) return;
     } else if (marketplacePickup) {
@@ -439,17 +512,22 @@ function DeliveryDetailsContent() {
   };
 
   const executeCompletion = async (codeToSave?: string) => {
+    if (returnedToStore && !handoverReason) { toast.error('Informe o motivo para concluir um pedido que voltou.'); return; }
     if (cancelled || delivery.completed || isCompleting || completionLock.current) return;
+    if((mode==='pickup'||mode==='counter')&&hasPendingPreparationReview(delivery)){toast.info('Confira as alterações antes de concluir.');return;}
     if ((mode === 'pickup' && !delivery.pickup_ready_at)||(mode==='counter'&&!delivery.preparation_ready_at)) return;
     completionLock.current = true;
     setIsCompleting(true);
     const payload = {
       completed: true,
       ...(codeToSave ? { confirmation_code: codeToSave } : {}),
+      ...receiveLaterPatch(delivery, receiveChoice),
     };
 
     try {
-      await updateDelivery(delivery.id, payload);
+      // Exceção de retorno: motivo, autor e horário vão no pedido, sobre a versão que está na tela.
+      if (returnedToStore) await updateDelivery(delivery.id, { ...payload, return_handover: buildReturnHandover(delivery, handoverReason, useAppStore.getState().user?.uid, new Date().toISOString()) }, undefined, delivery.updated_at ?? null);
+      else await updateDelivery(delivery.id, payload);
       // Após persistir, falha do plugin não pode ser tratada como falha da baixa.
       void vibrate(ImpactStyle.Medium);
       setIsIfoodModalOpen(false);
@@ -482,10 +560,10 @@ function DeliveryDetailsContent() {
         }).catch(()=>toast.warning('Retirada concluída; status do aviso indisponível.'));
       }
       router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');
-    } catch {
+    } catch (error) {
       void vibrate(ImpactStyle.Heavy);
       toast.error('Não foi possível concluir o pedido.', {
-        description: 'O estado anterior foi restaurado. Tente novamente.',
+        description: readableError(error, operationalErrorExplanation(error)),
       });
     } finally {
       completionLock.current = false;
@@ -526,6 +604,7 @@ function DeliveryDetailsContent() {
 
       completionLock.current = true;
       setIsCompleting(true);
+      setIsUndoing(true);
       try {
         await updateDelivery(delivery.id, { completed: false });
         toast.success('Baixa desfeita.');
@@ -534,6 +613,7 @@ function DeliveryDetailsContent() {
       } finally {
         completionLock.current = false;
         setIsCompleting(false);
+        setIsUndoing(false);
       }
       return;
     }
@@ -544,21 +624,21 @@ function DeliveryDetailsContent() {
     }
 
     if (logistics) {
-      if (!route) {
+      if (!route && !siteDeparture) {
         toast.error('Esta entrega não possui uma rota válida.');
         return;
       }
-      if (route.status === 'fechada') {
+      if (route?.status === 'fechada') {
         toast.error('A rota está fechada. Reabra-a antes de dar baixa.');
         return;
       }
-      if (!routeStartedAt(route)) {
+      if (!siteDeparture && !routeStartedAt(route!)) {
         toast.error('Inicie a rota antes de dar baixa nesta entrega.');
         return;
       }
     }
 
-    const skipsIfoodCode = (mode==='external_delivery'&&delivery.payment_method===null)||delivery.payment_method === 'dinheiro' || delivery.payment_method?.includes('cartao');
+    const skipsIfoodCode = mode==='external_delivery'||delivery.payment_method === 'dinheiro' || delivery.payment_method?.includes('cartao');
     if (isIfood && !skipsIfoodCode && !savedConfirmationCode) {
       setInputCode('');
       setIsIfoodModalOpen(true);
@@ -570,137 +650,83 @@ function DeliveryDetailsContent() {
 
   return (
     <div className="flex flex-col gap-5 animate-in fade-in duration-300">
-      <header className="flex items-center gap-3">
-        <button
-          onClick={() => router.replace(deliveriesReturn,{scroll:false})}
-          aria-label="Voltar"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-900 text-zinc-400"
-        >
-          <ChevronLeft size={21} />
-        </button>
+      <PageHeader title={name} eyebrow="Ficha do pedido" tone="amber" to="/entregas" onBack={() => router.replace(deliveriesReturn,{scroll:false})} globalSearch={false}
+        subtitle={!cancelled&&retryAttemptLabel(delivery)?<p data-retry-identity className="font-semibold text-amber-300">{retryAttemptLabel(delivery)}</p>:undefined}/>
 
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-500">
-            Ficha do pedido
-          </p>
-          <h1 className="truncate font-heading text-xl font-bold text-zinc-50">{name}</h1>
-        </div>
-
-        <button
-          disabled={cancelled}
-          onClick={() => { if (!cancelled) router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${delivery.id}${dateSuffix}`,true)); }}
-          className="flex h-10 items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-xs font-bold text-zinc-300 disabled:opacity-50"
-        >
-          <Edit3 size={15} />
-          Editar
-        </button>
-      </header>
+      {logistics&&!cancelled&&!delivery.completed&&orderTab==='pedido'&&<LocationStatusCard key={delivery.id} delivery={delivery} customer={customer} onSaveOrder={link=>updateDelivery(delivery.id,{maps_link:link})} onSaveCustomer={customer&&isTrackingOwner&&!isOperationalCustomer(customer)?patch=>useAppStore.getState().updateCustomer(customer.id,patch):undefined}/>}
+      {!cancelled&&siteDivergence(delivery)&&<div data-ligeiro-divergence className="rounded-2xl bg-sky-500/[.05] px-3"><LigeiroNote domain="rotas" text={siteDivergence(delivery)!}/></div>}
+      {mode==='external_delivery'&&!cancelled&&!delivery.completed&&operationalAttentionTasks([delivery]).some(task=>task.kind==='pix_pending')&&<div data-ligeiro-pix className="rounded-2xl bg-emerald-500/[.05] px-3"><LigeiroNote domain="financeiro" text={`Pix a conferir · ${pixPriorityReason(delivery,route).toLowerCase()}. Confirme somente após verificar o recebimento.`}/></div>}
 
       {cancelled && (
         <section className="rounded-2xl border border-red-500/30 bg-red-500/[.06] p-4">
           <p className="font-black uppercase text-red-400">Pedido cancelado</p>
-          <p className="mt-2 text-xs text-zinc-400">
-            Registro histórico somente leitura. Valor operacional zerado.
-            Edição, exclusão e conclusão bloqueadas.
-          </p>
+          {delivery.order_cancellation && <>
+            <p className="mt-2 break-words text-sm text-zinc-200">{delivery.order_cancellation.reason}</p>
+            <p className="mt-1 text-xs text-zinc-400">{delivery.order_cancellation.by_name} · {dateTime(delivery.order_cancellation.at)}</p>
+            {delivery.order_cancellation.delivered_before && <p className="mt-1 text-xs text-zinc-400">Cancelado depois de entregue · produtos {delivery.order_cancellation.stock_recovered ? 'voltaram para a loja' : 'não voltaram'}.</p>}
+            {delivery.order_cancellation.settlement !== 'unpaid' && <p className={`mt-1 text-xs ${delivery.order_cancellation.settlement === 'refund_pending' ? 'font-bold text-amber-300' : 'text-zinc-400'}`}>
+              {delivery.order_cancellation.settlement === 'refund_pending' ? `Estorno pendente de ${money((delivery.order_cancellation.pending_cents || 0) / 100)}`
+                : delivery.order_cancellation.settlement === 'refunded' ? `Estorno registrado de ${money((delivery.order_cancellation.refund?.amount_cents || 0) / 100)}`
+                : `Valor mantido por acordo: ${delivery.order_cancellation.agreement}`}
+            </p>}
+            {delivery.order_cancellation.settlement === 'refund_pending' && <PremiumChoicePicker label="Registrar devolução" value="" onChange={value => {
+              if (!value) return;
+              void updateDelivery(delivery.id, settleCancellationRefund(delivery, { amountCents: delivery.order_cancellation!.pending_cents || 0, method: value as 'pix' }, new Date().toISOString()), undefined, delivery.updated_at ?? null)
+                .then(() => toast.success('Devolução registrada.')).catch(() => toast.error('Não foi possível registrar a devolução.'));
+            }} options={[{ value: '', label: 'Registrar devolução feita por…' }, ...REFUND_METHODS]} />}
+          </>}
+          <p className="mt-2 text-xs text-zinc-500">Somente leitura. O histórico está preservado.</p>
         </section>
       )}
-      {isTrackingOwner && (
-        <details className="rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer px-2 py-1 text-xs text-zinc-500">Acompanhamento e suporte</summary><button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`,true))}
-          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[.045] px-4 text-left text-xs font-black text-cyan-200"
-        >
-          <span className="flex items-center gap-2"><ShieldCheck size={17}/> Consultar acompanhamento</span>
-          <ChevronRight size={16} className="text-cyan-300" />
-        </button></details>
-      )}
-      {channel === 'site' && delivery.external_order_id && (
-        <button type="button" onClick={() => void openDflAdmin()} disabled={openingAdmin} className="flex w-full items-center justify-between gap-3 rounded-[20px] border border-sky-500/20 bg-sky-500/[0.07] px-4 py-3 text-left active:scale-[0.99] disabled:cursor-wait disabled:opacity-70">
-          <span className="min-w-0"><span className="block text-[9px] font-black uppercase tracking-[0.16em] text-sky-400">Ecossistema DFL</span><strong className="mt-1 block truncate text-sm text-zinc-100">{openingAdmin ? 'Abrindo DFL Admin…' : 'Abrir pedido no DFL Admin'}</strong></span>
-          <ExternalLink size={18} className="shrink-0 text-sky-400" />
-        </button>
-      )}
-
-      <section
-        className={`rounded-[26px] border p-5 ${
-          delivery.completed
-            ? 'border-emerald-500/25 bg-emerald-500/[0.06]'
-            : 'border-amber-500/25 bg-amber-500/[0.05]'
-        }`}
-      >
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <DeliveryOriginBadge channel={channel} square/>
-
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase text-zinc-500">
-                {deliveryShortChannel(channel)}
-              </p>
-              <p className="mt-0.5 break-words text-base font-black leading-snug text-zinc-100 sm:text-lg">
-                {visibleOrderReference}
-              </p>
-            </div>
+      <section aria-label="Situação do pedido" className="space-y-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <DeliveryOriginBadge channel={channel} square/>
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-base font-black leading-snug text-zinc-100">{visibleOrderReference}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500"><ModeIcon size={13} aria-hidden="true"/>{deliveryShortChannel(channel)} · {modeLabel}</p>
           </div>
-
-          <span
-            className={`max-w-[148px] rounded-full px-3 py-1 text-center text-[10px] font-black uppercase leading-snug ${
-              delivery.completed
-                ? 'bg-emerald-500/15 text-emerald-400'
-                : 'bg-amber-500/15 text-amber-400'
-            }`}
-          >
-            {cancelled ? 'Cancelado' : delivery.completed ? 'Concluído' : mode === 'pickup' && delivery.pickup_ready_at ? 'Pronto' : logistics && operationalStartedAt ? 'Em rota' : channel === 'site' && logistics ? (route ? 'Aguardando saída' : 'Aguardando rota') : 'Pendente'}
+          <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-black ${cancelled ? 'bg-red-500/15 text-red-300' : delivery.completed ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>
+            {cancelled ? 'Cancelado' : returnedToStore ? 'Voltou à loja' : delivery.completed ? (logistics ? 'Entregue' : 'Concluído') : mode === 'pickup' && delivery.pickup_ready_at ? 'Pronto' : logistics && operationalStartedAt ? 'Em rota' : channel === 'site' && logistics ? (route ? 'Aguardando saída' : 'Aguardando rota') : 'Pendente'}
           </span>
+          {channel === 'site' && delivery.external_order_id && (
+            <button type="button" onClick={() => void openDflAdmin()} disabled={openingAdmin} aria-label="Abrir pedido no DFL Admin" title="Abrir pedido no DFL Admin" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-sky-300 active:bg-zinc-900 disabled:opacity-50">
+              {openingAdmin ? <Loader2 size={18} className="animate-spin"/> : <ExternalLink size={18}/>}
+            </button>
+          )}
         </div>
-
-        <div className="mt-4 flex items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-950/45 p-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800 text-zinc-300">
-            <ModeIcon size={17} />
-          </div>
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
-              Modalidade
-            </p>
-            <p className="mt-0.5 text-sm font-black text-zinc-100">{modeLabel}</p>
-          </div>
-        </div>
-
-        {channel === 'site' && (
-          <div className="mt-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[0.05] p-3" aria-label="Preparo comercial informado pelo Site">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">Preparo no Site</span>
-              <strong className="text-right text-sm font-black text-zinc-100">
-                {delivery.site_order_status ? siteStatusLabel(delivery.site_order_status) : 'Aguardando sincronização'}
-              </strong>
-            </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Etapa comercial recebida do Site. Prontidão não significa saída da rota.</p>
-          </div>
+        {/* Etapa comercial só informa enquanto o pedido está aberto; depois de concluído ela contradiz a operação. */}
+        {channel === 'site' && !cancelled && !delivery.completed && delivery.site_order_status && (
+          <p className="text-xs text-zinc-400" aria-label="Preparo comercial informado pelo Site">No Site: <strong className="text-zinc-100">{siteStatusLabel(delivery.site_order_status)}</strong></p>
         )}
-
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <div>
-            <p className="text-[10px] uppercase text-zinc-500">Valor</p>
-            <p className="text-xl font-black text-emerald-400">{cancelled ? money(0) : money(customerCharge)}</p>{cancelled && <p className="mt-1 text-xs text-zinc-500">Valor original: {money(customerCharge)}</p>}{!cancelled && subsidy > 0 && <p className="mt-1 text-[10px] text-zinc-500">Total econômico {money(delivery.value)} · iFood {money(subsidy)}</p>}
-          </div>
-          <div>
-            <p className="text-[10px] uppercase text-zinc-500">Pagamento</p>
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-bold capitalize text-zinc-200">
-              {mode==='external_delivery'?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
-              {mode==='external_delivery'?'Recebimento pela plataforma':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado · não cobrar':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : delivery.payment_method}
-            </p>
-          </div>
-        </div>
+        {!cancelled && !returnedToStore && siteNotice && <p role="status" data-dfl-site-notice className="mt-1 text-xs text-sky-200">{siteNotice}</p>}
+        <LearnedDestinationCard delivery={delivery} customer={customer}/>
+        <OrderFinanceSummary delivery={delivery} confirmed={paymentConfirmed && !cancelled}
+          amount={cancelled ? money(0) : money(customerCharge)}
+          note={cancelled ? <p className="mt-1 text-xs text-zinc-500">Valor original: {money(customerCharge)}</p> : subsidy > 0 || knownDeliveryFee(delivery) !== null ? <>{subsidy > 0 && <p className="mt-1 text-[11px] text-zinc-500">Total econômico {money(delivery.value)} · iFood {money(subsidy)}</p>}{knownDeliveryFee(delivery) !== null && <p data-dfl-fee-line className="mt-1 text-[11px] text-zinc-500">{knownDeliveryFee(delivery) === 0 ? 'Entrega grátis' : `Inclui ${money(knownDeliveryFee(delivery)!)} de entrega`}</p>}</> : null}
+          status={<>
+            <span className="inline-flex items-center justify-end gap-1.5 first-letter:uppercase">
+              {isPlatformManagedPayment(delivery)?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
+              {isPlatformManagedPayment(delivery)?platformPaymentLabel(delivery):delivery.payment_splits?.length?'Dividido':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : ({pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro'} as Record<string,string>)[delivery.payment_method||'']||delivery.payment_method}
+            </span>
+            {!isPlatformManagedPayment(delivery) && delivery.payment_splits?.map(part => <span key={part.method} data-split-part={part.method} className="mt-0.5 block text-xs font-normal tabular-nums text-zinc-300">{receiptPaymentLabel(part.method)} {money(part.amountCents / 100)}</span>)}
+            {paymentConfirmed && !cancelled && !isPlatformManagedPayment(delivery) && <span className="mt-0.5 block text-xs font-normal text-zinc-500">{redeliveryFeeDueCents(delivery) ? 'Não cobrar o pedido de novo' : 'Não cobrar'}</span>}
+            {paymentConfirmed && !cancelled && delivery.origin==='ifood' && !isPlatformManagedPayment(delivery) && !delivery.manual_pix_confirmed_at && <span className="block text-xs font-normal text-zinc-500">Pedido iFood · repasse da plataforma não é conferido aqui</span>}
+          </>} />
       </section>
 
+      <OrderDetailTabBar value={orderTab} onChange={setOrderTab} available={orderTabs} attention={orderTabAttention}/>
+      <OrderDetailPane tab="pedido" active={orderTab}>
+      {isTrackingOwner && !privateView && mode==='delivery' && route && routeStartedAt(route) && !cancelled && !delivery.completed && !returnedToStore && <TrackingLinkLine deliveryId={delivery.id}/>}
       {isTrackingOwner && !privateView && mode==='delivery' && route && !cancelled && !delivery.completed && (() => {
         const message = previewOpen ? deliveryMessageText(delivery,customer?.name,undefined,[delivery],
           typeof delivery.order_index==='number'?delivery.order_index+1:undefined,
-          driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact') : '';
+          driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact', customer) : '';
         const act = async (share:boolean) => {
           if (sharing || !message) return;
           setSharing(true);
           try {
             if (share) await navigator.share({text:message});
-            else { await navigator.clipboard.writeText(message); toast.success('Pedido copiado.'); }
+            else { await writeClipboardText(message); toast.success('Pedido copiado.'); }
           } catch(error) {
             if (!(error instanceof Error && error.name==='AbortError')) toast.error(share?'Não foi possível compartilhar.':'Não foi possível copiar.');
           } finally { setSharing(false); }
@@ -716,17 +742,28 @@ function DeliveryDetailsContent() {
           </>}
         </section>;
       })()}
+      </OrderDetailPane>
+      <OrderDetailPane tab="mensagens" active={orderTab}>
       {isTrackingOwner&&<OrderCommunicationPanel key={delivery.id} delivery={delivery}/>}
-      {mode!=='external_delivery'&&!cancelled&&delivery.payment_method==='pix'&&(!paymentConfirmed||Boolean(delivery.site_pix_key_copied_at)||(isTrackingOwner&&delivery.source_system==='dfl_site'&&Boolean(delivery.site_payment_confirmed_at)))&&<section aria-label="Conferência Pix" className="rounded-2xl border border-amber-500/25 bg-zinc-900/45 p-3">
-        <p className={'flex items-center gap-2 text-sm font-black '+(paymentConfirmed?'text-emerald-300':'text-amber-200')}><QrCode size={17}/>{paymentConfirmed?'Pix confirmado · não cobrar':'Pix aguardando conferência'}</p>
+      </OrderDetailPane>
+      <OrderDetailPane tab="pedido" active={orderTab}>
+      {mode!=='external_delivery'&&!cancelled&&delivery.payment_method==='pix'&&(!paymentConfirmed||Boolean(delivery.site_pix_key_copied_at||delivery.site_pix_informed_at)||(isTrackingOwner&&delivery.source_system==='dfl_site'&&Boolean(delivery.site_payment_confirmed_at)))&&<section aria-label="Conferência Pix" className={'rounded-2xl border p-3.5 '+(paymentConfirmed?'border-emerald-500/25 bg-emerald-500/[.05]':'border-[#BE9C52]/60 bg-[#BE9C52]/[.08]')}>
+        <p className={'flex items-center gap-2 text-sm font-black '+(paymentConfirmed?'text-emerald-300':'text-[#D9BE84]')}><QrCode size={17}/>{paymentConfirmed?'Pix confirmado · não cobrar':delivery.site_pix_informed_at||delivery.site_pix_key_copied_at?'Pix aguardando conferência':deliveryPaymentStateLabel(delivery)}<span className="ml-auto tabular-nums">{money(customerCharge)}</span></p>
         {delivery.site_pix_key_copied_at&&<p className="mt-1 text-xs text-zinc-300">Chave Pix copiada · {dateTime(delivery.site_pix_key_copied_at)}. Não comprova pagamento.</p>}
+        {delivery.site_pix_informed_at&&<p className="mt-1 text-xs text-zinc-300">Cliente avisou que pagou · {dateTime(delivery.site_pix_informed_at)}. Confira o crédito antes de confirmar.</p>}
         {isTrackingOwner&&delivery.source_system==='dfl_site'&&paymentConfirmed&&delivery.site_payment_confirmed_at&&<><p className="mt-2 text-xs text-zinc-400">Pagamento registrado. Se o Site ainda estiver pendente, sincronize a confirmação já gravada, sem cobrar ou registrar de novo.</p><button type="button" disabled={pixSiteSyncBusy} onClick={async()=>{if(pixSiteSyncBusy)return;setPixSiteSyncBusy(true);try{const result=await kickSitePixConfirmation(delivery.id);if(result.ok&&result.status==='confirmed')toast.success('Confirmação financeira sincronizada com o Site.');else toast.warning('Sincronização ainda não comprovada. O pagamento continua registrado.');}catch{toast.warning('Sincronização indisponível. O pagamento foi preservado.');}finally{setPixSiteSyncBusy(false);}}} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.06] px-3 text-xs font-bold text-sky-200">{pixSiteSyncBusy?<Loader2 size={15} className="animate-spin"/>:<CheckCheck size={15}/>} {pixSiteSyncBusy?'Sincronizando…':'Conferir sincronização com o Site'}</button></>}
-        {canConfirmPix&&(!pixConfirmOpen?<button type="button" onClick={()=>setPixConfirmOpen(true)} className="mt-3 min-h-11 w-full rounded-xl border border-emerald-500/30 px-3 text-xs font-black text-emerald-300">Conferir Pix</button>:<div className="mt-3 space-y-3"><p className="text-xs text-zinc-300">Confirme somente após verificar o crédito de {money(customerCharge)} na conta.</p>{canRequestPixNotice&&<p className="text-xs text-zinc-400">O aviso segue a autorização já registrada no pedido.</p>}<div className="grid grid-cols-2 gap-2"><button type="button" disabled={pixConfirmBusy} onClick={()=>setPixConfirmOpen(false)} className="min-h-11 rounded-xl border border-zinc-700 text-xs">Cancelar</button><button type="button" disabled={pixConfirmBusy} onClick={()=>void confirmPixReceipt()} className="min-h-11 rounded-xl bg-emerald-500 px-2 text-xs font-black text-zinc-950">{pixConfirmBusy?'Registrando…':'Confirmar recebimento'}</button></div></div>)}
+        <div className="mt-3 empty:mt-0"><PixReceiptCheck delivery={delivery}/></div>
       </section>}
 
-      {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></section>}
+      </OrderDetailPane>
+      <OrderDetailPane tab="cliente" active={orderTab}>
+      {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipHistory key={delivery.id} customer={customer} addressId={delivery.selected_place?.addressId??customerAddresses(customer).find(item=>item.address===delivery.address_string)?.id} delivery={{id:delivery.id,label:`#${delivery.order_id||delivery.id.slice(-6)}`}}/><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></section>}
+      </OrderDetailPane>
+      <OrderDetailPane tab="pedido" active={orderTab}>
       <SiteOrderSnapshot delivery={delivery} privacy showNote={false} />
       {orderNotes && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{orderNotes}</p></section>}
+      {!cancelled&&agreementLine(delivery)&&<p data-dfl-agreement className="px-1 text-xs text-sky-200"><b className="text-sky-300">Pedido pelo cliente: </b>{agreementLine(delivery)}</p>}
+      {!delivery.completed&&!cancelled&&<ObservationQuickEdit value={delivery.observation?.trim()||''} onSave={observation=>updateDelivery(delivery.id,{observation})}/>}
 
       {isTrackingOwner&&delivery.source_system!=='dfl_site'&&!delivery.external_order_id&&!delivery.completed&&!cancelled&&delivery.payment_method==='pix'&&paymentConfirmed&&!delivery.payment_splits?.length&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode)&&<section className="rounded-2xl border border-emerald-500/20 bg-zinc-900/45 p-3">
         <p className="text-xs font-black text-emerald-200">Aviso de confirmação Pix</p>
@@ -734,7 +771,7 @@ function DeliveryDetailsContent() {
         {!pixRecoveryOpen?<button type="button" onClick={()=>setPixRecoveryOpen(true)} className="mt-2 min-h-11 rounded-xl border border-emerald-500/30 px-3 text-xs font-bold text-emerald-300">Conferir aviso Pix</button>:<><p className="mt-2 text-xs text-zinc-300">O crédito já entrou na conta? Se ainda não houver aviso reservado, será encaminhado ao WhatsApp autorizado deste pedido.</p><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" disabled={pixRecoveryBusy} onClick={()=>setPixRecoveryOpen(false)} className="min-h-11 rounded-xl border border-zinc-700 text-xs">Cancelar</button><button type="button" disabled={pixRecoveryBusy} onClick={async()=>{if(pixRecoveryBusy)return;setPixRecoveryBusy(true);try{const result=await kickManualPixConfirmation(delivery.id,true);if(result.ok){toast.info('Aviso encaminhado ou já reservado.');setPixRecoveryOpen(false);}else toast.warning('Aviso não confirmado. Consulte a auditoria.');}finally{setPixRecoveryBusy(false);}}} className="min-h-11 rounded-xl bg-emerald-500 px-2 text-xs font-black text-zinc-950">{pixRecoveryBusy?'Conferindo…':'Confirmar aviso'}</button></div></>}
       </section>}
       {isCardPickup && delivery.completed && !paymentConfirmed && !cancelled && (
-        <section className="rounded-[22px] border border-amber-500/25 bg-amber-500/[.06] p-4" aria-label="Conferência financeira da retirada">
+        <section className="rounded-[24px] border border-amber-500/25 bg-amber-500/[.06] p-4" aria-label="Conferência financeira da retirada">
           <p className="text-sm font-black text-amber-200">Retirada concluída · cartão a conferir</p>
           <p className="mt-1 text-xs leading-relaxed text-zinc-400">A entrega do pedido foi registrada, mas ainda falta confirmar que o valor entrou pela maquininha. A conclusão não quita a venda automaticamente.</p>
           <button type="button" disabled={confirmCardPaymentBusy} onClick={() => setConfirmCardPaymentOpen(true)} className="mt-3 min-h-11 w-full rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 text-xs font-black text-amber-200 disabled:opacity-45">Confirmar cartão recebido</button>
@@ -742,35 +779,50 @@ function DeliveryDetailsContent() {
       )}
       {confirmCardPaymentOpen && (
         <div role="dialog" aria-modal="true" aria-label="Confirmar pagamento da retirada" className="fixed inset-0 z-[180] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm" onClick={() => { if (!confirmCardPaymentBusy) setConfirmCardPaymentOpen(false); }}>
-          <section className="w-full max-w-md rounded-[26px] border border-amber-500/25 bg-zinc-950 p-5 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(event) => event.stopPropagation()}>
-            <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">Conferência do cartão</p>
+          <section ref={confirmCardPaymentRef} className="w-full max-w-md rounded-[24px] border border-amber-500/25 bg-zinc-950 p-5 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(event) => event.stopPropagation()}>
+            <p className="text-[11px] font-black text-amber-400">Conferência do cartão</p>
             <h3 className="mt-2 text-base font-black text-zinc-100">O pagamento foi recebido?</h3>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">Confirme somente depois de verificar a aprovação na maquininha. A retirada já está concluída; esta ação registra apenas a quitação financeira.</p>
             <div className="mt-5 grid grid-cols-2 gap-2">
               <button type="button" disabled={confirmCardPaymentBusy} onClick={() => setConfirmCardPaymentOpen(false)} className="h-12 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300 disabled:opacity-45">Cancelar</button>
-              <button type="button" disabled={confirmCardPaymentBusy || paymentConfirmed} aria-busy={confirmCardPaymentBusy} onClick={() => void confirmCardPickupPayment()} className="h-12 rounded-xl bg-amber-500 px-2 text-xs font-black text-zinc-950 disabled:opacity-45">{confirmCardPaymentBusy ? 'Registrando…' : 'Sim, cartão recebido'}</button>
+              <button type="button" disabled={confirmCardPaymentBusy || paymentConfirmed} aria-busy={confirmCardPaymentBusy} onClick={() => void confirmCardPickupPayment()} className="h-12 px-2 text-xs rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60">{confirmCardPaymentBusy ? 'Registrando…' : 'Sim, cartão recebido'}</button>
             </div>
           </section>
         </div>
       )}
 
-      {chronologicalHistory.length>0&&<section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Linha do tempo do pedido">
-        <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[10px] text-zinc-400">{chronologicalHistory.length} registros</span></div>
-        <ol className="mt-4 space-y-3">{chronologicalHistory.map(({key,label,at,Icon,tone})=><li key={key} className="flex items-center gap-3"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/60 '+tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><b className="block text-xs text-zinc-100">{label}</b><small className="block text-[11px] text-zinc-400">{dateTime(at)}</small></span></li>)}</ol>
-        {!delivery.completed&&!cancelled&&<p className="mt-3 border-t border-zinc-800 pt-3 text-[11px] text-zinc-400">Conclusão ainda pendente.</p>}
+      </OrderDetailPane>
+      {/* Sem a aba Mensagens (perfil sem acompanhamento), a linha do tempo fica na aba Pedido. */}
+      <OrderDetailPane tab={orderTabs.includes('mensagens')?'mensagens':'pedido'} active={orderTab}>
+      {attempts.length>0&&!cancelled&&<section className="mb-3 rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Situação financeira da retentativa">
+        <h2 className="text-sm font-black text-zinc-100">Situação financeira</h2>
+        <dl className="mt-3 space-y-2 text-xs">
+          <div className="flex justify-between gap-3"><dt className="text-zinc-400">Pedido original</dt><dd className="text-right font-bold text-zinc-100">{money(customerCharge)} · {paymentConfirmed?'pagamento confirmado':'sem confirmação de pagamento'}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-zinc-400">Nova tentativa</dt><dd className="text-right font-bold text-zinc-100">{retryFeeText}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-zinc-400">Motoboy</dt><dd className="text-right font-bold text-zinc-100">Calculado no acerto, à parte</dd></div>
+        </dl>
       </section>}
+      {chronologicalHistory.length>0&&<section id="historico-do-pedido" className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Linha do tempo do pedido">
+        <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[11px] text-zinc-400">{chronologicalHistory.length} {chronologicalHistory.length===1?"registro":"registros"}</span></div>
+        <ol className="mt-4 space-y-3">{chronologicalHistory.map(({key,label,at,Icon,tone,detail})=><li key={key} className="flex items-center gap-3"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/60 '+tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><b className="block text-xs text-zinc-100">{label}</b><small className="block text-[11px] text-zinc-400">{dateTime(at)}</small>{detail&&<small className="block break-words text-[11px] text-zinc-300">{detail}</small>}</span></li>)}</ol>
+        {!delivery.completed&&!cancelled&&<p className="mt-3 border-t border-zinc-800 pt-3 text-[11px] text-zinc-400">Conclusão ainda pendente.</p>}
+        {orderTabs.includes('mensagens')&&<button type="button" onClick={()=>setOrderTab('mensagens')} className="mt-3 flex min-h-11 w-full items-center gap-2 border-t border-zinc-800 pt-3 text-xs font-bold text-zinc-200"><MessageCircle size={16} className="text-emerald-300"/><span className="flex-1 text-left">Histórico de comunicações</span><ChevronRight size={16} className="text-zinc-500"/></button>}
+      </section>}
+      </OrderDetailPane>
 
+      <OrderDetailPane tab="pedido" active={orderTab}>
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
-        <InfoRow icon={UserRound} label="Cliente" value={name} avatar={customer ? <ProfileAvatar value={customer.avatar} /> : undefined} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true)) : undefined} />
         <InfoRow icon={Phone} label="Contato do pedido" value={maskContact(delivery.phone)} />
 
         {logistics && (
           <InfoRow
             icon={MapPin}
             label="Endereço"
-            value={[operationalAddressLabel(delivery.address_string, customer?.neighborhood)||'Não informado',delivery.selected_place?.addressSnapshot===delivery.address_string?delivery.selected_place.unitLabel:null].filter(Boolean).join(' · ')}
+            value={[operationalAddressLabel(delivery.address_string, customer?.neighborhood)||'Não informado',delivery.selected_place?.addressSnapshot===delivery.address_string?delivery.selected_place.unitLabel:null,addressDetailsLine(delivery)].filter(Boolean).join(' · ')}
           />
         )}
+
+        {logistics && (()=>{const confidence=addressConfidence(delivery,useAppStore.getState().deliveries);return confidence?<div data-dfl-address-confidence className="px-4 pb-3"><LigeiroNote domain="clientes" text={`Destino recorrente. ${addressConfidenceText(confidence)}.`} /></div>:null;})()}
 
         {!logistics && (
           <InfoRow
@@ -798,7 +850,7 @@ function DeliveryDetailsContent() {
         <section className="rounded-[24px] border border-red-500/20 bg-red-500/[.045] p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-red-400">
+              <p className="text-[11px] font-black text-red-400">
                 Confirmação iFood
               </p>
               <p className="mt-1 text-sm font-black text-zinc-100">
@@ -810,7 +862,7 @@ function DeliveryDetailsContent() {
               </p>
             </div>
             <span
-              className={`rounded-full px-2.5 py-1 text-[9px] font-black ${
+              className={`rounded-full px-2.5 py-1 text-[11px] font-black ${
                 normalizedIfoodId.length === 8
                   ? normalizedConfirmationCode.length === 4
                     ? 'bg-emerald-500/10 text-emerald-400'
@@ -832,7 +884,7 @@ function DeliveryDetailsContent() {
               onClick={() => copyIfoodValue(normalizedIfoodId, 'ID do pedido')}
               className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.99]"
             >
-              <span className="text-[9px] font-black uppercase tracking-wide text-zinc-600">
+              <span className="text-[11px] font-black text-zinc-600">
                 ID de 8 dígitos
               </span>
               <span className="mt-1 flex items-center justify-between gap-2">
@@ -848,7 +900,7 @@ function DeliveryDetailsContent() {
               onClick={() => copyIfoodValue(normalizedConfirmationCode, 'Código do cliente')}
               className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.99]"
             >
-              <span className="text-[9px] font-black uppercase tracking-wide text-zinc-600">
+              <span className="text-[11px] font-black text-zinc-600">
                 Código do cliente
               </span>
               <span className="mt-1 flex items-center justify-between gap-2">
@@ -871,46 +923,93 @@ function DeliveryDetailsContent() {
         </section>
       )}
 
+      {!cancelled&&!delivery.completed&&delivery.preparation_review&&<PreparationReviewNotice review={delivery.preparation_review} busy={reviewBusy} onAcknowledge={async(selected)=>{if(reviewBusy||!delivery.preparation_review)return;setReviewBusy(true);try{await acknowledgePreparationReview(delivery.id,delivery.preparation_review.event_id,selected);toast.success('Revisão conferida.');}catch(error){toast.warning(error instanceof Error?error.message:'Não foi possível confirmar a revisão.');}finally{setReviewBusy(false);}}}/>}
       {canManageKitchen && <section className="rounded-[24px] border border-amber-500/20 bg-amber-500/[.045] p-4" aria-label="Etapas reais de preparo">
-        <h2 className="text-sm font-black text-zinc-100">Preparo do pedido</h2>
-        <p className="mt-1 text-[11px] text-zinc-400">Registre o preparo e a prontidão do pedido.</p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={()=>void markKitchenStage('preparing')} disabled={isMarkingKitchen||Boolean(delivery.preparation_started_at)||siteKitchenPreparing} className="min-h-12 rounded-xl border border-amber-500/35 bg-amber-500/10 px-2 text-xs font-black text-amber-200 disabled:opacity-50">{delivery.preparation_started_at||siteKitchenPreparing?'Em preparo confirmado':'Iniciar preparo'}</button>
-          {mode==='pickup'? <button type="button" onClick={()=>void markPickupReady()} disabled={!canSetReady||isMarkingReady||isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{isMarkingReady?'Registrando…':'Marcar pronto'}</button> : <button type="button" onClick={()=>void markKitchenStage('ready')} disabled={isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)||Boolean(delivery.preparation_ready_at)||siteKitchenReady} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{delivery.preparation_ready_at||siteKitchenReady?'Pronto confirmado':'Marcar pronto'}</button>}
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500/15 text-amber-300"><ChefHat size={20} /></span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-black text-zinc-100">Preparo do pedido</h2>
+            <p className="truncate text-[11px] text-zinc-400">#{delivery.order_id||delivery.id.slice(-6)} · {name}</p>
+          </div>
+          <span className={'shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-black '+(delivery.preparation_ready_at||siteKitchenReady?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':delivery.preparation_started_at||siteKitchenPreparing?'border-amber-500/30 bg-amber-500/10 text-amber-200':'border-zinc-700 text-zinc-400')}>{delivery.preparation_ready_at||siteKitchenReady?'Pronto':delivery.preparation_started_at||siteKitchenPreparing?'Em preparo':'Aguardando'}</span>
         </div>
+        {(()=>{
+          const rows=preparationItems(delivery);
+          if(!rows.length||hasPendingPreparationReview(delivery))return null;
+          const items=rows.filter(item=>item.kind!=='note');
+          const notes=rows.filter(item=>item.kind==='note');
+          const progress=preparationProgress(rows,delivery.preparation_checklist);
+          const done=items.filter(item=>progress.checked.has(item.key)).length;
+          const locked=Boolean(delivery.preparation_ready_at||siteKitchenReady);
+          // HF04: um produto só não precisa de marcação; a prontidão confirma o pedido.
+          const checkable=items.length>1&&!locked;
+          const body=(item:(typeof items)[number])=><span className="min-w-0 flex-1 py-2"><span className="block break-words text-sm font-semibold text-zinc-100">{item.label}</span>{item.details?.filter(detail=>delivery.source_system!=='dfl_site'||!detail.startsWith('Adicional')).map((detail,i)=><span key={i} className={'mt-0.5 block break-words text-xs '+(detail.startsWith('Observação')||detail.startsWith('Composição')?'text-amber-300':detail.startsWith('Adicional')?'text-emerald-300':'text-zinc-400')}>{detail}</span>)}</span>;
+          return <div className="mt-3" aria-label="Itens do preparo">
+            {checkable&&items.length>1&&<p className="text-xs text-zinc-400">{done} de {items.length} produtos separados</p>}
+            {progress.stale>0&&progress.done<progress.total&&<div role="status" className="mt-2 flex items-start gap-2 text-xs text-amber-200"><AlertTriangle size={15} className="mt-0.5 shrink-0"/><span>{locked?'O conteúdo mudou desde a conferência. Confira a revisão com a cozinha antes do despacho.':'Há itens alterados ou removidos desde a conferência. Confira a composição atual.'}</span></div>}
+            <ul className="divide-y divide-zinc-800/70">{items.map(item=>{const on=progress.checked.has(item.key);return <li key={item.key}>{checkable?<button type="button" role="checkbox" aria-checked={on} disabled={isMarkingKitchen} onClick={()=>{void togglePreparationItem(delivery.id,item.key,!on).catch(()=>toast.error('Não foi possível salvar a marcação. Tente novamente.'));}} className="flex min-h-11 w-full items-start gap-2.5 text-left">{on?<CheckCircle2 size={20} className="mt-2 shrink-0 text-emerald-400"/>:<Circle size={20} className="mt-2 shrink-0 text-zinc-500"/>}{body(item)}</button>:<div className="flex">{body(item)}</div>}</li>;})}</ul>
+            {notes.map(note=><p key={note.key} className="mt-1 break-words text-xs text-amber-300">{note.label}: {note.details?.join(' · ')}</p>)}
+          </div>;
+        })()}
+        {(()=>{
+          const started=Boolean(delivery.preparation_started_at)||siteKitchenPreparing;
+          const ready=Boolean(delivery.preparation_ready_at||siteKitchenReady||(mode==='pickup'&&delivery.pickup_ready_at));
+          const primary="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-semibold text-zinc-950 active:scale-[0.99] disabled:opacity-50";
+          if(ready)return <p role="status" className="mt-3 flex items-center gap-2 text-sm font-medium text-emerald-300"><PackageCheck size={17} aria-hidden="true"/>Pedido pronto</p>;
+          if(!started)return <button type="button" onClick={()=>void markKitchenStage('preparing')} disabled={isMarkingKitchen} className={primary}><ChefHat size={17} aria-hidden="true"/>Iniciar preparo</button>;
+          return <button type="button" onClick={()=>{if(mode==='pickup')void markPickupReady();else void markKitchenStage('ready');}} disabled={hasPendingPreparationReview(delivery)||isMarkingKitchen||(mode==='pickup'&&(!canSetReady||isMarkingReady))} className={primary}><PackageCheck size={17} aria-hidden="true"/>{isMarkingReady?'Registrando…':'Marcar pedido como pronto'}</button>;
+        })()}
       </section>}
-      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4" aria-label="Ação operacional do pedido">
-        <div className="mb-4 flex items-start justify-between gap-3">
+      {returnedToStore && <section className="rounded-[24px] border border-amber-500/25 bg-amber-500/[.06] p-4" aria-label="Retorno à loja">
+        <p className="flex items-center gap-2 text-sm font-black text-amber-200"><RotateCcw size={18} aria-hidden="true"/>Este pedido voltou para a loja</p>
+        <p className="mt-1 text-xs text-zinc-400">{deliveryAttemptLabel(delivery.return_to_store!.reason)} · {dateTime(delivery.return_to_store!.at)}</p>
+        <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-black text-zinc-950 active:scale-[0.99]">Resolver retorno<ChevronRight size={17} aria-hidden="true"/></button>
+        {siteNotice && <p role="status" data-dfl-site-notice className="mt-2 text-xs text-sky-200">{siteNotice}</p>}
+        <button type="button" aria-expanded={handoverOpen} onClick={()=>{setHandoverOpen(value=>!value);setHandoverReason('');}} disabled={isCompleting} className="mt-2 min-h-11 w-full rounded-xl px-3 text-xs font-bold text-zinc-400 active:bg-zinc-800 disabled:opacity-40">O cliente já recebeu este pedido</button>
+        {handoverOpen && <div className="mt-1 space-y-2">
+          <p className="text-xs text-zinc-400">Como o pedido chegou ao cliente?</p>
+          <div role="radiogroup" aria-label="Motivo da conclusão" className="flex flex-wrap gap-2">{RETURN_HANDOVER_REASONS.map(reason=><button key={reason} type="button" role="radio" aria-checked={handoverReason===reason} onClick={()=>setHandoverReason(reason)} className={'min-h-11 rounded-xl border px-3 text-xs font-bold '+(handoverReason===reason?'border-amber-400/40 bg-amber-500/15 text-amber-100':'border-zinc-800 text-zinc-300')}>{reason}</button>)}</div>
+          <button type="button" disabled={!handoverReason||isCompleting} onClick={()=>handleCompletionAction()} className="min-h-12 w-full rounded-xl border border-amber-500/30 text-xs font-black text-amber-200 disabled:opacity-40">Concluir com este motivo</button>
+        </div>}
+      </section>}
+      {!returnedToStore && <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4" aria-label="Ação operacional do pedido">
+        {(!delivery.completed || cancelled) && <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500">{delivery.completed||cancelled?'Encerramento':'Próximo passo'}</p>
+            <p className="text-[11px] font-black text-zinc-500">{delivery.completed||cancelled?'Encerramento':'Próximo passo'}</p>
             <h2 className="mt-1 text-sm font-black text-zinc-100">
               {cancelled ? 'Pedido cancelado' : delivery.completed ? (mode === 'pickup' ? 'Retirada finalizada' : 'Atendimento finalizado') : mode === 'pickup' ? 'Retirada na loja' : 'Entrega operacional'}
             </h2>
           </div>
           {logistics && !delivery.completed && !cancelled && (
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-bold ${routeIsClosed ? 'bg-zinc-800 text-zinc-400' : routeNotStarted ? 'bg-amber-400/10 text-amber-200' : 'bg-sky-500/10 text-sky-300'}`}>
+            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${routeIsClosed ? 'bg-zinc-800 text-zinc-400' : routeNotStarted ? 'bg-amber-400/10 text-amber-200' : 'bg-sky-500/10 text-sky-300'}`}>
               {routeIsClosed ? 'Rota fechada' : routeNotStarted ? 'Rota não iniciada' : 'Em rota'}
             </span>
           )}
-        </div>
+        </div>}
 
         {actionState === 'pickup_prepare' && !canManageKitchen && (
           <button type="button" onClick={markPickupReady}
-            disabled={isMarkingReady || isCompleting} aria-busy={isMarkingReady}
+            disabled={hasPendingPreparationReview(delivery)||isMarkingReady || isCompleting} aria-busy={isMarkingReady}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-black text-zinc-950 shadow-sm shadow-amber-900/10 active:scale-[0.99] disabled:opacity-55">
             {isMarkingReady ? <Loader2 size={19} className="animate-spin" /> : <PackageCheck size={19} />}
             {isMarkingReady ? 'Registrando prontidão…' : 'Marcar pronto para retirada'}
           </button>
         )}
 
+        {(actionState === 'pickup_confirm' || actionState === 'delivery_complete' || actionState === 'service_complete') && (
+          <div className="mb-3 empty:hidden">{pixHold
+            ? <p data-pix-hold role="status" className="px-1 text-xs font-medium text-amber-700 dark:text-amber-200">{SITE_PIX_HOLD_MESSAGE}</p>
+            : <ReceiveLaterChoice delivery={delivery} value={receiveChoice} onChange={setReceiveChoice} disabled={isCompleting}
+                onAdjustLimit={()=>router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(delivery.customer_id)}&condicoes=1`,true))} />}</div>
+        )}
         {actionState === 'pickup_confirm' && (
           <>
             <p role="status" className="mb-3 flex items-center gap-2 text-xs font-medium text-sky-300">
               <PackageCheck size={15} /> Pronto para retirada · Aguardando cliente
             </p>
             <button type="button" onClick={handleCompletionAction}
-              disabled={isCompleting || isMarkingReady} aria-busy={isCompleting}
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-sky-500 px-4 text-sm font-black text-white active:scale-[0.99] disabled:opacity-55">
+              disabled={pixHold||hasPendingPreparationReview(delivery)||isCompleting || isMarkingReady} aria-busy={isCompleting}
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 text-sm font-black text-zinc-950 active:scale-[0.99] disabled:opacity-55">
               {isCompleting ? <Loader2 size={19} className="animate-spin" /> : <CheckCheck size={19} />}
               {isCompleting ? 'Confirmando retirada…' : 'Confirmar retirada pelo cliente'}
             </button>
@@ -918,8 +1017,8 @@ function DeliveryDetailsContent() {
         )}
 
         {(actionState === 'delivery_complete' || actionState === 'service_complete') && (mode!=='counter'||Boolean(delivery.preparation_ready_at)) && (
-          <button type="button" onClick={handleCompletionAction} disabled={isCompleting || cancelled} aria-busy={isCompleting}
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-zinc-100 px-4 text-sm font-black text-zinc-950 active:scale-[0.99] disabled:opacity-55">
+          <button type="button" onClick={handleCompletionAction} disabled={pixHold || isCompleting || cancelled || (mode==='counter'&&hasPendingPreparationReview(delivery))} aria-busy={isCompleting}
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 text-sm font-black text-zinc-950 active:scale-[0.99] disabled:opacity-55">
             {isCompleting ? <Loader2 size={19} className="animate-spin" /> : <CheckCheck size={19} />}
             {isCompleting ? 'Registrando conclusão…' : mode === 'external_delivery' ? 'Confirmar entrega parceira' : mode === 'counter' ? 'Concluir atendimento de balcão' : 'Confirmar entrega ao cliente'}
           </button>
@@ -927,18 +1026,18 @@ function DeliveryDetailsContent() {
 
         {actionState === 'completed' && (
           <>
-            <div role="status" className="flex items-center gap-3 rounded-2xl border border-zinc-700/70 bg-zinc-950/45 p-3.5">
+            <div role="status" className="flex items-center gap-3">
               <CheckCircle2 size={21} className="shrink-0 text-emerald-400" />
-              <div className="min-w-0">
-                <p className="text-sm font-black text-zinc-100">{mode === 'pickup' ? 'Retirada concluída' : 'Pedido concluído'}</p>
-                {Boolean(delivery.completed_at) && <p className="mt-1 text-xs text-zinc-500">{dateTime(delivery.completed_at)}</p>}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-black text-zinc-100">{mode === 'pickup' ? 'Retirada concluída' : mode === 'delivery' ? 'Entrega concluída' : 'Atendimento concluído'}</p>
+                {Boolean(delivery.completed_at) && <p className="mt-0.5 text-xs text-zinc-500">{dateTime(delivery.completed_at)}</p>}
               </div>
+              <button type="button" onClick={handleCompletionAction} disabled={isCompleting || routeIsClosed} aria-label="Desfazer conclusão"
+                className="min-h-11 shrink-0 rounded-xl px-3 text-xs font-bold text-zinc-400 active:bg-zinc-800 disabled:opacity-40">
+                {isUndoing ? 'Desfazendo conclusão…' : isCompleting ? 'Salvando…' : 'Desfazer'}
+              </button>
             </div>
-            <button type="button" onClick={handleCompletionAction} disabled={isCompleting || routeIsClosed}
-              className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-transparent text-xs font-semibold text-zinc-400 active:bg-zinc-800 disabled:opacity-40">
-              {isCompleting ? 'Desfazendo conclusão…' : 'Desfazer conclusão'}
-            </button>
-            {routeIsClosed && <p className="mt-2 text-center text-[11px] text-zinc-500">Reabra a rota para desfazer a baixa.</p>}
+            {routeIsClosed && <p className="mt-2 text-[11px] text-zinc-500">Reabra a rota para desfazer a baixa.</p>}
           </>
         )}
 
@@ -958,34 +1057,53 @@ function DeliveryDetailsContent() {
         {sitePickup && !delivery.completed && !cancelled && (
           <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">Pedido do Site · prontidão sincronizada pelo fluxo comercial existente. Não usa o produtor manual.</p>
         )}
-      </section>
-
-      <div className={`grid gap-3 ${logistics ? 'grid-cols-2' : 'grid-cols-1'}`}>
-        {logistics && (
-          <button
-            onClick={() => window.open(mapsUrl, '_blank')}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-sky-500/25 bg-sky-500/10 text-xs font-bold text-sky-200 active:scale-[0.99]"
-          >
-            <Navigation size={18} />
-            Abrir Maps
-          </button>
+        {delivery.site_order_campaign_origin && (
+          <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Origem comercial: Campanha /p/{delivery.site_order_campaign_origin}</p>
         )}
+        {logistics && route && !cancelled && !delivery.completed && <div className="mt-2"><AttemptEntry route={route} deliveries={[delivery]} /></div>}
+      </section>}
 
-        <button
-          onClick={openWhatsApp}
-          className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-300 active:scale-[0.99]"
-        >
-          <MessageCircle size={18} />
-          WhatsApp
-        </button>
-      </div>
+      </OrderDetailPane>
+      <nav aria-label="Ações do pedido" data-dfl-hide-on-keyboard className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800 bg-zinc-950/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
+        <div className="mx-auto grid max-w-md grid-cols-4 gap-2">
+          <button type="button" onClick={openWhatsApp} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900">
+            <MessageCircle size={19} className="text-emerald-300" />Contato
+          </button>
+          <button type="button" disabled={!logistics||!mapsUrl} onClick={() => window.open(mapsUrl, '_blank')} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900 disabled:opacity-35">
+            <Navigation size={19} className="text-sky-300" />Destino
+          </button>
+          <button type="button" disabled={cancelled} onClick={() => { if (!cancelled) router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${delivery.id}${dateSuffix}`,true)); }} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900 disabled:opacity-35">
+            <Edit3 size={19} className="text-amber-300" />Editar
+          </button>
+          <div className="relative">
+            <button type="button" aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)} className="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900">
+              <MoreHorizontal size={19} className="text-zinc-400" />Mais
+            </button>
+            {moreOpen && <div role="menu" className="absolute bottom-16 right-0 w-52 overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 shadow-2xl">
+              {orderTabs.includes('mensagens') && <button role="menuitem" type="button" onClick={() => { setOrderTab('mensagens'); setMoreOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex min-h-12 w-full items-center gap-2 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><MessageCircle size={16} />Mensagens do pedido</button>}
+              {orderTabs.includes('cliente') && <button role="menuitem" type="button" onClick={() => { setOrderTab('cliente'); setMoreOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><UserRound size={16} />Cliente e relacionamento</button>}
+              <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); setOrderTab(orderTabs.includes('mensagens') ? 'mensagens' : 'pedido'); setTimeout(() => document.getElementById('historico-do-pedido')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><History size={16} className="text-violet-300" />Histórico</button>
+              <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); const text = deliveryMessageText(delivery, customer?.name, undefined, [delivery], typeof delivery.order_index === 'number' ? delivery.order_index + 1 : undefined, driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact', customer); const share = typeof navigator.share === 'function'; void (share ? navigator.share({ text }) : writeClipboardText(text).then(() => { toast.success('Pedido copiado.'); })).catch(error => { if (!(error instanceof Error && error.name === 'AbortError')) toast.error('Não foi possível compartilhar.'); }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Share2 size={16} className="text-sky-300" />Compartilhar pedido</button>
+              {isTrackingOwner && reallocationTargets(delivery, allRoutes).length > 0 && <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); setReallocateOpen(true); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Shuffle size={16} />Realocar entrega</button>}
+              {delivery.address_string && <button role="menuitem" type="button" onClick={() => { void writeClipboardText(delivery.address_string).then(() => toast.success('Endereço copiado.')).catch(() => toast.error('Não foi possível copiar.')); setMoreOpen(false); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Copy size={16} />Copiar endereço</button>}
+              {isTrackingOwner && cancellationChannel(delivery) === 'local' && <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); setCancelOpen(true); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-red-300 active:bg-zinc-800"><Ban size={16} />Cancelar pedido</button>}
+              {cancellationChannel(delivery) === 'site' && delivery.external_order_id && <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); void openDflAdmin(); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-red-300 active:bg-zinc-800"><Ban size={16} />Cancelar no Site</button>}
+            </div>}
+          </div>
+        </div>
+      </nav>
+      <OrderDetailPane tab="pedido" active={orderTab}>
 
-      <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
+      {(customer || logistics) && <h2 className="px-1 text-xs font-semibold text-zinc-400">Relacionamentos</h2>}
+      <section aria-label="Relacionamentos" data-dfl-order-relations className="empty:hidden overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
+        {/* Sem cadastro, o nome já está no título da ficha. */}
+        {customer && <InfoRow icon={UserRound} label="Cliente" value={name} detail={previousOrders ? `${previousOrders} ${previousOrders === 1 ? 'outro pedido' : 'outros pedidos'} no histórico` : undefined} avatar={<ProfileAvatar value={customer.avatar} />} onClick={() => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true))} />}
         {logistics && (
           <InfoRow
-            icon={Bike}
+            icon={RouteIcon}
             label="Rota"
             value={route?.name || 'Rota não encontrada'}
+            detail={routeStop ? `Parada ${routeStop.position} de ${routeStop.total}` : undefined}
             onClick={route ? () => router.push(withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}${dateSuffix}`,true)) : undefined}
           />
         )}
@@ -1023,6 +1141,15 @@ function DeliveryDetailsContent() {
           <InfoRow icon={AlertTriangle} label="Código deste pedido" value="Não informado — solicite ao cliente" />
         ) : null}
       </section>
+      {isTrackingOwner && <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`,true))}
+        className="flex min-h-12 w-full items-center gap-3 border-t border-zinc-800 text-left text-sm text-zinc-300">
+        <ShieldCheck size={17} className="text-zinc-500" aria-hidden="true"/><span className="flex-1">Histórico e acompanhamento</span><ChevronRight size={16} className="text-zinc-500" aria-hidden="true"/>
+      </button>}
+      </OrderDetailPane>
+      {cancelOpen && <OrderCancellationSheet delivery={delivery} onClose={() => setCancelOpen(false)} />}
+      {reallocateOpen && <ReallocateSheet delivery={delivery} from={route} targets={reallocationTargets(delivery, allRoutes)} onClose={() => setReallocateOpen(false)} />}
+      {/* Reserva o espaço da barra de ações fixa: nenhum conteúdo fica escondido embaixo dela. */}
+      <div aria-hidden className="h-[calc(5rem+env(safe-area-inset-bottom))]" />
 
       {isIfoodModalOpen && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in">
@@ -1102,12 +1229,14 @@ function InfoRow({
   icon: Icon,
   label,
   value,
+  detail,
   avatar,
   onClick,
 }: {
   icon: typeof MapPin;
   label: string;
   value: string;
+  detail?: string;
   avatar?: ReactNode;
   onClick?: () => void;
 }) {
@@ -1117,10 +1246,11 @@ function InfoRow({
         <Icon size={17} />
       </div>}
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{label}</p>
+        <p className="text-[11px] font-bold text-zinc-500">{label}</p>
         <p className="mt-1 break-words text-sm font-semibold leading-relaxed text-zinc-200">
           {value}
         </p>
+        {detail && <p className="mt-0.5 text-[11px] font-medium text-zinc-500">{detail}</p>}
       </div>
       {onClick && <ChevronRight size={16} className="ml-auto mt-2 shrink-0 text-sky-300" />}
     </>);

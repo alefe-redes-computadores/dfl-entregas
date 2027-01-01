@@ -1,3 +1,4 @@
+import { locationOrigin } from '@/lib/operation/resolved-location';
 import type { Delivery } from '@/types';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
 
@@ -35,7 +36,7 @@ export function routeStopBriefing(deliveries: Delivery[]): StopBrief[] {
       completed: stop.completed.length,
       urgent: active.some((d) => d.is_urgent === true),
       needsAddress: active.length > 0 && (!address || !numberPresent),
-      needsLocation: active.length > 0 && !active.some((d) => Boolean(String(d.maps_link || '').trim())),
+      needsLocation: active.length > 0 && !active.some((d) => locationOrigin(d.maps_link) === 'point'),
       missingIfoodCode,
     };
   });
@@ -45,13 +46,13 @@ export function briefingText(stops: StopBrief[], routeName: string): string {
   const pending = stops.filter((stop) => stop.pending > 0);
   return [
     `DFL Entregas · ${routeName}`,
-    `${pending.length} parada(s) pendente(s) · ${pending.reduce((sum, s) => sum + s.pending, 0)} pedido(s)`,
+    `${pending.length} ${pending.length===1?'parada pendente':'paradas pendentes'} · ${pending.reduce((sum, s) => sum + s.pending, 0)} ${(pending.reduce((sum, s) => sum + s.pending, 0))===1?'pedido':'pedidos'}`,
     ...pending.map((s, i) => [
       `${i + 1}. ${s.title} — ${s.address}`,
       s.orderIds.length ? `Pedidos: ${s.orderIds.map((id) => '#' + id).join(', ')}` : '',
       s.urgent ? 'URGENTE' : '',
       s.needsAddress ? 'CONFERIR ENDEREÇO' : '',
-      s.missingIfoodCode ? `${s.missingIfoodCode} código(s) iFood pendente(s)` : '',
+      s.missingIfoodCode ? `${s.missingIfoodCode} ${s.missingIfoodCode===1?'código':'códigos'} iFood ${s.missingIfoodCode===1?'pendente':'pendentes'}` : '',
     ].filter(Boolean).join(' | ')),
   ].join('\n');
 }

@@ -14,7 +14,7 @@ export function queueDeliveryDocuments<T>(
   const ids = [...new Set(deliveryIds)];
   if (!ids.length) return persist(); // rota vazia conserva comportamento legado.
   if (ids.some((id) => typeof id !== 'string' || !id.trim())) {
-    return Promise.reject(new Error('R94: lote sem IDs válidos de pedidos.'));
+    return Promise.reject(new Error('Não foi possível salvar: lote sem pedidos válidos.'));
   }
   ids.sort(); // rastreio determinístico e depuração consistente.
 

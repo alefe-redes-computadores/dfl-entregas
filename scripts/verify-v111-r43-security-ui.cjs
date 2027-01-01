@@ -37,7 +37,7 @@ for(const file of ['app/loja/page.tsx','app/rotas/page.tsx','app/entregas/page.t
 }
 const routes=fs.readFileSync('app/rotas/page.tsx','utf8');ok(routes.includes('for (const route of dayRoutes)'),'Contadores de rota em passagem unica');
 const deliveries=fs.readFileSync('app/entregas/page.tsx','utf8');ok(deliveries.includes('for (const delivery of dayDeliveries)'),'Contadores de entregas em passagem unica');
-ok(deliveries.includes('if (!delivery.completed && !cancelled) result.pending++'),'Canceladas nao entram nas pendentes');
+ok(deliveries.includes('if (isOpenOrder(delivery)) result.pending++') && fs.readFileSync('lib/operation/active-orders.ts','utf8').includes('!isCancelledSiteDelivery(delivery)'),'Canceladas nao entram nas pendentes');
 const store=fs.readFileSync('app/loja/page.tsx','utf8');ok(store.includes('loadHolidayCalendar(new Date().getFullYear())'),'Loja usa cache de feriados');ok(!store.includes('fetch(\n      `https://brasilapi.com.br/api/feriados/v1/${year}`'),'fetch cru de feriados removido');
 const pre=fs.readFileSync('scripts/pre-apk.cjs','utf8');const all=[...pre.matchAll(/^\s*'(scripts\/[^']+\.cjs)'/gm)].map(m=>m[1]);
 ok(all.length>=168,'suites anteriores R43 preservadas');ok(new Set(all).size===all.length,'nenhuma suite duplicada');

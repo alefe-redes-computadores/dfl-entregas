@@ -22,13 +22,13 @@ for(const [pat,label] of [
  ['role="dialog"','diálogo sem alerta nativo'],['aria-modal="true"','acessibilidade do diálogo'],
  ['requirePhrase','frase explícita para ações críticas'],['disabled={!confirmable}','confirmação travada até preencher frase'],
  ['onCancel','cancelamento sempre disponível'],['onConfirm','ação só por interação explícita'],
- ['event.key === \'Escape\'','fechamento por teclado'],
+ ['useOperationalDialog(','fechamento por teclado'],
  ])ok(dialog.includes(pat),label);
 ok(touch.includes('Capacitor.isNativePlatform()')&&touch.includes('Haptics.impact')&&touch.includes('catch(() => undefined)'),
  'feedback tátil leve e seguro, somente no nativo');
 ok(common.includes('StaffPageHeader')&&common.includes('StaffMetric')&&common.includes('StaffEmpty')&&common.includes('StaffNavRow')&&common.includes('StaffPanel'),
  'fundação premium compartilhada entre telas');
-ok(common.includes('min-h-14')&&common.includes('rounded-[23px]'),'áreas de toque e cards compactos');
+ok(require('./lib/design-contracts.cjs').touchTarget(common),'áreas de toque e cards compactos');
 const portal=read(files[3]);
 ok(!portal.includes('window.alert(')&&!portal.includes('window.confirm('),'portal sem pop-ups nativos');
 ok(portal.includes('toast.warning(')&&portal.includes('toast.success(')&&portal.includes('toast.error('),'feedback de erro e sucesso no portal');

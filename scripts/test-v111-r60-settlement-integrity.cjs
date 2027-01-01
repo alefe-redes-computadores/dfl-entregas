@@ -9,19 +9,20 @@ const normalize=(s)=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'
 const belongs=(r,m)=>r.motoboy_id?r.motoboy_id===m.id:normalize(r.motoboy_name)===normalize(m.name);
 const dateKey=(r)=>r.operational_date||'2026-10-21';
 const groups=(ds)=>{const map=new Map();for(const item of ds){const key=item.address_string||item.id; if(!map.has(key))map.set(key,[]);map.get(key).push(item);}return [...map.values()];};
-function load(file,bindings){const code=fs.readFileSync(file,'utf8');const compiled=ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};const require=(name)=>{if(!Object.prototype.hasOwnProperty.call(bindings,name))throw Error('unknown import '+name);return bindings[name];};vm.runInNewContext(compiled,{module:mod,exports:mod.exports,require,Date,Intl,Number,Math,Set,Map,Array,String},{timeout:8000});return mod.exports;}
+const newModules=require('./helpers/new-modules.cjs');
+function load(file,bindings){bindings=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(newModules),Object.getOwnPropertyDescriptors(bindings||{})));const code=fs.readFileSync(file,'utf8');const compiled=ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};const require=(name)=>{if(!Object.prototype.hasOwnProperty.call(bindings,name))throw Error('unknown import '+name);return bindings[name];};vm.runInNewContext(compiled,{module:mod,exports:mod.exports,require,Date,Intl,Number,Math,Set,Map,Array,String},{timeout:8000});return mod.exports;}
 const settlementTasks=load('lib/motoboy-settlement-tasks.ts',{
  '@/lib/motoboy-analytics':{operationalDateKey:()=> '2026-10-21',routeBelongsToMotoboy:belongs},
  '@/lib/operational-exclusions':{isInternalOperationalMotoboy:()=>false},
  '@/lib/operational-time':{routeOperationalDateKey:dateKey},
- '@/lib/route-closure-eligibility':{activeRouteDeliveries:active},
+ '@/lib/route-closure-eligibility':{activeRouteDeliveries:active,courierDeliveries:active},
 });
 const ready=settlementTasks.buildPendingMotoboySettlements;
 const returnRules=load('lib/operation/return-to-store.ts',{});
-const analytics=load('lib/motoboy-analytics.ts',{
+const analytics=load('lib/motoboy-analytics.ts',{'@/lib/delivery-finance':load('lib/delivery-finance.ts',{}),'@/lib/format-money':load('lib/format-money.ts',{}),
  '@/lib/route-cash-flow':{routeCashFlow:(deliveries)=>{const cashOrders=deliveries.filter(d=>d.payment_method==='dinheiro'&&!d.is_paid);const customerCharges=cashOrders.reduce((sum,d)=>sum+Math.max(0,Number(d.customer_charge??d.value)||0),0);const tenderedCash=cashOrders.reduce((sum,d)=>{const charge=Math.max(0,Number(d.customer_charge??d.value)||0);return sum+Math.max(charge,Number(d.change_for)||0)},0);return {cashOrders,customerCharges,tenderedCash}}},
  '@/lib/route-stops':{groupDeliveriesByStop:groups},
- '@/lib/route-closure-eligibility':{activeRouteDeliveries:active},
+ '@/lib/route-closure-eligibility':{activeRouteDeliveries:active,courierDeliveries:active},
  '@/lib/operation/return-to-store':returnRules,
 });
 const make=(id,rid,more={})=>({id,route_id:rid,completed:true,address_string:id,payment_method:'dinheiro',value:25,change_for:30,is_paid:false,...more});
@@ -74,7 +75,7 @@ same(large.length,0,'unfinished valid orders prevent settlement across large his
 const settlementAuthority=load('lib/motoboy-settlement-authority.ts',{});
 const ledger=load('lib/motoboy-ledger.ts',{
  '@/lib/motoboy-settlement-authority':settlementAuthority,
- '@/lib/route-closure-eligibility':{activeRouteDeliveries:active},
+ '@/lib/route-closure-eligibility':{activeRouteDeliveries:active,courierDeliveries:active},
  '@/lib/motoboy-analytics':{getMotoboyRoutes:(motoboy,routes)=>routes.filter(r=>belongs(r,motoboy)),operationalDateKey:()=> '2026-10-21',routeOperationalDate:r=>r.created_at||'2026-10-21T12:00:00-03:00'},
 }).buildMotoboyLedger;
 const ledgerRoutes=Array.from({length:150},(_,i)=>({...route('r'+i),created_at:'2026-10-21T12:00:00-03:00'}));

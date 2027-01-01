@@ -59,7 +59,7 @@ export function parseKeetaOrdersText(raw: string): ParsedIfoodOrder[] {
   else if (/\bdinheiro\b/i.test(payment)) result.paymentMethod = 'dinheiro';
   const paymentEvidence=lines.filter(line=>! /^(?:obs|nota|cliente|nome|endere[cç]o|rua)\b/i.test(line));
   const negative=paymentEvidence.some(line=>/\b(?:n[aã]o\s+(?:est[aá]\s+)?pag[oa]|pagamento\s+(?:pendente|recusado|n[aã]o\s+aprovado)|a\s+pagar|cobrar\s+na\s+entrega)\b/i.test(line));
-  const positive=paymentEvidence.some(line=>/\b(?:pago\s+no\s+app|pagamento\s+aprovado|pago\s+online|j[aá]\s+pago|pr[eé]-?pago)\b/i.test(line)||/^(?:R\$\s*)?\d+[.,]\d{2}\s+pag[oa]$/i.test(line));
+  const positive=paymentEvidence.some(line=>/\b(?:pago\s+no\s+app|pagamento\s+aprovado|pago\s+online|j[aá]\s+pago|pr[eé]-?pago)\b/i.test(line)||/^(?:R\$\s*)?\d+[.,]\d{2}\s+pag[oa]$/i.test(line)||/^(?:(?:forma\s+de\s+)?pagamento\s*[:\-]\s*)?pag[oa]$/i.test(line));
   result.isPaid = positive&&!negative;
   if(negative&&positive)result.paymentReview=true;
 

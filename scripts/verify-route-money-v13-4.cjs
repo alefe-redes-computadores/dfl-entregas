@@ -3,8 +3,8 @@ const read = (path) => fs.readFileSync(path, 'utf8');
 const cash = read('lib/route-cash-flow.ts');
 const plan = read('lib/route-change-plan.ts');
 const input = read('components/routes/MoneyDraftInput.tsx');
-const edit = read('app/rotas/editar/page.tsx');
-const create = read('app/rotas/nova/page.tsx');
+const edit = read('app/rotas/editar/page.tsx') + read('components/routes/RouteFields.tsx');
+const create = read('app/rotas/nova/page.tsx') + read('components/routes/RouteFields.tsx');
 const whatsapp = read('lib/whatsapp.ts');
 const checks = [
  ['máscara brasileira central',cash.includes('moneyValueToDraft')&&cash.includes("replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.')")],

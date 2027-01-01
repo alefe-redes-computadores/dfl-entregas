@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const ts = require('typescript');
 const Module = require('node:module');
 const path = require('node:path');
-function load(file, mocks={}) {
+function load(file, mocks={}) {mocks=Object.defineProperties({},Object.assign(Object.getOwnPropertyDescriptors(require('./helpers/new-modules.cjs')),Object.getOwnPropertyDescriptors(mocks||{})));
   const code = ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
   assert.equal(code.diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error).length,0);
   const m=new Module(path.resolve(file),module);m.filename=path.resolve(file);m.paths=module.paths;
@@ -13,7 +13,8 @@ function load(file, mocks={}) {
   m._compile(code.outputText,m.filename);return m.exports;
 }
 const finance=load('lib/delivery-finance.ts');
-const cash=load('lib/route-cash-flow.ts',{'@/lib/delivery-finance':finance,'@/lib/integration/site-order':{isCancelledSiteDelivery:d=>d.site_order_status==='cancelado'}});
+const siteOrder={isCancelledSiteDelivery:d=>d.site_order_status==='cancelado'};
+const cash=load('lib/route-cash-flow.ts',{'@/lib/operation/order-cancellation':load('lib/operation/order-cancellation.ts',{'@/lib/integration/site-order':siteOrder}),'@/lib/delivery-finance':finance,'@/lib/integration/site-order':{isCancelledSiteDelivery:d=>d.site_order_status==='cancelado'}});
 const plan=load('lib/route-change-plan.ts',{'@/lib/route-cash-flow':cash,'@/lib/route-stops':{deliveryStopKey:d=>d.stop_group_id||d.id,stopNumberMap:ds=>new Map([...new Set(ds.map(d=>d.stop_group_id||d.id))].map((id,i)=>[id,i+1]))}});
 const make=(id,charge,tender,extra={})=>({id,value:charge,customer_charge:charge,change_for:tender,payment_method:'dinheiro',is_paid:false,...extra});
 const route=[make('manual',63,100),make('ifood',1.9,5,{value:31.9,origin:'ifood',ifood_id:'test-id'})];

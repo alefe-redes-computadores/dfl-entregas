@@ -1,10 +1,13 @@
 import 'server-only';
+import { recipientOptedOut } from '@/lib/integration/server/customerPreference';
 import { createHmac } from 'node:crypto';
 import { adminDb } from './admin';
 import { normalizeManualMessagePhone, planManualMessage, type ManualDeliveryRecord, type ManualMessageReason, type ManualRouteRecord } from '../manualMessagingPolicy';
 import { manualPickupItems } from '../manualPickupPolicy';
 import { manualDepartureStopContext, type DepartureStopContext } from '../manualFirstStopPolicy';
 import type { Delivery, Route } from '@/types';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 
 export type ManualMessageResult = { status: 'off'|'skipped'|'queued'|'duplicate'|'failed'; reason?: string };
 const off = (): ManualMessageResult => ({status:'off',reason:'manual_messages_disabled'});
@@ -73,7 +76,7 @@ const siteEndpoint = () => {
   const secret = process.env.DFL_INTEGRATION_SIGNING_SECRET?.trim();
   if (!raw || !secret) return null;
   const url = new URL(raw);
-  if (url.protocol !== 'https:' || !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)) return null;
+  if (url.protocol !== 'https:' || !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)||refusedByIsolation(url)) return null;
   return { url: `${url.origin}/api/integration/manual-messaging`, secret };
 };
 
@@ -87,6 +90,7 @@ async function forward(delivery: ManualDeliveryRecord, reason: ManualMessageReas
   // Preserva o motivo histórico esperado pela MSG-M7, sem afrouxar r8Authorized.
   if(!r8Authorized(plan.phone))return {status:'skipped',reason:
     process.env.DFL_MANUAL_MESSAGING_SCOPE === 'canary' ? 'not_pilot_phone' : 'recipient_not_authorized'};
+  if (await recipientOptedOut(plan.phone)) return {status:'skipped',reason:'customer_opted_out'};
   const target = siteEndpoint();
   if (!target) return {status:'failed',reason:'bridge_configuration_invalid'};
   // R54: mesmo payload.items estruturado que ja funciona na retirada.
@@ -107,7 +111,7 @@ async function forward(delivery: ManualDeliveryRecord, reason: ManualMessageReas
   // R16: a ponte deve aguardar ingest (ate 6s) + wake (ate 4,5s); sem retry em timeout incerto.
   const timer = setTimeout(() => controller.abort(),14000);
   try {
-    const response = await fetch(target.url,{method:'POST',headers:{'content-type':'application/json','x-dfl-timestamp':timestamp,'x-dfl-signature':signature,'x-dfl-event-id':event.event_id},body,cache:'no-store',signal:controller.signal});
+    const response = await siteFetch(target.url,{method:'POST',headers:{'content-type':'application/json','x-dfl-timestamp':timestamp,'x-dfl-signature':signature,'x-dfl-event-id':event.event_id},body,cache:'no-store',signal:controller.signal});
     const result = await response.json().catch(()=>null) as {ok?:boolean;queued?:boolean;duplicate?:boolean;error?:string}|null;
     if (!response.ok || result?.ok!==true) return {status:'failed',reason:response.status===403?'site_gate_off':`site_http_${response.status}`};
     if(result.duplicate===true) return {status:'duplicate'};

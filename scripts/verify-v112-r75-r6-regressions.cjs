@@ -7,7 +7,7 @@ const nova=read('app/entregas/nova/page.tsx');
 const source=read('lib/ifood-parser-quality.ts');
 const v78=read('scripts/verify-v78-ifood-live-guide.cjs');
 ok(v78.includes('Modelo iFood: #1234')&&v78.includes('Exemplo 99Food: 123456'),'modelo iFood e 99Food protegidos no V78');
-ok(nova.includes('Modelo iFood: #1234 12345678')&&nova.includes('Exemplo 99Food: 123456')&&nova.includes('isFood99 ?'),'guia contextual por plataforma');
+ok(nova.includes('<PlatformImport origin={origin}')&&["ifood: 'Modelo iFood: #1234 12345678","food99: 'Exemplo 99Food: 123456",'examples[origin]'].every(t=>read('components/deliveries/form/PlatformImport.tsx').includes(t)),'guia contextual por plataforma');
 ok(nova.includes('Guia de preenchimento')&&nova.includes('deferredMagicText')&&source.includes("key: 'payment'"),'guia e parse progressivo preservados');
 ok(!nova.includes('inboxParsedRef.current = draft.parsed'),'Caixa nao exige segunda acao');
 const hydrate=nova.slice(nova.indexOf('inboxSeeded.current = true;'),nova.indexOf("toast.info('Rascunho carregado da Caixa de Entrada',"));

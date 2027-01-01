@@ -10,12 +10,12 @@ for(const file of ['components/home/DeliveryCard.tsx','app/loja/page.tsx','lib/d
 const card=read('components/home/DeliveryCard.tsx'),store=read('app/loja/page.tsx');
 ok(card.includes('moveDeliveryToIndex(route.id, delivery.id, boundedTarget)'),'reordenacao usa store existente por parada');
 ok(card.includes("route.status === 'aberta' && !delivery.completed")&&card.includes('pendingCount > 1'),'nao move rota fechada ou parada concluida');
-ok(card.includes('role="group" aria-label="Subir ou descer parada" className="flex')&&!card.includes('rounded-xl border border-zinc-800 bg-zinc-950 sm:flex'),'setas voltaram ao Android');
+ok(require('./lib/design-contracts.cjs').visibleGroup(card,'Subir ou descer parada')&&!card.includes('rounded-xl border border-zinc-800 bg-zinc-950 sm:flex'),'setas voltaram ao Android');
 ok(card.includes('Mover uma posição para cima')&&card.includes('Mover uma posição para baixo')&&card.includes('disabled={reorderBusy || (position || 1) <= 1}'),'setas acessiveis, bloqueio por operacao e limites');
 ok(card.includes('setMoveSheetOpen(true)')&&card.includes('toggleStopLock')&&card.includes('moveSheetOpen'),'move sheet e fixar permanecem');
 ok(!card.includes('toggleDeliveryExpansion(item.id, false)')&&!card.includes('if (delivery.is_expanded) toggleDeliveryExpansion(delivery.id, false)'), 'abrir um cartão não fecha os demais nem reinicializa ao montar');
 ok(card.includes('toggleDeliveryExpansion(delivery.id, !isExpanded)'),'minimizar continua explícito');
-ok(card.includes('aria-label="Minimizar esta parada"') && card.includes('aria-label="Expandir detalhes da parada"') && card.includes('Toque normal abre o PEDIDO') && card.includes('router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true))'), 'expansao dedicada e toque normal navega a ficha do pedido');
+ok(card.includes('aria-label="Minimizar esta parada"') && card.includes('aria-label="Expandir detalhes da parada"') && card.includes('openOrderDetails(delivery.id);\n          }}') && !card.includes('toggleDeliveryExpansion(delivery.id, !isExpanded);\n          }}') && card.includes("if (dx > 0) void handleTriggerAction('expand');") && card.includes('aria-label="Abrir ficha individual do pedido"') && !card.includes('Expandir detalhes da parada" className="ml-auto'), 'toque no cartão abre a ficha; arraste à direita expande; alternativa acessível aos gestos');
 ok(card.includes('channelStyle.rail')&&card.includes('data-dfl-origin-rail')&&card.includes('w-[3px]')&&card.includes('<DeliveryOriginBadge channel={visualOrigin} square/>'),'RT01-R3: faixa relacional discreta, badge oficial e ícones Lucide');
 for(const label of ["label: 'IFOOD'","label: '99FOOD'","label: 'SITE'","label: 'LOJA'","label: 'MISTO'"])ok(card.includes(label),'origem distinta '+label);
 ok(!card.includes("label: 'WHATSAPP'"),'origem WhatsApp não substitui Loja');

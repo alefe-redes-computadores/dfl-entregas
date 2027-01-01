@@ -65,7 +65,8 @@ eq(review.sitePreparationReminder({scheduled_for:'invalido',completed:false},now
 const panel=sources['components/store/SiteInboxPanel.tsx'],loja=sources['app/loja/page.tsx'],store=sources['store/useAppStore.ts'],pre=read('scripts/pre-apk.cjs');
 for(const p of ['siteReviewHints(delivery)','sitePreparationReminder(delivery,clock,sitePreparationLeadMinutes)','Outras ações · conciliar ou arquivar','Mostrar ID completo','site_order_timeline','Conferir dados','allocate(delivery.id','archiveSiteDelivery(archiveId,reason)'])ok(panel.includes(p),'Caixa preserva '+p);
 ok(panel.indexOf('Outras ações · conciliar ou arquivar')<panel.lastIndexOf("onClick={()=>requestArchive(delivery,'manual')}") ,'ações secundárias dentro de menu');
-ok(loja.includes('Agendados · lembrar preparação')&&loja.includes('saveQuickPreference({sitePreparationLeadMinutes:minutes})'),'Loja persiste 15/30/60');
+const prefs=read('app/mais/preferencias/page.tsx');
+ok(loja.includes('Lembrete de preparo do Site')&&prefs.includes('save({sitePreparationLeadMinutes: v})'),'Preferências persiste 15/30/60 e a Loja mostra o valor');
 ok(store.includes('sitePreparationLeadMinutes?: 15 | 30 | 60;'),'preferência tipada');
 ok(!/\b(?:getDocs|onSnapshot|collection|runTransaction|updateDoc)\s*\(/.test(sources['lib/operation/site-review-hints.ts']+sources['lib/integration/site-guest-identity.ts']),'helpers puros');
 ok(pre.includes("'scripts/test-r299-integridade-site-p6.cjs'"),'P6 obrigatória no PRE-APK');

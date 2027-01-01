@@ -47,6 +47,7 @@ export function traceSummary(events: TraceEvent[], completed: boolean): TraceSum
   if (failed) return { ...base, verdict: 'relay_failed', headline: 'Falha no envio ao Site', detail: 'Há eventos com erro ou bloqueados na fila reversa. Examine o erro e o número de tentativas.' };
   if (pending) return { ...base, verdict: 'relay_pending', headline: 'Sincronização ainda pendente', detail: 'Há evento aguardando processamento ou em execução na fila Entregas → Site.' };
   if (completed && !terminal.length) return { ...base, verdict: 'no_terminal_event', headline: 'Conclusão sem evento observado', detail: 'Entrega concluída, mas a amostra da fila não mostrou delivery.completed. Conferir reconciliador e limite da consulta.' };
+  if (!sent && relevant.some(event => event.status === 'superseded')) return { ...base, verdict: 'no_event', headline: 'Evento logístico superado', detail: 'O evento não será reenviado. A disposição não prova aceite do relay nem envio pelo WhatsApp.' };
   if (sent) return { ...base, verdict: 'site_accepted', headline: 'Site aceitou o evento', detail: 'O Site respondeu com sucesso ao relay; isso NÃO confirma que o bot enviou ou que o cliente recebeu WhatsApp.' };
   return { ...base, verdict: 'no_event', headline: 'Nenhum evento logístico encontrado', detail: 'Não encontramos eventos relevantes na consulta limitada. Pode ser pedido sem evento esperado, sincronização não iniciada ou amostra incompleta.' };
 }

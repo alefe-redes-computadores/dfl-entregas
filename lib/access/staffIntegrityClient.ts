@@ -5,6 +5,7 @@ import {auth} from '@/lib/firebase';
 import {isSuperadminUid} from './roles';
 import {safeUid} from './staffReadinessPolicy';
 import type {IntegritySummary} from './staffIntegrityPolicy';
+import { clientCredentials } from '@/lib/native/client-credentials';
 function endpoint(uid:string){
   const relative=`/api/access/integrity?uid=${encodeURIComponent(uid)}`;
   if(!Capacitor.isNativePlatform())return relative;
@@ -19,7 +20,7 @@ export async function inspectStaffIntegrity(uid:string):Promise<IntegritySummary
   const controller=new AbortController();
   const timer=window.setTimeout(()=>controller.abort(),30000);
   try{
-    const res=await fetch(endpoint(uid),{method:'GET',headers:{authorization:`Bearer ${token}`},cache:'no-store',credentials:'omit',signal:controller.signal});
+    const res=await fetch(endpoint(uid),{method:'GET',headers:{authorization:`Bearer ${token}`},cache:'no-store',credentials:clientCredentials(),signal:controller.signal});
     if(!(res.headers.get('content-type')||'').includes('application/json'))throw new Error(`Resposta inesperada do servidor (HTTP ${res.status}).`);
     const data=await res.json() as IntegritySummary&{error?:string};
     if(!res.ok||data.ok!==true||data.uid!==uid||data.verification!=='sample_only'||!Array.isArray(data.areas))throw new Error(data.error||`Auditoria indisponível (HTTP ${res.status}).`);

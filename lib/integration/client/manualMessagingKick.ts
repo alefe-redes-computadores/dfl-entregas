@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
+import { clientCredentials } from '@/lib/native/client-credentials';
 export type ManualKickResult={ok?:boolean;status?:'off'|'skipped'|'queued'|'duplicate'|'failed';reason?:string};
 /** Motivos seguros, sem expor número, token, identidade nem configuração sensível. */
 export function manualPickupResultDescription(result: ManualKickResult): string {
@@ -12,6 +13,7 @@ export function manualPickupResultDescription(result: ManualKickResult): string 
     canary_legacy_scope_mismatch:'Canário não corresponde ao escopo histórico.',
     pilot_not_configured:'Número piloto indisponível para este escopo.',
     not_pilot_phone:'Telefone não autorizado para o canário.',
+    customer_opted_out:'O cliente pediu para não receber mensagens.',
     not_authorized_phone:'Telefone não pertence à lista de homologação.',
     approved_list_invalid:'Lista de telefones autorizados inválida ou incompleta.',
     rollout_not_approved:'Liberação geral ainda não aprovada.',
@@ -47,7 +49,7 @@ export async function kickManualCreated(deliveryId:string):Promise<ManualKickRes
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),16000);
   try{
     const token=await user.getIdToken();
-    const response=await fetch(url,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({action:'created',deliveryId}),cache:'no-store',credentials:'omit',keepalive:true,signal:controller.signal});
+    const response=await fetch(url,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({action:'created',deliveryId}),cache:'no-store',credentials:clientCredentials(),keepalive:true,signal:controller.signal});
     const parsed=await response.json().catch(()=>null) as ManualKickResult|null;
     return parsed&&typeof parsed==='object'?{...parsed,ok:response.ok&&parsed.ok===true}:{ok:false,status:'failed',reason:'invalid_response'};
   }catch{return {ok:false,status:'failed',reason:'bridge_unavailable'};}
@@ -65,7 +67,7 @@ export async function kickManualPickup(deliveryId:string, action:'created'|'prep
   try{
     const token=await user.getIdToken();
     const response=await fetch(url,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
-      body:JSON.stringify({action,deliveryId}),cache:'no-store',credentials:'omit',keepalive:true,signal:controller.signal});
+      body:JSON.stringify({action,deliveryId}),cache:'no-store',credentials:clientCredentials(),keepalive:true,signal:controller.signal});
     const parsed=await response.json().catch(()=>null) as ManualKickResult|null;
     return parsed&&typeof parsed==='object'?{...parsed,ok:response.ok&&parsed.ok===true}:{ok:false,status:'failed',reason:'invalid_response'};
   }catch{return {ok:false,status:'failed',reason:'response_uncertain'};}
@@ -79,19 +81,31 @@ export async function kickBotRecovery(deliveryId:string,contactRevision:string,s
   const url=Capacitor.isNativePlatform()?`${origin}/api/integration/bot-recovery`:'/api/integration/bot-recovery';
   try{
     const token=await user.getIdToken();
-    const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId,contactRevision,stages}),cache:'no-store',credentials:'omit',keepalive:true,signal:AbortSignal.timeout(35000)});
+    const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId,contactRevision,stages}),cache:'no-store',credentials:clientCredentials(),keepalive:true,signal:AbortSignal.timeout(35000)});
     const reply=await res.json().catch(()=>null);
     return reply&&typeof reply==='object'?{...reply,ok:res.ok&&reply.ok===true}:{ok:false,status:'review_required'};
   }catch{return {ok:false,status:'review_required'};}
 }
 
-export async function reviewBotRecovery(deliveryId:string):Promise<Array<{eventType:string;label:string}>|null>{
- const user=auth.currentUser;if(!user)return null;
+/** MSG04: "desligado", "servidor não respondeu" e "sem conexão" são situações diferentes; nenhuma vira "nada a enviar". */
+export type RecoveryReview={state:'reviewed';stages:Array<{eventType:string;label:string}>}|{state:'off'|'skipped'|'server'|'network';reason?:string};
+export async function reviewBotRecovery(deliveryId:string):Promise<RecoveryReview>{
+ const user=auth.currentUser;if(!user)return {state:'network'};
  const origin=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
  const url=Capacitor.isNativePlatform()?origin+'/api/integration/bot-recovery':'/api/integration/bot-recovery';
  try{
   const token=await user.getIdToken();
   const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId,action:'review'}),cache:'no-store',signal:AbortSignal.timeout(15000)});
-  const data=await res.json();return res.ok&&data?.status==='reviewed'&&Array.isArray(data.stages)?data.stages:null;
- }catch{return null;}
+  const data=await res.json().catch(()=>null);
+  if(res.ok&&data?.status==='reviewed'&&Array.isArray(data.stages))return {state:'reviewed',stages:data.stages};
+  if(res.ok&&data?.status==='off')return {state:'off'};
+  if(res.ok&&data?.status==='skipped')return {state:'skipped',reason:data.reason};
+  return {state:'server',reason:data?.reason};
+ }catch{return {state:'network'};}
+}
+export function recoveryReviewExplanation(review:Exclude<RecoveryReview,{state:'reviewed'}>):{title:string;detail:string}{
+ if(review.state==='off')return {title:'Recuperação desligada no servidor',detail:'Os avisos anteriores não podem ser conferidos enquanto o recurso estiver desativado. Os próximos avisos seguem normalmente.'};
+ if(review.state==='skipped')return {title:'Nada a recuperar neste estado',detail:review.reason==='invalid_phone'?'O telefone salvo no servidor não é válido. Confira o número e tente de novo.':'O servidor entende que o pedido ou a rota mudou. Atualize e confira novamente.'};
+ if(review.state==='network')return {title:'Sem conexão com o servidor',detail:'Não foi possível consultar. Nada foi enviado.'};
+ return {title:'Não foi possível consultar',detail:'O servidor de mensagens não respondeu. Não dá para confirmar quais avisos foram enviados. Nada foi enviado agora.'};
 }

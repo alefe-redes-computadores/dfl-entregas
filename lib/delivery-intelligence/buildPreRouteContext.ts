@@ -1,5 +1,6 @@
 // lib/delivery-intelligence/buildPreRouteContext.ts
 
+import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
 import type {
   Customer,
   Delivery,
@@ -63,10 +64,7 @@ export function buildPreRouteContext(input: {
 
   const neighborhoods = routeDeliveries
     .map((delivery) =>
-      customerMap
-        .get(delivery.customer_id)
-        ?.neighborhood
-        ?.trim(),
+      neighborhoodForReport(customerMap.get(delivery.customer_id)?.neighborhood),
     )
     .filter(
       (value): value is string =>
@@ -94,16 +92,10 @@ export function buildPreRouteContext(input: {
     const to = routeDeliveries[index];
 
     const fromNeighborhood =
-      customerMap
-        .get(from.customer_id)
-        ?.neighborhood
-        ?.trim();
+      neighborhoodForReport(customerMap.get(from.customer_id)?.neighborhood);
 
     const toNeighborhood =
-      customerMap
-        .get(to.customer_id)
-        ?.neighborhood
-        ?.trim();
+      neighborhoodForReport(customerMap.get(to.customer_id)?.neighborhood);
 
     if (!fromNeighborhood || !toNeighborhood) {
       continue;

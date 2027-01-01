@@ -1,5 +1,7 @@
 # DFL Entregas
 
+> **Antes de trabalhar:** ler [`AGENTS.md`](AGENTS.md) (governança e autoridade), [`docs/ONE-CONTINUIDADE.md`](docs/ONE-CONTINUIDADE.md) (estado e índice) e [`docs/ONE-PREMIUM-DESIGN-DNA.md`](docs/ONE-PREMIUM-DESIGN-DNA.md). As seções abaixo descrevem a fundação inicial e são históricas.
+
 
 Fundação do app: tipagens, store Zustand (mock), layout (Header + BottomNav) e a tela Início com Accordions de rotas + DeliveryCard funcional.
 

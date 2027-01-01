@@ -24,7 +24,8 @@ const db={collection:c=>({doc:i=>c+'/'+i}),runTransaction:async fn=>{
  const result=await fn({get:async key=>({exists:rows.has(key),data:()=>rows.get(key)}),create:(key,v)=>{assert(!rows.has(key));staged.set(key,v)},update:(key,v)=>staged.set(key,{...rows.get(key),...v})});
  for(const [k,v] of staged)rows.set(k,v);return result;
 }};
-const receiver=load('lib/integration/server/sitePixConfirmation.ts',{'server-only':{},'node:crypto':{createHash},'./admin':{adminDb:db},'../identity':identity,'../site-order':{siteDeliveryId},'@/lib/delivery-finance':finance});
+const receiptIntegrity=load('lib/integration/server/receiptIntegrity.ts',{'node:crypto':{createHash}});
+const receiver=load('lib/integration/server/sitePixConfirmation.ts',{'server-only':{},'node:crypto':{createHash},'./admin':{adminDb:db},'./receiptIntegrity':receiptIntegrity,'../identity':identity,'../site-order':{siteDeliveryId},'@/lib/delivery-finance':finance});
 (async()=>{
  const out=await builder.buildAtomicSitePixRecord(paid,at);
  const hash='pix-entregas-v1-'+createHash('sha256').update(JSON.stringify([orderId,at,6300,'cash_to_pix_v1'])).digest('hex');

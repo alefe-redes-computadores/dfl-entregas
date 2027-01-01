@@ -16,7 +16,7 @@ ok(!form.includes('setNotifyWhatsappPreference'),'nao existe autorizacao implici
 ok(form.includes('manualOrderConsentAtSave({phone, customerName, origin, orderId, fulfillmentMode') && form.includes('const notifyWhatsapp = Boolean(consentRecipientKey);'),'telefone e cliente vinculam consentimento no save');
 ok(form.includes("origin === 'loja'"),'nao enviar por origem marketplace');
 ok(form.includes("manual_order_items:origin==='loja'"),'texto comercial ainda e salvo');
-ok(form.includes('Aparece na conferência e no aviso de recebimento'), 'texto orienta corretamente operador');
+ok(form.includes('<ManualItemsField') && fs.readFileSync('components/deliveries/form/DeliveryPayment.tsx','utf8').includes('Aparece na conferência e no aviso de recebimento'), 'texto orienta corretamente operador');
 ok(!form.includes('notifyWhatsappPreference'),'nenhum toggle paralelo remanescente');
 const js=ts.transpileModule(src,{fileName:'manualPickupPolicy.ts',compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const loaded={};vm.runInNewContext(js,{exports:loaded,require:key=>{if(key!=='./manualMessagingPolicy')throw Error('dependencia inesperada '+key);return{normalizeManualMessagePhone:v=>{let s=String(v||'').replace(/\D/g,'');return /^55[1-9]\d{9,10}$/.test(s)?s:/^[1-9]\d{9,10}$/.test(s)?'55'+s:null}}},Date,Math,Number,String,Set,Map,RegExp,console},{timeout:4000});

@@ -12,8 +12,9 @@ const prompt = fs.readFileSync(
 
 const failures = [];
 
-if (!sw.includes("const VERSION = 'dfl-entregas-v6'")) {
-  failures.push('SW V6 ausente');
+// A versão só avança (cada avanço invalida os caches antigos); v7 trouxe a identidade R06.
+if (!(Number(sw.match(/const VERSION = 'dfl-entregas-v(\d+)'/)?.[1]) >= 7)) {
+  failures.push('versão do SW ausente ou anterior à identidade atual');
 }
 
 if (!sw.includes("cache: 'no-store'")) {

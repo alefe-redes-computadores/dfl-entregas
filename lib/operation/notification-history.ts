@@ -59,7 +59,9 @@ export function appendNotice(rows:readonly Notice[],notice:Notice,cooldownMs:unk
  const previous=rows.find(n=>n.key===notice.key);
  const once=/^(site-order|route-started|route-finished|scheduled):/.test(notice.key);
  if(previous&&(once||notice.at-previous.at<Math.max(60000,Number(cooldownMs)||0)))return rows;
- return [notice,...rows].slice(0,HISTORY_LIMIT);
+ // Falha de sincronização é um estado, não uma sequência: fica só o aviso mais recente.
+ const kept=notice.key==='sync-failure'?rows.filter(n=>n.key!==notice.key||n.archived||n.deleted):rows;
+ return [notice,...kept].slice(0,HISTORY_LIMIT);
 }
 export function markNotices(rows:readonly Notice[],id:string|null,read:boolean):readonly Notice[]{
  if(!rows.some(n=>!n.deleted&&(id===null?!n.archived:n.id===id)&&Boolean(n.read)!==read))return rows;

@@ -8,7 +8,7 @@ const palette:Record<Origin,{label:string;accent:string;tag:string;active:string
   site:{label:'Site',accent:'text-sky-300 bg-sky-500/10',tag:'text-sky-300 border-sky-500/30',active:'border-sky-500/50 bg-sky-500/[.06]'},
   ifood:{label:'iFood',accent:'text-red-300 bg-red-500/10',tag:'text-red-300 border-red-500/30',active:'border-red-500/50 bg-red-500/[.06]'},
   food99:{label:'99Food',accent:'text-amber-300 bg-amber-500/10',tag:'text-amber-300 border-amber-500/30',active:'border-amber-500/50 bg-amber-500/[.06]'},
-  keeta:{label:'Keeta',accent:'text-violet-300 bg-violet-500/10',tag:'text-violet-300 border-violet-500/30',active:'border-violet-500/50 bg-violet-500/[.06]'},
+  keeta:{label:'Keeta',accent:'text-keeta-soft bg-keeta/10',tag:'text-keeta-soft border-keeta/30',active:'border-keeta/50 bg-keeta/[.06]'},
   manual:{label:'Loja',accent:'text-emerald-300 bg-emerald-500/10',tag:'text-emerald-300 border-emerald-500/30',active:'border-emerald-500/50 bg-emerald-500/[.06]'},
 };
 export function OwnerTrackingCard({delivery,active,onClick}:{delivery:Delivery;active:boolean;onClick:()=>void}) {
@@ -22,7 +22,7 @@ export function OwnerTrackingCard({delivery,active,onClick}:{delivery:Delivery;a
   const displayId=rawId.length>28?rawId.slice(0,18)+'…'+rawId.slice(-5):rawId;
   return <button type="button" onClick={onClick} aria-pressed={active} className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors active:bg-zinc-800/70 ${active?theme.active:'border-zinc-800 bg-zinc-950/45'}`}>
     <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${theme.accent}`}><Package size={18}/></span>
-    <span className="min-w-0 flex-1"><span className="flex min-w-0 flex-wrap items-center gap-1.5"><span className="min-w-0 max-w-full truncate text-xs font-black text-zinc-100">Pedido {displayId}</span><span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[9px] font-bold ${theme.tag}`}>{theme.label}</span></span><span className="mt-0.5 block truncate text-[11px] text-zinc-400">{delivery.customer_name||'Cliente não informado'}</span><span className="mt-1 inline-flex items-center gap-1 text-[10px] text-zinc-500"><StatusIcon size={12}/>{state}</span></span>
+    <span className="min-w-0 flex-1"><span className="flex min-w-0 flex-wrap items-center gap-1.5"><span className="min-w-0 max-w-full truncate text-xs font-black text-zinc-100">Pedido {displayId}</span><span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-bold ${theme.tag}`}>{theme.label}</span></span><span className="mt-0.5 block truncate text-[11px] text-zinc-400">{delivery.customer_name||'Cliente não informado'}</span><span className="mt-1 inline-flex items-center gap-1 text-[11px] text-zinc-500"><StatusIcon size={12}/>{state}</span></span>
     <ChevronRight size={16} className={`shrink-0 ${active?'text-zinc-200':'text-zinc-600'}`}/>
   </button>;
 }

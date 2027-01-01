@@ -10,6 +10,7 @@ const load=(file,stubs={})=>{
   const module={exports:{}};
   const localRequire=(name)=>{
     if(Object.hasOwn(stubs,name))return stubs[name];
+    if(name==='@/lib/operation-region')return require('./helpers/region.cjs')[name];
     throw new Error('R283 teste não autoriza require de '+name);
   };
   new Function('require','module','exports',output)(localRequire,module,module.exports);
@@ -38,7 +39,7 @@ ok(p.isKeetaCommercialId('K-12345'),'formato ID não assume seis dígitos');
 ok(!p.isKeetaCommercialId(''),'sem ID bloqueia gravação');
 ok(!p.isKeetaCommercialId('123/456'),'sem barras em ID comercial');
 
-const inbox=load('lib/delivery-inbox.ts',{'@/lib/ifood-parser-quality':loadPure('lib/ifood-parser-quality.ts'),'@/lib/operation/marketplace-text-parser':loadPure('lib/operation/marketplace-text-parser.ts')});
+const inbox=load('lib/delivery-inbox.ts',{'@/lib/ifood-parser-quality':loadPure('lib/ifood-parser-quality.ts'),'@/lib/operation/marketplace-text-parser':loadPure('lib/operation/marketplace-text-parser.ts'),'@/lib/operation/delivery-import-identity':load('lib/operation/delivery-import-identity.ts')});
 ok(!read('lib/delivery-inbox.ts').includes("from '@/lib/keeta-order'"),'Caixa independente de import Keeta em contratos legados offline');
 equal(inbox.inferInboxSource(raw,item),'keeta','inferência explícita Keeta');
 equal(inbox.inferInboxSource('Pedido 123456',noGuess),'texto','texto não vira Keeta por palpite');
@@ -54,7 +55,7 @@ const existing={id:'already-keeta',origin:'keeta',order_id:'K-12345',created_at:
 ok(Boolean(inbox.findInboxDuplicate(item,[existing],'keeta')),'reimportação Keeta mesmo dia bloqueada');
 equal(inbox.findInboxDuplicate(item,[{...existing,origin:'food99'}],'keeta'),null,'número igual em 99Food não colide');
 const duplicates=inbox.dedupeInboxImport([draft,{...draft,id:'another'}],[]);
-equal(duplicates.unique.length,1,'mesmo número Keeta no mesmo lote gera um rascunho');
+equal(duplicates.unique.length,2,'mesmo número Keeta no mesmo lote não some; é alertado na Caixa');
 
 const identity=load('lib/operation/delivery-import-identity.ts');
 const stamp='2026-11-06T13:00:00.000Z';
@@ -69,7 +70,7 @@ const sources={
   'types/index.ts':['\'keeta\'','LogisticsProvider'],
   'store/useAppStore.ts':['leftKeeta','rightKeeta',"delivery.origin === 'keeta'",'deliveryImportDocumentId'],
   'lib/delivery-inbox.ts':["source === 'keeta'",'selectedSource?: DeliveryInboxSource'],
-  'lib/operation/marketplace-text-parser.ts':['parseKeetaOrdersText(input)'],
+  'lib/operation/marketplace-text-parser.ts':['parseKeetaOrdersText(body)','readOrderFields(origin,input)'],
   'app/loja/caixa-de-entrada/page.tsx':['parseUniversalOrders(raw,importSource','setImportSource','sourceMeta[draft.source]'],
   'app/entregas/nova/page.tsx':["setOrigin('keeta')", "setFulfillmentMode(mode)", "origin==='keeta'", "logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta'",'isKeetaCommercialId(orderId)'],
   'app/entregas/editar/page.tsx':["origin === 'keeta'", "origin === 'keeta' ? 'keeta'"],
@@ -78,7 +79,7 @@ const sources={
   'app/entregas/page.tsx':['...CONTEXT_ORIGINS','contextualCommercialOrigin'],
   'lib/operation/contextual-orders.ts':["'ifood','food99','keeta','site','loja','whatsapp','unknown'","order.origin==='keeta'","keeta:'Keeta'"],
   'app/entregas/details/page.tsx':['<DeliveryOriginBadge channel={channel}'],
-  'components/deliveries/DeliveryOriginBadge.tsx':["keeta:{word:'Keeta',background:'#7938e8'"],
+  'components/deliveries/DeliveryOriginBadge.tsx':["keeta:{word:'Keeta',background:'#ffd100'"],
   'lib/reports/buildReportModel.ts':["raw === 'keeta'", "logistics_provider === 'keeta'"],
   'components/reports/Charts/OriginChart.tsx':["keeta: { name:'Keeta'"],
   'scripts/pre-apk.cjs':['scripts/test-r283-keeta.cjs','scripts/test-r282-premium-center.cjs'],

@@ -1,0 +1,2 @@
+# Arquivos de patch guardam linhas de contexto em branco como um espaço; não é erro de formatação.
+docs/*.patch -whitespace

@@ -149,3 +149,11 @@ export const formatStockQuantity = (
     maximumFractionDigits: 3,
   })} ${quantityUnitLabel(display)}`;
 };
+
+/** Step in the selected physical/commercial input unit, preserving base precision. */
+export function stepStockQuantity(raw:string,unit:StockSupplyUnit,direction:-1|1):string{
+ const step=unit==='kg'||unit==='l'?.1:1;
+ const current=parseStockQuantityInput(raw);
+ const next=Math.max(0,Number((current+direction*step).toFixed(4)));
+ return next.toLocaleString('pt-BR',{useGrouping:false,maximumFractionDigits:4});
+}

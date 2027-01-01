@@ -14,19 +14,6 @@ export const DEFAULT_STOCK_CATEGORIES = [
   'Outros',
 ] as const;
 
-export type StockCategoryIconKey =
-  | 'beef'
-  | 'cup'
-  | 'package'
-  | 'flame'
-  | 'leaf'
-  | 'sparkles'
-  | 'soup'
-  | 'bread'
-  | 'snowflake'
-  | 'cheese'
-  | 'boxes';
-
 export type StockCategoryTone =
   | 'rose'
   | 'amber'
@@ -78,21 +65,6 @@ export function suggestStockCategory(productName?:string):string{
   if(/batata palha|milho verde|milho/.test(value))return'Mercearia';
   const inferred=canonicalStockCategory(value);
   return inferred===value||inferred==='Outros'?'Mercearia':inferred;
-}
-
-export function stockCategoryIconKey(category?:string):StockCategoryIconKey{
-  const value=norm(canonicalStockCategory(category));
-  if(/acougue/.test(value))return'beef';
-  if(/frio/.test(value))return'cheese';
-  if(/congel/.test(value))return'snowflake';
-  if(/bebida/.test(value))return'cup';
-  if(/embalagem/.test(value))return'package';
-  if(/gas/.test(value))return'flame';
-  if(/horti/.test(value))return'leaf';
-  if(/limpeza/.test(value))return'sparkles';
-  if(/molho/.test(value))return'soup';
-  if(/padaria/.test(value))return'bread';
-  return'boxes';
 }
 
 export function stockCategoryTone(category?:string):StockCategoryTone{

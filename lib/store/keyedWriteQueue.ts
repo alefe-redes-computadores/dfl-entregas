@@ -16,7 +16,7 @@ export function createKeyedWriteQueue() {
     persist: () => Promise<T>,
   ): Promise<T> {
     if (!collectionName.trim() || !documentId.trim()) {
-      return Promise.reject(new Error('R93: documento de gravação não identificado.'));
+      return Promise.reject(new Error('Não foi possível salvar: registro não identificado.'));
     }
 
     // O separador evita colisões entre pares de coleção/id diferentes.

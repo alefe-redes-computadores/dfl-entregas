@@ -1,4 +1,5 @@
 // lib/delivery-intelligence/buildOperationalIntelligence.ts
+import { neighborhoodForReport, neighborhoodKey as territoryKey, preferredNeighborhoodLabels } from '@/lib/operation/neighborhood-intelligence';
 import type { Customer, Delivery, Route, StockSupply } from '@/types';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isInternalOperationalCustomer, isInternalOperationalRoute } from '@/lib/operational-exclusions';
@@ -77,7 +78,7 @@ function qualityInsights(input: {
   const missingRoute = logistics.filter((item) => !item.route_id).length;
   const missingNeighborhood = logistics.filter((item) => {
     const customer = customerMap.get(item.customer_id);
-    return !customer?.neighborhood?.trim();
+    return !neighborhoodForReport(customer?.neighborhood);
   }).length;
 
   const problems = missingRoute + missingNeighborhood;
@@ -87,7 +88,7 @@ function qualityInsights(input: {
   const evidence = [
     { label: 'Entregas na janela', value: String(logistics.length) },
     { label: 'Sem rota', value: String(missingRoute) },
-    { label: 'Sem bairro estruturado', value: String(missingNeighborhood) },
+    { label: 'Sem bairro informado', value: String(missingNeighborhood) },
   ];
 
   if (completeness >= 90 && logistics.length >= input.minimumSample) {
@@ -99,7 +100,7 @@ function qualityInsights(input: {
       title: 'Boa cobertura operacional na janela',
       summary: `${round(completeness, 0)}% dos campos logísticos avaliados estão preenchidos.`,
       explanation:
-        'A cobertura desta janela considera rota e bairro estruturado. A presença de data é tratada separadamente, porque registros sem data não podem ser atribuídos honestamente ao período.',
+        'A cobertura desta janela considera rota e bairro informado. A presença de data é tratada separadamente, porque registros sem data não podem ser atribuídos honestamente ao período.',
       sampleSize: logistics.length,
       evidence,
     });
@@ -165,14 +166,14 @@ function demandInsights(
     severity: 'info',
     confidence: confidenceFromSample(top.count, minimumSample),
     title: `Pico de entrada perto de ${String(top.hour).padStart(2, '0')}h`,
-    summary: `${top.count} pedidos (${round(share)}% da amostra com data) entraram nessa hora.`,
+    summary: `${top.count} ${top.count===1?'pedido':'pedidos'} (${round(share, 0)}% da amostra com data) ${top.count===1?'entrou':'entraram'} nessa hora.`,
     explanation:
       'Isto mede horário de criação do pedido, não horário de saída da rota. Serve para antecipar preparação e capacidade, não para julgar desempenho individual.',
     sampleSize: dated.length,
     evidence: [
       { label: 'Pedidos com data', value: String(dated.length) },
       { label: 'Pedidos na hora de pico', value: String(top.count) },
-      { label: 'Participação', value: `${round(share)}%` },
+      { label: 'Participação', value: `${round(share, 0)}%` },
     ],
   }];
 }
@@ -187,7 +188,7 @@ function geographyInsights(input: {
     .filter(isDeliveryFulfillment)
     .map((delivery) => ({
       delivery,
-      neighborhood: customerMap.get(delivery.customer_id)?.neighborhood?.trim(),
+      neighborhood: neighborhoodForReport(customerMap.get(delivery.customer_id)?.neighborhood) ?? '',
     }))
     .filter(
       (item): item is { delivery: Delivery; neighborhood: string } =>
@@ -197,9 +198,12 @@ function geographyInsights(input: {
   if (withNeighborhood.length < input.minimumSample) return [];
 
   const buckets = new Map<string, { label: string; count: number }>();
+  // Mesma junção de grafias dos relatórios, para o Ligeiro e os gráficos dizerem o mesmo número.
+  const territory = preferredNeighborhoodLabels(withNeighborhood.map(item => item.neighborhood));
   withNeighborhood.forEach(({ neighborhood }) => {
-    const key = neighborhood.toLocaleLowerCase('pt-BR');
-    const current = buckets.get(key) ?? { label: neighborhood, count: 0 };
+    const label = territory(neighborhood) || neighborhood;
+    const key = territoryKey(label);
+    const current = buckets.get(key) ?? { label, count: 0 };
     current.count += 1;
     buckets.set(key, current);
   });
@@ -215,14 +219,14 @@ function geographyInsights(input: {
     severity: 'info',
     confidence: confidenceFromSample(top.count, input.minimumSample),
     title: `Concentração de entregas em ${top.label}`,
-    summary: `${round(share)}% das entregas com bairro estruturado foram para esse bairro.`,
+    summary: `${round(share, 0)}% das entregas com bairro informado foram para esse bairro.`,
     explanation:
       'É concentração de volume, não dificuldade de entrega. Pode ajudar no agrupamento de rotas quando combinado com horário e endereço.',
     sampleSize: withNeighborhood.length,
     evidence: [
       { label: 'Entregas com bairro', value: String(withNeighborhood.length) },
       { label: top.label, value: String(top.count) },
-      { label: 'Participação', value: `${round(share)}%` },
+      { label: 'Participação', value: `${round(share, 0)}%` },
     ],
   }];
 }
@@ -267,7 +271,7 @@ function routeInsights(
     severity: 'attention',
     confidence: confidenceFromSample(valid.length, minimumSample),
     title: 'Há rota bem acima da duração típica',
-    summary: `${anomalous.length} rota${anomalous.length === 1 ? '' : 's'} ficou${anomalous.length === 1 ? '' : 'ram'} acima do limite contextual da amostra.`,
+    summary: anomalous.length === 1 ? '1 rota demorou bem mais que o normal para esse tipo de percurso.' : `${anomalous.length} rotas demoraram bem mais que o normal para esse tipo de percurso.`,
     explanation:
       'O limite usa a mediana das rotas confiáveis e uma margem conservadora. Isso sinaliza contexto para investigar — trânsito, espera, distância ou cadastro — e não culpa o motoboy.',
     sampleSize: valid.length,
@@ -351,6 +355,14 @@ export function buildOperationalIntelligence(
   input: OperationalIntelligenceInput,
 ): OperationalIntelligenceSnapshot {
   const now = input.now ?? new Date();
+  // Autoridade temporal: registro datado depois de agora (relógio errado ou dado corrompido) não entra em nenhuma análise.
+  const notFuture = (at: Date | null) => !at || at.getTime() <= now.getTime();
+  input = {
+    ...input,
+    deliveries: input.deliveries.filter((item) => notFuture(deliveryOperationalTimestamp(item))),
+    routes: input.routes.filter((item) => notFuture(routeOperationalTimestamp(item))),
+    stockSupplies: input.stockSupplies.filter((item) => notFuture(stockSupplyOperationalTimestamp(item))),
+  };
   const defaultLookbackDays = Math.min(
     Math.max(input.lookbackDays ?? 30, 1),
     365,
@@ -450,7 +462,7 @@ export function buildOperationalIntelligence(
     Boolean(deliveryOperationalTimestamp(item)),
   ).length;
   const structuredNeighborhoods = logistics.filter((item) =>
-    Boolean(customerMap.get(item.customer_id)?.neighborhood?.trim()),
+    Boolean(neighborhoodForReport(customerMap.get(item.customer_id)?.neighborhood)),
   ).length;
   const routedDeliveries = logistics.filter((item) =>
     Boolean(item.route_id),

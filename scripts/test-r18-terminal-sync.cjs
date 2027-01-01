@@ -1,5 +1,5 @@
 'use strict';
-const a=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+const a=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),nodePath=require('node:path');
 const DEL=Symbol('delete'),dbRows=new Map(),reads=[],analyticsTimes=new Map();
 const merge=(old,patch)=>{const result={...old};for(const [k,v] of Object.entries(patch)){if(v===DEL)delete result[k];else result[k]=v;}return result;};
 const snapshot=path=>({id:path.split('/').at(-1),ref:ref(path),exists:dbRows.has(path),updateTime:analyticsTimes.get(path),data:()=>dbRows.get(path)});
@@ -35,6 +35,8 @@ function load(path,key){
   if(n==='./reverseOutboxRepository')return mods.outbox;
   if(n==='./reverseReconciler'||n==='@/lib/integration/server/reverseReconciler')return mods.rec;
   if(n==='./reverseRelay'||n==='@/lib/integration/server/reverseRelay')return mods.relay;
+  const resolved=n.startsWith('@/')?nodePath.resolve(n.slice(2)):n.startsWith('.')?nodePath.resolve(nodePath.dirname(path),n):null;
+  if(resolved){const file=resolved+'.ts';return mods[file]||load(file,file);}
   return require(n);
  };
  new Function('require','module','exports',result.outputText)(req,mod,mod.exports);mods[key]=mod.exports;return mod.exports;
@@ -50,6 +52,20 @@ const put=(id,data)=>dbRows.set('deliveries/'+id,{...base,...data,external_order
 const row=id=>dbRows.get('deliveries/'+id);
 const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_outbox/')).map(([k,v])=>v);
 (async()=>{
+ // C17: existing physical-address canonicalizer, not a second grouping model.
+ const stopItems=[
+   {id:'first-cancel',data:{route_id:'r',order_index:0,source_system:'dfl_site',site_order_status:'Cancelado',address_string:'Rua Cancelada, 1'}},
+   {id:'pickup',data:{route_id:'r',order_index:1,fulfillment_mode:'pickup',address_string:'Rua Retirada, 2'}},
+   {id:'prior',data:{route_id:'r',order_index:2,completed:true,address_string:'Rua Anterior, 3'}},
+   {id:'site-order',data:{route_id:'r',order_index:'3',source_system:'dfl_site',address_string:'Rua Sintética, 10',stop_group_id:'distinct-a'}},
+   {id:'manual-order',data:{route_id:'r',order_index:4,address_string:'Rua Sintética, 10',stop_group_id:'distinct-b'}},
+   {id:'following',data:{route_id:'r',order_index:5,address_string:'Rua Seguinte, 20'}},
+ ];
+ const physical=rec.groupReverseRouteStops(stopItems);
+ a.equal(physical.length,3);
+ a.equal(physical[0].pending.length,0);
+ a.deepEqual(physical[1].pending.map(x=>x.id),['site-order','manual-order']);
+ a.equal(physical[2].pending[0].id,'following');
  put('fresh',{completed:true,completed_at:now,site_completion_sync_pending:true,operational_completion_source:'dfl_entregas',route_id:'not-read-for-terminal'});
  put('historical',{completed:true,completed_at:old});
  put('site_origin',{completed:true,completed_at:now,operational_completion_source:'dfl_site'});
@@ -220,6 +236,63 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
  a.equal(staleClaim.kind,'not_claimed');a.equal(staleClaim.state.status,'superseded');
  a.equal(dbRows.get('integration_outbox/legacy-analytics').status,'superseded');
  console.log('COMMERCIAL HISTORY — superseded distinct from sent and reconciled; manual retry denied PASS');
+ // R24: source Site finalization, exact inbound receipt. No reverse event or
+ // financial mutation, and abandoned nonfinancial logistics are not re-sent.
+ const originId='site-terminal-r24', eventId='inbound-site-terminal-r24';
+ put(originId,{completed:true,completed_at:now,operational_completion_source:'dfl_site',site_order_status:'Finalizado',site_completion_sync_pending:true,is_paid:false,
+   site_order_timeline:[{event_id:eventId,status:'Finalizado',occurred_at:now}]});
+ const blocked=await resolution.resolveTerminalSync(originId,now);
+ a.equal(blocked.status,'blocked');a.equal(row(originId).site_completion_sync_pending,true);
+ const receiptPath='integration_inbox/'+encodeURIComponent(eventId);
+ const receipt={event_id:eventId,event_type:'order.updated',source_system:'dfl_site',entity_type:'order',entity_id:'site_'+originId,local_entity_type:'delivery',local_entity_id:originId,status:'processed',processing_outcome:'applied',incoming_event_at:now,processed_at:now};
+ dbRows.set(receiptPath,{...receipt,pending_reason:'RETURN_OPEN'});
+ a.equal((await resolution.resolveTerminalSync(originId,now)).status,'blocked');
+ dbRows.set(receiptPath,{...receipt,entity_id:'other'});
+ a.equal((await resolution.resolveTerminalSync(originId,now)).status,'blocked');
+ dbRows.set(receiptPath,receipt);
+ const recordCount=records().length;
+ a.equal((await resolution.resolveTerminalSync(originId,now)).status,'resolved');
+ a.equal(row(originId).site_completion_sync_pending,false);a.equal(row(originId).is_paid,false);
+ a.equal(row(originId).completed_at,now);a.equal(records().length,recordCount);
+ a.equal((await resolution.resolveTerminalSync(originId,now)).status,'resolved');
+ const obsoleteId='obsolete-terminal-r24';
+ const obsolete={event_id:obsoleteId,event_type:'delivery.completed',source_system:'dfl_entregas',entity_id:originId,status:'dead_letter',attempts:6,updated_at:old,occurred_at:now,
+   payload:{externalOrderSource:'dfl_site',externalOrderId:'site_'+originId,deliveryId:originId,completedAt:now}};
+ dbRows.set('integration_outbox/'+obsoleteId,obsolete);
+ const obsoleteClaim=await outbox.claimReverseOutboxByEventId({eventId:obsoleteId,workerId:'r24',lockMs:60000,allowDeadLetter:true});
+ a.equal(obsoleteClaim.kind,'not_claimed');a.equal(obsoleteClaim.state.status,'superseded');
+ a.equal(dbRows.get('integration_outbox/'+obsoleteId).attempts,6);
+ a.equal(dbRows.get('integration_outbox/'+obsoleteId).processed_at,undefined,'disposição não é ACK');
+ const abandonedId='sweep-terminal-r24';
+ const futureId='future-terminal-r24';
+ const financialId='sweep-financial-r24';
+ dbRows.set('integration_outbox/'+abandonedId,{...obsolete,event_id:abandonedId});
+ dbRows.set('integration_outbox/'+futureId,{...obsolete,event_id:futureId,occurred_at:new Date(Date.parse(now)+60000).toISOString()});
+ dbRows.set('integration_outbox/'+financialId,{...obsolete,event_id:financialId,event_type:'delivery.payment_confirmed'});
+ const sweep=await outbox.retireProvenSiteTerminalDeadLetters(20);
+ a.equal(sweep.superseded,1);
+ a.equal(dbRows.get('integration_outbox/'+abandonedId).status,'superseded');
+ a.equal(dbRows.get('integration_outbox/'+abandonedId).attempts,6);
+ a.equal(dbRows.get('integration_outbox/'+futureId).status,'dead_letter');
+ a.equal(dbRows.get('integration_outbox/'+financialId).status,'dead_letter');
+ a.equal((await outbox.retireProvenSiteTerminalDeadLetters()).superseded,0);
+ const pixId='pix-r24';
+ dbRows.set('integration_outbox/'+pixId,{...obsolete,event_id:pixId,event_type:'delivery.payment_confirmed',status:'pending'});
+ a.equal((await outbox.claimReverseOutboxByEventId({eventId:pixId,workerId:'r24',lockMs:60000})).kind,'claimed','Pix não sofre supressão logística');
+ console.log('R24 — exact Site receipt, pending/cross-order refused, no financial mutation, obsolete event not sent PASS');
+
+ // Exercise the actual directed reconciler on the same physical stop set.
+ dbRows.set('routes/r',{status:'na_rua',started_at:now,updated_at:now});
+ for(const item of stopItems)dbRows.set('deliveries/'+item.id,{...item.data,external_order_id:item.data.source_system==='dfl_site'?'site_'+item.id:undefined,completed:item.data.completed===true,updated_at:now});
+ await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,routeId:'r'});
+ const next=records().find(x=>x.entity_id==='site-order'&&x.event_type==='delivery.next_stop');
+ a(next);a.equal(next.payload.stopsAhead,0);a.equal(next.payload.totalStops,3);a.equal(next.payload.previousStopCompleted,true);
+ a.equal(next.payload.stopGroupId,'distinct-a','wire identity preserved');
+ dbRows.set('deliveries/following',{...row('following'),order_index:2.5,updated_at:new Date().toISOString()});
+ await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,routeId:'r'});
+ const changed=records().find(x=>x.entity_id==='site-order'&&x.event_type==='delivery.position_changed');
+ a(changed);a.equal(changed.payload.stopsAhead,1);a.equal(changed.payload.nextStop,false);
+ console.log('ONE C17 — directed real reconciliation uses physical stops, skips pickup/cancelled, and projects reorder PASS (synthetic DB)');
  console.log('ANALYTICS R1 SERVER — existing worker auth, exact pending IDs, no global drain, no unrelated or commercial changes, repeat safe PASS (synthetic DB)');
  }
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -173,3 +173,11 @@ export function customerContactPayload(phonesInput: CustomerPhone[], addressesIn
   // Exactly one primary in each collection, keeping legacy consumers working.
   return {phones:phones.map(item=>({...item,primary:item.id===phonePrimary?.id})),addresses:addresses.map(item=>({...item,primary:item.id===addressPrimary?.id})),phone:phonePrimary?.number||'',address:addressPrimary?.address||'',neighborhood:addressPrimary?.neighborhood||'',maps_link:addressPrimary?.maps_link||''};
 }
+
+/** Rótulo único de contato/destino: "Principal" só no principal; um legado "Principal" que deixou de ser principal vira "Outro …". */
+export function contactEntryLabel(entry: { label?: string; primary?: boolean }, fallback: string, other = 'Outro endereço'): string {
+  const label = (entry.label || '').trim();
+  const isPrincipalLabel = label.toLowerCase() === 'principal';
+  if (entry.primary) return isPrincipalLabel ? 'Principal' : `${label || fallback} · Principal`;
+  return isPrincipalLabel ? other : label || fallback;
+}

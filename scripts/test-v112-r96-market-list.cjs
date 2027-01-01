@@ -91,7 +91,7 @@ try {
   const pdfSource = fs.readFileSync('lib/stock-market-pdf.ts','utf8');
   ok(pdfSource.includes('Directory.Cache') && pdfSource.includes('Filesystem.writeFile') && pdfSource.includes('files: [saved.uri]'),'PDF nativo via Cache/FileProvider/Share');
   ok(!pdfSource.includes('getDocs(') && !pdfSource.includes('setDoc('),'PDF não toca Firestore');
-  ok(page.includes('Share.share({') && page.includes('navigator.clipboard.writeText(text)') && page.includes("document.execCommand('copy')"),'Android share + cópia para notas');
+  ok(page.includes('Share.share({') && page.includes('writeClipboardText(text)') && require('node:fs').readFileSync('lib/native/clipboard.ts','utf8').includes("document.execCommand('copy')"),'Android share + cópia para notas');
   const draftAuthority=fs.readFileSync('lib/operation/purchase-draft-authority.ts','utf8');
   ok(page.includes('finishPurchaseAttempt(localStorage,attemptKey,attempt.id,[STOCK_PURCHASE_DRAFT_KEY,STOCK_MARKET_CHECKLIST_KEY])')&&draftAuthority.indexOf('for(const draftKey of draftKeys)storage.removeItem(draftKey)')<draftAuthority.indexOf('clearPurchaseAttempt(storage,key,id);'),'rascunhos e identidade limpos somente depois da compra confirmada');
   const savedAt=page.indexOf('await addStockSupply(supply);');

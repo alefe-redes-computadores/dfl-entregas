@@ -1,9 +1,12 @@
 import 'server-only';
+import { recipientOptedOut } from '@/lib/integration/server/customerPreference';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from './admin';
 import { planManualNextStopTransition } from '../manualNextStopPolicy';
 import { normalizeManualMessagePhone, planManualMessage } from '../manualMessagingPolicy';
 import type { Delivery, Route } from '@/types';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 
 type Outcome = { status: 'off' | 'skipped' | 'processed' | 'failed'; eligible: number; queued: number; duplicates: number; failed: number; reason?: string };
 const empty = {eligible:0,queued:0,duplicates:0,failed:0};
@@ -25,7 +28,7 @@ const targetSite = () => {
   if (!raw || !secret) return null;
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:' || !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)) return null;
+    if (url.protocol !== 'https:' || !['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(url.hostname)||refusedByIsolation(url)) return null;
     return {url:`${url.origin}/api/integration/manual-messaging`,secret};
   } catch { return null; }
 };
@@ -76,7 +79,8 @@ export async function notifyManualNextStop(routeId:string):Promise<Outcome> {
     const phone = normalizeManualMessagePhone(delivery.phone);
     if (phone && !candidateByPhone.has(phone)) candidateByPhone.set(phone,delivery);
   }
-  const eligible = [...candidateByPhone.values()];
+  const eligible: typeof consented = [];
+  for (const [phone,delivery] of candidateByPhone) if (!await recipientOptedOut(phone)) eligible.push(delivery);
   if (!eligible.length) return {status:'skipped',reason:'no_consented_customer',...empty};
   const previousId = sha(`${routeId}:${plan.previousGroupKey}`).slice(0,40);
   const nextId = sha(`${routeId}:${plan.nextGroupKey}`).slice(0,40);
@@ -135,7 +139,7 @@ export async function notifyManualNextStop(routeId:string):Promise<Outcome> {
       const controller = new AbortController();
       const timeout = setTimeout(()=>controller.abort(),14000);
       try {
-        const response = await fetch(target.url,{method:'POST',headers:{'content-type':'application/json',
+        const response = await siteFetch(target.url,{method:'POST',headers:{'content-type':'application/json',
           'x-dfl-timestamp':timestamp,'x-dfl-signature':signature,'x-dfl-event-id':id},
           body,cache:'no-store',signal:controller.signal});
         const result = await response.json().catch(()=>null) as {ok?:boolean;queued?:boolean;duplicate?:boolean}|null;

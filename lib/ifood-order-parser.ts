@@ -1,12 +1,20 @@
 import type { Delivery } from '@/types';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
 
+/** "30 reais" é o mesmo valor que "R$ 30,00"; só a escrita muda, nada é inferido. */
+export function normalizeSpokenMoney(raw: string): string {
+  return raw.replace(/(R\$\s*)?(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d{1,6})(?:,(\d{2}))?[ \t]*(?:reais|real)(?![\p{L}])/giu,
+    (_all, _symbol, whole: string, cents?: string) => `R$ ${whole},${cents || '00'}`);
+}
+
 export interface IfoodParserContext {
   knownNeighborhoods?: string[];
   knownCustomerNames?: string[];
 }
 
 export interface ParsedIfoodOrder {
+  /** '5,99' ou '0,00' (grátis); ausente quando o texto não diz sem ambiguidade. */
+  deliveryFee?: string;
   orderId: string;
   ifoodId: string;
   confirmationCode: string;
@@ -125,6 +133,8 @@ const OBS_PREFIX =
 const INSTRUCTION =
   /\b(?:ap(?:to|artamento)?\.?|bloco|casa|fundos|andar|sala|lote|quadra|port[aã]o|interfone|ligar|chamar|entrada|esquina|em frente|ao lado|pr[oó]ximo|casa de|deixar|tocar|buzinar|sem cebola|sem salada|retirar|adicionar|caprichar|separar|mandar|enviar)\b/i;
 
+const ITEM_LINE = /^\s*\d{1,2}\s*[x×]\s+\p{L}/iu;
+
 const DRINK_WORD =
   /\b(?:bebida|bebidas|coca(?:-cola)?|guaran[aá]|fanta|sprite|suco|refrigerante|cerveja|heineken|[aá]gua(?:\s+mineral)?|schweppes|del\s+valle|kuat|pepsi)\b/i;
 
@@ -237,7 +247,7 @@ function explicitOrderNumber(line: string) {
   if (POSTAL.test(line)) return '';
 
   const patterns = [
-    /\b(?:n[º°o.]?\s*(?:do\s+)?pedido|pedido|order)\s*[:#-]?\s*#?\s*(\d{3,6})\b/i,
+    /\b(?:n[º°o.]?\s*(?:do\s+)?pedido|pedido(?:\s*n[º°o]\.?)?|order)\s*[:#-]?\s*#?\s*(\d{3,6})\b/i,
     /(?:^|\s)#(\d{3,6})\b/,
   ];
 
@@ -290,6 +300,27 @@ const numberValue = (value: string) => {
 
 const currency = (value: number) =>
   value.toFixed(2).replace('.', ',');
+
+const TENDER_FORM='(dinheiro|cart[aã]o(?:\\s+de\\s+(?:cr[eé]dito|d[eé]bito))?|cr[eé]dito|d[eé]bito|pix)';
+// Sem "R$" o valor precisa ter centavos, para quantidade nunca virar dinheiro.
+const TENDER_MONEY='(?:R\\$\\s*(\\d+(?:\\.\\d{3})*(?:[.,]\\d{1,2})?)|(\\d+(?:\\.\\d{3})*[.,]\\d{2}))';
+const TENDER_HEAD='^[-•*\\s]*(?:(?:forma\\s+de\\s+)?pagamento\\s*:\\s*|valor\\s*:\\s*)?';
+const AMOUNT_THEN_FORM=new RegExp(TENDER_HEAD+TENDER_MONEY+'\\s*(?:\\(\\s*'+TENDER_FORM+'\\s*\\)|(?:(?:em|no|na)\\s+)?'+TENDER_FORM+')(?=$|\\s*[,;|\\-–·.(]|\\s+(?:com\\s+)?troco)','i');
+const FORM_THEN_AMOUNT=new RegExp(TENDER_HEAD+TENDER_FORM+'\\s*[:\\-–]\\s*'+TENDER_MONEY+'(?![\\d.,])','i');
+
+export function tenderEvidence(lines: readonly string[]): { form: string; amount: string }[] {
+  const found = new Map<string, { form: string; amount: string }>();
+  for (const line of lines) {
+    if (/\b(?:pago|paga|online|antecipad[oa])\b/i.test(line)) continue;
+    const after = line.match(AMOUNT_THEN_FORM), before = after ? null : line.match(FORM_THEN_AMOUNT);
+    const amount = after ? after[1] || after[2] : before ? before[2] || before[3] : '';
+    const form = after ? after[3] || after[4] : before ? before[1] : '';
+    if (!amount || !(numberValue(amount) > 0)) continue;
+    const entry = { form: form.toLowerCase(), amount: currency(numberValue(amount)) };
+    found.set(entry.form + entry.amount, entry);
+  }
+  return [...found.values()];
+}
 
 function addUnique(target: string[], value: string) {
   const clean = spaces(value)
@@ -419,6 +450,17 @@ function explicitNeighborhood(line: string) {
   return value;
 }
 
+/** Frases que dizem que não há nada a receber do cliente. */
+const NO_COLLECT = /\b(?:nao (?:(?:precisa|deve|e necessario|e preciso) )?(?:cobrar|receber)(?: (?:do cliente|na entrega|nada|nenhum valor))+|(?:nao (?:(?:precisa|deve) )?(?:cobrar|receber))(?=\s*(?:[.!)]|$))|nada a (?:cobrar|receber)|sem cobranca (?:na entrega|do cliente)|(?:valor a )?(?:cobrar|receber)(?: do cliente)?(?: na entrega)?\s*[:=-]?\s*r\$\s*0(?:[.,]00)?(?![\d.,]))/g;
+/** Pagamento já feito, escrito sem a palavra "pago". */
+const PAID_ONLINE = /\b(?:pagamento antecipado|pago antecipadamente|pagamento (?:ja )?(?:realizado|efetuado|feito) (?:online|pelo app|pelo ifood|no app|no site|via app|via ifood)|pagamento (?:online|pelo app|pelo ifood|via ifood)|(?:forma de )?pagamento\s*[:=-]\s*online)\b/;
+/** Ainda não pago, pendente ou recusado: vence qualquer palavra de pagamento na mesma linha. */
+const NOT_PAID = /\b(?:nao (?:(?:esta|foi) )?pag[oa]|(?:ainda nao|aguardando|aguarda)\b[^.]{0,30}\bpag\w*|pagamento(?: online| pelo app| no app| antecipado)? (?:pendente|recusado|negado|nao (?:foi )?(?:aprovado|confirmado|autorizado)|em analise|cancelado|necessario|recomendado|obrigatorio)|pix\s+pendente|pix a pagar|pagar (?:online|(?:no )?pix|na entrega|no local)|a pagar|cobrar na entrega)\b/;
+/** "Cliente paga" é o que ainda será pago; "iFood paga" é o cupom. Nenhum dos dois quita o pedido. */
+const WILL_PAY = /\b(?:cliente (?:vai )?pag(?:a|ar)|ifood paga)\b/g;
+const CHARGE_DUE = /\bcobrar\b[^\n]*?r\$\s*(?!0(?:[.,]00)?(?![\d.,]))\d/;
+const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').trim();
+
 function parsePayment(
   line: string,
   result: ParsedIfoodOrder,
@@ -428,8 +470,7 @@ function parsePayment(
     .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('pt-BR');
 
-  const negative =
-    /\b(?:nao\s+pago|nao\s+esta\s+pago|pagamento\s+pendente|pix\s+pendente|pix\s+a\s+pagar|pagar\s+(?:no\s+)?pix\s+na\s+entrega|pagar\s+na\s+entrega|cobrar\s+na\s+entrega)\b/.test(normalized);
+  const negative = NOT_PAID.test(normalized.replace(NO_COLLECT, ' '));
 
   if(/^\s*(?:cupom|subsidio|desconto|ifood\s+paga|ifood\s+subsidia)\b/.test(normalized))return;
   const cash = /\b(?:dinheiro|troco|voltar)\b/.test(normalized);
@@ -439,7 +480,7 @@ function parsePayment(
 
   const explicitPaid =
     !negative &&
-    /\b(?:pago|paga|quitado|recebido|pagamento\s+(?:online|pago|confirmado|aprovado|ok)|pedido\s+pago|ja\s+pago|pago\s+(?:no\s+app|online)|pix\s+(?:pago|confirmado|aprovado|recebido|ok)|pagou\s+(?:no\s+)?pix)\b/.test(normalized);
+    /\b(?:pago|paga|quitado|recebido|pagamento\s+(?:online|pago|confirmado|aprovado|ok)|pedido\s+pago|ja\s+pago|pago\s+(?:no\s+app|online)|pix\s+(?:pago|confirmado|aprovado|recebido|ok)|pagou\s+(?:no\s+)?pix)\b/.test(normalized.replace(WILL_PAY, ' '));
 
   if (card) {
     result.paymentMethod = 'cartao';
@@ -454,9 +495,16 @@ function parsePayment(
     return;
   }
 
-  if (pix || explicitPaid) {
+  if (pix) {
     result.paymentMethod = 'pix';
     result.isPaid = explicitPaid;
+    result.changeFor = '';
+    return;
+  }
+
+  // "Pago" informa a situação, não a forma: nunca se inventa Pix nem Dinheiro.
+  if (explicitPaid) {
+    result.isPaid = true;
     result.changeFor = '';
   }
 }
@@ -716,6 +764,7 @@ export function parseIfoodOrderText(
   context: IfoodParserContext = {},
 ): ParsedIfoodOrder {
   const result = emptyResult();
+  text = normalizeSpokenMoney(text);
 
   const lines = text
     .split(/\r?\n/)
@@ -861,6 +910,11 @@ export function parseIfoodOrderText(
       addUnique(result.observations,line.replace(OBS_PREFIX,''));
       return;
     }
+    // Linha de item do pedido é observação, jamais endereço ou cliente.
+    if (ITEM_LINE.test(line) && !STREET.test(line) && !DRINK_WORD.test(line)) {
+      addUnique(result.observations, line);
+      return;
+    }
     // Endereço vem antes de bebida para impedir que "123 Lote..."
     // ou textos semelhantes sejam classificados como volume.
     if (looksLikeAddress(line)) {
@@ -870,7 +924,8 @@ export function parseIfoodOrderText(
         neighborhood || longestKnownMatch(original,context.knownNeighborhoods) || undefined,
       );
 
-      if (parsedAddress) {
+      // Uma linha de item ("1x Combo - Casa 2") não substitui um endereço com logradouro.
+      if (parsedAddress && (STREET.test(line) || !result.address || !STREET.test(result.address))) {
         result.address = parsedAddress;
       }
 
@@ -967,24 +1022,59 @@ export function parseIfoodOrderText(
     result.address = stripPostalResidue(result.address);
   }
 
+  // Taxa de entrega só com rótulo inequívoco; "Entrega: R$" pode ser outra coisa.
+  const fees=new Set(lines.filter(line=>!OBS_PREFIX.test(line)).flatMap(line=>{
+    const clean=line.replace(/^[-•*\s]+/,'');
+    const paid=clean.match(/^(?:taxa\s+de\s+entrega|frete)\s*[:\-–]?\s*r\$\s*(\d+(?:[.,]\d{1,2})?)\s*$/i);
+    if(paid)return [currency(numberValue(paid[1]))];
+    return /^(?:(?:taxa\s+de\s+entrega|frete)\s*[:\-–]?\s*(?:gr[aá]tis|gratuit[ao])|entrega\s+gr[aá]tis)\s*[.!]?$/i.test(clean)?['0,00']:[];
+  }));
+  if(fees.size===1)result.deliveryFee=Array.from(fees)[0];
+
   // Última reconciliação sobre o texto inteiro. Isso impede que a ordem
   // das linhas ou outro detector apague a semântica explícita do troco.
   // Whole-text cash recovery may join financial lines only, never street
   // numbers, IDs or another block into a monetary expression.
   const financialLines=lines.filter(line=>!OBS_PREFIX.test(line)&&!looksLikeAddress(line)&&!explicitIfoodHeader(line)&&!explicitIfoodId(line)&&!explicitOrderNumber(line)&&!explicitConfirmationCode(line)&&(/\b(?:troco|voltar|dinheiro|valor|total|cliente\s+paga|pagamento)\b/i.test(line)||/^r\$\s*\d/i.test(line)));
   reconcileCashChangeFromWholeText(financialLines.join('\n'), result);
-  const paymentLines=lines.filter(line=>!OBS_PREFIX.test(line)&&!looksLikeAddress(line)&&/\b(?:pagamento|pago|paga|quitado|pix|cart[aã]o|dinheiro|troco|cobrar|a receber)\b/i.test(line));
-  const negative=paymentLines.some(line=>/\b(?:n[aã]o\s+(?:est[aá]\s+)?pag[oa]|pagamento\s+(?:pendente|recusado|n[aã]o\s+aprovado)|pix\s+pendente|a\s+pagar|pagar\s+na\s+entrega|cobrar\s+na\s+entrega)\b/i.test(line));
-  if(negative){if(result.isPaid)result.paymentReview=true;result.isPaid=false;}
-
+  // Situação do pagamento pelo texto inteiro: a ordem das linhas não decide.
+  const spoken=lines.filter(line=>!OBS_PREFIX.test(line)&&!looksLikeAddress(line)).map(plain);
+  const collected=spoken.map(line=>line.replace(NO_COLLECT,' '));
+  const settled=result.isPaid||spoken.some((line,i)=>line!==collected[i].trim()||PAID_ONLINE.test(line)||/\b(?:pago|quitado)\b/.test(collected[i]));
+  const unpaid=collected.some(line=>NOT_PAID.test(line));
+  if(settled){
+    // Pago junto de cobrança, pendência ou troco é contradição: a pessoa decide.
+    if(unpaid||collected.some(line=>CHARGE_DUE.test(line))||result.changeFor){result.isPaid=false;result.paymentReview=true;}
+    else result.isPaid=true;
+  } else if(unpaid) result.isPaid=false;
   if(result.paymentMethod==='dinheiro'&&!result.isPaid&&result.changeFor&&!result.customerCharge){result.changeFor='';result.cashChangeReview=true;}
   // Labelled finance has authority independent of line order. A coupon
   // is not a customer charge. Never silently double-add a subsidy.
   const amountPattern='((?:\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:[.,]\\d{1,2})?)';
   const moneyEvidence=(prefix:string)=>{const re=new RegExp('^'+prefix+'\\s*[:\\-]?\\s*(?:R\\$\\s*)?'+amountPattern+'(?:\\s|$)','i');return [...new Set(lines.flatMap(line=>{const m=line.match(re);return m?[currency(numberValue(m[1]))]:[];}))];};
-  const charges=moneyEvidence('(?:cliente\\s+paga|valor\\s+a\\s+(?:cobrar|receber|pagar)|a\\s+cobrar|cobrar|valor\\s+do\\s+cliente)');
+  const charges=moneyEvidence('(?:cliente\\s+paga|valor\\s+a\\s+(?:cobrar|receber|pagar)|a\\s+cobrar|cobrar|valor\\s+do\\s+cliente)').filter(value=>value!=='0,00');
   const subsidies=moneyEvidence('(?:cupom(?:\\s+ifood)?|subs[ií]dio|desconto\\s+ifood|ifood\\s+paga|ifood\\s+subsidia)');
   const totals=moneyEvidence('(?:valor\\s+total|total(?:\\s+do\\s+pedido)?|valor\\s+bruto)');
+  // Compact format: the exact commercial pair plus a separately recognized customer
+  // and the immediately following amount establish its role, never an address or ID.
+  const compactHeader=lines.findIndex(line=>Boolean(explicitIfoodHeader(line)));
+  const compactName=compactHeader>=0&&Boolean(result.customerName)&&normalizedComparable(lines[compactHeader+1]||'')===normalizedComparable(result.customerName);
+  const compactLine=compactName?lines[compactHeader+2]:'';
+  const compactMatch=compactLine?.match(/^(?:(pago)\s+)?(R\$\s*)?(\d{1,6}(?:[.,]\d{1,2})?)(?:\s+(pago))?$/i);
+  if(compactMatch&&(compactMatch[1]||compactMatch[2]||compactMatch[4]||/[.,]/.test(compactMatch[3])||compactMatch[3].length<=3)){
+    const compactAmount=currency(numberValue(compactMatch[3]));
+    if(!charges.includes(compactAmount))charges.push(compactAmount);
+  }
+
+  // O valor escrito junto da forma ("2,00 (Dinheiro)", "Pix: 12,00") é a cobrança
+  // do cliente, com ou sem "R$". Total e cupom continuam separados.
+  const tenders=tenderEvidence(lines);
+  if(!charges.length&&tenders.length){
+    const fits=tenders.every(t=>totals.length!==1||numberValue(t.amount)<=numberValue(totals[0]));
+    if(tenders.length===1&&fits)charges.push(tenders[0].amount);
+    // Duas formas ou dois valores: dividir é decisão da pessoa, nunca palpite.
+    else if(tenders.length>1){result.financialReview=true;charges.push(...tenders.map((_,i)=>'conferir'+i));}
+  }
   if(charges.length>1||subsidies.length>1||totals.length>1){result.financialReview=true;result.customerCharge='';result.value='';result.changeFor='';if(subsidies.length>1)result.subsidy='';}
   else if(charges.length===1){result.customerCharge=charges[0];if(subsidies.length===1)result.subsidy=subsidies[0];result.value=currency(numberValue(result.customerCharge)+numberValue(result.subsidy||'0'));if(totals.length===1&&numberValue(totals[0])!==numberValue(result.value))result.financialReview=true;}
   else if(subsidies.length===1){result.subsidy=subsidies[0];const direct=lines.filter(line=>!/^\s*(?:cupom|subs[ií]dio|desconto|ifood\s+paga|ifood\s+subsidia|total|valor\s+total)\b/i.test(line)).some(line=>/\b(?:dinheiro|cart[aã]o|pix)\b/i.test(line)&&/r\$\s*\d/i.test(line));if(!direct){result.customerCharge='';result.value='';result.changeFor='';result.financialReview=true;}}

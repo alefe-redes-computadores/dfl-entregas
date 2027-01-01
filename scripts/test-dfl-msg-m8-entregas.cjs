@@ -12,7 +12,7 @@ for(const name of [path,'app/mais/page.tsx'])check(ts.createSourceFile(name,fs.r
 check(ui.includes('Central de Mensageria')&&ui.includes('Saúde da operação'),'hierarquia principal');
 check(ui.includes('highPriority')&&ui.includes('issue.failure.detail'),'falhas reais e motivo visível');
 check(ui.includes('Ferramentas avançadas')&&ui.includes('<details'),'testes técnicos recolhidos');
-check(ui.includes("router.push('/mais/mensageria/homologacao')"),'homologacao acessível por admin');
+check(ui.includes("router.push(withCurrentOperationalReturnTo('/mais/mensageria/homologacao',true))"),'homologacao acessível por admin');
 check(ui.includes('onClick={() => void consult()}')&&ui.includes('controller.abort()'),'consulta sob demanda com timeout');
 check(ui.includes('auth.currentUser')&&ui.includes('Capacitor.isNativePlatform()'),'sessão e APK');
 check(ui.includes('isSuperadminUid')&&ui.includes('!isOwner'),'protecao owner');

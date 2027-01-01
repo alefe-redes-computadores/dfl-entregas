@@ -1,5 +1,6 @@
 'use client';
 
+import { amountBR } from '@/lib/format-money';
 import { useEffect, useState } from 'react';
 import {
   ResponsiveContainer,
@@ -37,7 +38,7 @@ export function DayOfWeekChart({ data }: DayOfWeekChartProps) {
         <div className="bg-zinc-900/95 border border-zinc-700/50 rounded-xl p-3 backdrop-blur-sm shadow-lg">
           <p className="text-sm font-bold text-zinc-200 mb-2 border-b border-zinc-700/50 pb-1">{label}</p>
           <p className="text-sm text-pink-400 font-semibold">{`${payload[0].value} Entregas`}</p>
-          <p className="text-sm text-emerald-400 font-semibold">{`R$ ${payload[1].value.toFixed(2)}`}</p>
+          <p className="text-sm text-emerald-400 font-semibold">{`R$ ${amountBR(payload[1].value)}`}</p>
         </div>
       );
     }

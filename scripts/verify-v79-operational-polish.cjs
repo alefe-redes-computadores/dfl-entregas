@@ -22,6 +22,7 @@ function load(file) {
       copied = text;
     } } },
     require(id) {
+      if (id === '@/lib/native/clipboard') return { writeClipboardText: async text => { if (clipboardFails) throw new Error('Clipboard denied'); copied = text; } };
       if (id.startsWith('@/')) return load(id.slice(2) + '.ts');
       if (id.startsWith('.')) return load(path.resolve(path.dirname(absolute), id) + '.ts');
       throw new Error('Dependência inesperada no teste puro: ' + id);
@@ -80,7 +81,7 @@ async function run() {
   assert.match(copied, /12345678/);
   assert.match(copied, /87654321/);
   assert.match(copied, /https:\/\//);
-  assert.match(copied, /Pedir código de 4 dígitos/i);
+  assert.match(copied, /Solicitar código de 4 dígitos/i);
   assert.equal(await copyDeliveryToClipboard(first, 'Maria', '', [first, { ...second, is_paid: false, payment_method: 'dinheiro', customer_charge: 30 }]), true);
   assert.match(copied, /Alguns pedidos pagos · cobrar R\$ 30,00 dos pendentes/);
   assert.doesNotMatch(copied, /Pagamento misto/);

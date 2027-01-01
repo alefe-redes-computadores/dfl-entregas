@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { deliveryReferenceLabel } from '@/lib/delivery-presentation';
 import { deliveryEconomicValue } from '@/lib/delivery-finance';
 import { normalizeLogisticsProvider } from '@/lib/reports/buildReportModel';
 import { reportOrderStatus } from '@/lib/reports/report-order-status';
@@ -24,6 +25,7 @@ import type {
   ReportDelivery,
   ReportModel,
 } from '@/lib/reports/types';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 interface ReportDrilldownSheetProps {
   selection: DrilldownSelection | null;
@@ -48,6 +50,8 @@ function deliveryMatches(
   delivery: ReportDelivery,
   selection: DrilldownSelection,
 ): boolean {
+  // As barras comerciais excluem cancelados; situação é o único recorte que os inclui.
+  if (selection.kind !== "status" && reportOrderStatus(delivery) === "Cancelado") return false;
   if (!selection.key) return true;
 
   switch (selection.kind) {
@@ -60,11 +64,7 @@ function deliveryMatches(
     case 'status':
       return reportOrderStatus(delivery) === selection.key;
     case 'logistics': {
-      const mode = delivery.fulfillment_mode || 'delivery';
-      const provider = mode === 'external_delivery'
-        ? normalizeLogisticsProvider(delivery)
-        : mode === 'pickup' ? 'Retirada pelo cliente' : mode === 'counter' ? 'Balcão / presencial' : 'DFL Entregas';
-      return provider === selection.key;
+      return normalizeLogisticsProvider(delivery) === selection.key;
     }
     case 'hour':
       return String(delivery.reportHour) === selection.key;
@@ -128,10 +128,11 @@ export function ReportDrilldownSheet({
 
   const deliveries = useMemo(() => {
     if (!effectiveSelection) return [];
-    return model.deliveries.filter((delivery) =>
+    const population = effectiveSelection.kind === "status" ? model.deliveries : effectiveSelection.kind === "motoboy" ? model.logisticsDeliveries : effectiveSelection.kind === "neighborhood" ? model.customerDeliveries : model.commercialDeliveries;
+    return population.filter((delivery) =>
       deliveryMatches(delivery, effectiveSelection),
     );
-  }, [effectiveSelection, model.deliveries]);
+  }, [effectiveSelection, model]);
 
   if (!selection || !effectiveSelection) return null;
 
@@ -273,12 +274,12 @@ export function ReportDrilldownSheet({
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <MiniStat
-                  label="Entregas"
+                  label="Pedidos"
                   value={String(deliveries.length)}
                   icon={<PackageOpen size={14} />}
                 />
                 <MiniStat
-                  label="Faturamento"
+                  label="Valor dos pedidos"
                   value={money(
                     deliveries.reduce(
                       (sum, delivery) => sum + deliveryEconomicValue(delivery),
@@ -297,25 +298,25 @@ export function ReportDrilldownSheet({
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-black text-zinc-100">
-                          #{delivery.order_id || 'Sem código'}
+                        <span className="min-w-0 break-all font-black text-zinc-100">
+                          {deliveryReferenceLabel(delivery)}
                         </span>
                         {delivery.completed && (
-                          <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-emerald-300">
+                          <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] font-bold text-emerald-300">
                             <CheckCircle2 size={10} />
                             Concluída
                           </span>
                         )}
                       </div>
 
-                      <div className="mt-2 flex items-center gap-1.5 truncate text-xs text-zinc-500">
+                      <div className="mt-2 flex items-start gap-1.5 text-xs text-zinc-500">
                         <MapPin size={12} className="shrink-0" />
-                        <span className="truncate">
+                        <span className="min-w-0 break-words">
                           {delivery.address_string || 'Endereço não informado'}
                         </span>
                       </div>
 
-                      <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-bold text-zinc-500">
+                      <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-bold text-zinc-500">
                         <span className="rounded-full bg-zinc-950 px-2 py-1">
                           {delivery.originLabel}
                         </span>
@@ -358,7 +359,7 @@ function MiniStat({
 }) {
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
-      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+      <div className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-600">
         {icon}
         {label}
       </div>
@@ -369,8 +370,6 @@ function MiniStat({
 
 function Empty({ label }: { label: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-zinc-800 px-4 py-10 text-center text-sm text-zinc-600">
-      {label}
-    </div>
+    <PremiumEmptyState compact title={label}/>
   );
 }

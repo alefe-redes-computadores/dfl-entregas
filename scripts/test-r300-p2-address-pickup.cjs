@@ -15,8 +15,9 @@ assert(picker.includes('selectedRequest !== requestId.current')&&picker.includes
 const geo=fs.readFileSync('lib/operational-address.ts','utf8');
 assert(geo.includes('selectedBrasilNeighborhood')&&geo.includes("neighborhood = 'Brasil'"),'bairro Brasil de Patos de Minas não pode ser removido como país');
 const newForm=fs.readFileSync('app/entregas/nova/page.tsx','utf8'),editForm=fs.readFileSync('app/entregas/editar/page.tsx','utf8');
-assert(editForm.includes('onNeighborhoodResolved={setSelectedAddressNeighborhood}'),'bairro escolhido preservado na edição');
-const handler=newForm.match(/onNeighborhoodResolved=\{(next=>[^\n]+)\}/);
+assert(editForm.includes('onNeighborhood={setSelectedAddressNeighborhood}'),'bairro escolhido preservado na edição');
+assert(fs.readFileSync('components/deliveries/form/DeliveryDestination.tsx','utf8').includes('onNeighborhoodResolved={onNeighborhood}'),'endereço compartilhado repassa o bairro escolhido');
+const handler=newForm.match(/onNeighborhood=\{(next=>[^\n]+)\}/);
 assert(handler,'bairro escolhido preservado no pedido ativo');
 for(const activeExtra of [false,true]){
  const writes=[];
@@ -24,7 +25,7 @@ for(const activeExtra of [false,true]){
  apply('Centro');
  assert.deepEqual(writes,[[activeExtra?'extra':'primary','Centro']],'bairro isolado por pedido');
 }
-for(const s of [newForm,editForm]){assert(s.includes('selectedAddressNeighborhood'),'estado dedicado');assert(s.includes('Mapa')||s.includes('mapa'),'hierarquia de mapa reduzida');}
+for(const s of [newForm,editForm]){assert(s.includes('selectedAddressNeighborhood'),'estado dedicado');assert(s.includes('<DeliveryDestination')&&fs.readFileSync('components/deliveries/form/DeliveryDestination.tsx','utf8').includes('Ver no mapa'),'hierarquia de mapa reduzida');}
 assert(newForm.includes("fulfillmentMode === 'pickup'"),'consentimento de retirada manual individual');
 const details=fs.readFileSync('app/entregas/details/page.tsx','utf8'),policy=fs.readFileSync('lib/integration/site-order.ts','utf8');
 assert(policy.includes('export function canMarkManualPickupReady')&&policy.includes("delivery.origin === 'loja'"),'prontidão manual distinta');

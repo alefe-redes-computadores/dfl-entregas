@@ -323,10 +323,10 @@ export function buildStockRecommendation(
         ? `${sampleText}. O mínimo deve ser alcançado em cerca de ${daysUntilMinimum?.toLocaleString(
             'pt-BR',
             { maximumFractionDigits: 1 },
-          )} dia(s), dentro do prazo de reposição de ${leadTimeDays.toLocaleString(
+          )} ${daysUntilMinimum === 1 ? 'dia' : 'dias'}, dentro do prazo de reposição de ${leadTimeDays.toLocaleString(
             'pt-BR',
             { maximumFractionDigits: 1 },
-          )} dia(s). Comprar agora reduz o risco de ruptura.`
+          )} ${leadTimeDays === 1 ? 'dia' : 'dias'}. Comprar agora reduz o risco de ruptura.`
       : usesHistory
         ? `${sampleText}. Consumo ponderado recente de ${averageDailyConsumption.toLocaleString(
             'pt-BR',

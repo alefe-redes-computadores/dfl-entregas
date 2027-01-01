@@ -20,7 +20,7 @@ const authority=load(fs.readFileSync('lib/motoboy-settlement-authority.ts','utf8
 const purchaseAuthority=load(fs.readFileSync('lib/operation/purchase-draft-authority.ts','utf8'));
 const {syncOwnerStillCurrent}=load(fs.readFileSync('lib/operation/snapshot-sync-safety.ts','utf8'));
 if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:require('node:crypto').webcrypto});
-const guards=load(fs.readFileSync('lib/operation/remoteOperationGuards.ts','utf8'),{'@/lib/integration/site-order':{isCancelledSiteDelivery:()=>false}});
+const guards=load(fs.readFileSync('lib/operation/remoteOperationGuards.ts','utf8'),{'@/lib/integration/site-order':{isCancelledSiteDelivery:()=>false},'./returned-handover':load(fs.readFileSync('lib/operation/returned-handover.ts','utf8'))});
 const path=require('node:path');
 const identityCache=new Map();
 function loadIdentity(file){
@@ -45,7 +45,8 @@ const sanitizeForFirebase=value=>JSON.parse(JSON.stringify(value));
 const supply=(id,driverId,extra={})=>({id,supplier_id:'supplier-test',supplier:'Padaria fictícia',occurred_at:now,updated_at:now,products_amount:100,transport_amount:25,other_costs:0,total_amount:125,status:'solicitado',freight_kind:'motoboy',freight_motoboy_id:driverId,...extra});
 const expense=driverId=>({id:'temporary',source_kind:'motoboy_settlement',source_id:authority.settlementSourceId(driverId,day),motoboy_id:driverId,operational_date:day,occurred_at:now,amount:0,type:'motoboy',description:'Acerto fictício',created_at:now,updated_at:now});
 async function main(){
- const env=await initializeTestEnvironment({projectId:project,firestore:{host:'127.0.0.1',port:8094}});
+ const env=await initializeTestEnvironment({projectId:project,firestore:{host:'127.0.0.1',port:8094,rules:fs.readFileSync('security/firestore.v111-r23-owner-only.rules','utf8')}});
+ await env.clearFirestore();
  try{
   const db=env.authenticatedContext(owner).firestore(),db2=env.authenticatedContext(owner).firestore();
   const outsider=env.authenticatedContext('staff-test').firestore(),anon=env.unauthenticatedContext().firestore();
@@ -121,8 +122,8 @@ async function main(){
   const criticalSource=store.slice(begin,end);
   const beverageCatalog=load(fs.readFileSync('lib/operation/beverage-normalization.ts','utf8'),{});
   const fin01=load(fs.readFileSync('lib/delivery-finance.ts','utf8'),{});
-  const critical=load('export async function run(input){const membership=membershipReceipt();const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const updatedData=input.updatedData??{};const now=input.at??dataWithTimestamp.updated_at;const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};const state={user:{uid:input.actorUid||owner},routes:input.routes||[]};const get=()=>({user:{uid:input.currentUid||owner}});'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
-    ...firestore,...membership,...guards,...identity,...beverageCatalog,...fin01,owner,isSuperadminUid:uid=>uid===owner,syncOwnerStillCurrent,prepareSelectedPlaceOrder:loadIdentity('lib/customer-places-store.ts').prepareSelectedPlaceOrder,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
+  const critical=load('export async function run(input){const membership=membershipReceipt();const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const updatedData=input.updatedData??{};const now=input.at??dataWithTimestamp.updated_at;const agreeingLater=Boolean(updatedData.deferred_payment)&&!deliveryToUpdate.deferred_payment;const exceptionalLimit=agreeingLater&&Boolean(updatedData.deferred_payment.limit_override);const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};const state={user:{uid:input.actorUid||owner},routes:input.routes||[]};const get=()=>({user:{uid:input.currentUid||owner}});'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
+    ...firestore,...membership,...guards,...identity,...beverageCatalog,...fin01,...loadIdentity('lib/operation/receivables.ts'),owner,isSuperadminUid:uid=>uid===owner,syncOwnerStillCurrent,prepareSelectedPlaceOrder:loadIdentity('lib/customer-places-store.ts').prepareSelectedPlaceOrder,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
     runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data))}))
   }).run;
   const routeId='gold-completion-route',customerId='gold-deleted-customer',deliveryId='gold-completion-order';
@@ -158,6 +159,39 @@ async function main(){
   await assert.rejects(()=>critical({...input,isCompleting:false,dataWithTimestamp:newLink,safeData:newLink}),/Cadastro não está mais disponível/);
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().customer_id,customerId);
   console.log('GOLD completion: missing linked customer, alias protection, invalid new link, strict contact patch, stale revision, closed route, owner permission and valid atomic customer summary passed.');
+  // Receber depois: liberação e limite valem pelo servidor, inclusive com dois aparelhos ao mesmo tempo.
+  {
+    const laterCustomer='later-customer',ref=firestore.doc(db,'customers',laterCustomer);
+    const authority={allowed:true,limit_cents:10000,updated_at:now,actor_uid:owner,revision:0};
+    const order=(id,value)=>({...original,id,customer_id:laterCustomer,value,customer_charge:value,payment_method:'pix',source_system:'manual'});
+    const read=async id=>(await firestore.getDocFromServer(firestore.doc(db,'deliveries',id))).data();
+    const attemptLater=async(id,value,{exception=false,database=db}={})=>{
+      const base=order(id,value),deferred={at:patch.updated_at,actor_uid:owner,customer_id:laterCustomer,receipts:[],...(exception?{limit_override:{at:'',actor_uid:'',limit_cents:0,balance_before_cents:0,order_cents:0}}:{})};
+      const change={...patch,site_completion_sync_pending:false,deferred_payment:deferred,payment_state:'pending',is_paid:false};
+      return critical({...input,db:database,id,deliveryToUpdate:base,updatedData:{completed:true,deferred_payment:deferred},dataWithTimestamp:{...change},safeData:{...change},updatedCustomerData:{orderCount:1,updated_at:now},customer:{id:laterCustomer}});
+    };
+    const seed=async(rows)=>{for(const [id,value] of rows)await firestore.setDoc(firestore.doc(db,'deliveries',id),order(id,value));};
+    await firestore.setDoc(ref,{id:laterCustomer,name:'Cliente fictício',updated_at:now,receivable_authority:authority});
+    await seed([['later-a',80],['later-b',30]]);
+    assert.equal(await attemptLater('later-a',80),true);
+    assert.equal((await read('later-a')).deferred_payment.customer_id,laterCustomer);
+    assert.equal((await firestore.getDocFromServer(ref)).data().receivable_authority.revision,1,'a concessão marca o cadastro');
+    await assert.rejects(()=>attemptLater('later-b',30),/limite/);
+    assert.equal((await read('later-b')).completed,false);
+    assert.equal(await attemptLater('later-b',30,{exception:true}),true);
+    const override=(await read('later-b')).deferred_payment.limit_override;
+    assert.deepEqual([override.limit_cents,override.balance_before_cents,override.order_cents],[10000,8000,3000]);
+    assert.equal((await firestore.getDocFromServer(ref)).data().receivable_authority.limit_cents,10000,'exceção não muda o limite');
+    await firestore.setDoc(ref,{id:laterCustomer,name:'Cliente fictício',updated_at:now,receivable_authority:authority});
+    for(const id of ['later-a','later-b'])await firestore.deleteDoc(firestore.doc(db,'deliveries',id));
+    await seed([['later-c',60],['later-d',60]]);
+    const race=await Promise.allSettled([attemptLater('later-c',60),attemptLater('later-d',60,{database:db2})]);
+    assert.equal(race.filter(x=>x.status==='fulfilled').length,1,'duas concessões simultâneas não ultrapassam o limite');
+    await firestore.updateDoc(ref,{'receivable_authority.allowed':false});
+    await seed([['later-e',1]]);
+    await assert.rejects(()=>attemptLater('later-e',1),/não está mais liberado/);
+    console.log('RECEBER DEPOIS: limite no servidor, exceção por pedido, concorrência e revogação PASS');
+  }
   // VI: exact production closure, two real emulator clients. Keep the previous
   // strict legacy fixture and exercise the new explicit completion intent.
   const originalVI={...original,id:'vi-first-attempt',value:56,customer_charge:56,payment_method:'pix'};

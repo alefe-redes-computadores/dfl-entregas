@@ -40,7 +40,7 @@ ok(types.includes("'Keeta' | 'Site' | 'Loja'"),'tipos de origem distinguem Site'
 ok(origins.includes("site: { name:'Site'"),'gráfico contém Site distinto');
 const projectionFile='lib/reports/commercial-origin-chart.ts';
 const projectionModule={exports:{}};
-vm.runInNewContext(ts.transpileModule(read(projectionFile),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:projectionModule,exports:projectionModule.exports},{filename:projectionFile,timeout:1000});
+vm.runInNewContext(ts.transpileModule(read(projectionFile),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:projectionModule,exports:projectionModule.exports,require:id=>{if(id==='./percentage-allocation')return require('./helpers/load-ts.cjs')('lib/reports/percentage-allocation.ts');throw Error(id);}},{filename:projectionFile,timeout:1000});
 const {commercialOriginChartRows,groupCommercialOriginRows}=projectionModule.exports;
 const sourceLabels=['iFood','99Food','Keeta','Site','Loja','WhatsApp','Origem não registrada'];
 const expectedKeys=['ifood','food99','keeta','site','loja','whatsapp','unknown'];
@@ -67,7 +67,7 @@ ok(model.includes('statuses = aggregate(current') && model.includes('reportOrder
 ok(model.includes('statuses,\n    hours,'),'status inclui resultado do modelo');
 ok(model.includes("isDeliveryFulfillment(delivery) && !delivery.route && reportOrderStatus(delivery) !== 'Cancelado'"),'retirada/balcão/parceira não cria erro de rota');
 ok(model.includes('export function normalizeLogisticsProvider'),'modelo compartilha classificação logística');
-ok(sheet.includes('? normalizeLogisticsProvider(delivery)'),'drilldown Keeta não vira plataforma genérica');
+ok(sheet.includes('normalizeLogisticsProvider(delivery) === selection.key'),'drilldown Keeta não vira plataforma genérica');
 ok(sheet.includes("case 'status':") && sheet.includes('return model.statuses'),'lista clicável filtra status');
 ok(sheet.includes('deliveryEconomicValue(delivery)'),'valor comercial no detalhe segue modelo');
 ok(!sheet.includes('money(delivery.value || 0)'),'valor de detalhe não usa preço bruto inconsistente');
@@ -82,7 +82,7 @@ ok(ordersPage.includes('Limpar filtro')&&ordersPage.includes('Todo o período'),
 ok(home.includes('const [storeOrdersOpen, setStoreOrdersOpen] = useState(true);'),'Pendentes começam visíveis com opção de recolher');
 ok(home.includes('storeOrdersOpen && pendingStoreOrders.slice(0, storeOrdersVisibleLimit).map('),'pendentes paginados só montam abertos');
 ok(home.includes('completedStoreOrdersOpen && (')&&home.includes('visibleCompletedOrders.slice(0, completedStoreOrdersVisibleLimit).map('),'concluídos só montam sob demanda');
-ok(home.includes('visibleCompletedOrders=completedProjection.visible')&&home.includes('completedOrderProjection(completedStoreOrders,completedOrigin,completedReview'),'filtro não modifica universo dos concluídos');
+ok(home.includes('[...completedProjection.visible].sort(')&&home.includes('completedOrderProjection(completedStoreOrders,completedOrigin,completedReview'),'filtro não modifica universo dos concluídos');
 ok(home.includes('pendingStoreOrders.length > 0 && !globalMotoboy')&&home.includes('completedStoreOrders.length > 0 && !globalMotoboy'),'pendentes e concluídos acessíveis por período');
 ok(pre.includes("'scripts/test-r299-relatorios-p4.cjs'"),'regressão P4 integra PRE-APK');
 for(const marker of ['test-r299-core-p1.cjs','test-r299-clientes-p2.cjs','test-r299-parser-p3.cjs'])ok(pre.includes(marker),'P1/P2/P3 preservados: '+marker);

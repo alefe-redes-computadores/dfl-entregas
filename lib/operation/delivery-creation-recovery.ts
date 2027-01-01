@@ -28,18 +28,21 @@ function validateOrder(value:unknown):value is Delivery{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const d=value as Delivery;
  if(!idOk(d.id)||!revisionOk(d.manual_contact_revision)||!isDate(d.created_at)||d.createdAt!==d.created_at||d.updated_at!==d.created_at||
-    d.source_system!==undefined||!originOk(d.origin)||!modeOk(d.fulfillment_mode)||!(paymentOk(d.payment_method)||(d.fulfillment_mode==='external_delivery'&&d.payment_method===null&&d.payment_state==='platform_managed'&&d.is_paid===false&&!d.payment_splits?.length&&!d.change_for))||
+    d.source_system!==undefined||!originOk(d.origin)||!modeOk(d.fulfillment_mode)||!(paymentOk(d.payment_method)||(d.payment_method===null&&(d.fulfillment_mode==='external_delivery'?d.payment_state==='platform_managed'&&d.is_paid===false:d.receipt_authority==='platform'&&d.payment_state==='paid'&&d.is_paid===true)&&!d.payment_splits?.length&&!d.change_for))||
     typeof d.value!=='number'||!Number.isFinite(d.value)||d.value<0||typeof d.is_paid!=='boolean'||
     typeof d.customer_id!=='string'||typeof d.route_id!=='string'||typeof d.address_string!=='string'||typeof d.maps_link!=='string'||
     typeof d.notify_whatsapp!=='boolean'||typeof d.manual_messaging_opt_in_v1!=='boolean')return false;
  if(d.fulfillment_mode==='delivery'?!d.route_id:Boolean(d.route_id))return false;
+ // Recebimento pela loja só existe em entrega pela plataforma e com forma real.
+ if(d.receipt_authority!==undefined&&!(d.receipt_authority==='store'&&d.fulfillment_mode==='external_delivery'&&paymentOk(d.payment_method))&&!(d.receipt_authority==='platform'&&d.payment_method===null&&['ifood','food99','keeta'].includes(String(d.origin))))return false;
+ if(d.platform_informed_method!==undefined&&(d.receipt_authority!=='platform'||!paymentOk(d.platform_informed_method)))return false;
  if(d.selected_place!==undefined&&(!validDeliveryPlaceSelection(d.selected_place)||d.fulfillment_mode!=='delivery'||d.customer_id!==d.selected_place.customerId||d.address_string!==d.selected_place.addressSnapshot))return false;
  const canonical=deliveryImportDocumentId(d);
  if((d.origin==='food99'||d.origin==='keeta')&&!canonical)return false;
  if(canonical&&canonical!==d.id)return false;
  // A criação não pode conter campos de conclusão, cancelamento, integração
  // externa ou histórico. Um rascunho não é uma atualização de documento.
- const allowed=new Set(['id','route_id','fulfillment_mode','logistics_provider','stop_group_id','origin','manual_commercial_channel','order_id','ifood_id','confirmation_code','customer_id','customer_name','exclude_from_reports','exclude_customer_metrics','developer_test','owner_order_context','value','customer_charge','ifood_subsidy','is_paid','is_urgent','payment_method','payment_splits','payment_state','change_for','address_string','maps_link','phone','notify_whatsapp','manual_order_items','manual_contact_revision','manual_messaging_opt_in_v1','observation','drinks','drinks_catalog_links','selected_place','createdAt','created_at','updated_at']);
+ const allowed=new Set(['id','route_id','fulfillment_mode','logistics_provider','receipt_authority','platform_informed_method','stop_group_id','origin','manual_commercial_channel','order_id','ifood_id','confirmation_code','customer_id','customer_name','exclude_from_reports','exclude_customer_metrics','developer_test','owner_order_context','value','customer_charge','ifood_subsidy','charged_delivery_fee','is_paid','is_urgent','payment_method','payment_splits','payment_state','change_for','address_string','maps_link','phone','notify_whatsapp','manual_order_items','manual_contact_revision','manual_messaging_opt_in_v1','observation','address_complement','address_reference','drinks','drinks_catalog_links','selected_place','createdAt','created_at','updated_at']);
  return Object.keys(d).every(k=>allowed.has(k));
 }
 function validInboxLink(value:unknown):value is DeliveryInboxLink{
@@ -74,8 +77,10 @@ export function listDeliveryAttempts(storage:LocalStorage,owner:string,epoch1=pr
  }
  return result.sort((a,b)=>a.attempt.orders[0].created_at!.localeCompare(b.attempt.orders[0].created_at!));
 }
+/** P0: tentativas são independentes. Uma tentativa antiga não bloqueia pedidos novos;
+ * a identidade (revisão do primeiro pedido) continua única e a unicidade do documento
+ * é garantida pelo store, em transação, antes de qualquer gravação. */
 export function reserveDeliveryAttempt(storage:LocalStorage,owner:string,attempt:DeliveryCreationAttempt):StoredDeliveryAttempt{
- if(listDeliveryAttempts(storage,owner).length)throw Error('Confira a tentativa anterior antes de registrar outro pedido.');
  const raw=JSON.stringify(attempt);
  const checked=parse(raw);
  // Cada tentativa tem uma chave própria. Abas concorrentes jamais sobrescrevem
@@ -109,6 +114,33 @@ export function classifyDeliveryAttempt(attempt:DeliveryCreationAttempt,evidence
   found++;
  }
  return found===attempt.orders.length?'confirmed':found===0?'absent':'conflict';
+}
+/** Prova de não gravação: nenhum pedido desta tentativa existe com o recibo desta
+ * tentativa (mesma criação e mesma revisão), e a leitura veio do servidor sem escrita pendente.
+ * Documentos de outros pedidos que ocupem o mesmo número NÃO contam como gravação desta tentativa. */
+export function deliveryAttemptNotWritten(attempt:DeliveryCreationAttempt,evidence:readonly DeliveryAttemptEvidence[]):boolean{
+ if(evidence.length!==attempt.orders.length||new Set(evidence.map(e=>e.id)).size!==evidence.length)return false;
+ return attempt.orders.every(order=>{
+  const e=evidence.find(item=>item.id===order.id);
+  if(!e||e.fromCache!==false||e.hasPendingWrites!==false)return false;
+  if(!e.exists)return !e.placeLink;
+  const own=e.data?.id===order.id&&e.data?.created_at===order.created_at&&e.data?.manual_contact_revision===order.manual_contact_revision;
+  return !own;
+ });
+}
+const releasedPrefix=(owner:string,epoch1=process.env.NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1==='true')=>(epoch1?'dfl-epoch1:':'')+'dfl:delivery-creation-released:v1:'+encodeURIComponent(owner)+':';
+/** Libera a tentativa somente com prova de não gravação. O conteúdo original é arquivado
+ * em chave separada (zero perda de dados); nenhum pedido ou mensagem é criado ou repetido. */
+export function releaseUnwrittenDeliveryAttempt(storage:LocalStorage,entry:StoredDeliveryAttempt,evidence:readonly DeliveryAttemptEvidence[]):void{
+ if(!deliveryAttemptNotWritten(entry.attempt,evidence))throw Error('A gravação pode ter ocorrido. A tentativa foi preservada; confira a lista antes de liberar.');
+ assertDeliveryAttemptCurrent(storage,entry);
+ const archiveKey=releasedPrefix(entry.owner)+entry.attempt.orders[0].manual_contact_revision;
+ const prior=storage.getItem(archiveKey);
+ if(prior!==null&&prior!==entry.raw)throw Error('Já existe um arquivo diferente para esta tentativa. Nada foi removido.');
+ storage.setItem(archiveKey,entry.raw);
+ if(storage.getItem(archiveKey)!==entry.raw)throw Error('Não foi possível preservar a tentativa liberada.');
+ storage.removeItem(entry.key);
+ if(storage.getItem(entry.key)!==null)throw Error('Não foi possível encerrar a tentativa local.');
 }
 export function sameDeliveryAttemptContext(a:DeliveryCreationAttempt,day:string,shiftOpenedAt:string|null):boolean{
  return a.day===day&&a.shiftOpenedAt===shiftOpenedAt;

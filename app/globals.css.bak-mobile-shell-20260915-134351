@@ -88,7 +88,7 @@ h1, h2, h3, h4, h5, h6 {
 @layer components {
   .dfl-page { @apply flex flex-col gap-5; }
   .dfl-section-title {
-    @apply px-1 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-600;
+    @apply px-1 text-[11px] font-black uppercase tracking-[0.18em] text-zinc-600;
   }
   .dfl-filter-row {
     @apply flex flex-wrap gap-2;

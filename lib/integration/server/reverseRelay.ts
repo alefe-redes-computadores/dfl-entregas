@@ -1,6 +1,7 @@
 import 'server-only';
 import { randomUUID, createHmac } from 'node:crypto';
 import { assertReverseRelayConfigured } from './reverseConfig';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
 import {
   claimReverseOutboxBatch,
   claimReverseOutboxByEventId,
@@ -26,7 +27,7 @@ async function sendOne(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
   try {
-    const response = await fetch(target, {
+    const response = await siteFetch(target, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -45,13 +46,15 @@ async function sendOne(
     if (/^\s*(?:<!doctype\s+html|<html\b)/i.test(text)) {
       throw new Error('Site respondeu HTML em vez de confirmar o evento.');
     }
-    // Compatibilidade: respostas antigas 2xx sem corpo seguem válidas.
-    // Respostas JSON explícitas de erro, porém, NUNCA podem marcar outbox como sent.
+    // O endpoint Site v1 sempre fornece aceite JSON para pedidos vinculados.
+    // Outros fluxos antigos preservam a compatibilidade de resposta.
     const payload=event.payload as Record<string,unknown>|undefined;
     const requiresCashPixAck=event.event_type==='delivery.payment_confirmed'&&payload?.cashToPixV1===true;
     const requiresAnalyticsAck=payload?.analyticsNativeDelivery===true;
     const requiresTerminalAck=event.event_type==='delivery.completed' &&
       payload?.externalOrderSource==='dfl_site' && payload?.analyticsNativeDelivery!==true;
+    const requiresOrderAck=!manualPix && !requiresCashPixAck && !requiresAnalyticsAck && !requiresTerminalAck &&
+      payload?.externalOrderSource==='dfl_site';
     const declaredJson = /\bjson\b/i.test(response.headers.get('content-type') || '');
     if (declaredJson || /^\s*[\[{]/.test(text)) {
       let acknowledgment: unknown;
@@ -69,6 +72,15 @@ async function sendOne(
          (acknowledgment as Record<string,unknown>).ok!==true ||
          (acknowledgment as Record<string,unknown>).accepted!==true))
         throw new Error('R18_TERMINAL_ACK_UNCONFIRMED');
+      if(requiresOrderAck){
+        const ack=acknowledgment as Record<string,unknown>|null;
+        const echoedId=response.headers.get('x-dfl-event-id');
+        // Site anterior ao novo contrato não ecoava o ID em todos os caminhos.
+        // Seu aceite explícito permanece válido, mas ID divergente nunca é aceite.
+        if(!ack || typeof ack!=='object' || Array.isArray(ack) || ack.ok!==true ||
+          ack.accepted!==true || typeof ack.already_processed!=='boolean' ||
+          (echoedId!==null && echoedId!==event.event_id))throw Error('ONE_REVERSE_ACK_UNCONFIRMED');
+      }
       if (acknowledgment && typeof acknowledgment === 'object' && !Array.isArray(acknowledgment)) {
         const ack = acknowledgment as Record<string, unknown>;
         if (ack.ok === false || ack.success === false || (typeof ack.error === 'string' && ack.error.trim())) {
@@ -81,6 +93,8 @@ async function sendOne(
       throw Error('FIN01_CASH_PIX_ACK_UNCONFIRMED');
     } else if(requiresTerminalAck) {
       throw new Error('R18_TERMINAL_ACK_UNCONFIRMED');
+    } else if(requiresOrderAck) {
+      throw new Error('ONE_REVERSE_ACK_UNCONFIRMED');
     }
     return { status: response.status, body: text.slice(0, 1000),
       analyticsAck:requiresAnalyticsAck&&typeof payload?.analyticsSourceRevision==='string'

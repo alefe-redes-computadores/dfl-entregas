@@ -51,7 +51,7 @@ ok(!store.includes('localStorage')&&!store.includes('setDoc('),'nenhuma gravaç�
 const score=load('lib/customer-relationship-score.ts');
 const intel=load('lib/customer-intelligence.ts',{
  '@/lib/customer-relationship-score':score,
- '@/lib/delivery-finance':{deliveryCustomerCharge:d=>d.customer_charge??d.value??0},
+ '@/lib/delivery-finance':{deliveryCustomerCharge:d=>d.customer_charge??d.value??0,isPlatformManagedPayment:d=>d.fulfillment_mode==='external_delivery'&&d.receipt_authority!=='store'},
 });
 const customer={id:'c1',name:'Cliente',operational_review:first};
 const now=new Date('2026-11-08T20:00:00Z');
@@ -68,8 +68,9 @@ ok(full.score!==null,'score existe com evidência de compra');
 const ui=read('components/customers/CustomerReviewPanel.tsx');
 ok(ui.includes('Somente o proprietário')&&ui.includes('recordCustomerReview')&&ui.includes('relatedDeliveryId'),'edição restrita e rastreável');
 ok(ui.includes('Histórico de revisões')&&ui.includes('Em observação'),'trilha e estado separados do score');
+// 27/12/2026: o desenho GOLD aprovado chama a explicação de "Entender a pontuação"; a garantia (explicar a nota) permanece.
 const relation=read('components/customers/CustomerRelationshipPanel.tsx');
-ok(relation.includes('value.completedOrders>0')&&relation.includes('Em formação')&&relation.includes('Como este score é calculado?'),'score vazio sem nota negativa e explicação acessível');
+ok(relation.includes('value.completedOrders>0')&&relation.includes('Em formação')&&relation.includes('Entender a pontuação'),'score vazio sem nota negativa e explicação acessível');
 const customers=read('app/clientes/page.tsx');
 ok(customers.includes("router.push(withCurrentOperationalReturnTo('/clientes/inteligencia',true))"),'inteligência acessível por Clientes');
 const details=read('app/clientes/details/page.tsx');
@@ -79,7 +80,7 @@ ok(page.includes('isSuperadminUid(owner?.uid)')&&page.includes('buildCustomerInt
 ok(!/onSnapshot\(|getDocs\(|fetch\(|runTransaction\(/.test(page),'tela sem listener, rede ou Firestore extra');
 const more=read('app/mais/page.tsx');
 ok(read('app/mais/comunicacao/page.tsx').includes('<MensageriaDiagnosticPage/>')&&read('app/mais/comunicacao/page.tsx').includes('<AcompanhamentoAdminPage/>')&&more.includes("router.push('/mais/comunicacao')"),'Mensageria e tracking permanecem separados');
-ok(more.includes("router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))")&&more.includes('Inteligência de clientes')&&more.includes('isDiagnosticsAdmin && <section')&&(!more.includes("router.push('/confirmacoes')")&&!more.includes("router.push(withCurrentOperationalReturnTo('/confirmacoes',true))")),'Mais preserva Inteligencia com acesso administrativo e nao duplica confirmacao iFood');
+ok(more.includes("router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))")&&more.includes('Inteligência de clientes')&&more.includes('isDiagnosticsAdmin&&<Category id="inteligencia"')&&(!more.includes("router.push('/confirmacoes')")&&!more.includes("router.push(withCurrentOperationalReturnTo('/confirmacoes',true))")),'Mais preserva Inteligencia com acesso administrativo e nao duplica confirmacao iFood');
 ok(!more.includes('Estado operacional')&&more.includes("router.push('/mais/diagnostico')"),'estado inerte removido, diagnóstico preservado');
 ok(read('app/mais/inteligencia/page.tsx').includes('<OperationalRadar />')&&read('app/mais/inteligencia/page.tsx').includes('legacyRadarOpen &&')&&read('app/mais/inteligencia/page.tsx').includes('aria-expanded={legacyRadarOpen}')&&!more.includes('<OperationalRadar />'),'Radar legado mantido oculto com testes preservados');
 const st=read('store/useAppStore.ts');

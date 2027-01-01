@@ -36,7 +36,7 @@ const same=source.slice(source.indexOf('const sameExternalDelivery = '),source.i
 const stamp='2026-12-11T20:00:00.000Z';
 const order=n=>({id:'dfl-guardian-iv-emulator-'+String(n).padStart(12,'0'),manual_contact_revision:'bot-v1-00000000-0000-4000-8000-'+String(n).padStart(12,'0'),origin:'loja',fulfillment_mode:'counter',route_id:'',customer_id:'',address_string:'',maps_link:'',value:30,is_paid:true,payment_method:'pix',notify_whatsapp:false,manual_messaging_opt_in_v1:false,created_at:stamp,createdAt:stamp,updated_at:stamp});
 const sanitize=value=>JSON.parse(JSON.stringify(value));
-function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false,routes=[]}={}){
+function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false,routes=[],allowEpoch=false}={}){
  let state={user:{uid:owner},deliveries:[],customers:[],routes,storeSettings:{isOpen:false},syncError:false};
  const receipts=[];
  const queue=load('lib/store/keyedWriteQueue.ts').createKeyedWriteQueue();
@@ -47,12 +47,12 @@ function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false,routes=[
   return saved;
  };
  const globals={...firestore,...api,...identity,...load('lib/operation/shift-context.ts'),...load('lib/operation/optimisticRollback.ts'),...load('lib/operation/snapshot-sync-safety.ts'),...load('lib/operation/route-departure-readiness.ts'),...load('lib/operation/route-sparse-order.ts'),...load('lib/operational-time.ts'),...load('lib/delivery-mode.ts'),...load('lib/customer-identity-360.ts'),...load('lib/operation/beverage-normalization.ts'),...load('lib/store/atomicDeliveryWriteQueue.ts'),...load('lib/store/guardedEntityUpdate.ts'),
-  ...load('lib/operation/next-route-name.ts'),...load('lib/operation/remoteOperationGuards.ts'),...load('lib/scheduled-delivery.ts'),...load('lib/integration/site-order.ts'),routeOperationKey:r=>r.id,routeCreateLocks:new Set(),firestoreLimit:firestore.limit,
+  ...load('lib/operation/next-route-name.ts'),...load('lib/operation/remoteOperationGuards.ts'),...load('lib/operation/returned-handover.ts'),...load('lib/scheduled-delivery.ts'),...load('lib/integration/site-order.ts'),...load('lib/manual-order-number.ts'),...load('lib/device-slot.ts'),routeOperationKey:r=>r.id,routeCreateLocks:new Set(),firestoreLimit:firestore.limit,
   db,runTransaction:transaction,queueEntityWrite:queue,deliveryMutationLocks:new Set(),sanitizeForFirebase:sanitize,
   get:()=>state,set:patch=>{const value=typeof patch==='function'?patch(state):patch;state={...state,...value};if(failCache&&value.deliveries?.length)throw Error('synthetic cache quota');},
   beginOperationalWrite:()=>('receipt-'+receipts.length),finishOperationalWrite:(_uid,_token,status)=>receipts.push(status),
   prepareSelectedPlaceOrder:load('lib/customer-places-store.ts').prepareSelectedPlaceOrder,isSuperadminUid:uid=>uid===owner,
-  newFinancialEncoding:load('lib/operation/financial-epoch.ts').newFinancialEncoding,assertNewFinancialEncodingAuthorized:async()=>{throw Error('epoch not active in baseline')},
+  newFinancialEncoding:load('lib/operation/financial-epoch.ts').newFinancialEncoding,assertNewFinancialEncodingAuthorized:async()=>{if(!allowEpoch)throw Error('epoch not active in baseline')},
   recordActionLatency:()=>{},toast:{warning:()=>{}},autoOrganizeLoadedRouteAfterInsert:async()=>{},console:{error:()=>{},warn:()=>{}}
  };
  // Actual function bodies and actual queue/transaction/read guards.
@@ -130,6 +130,20 @@ async function main(){
   assert.equal(confirmed.departure_ready_at,atomic.state().routes[0].departure_ready_at);
   assert(departure.isRouteDepartureReady(confirmed,[serverOrder]));
   console.log('VII FIRST PREPARATION PASS: create -> prepare once -> independent server read');
+  // R18: o Firestore devolve o retorno com as chaves em outra ordem; o mesmo aparelho reinsere.
+  {
+    const guards=require('./helpers/load-ts.cjs')('lib/operation/remoteOperationGuards.ts');
+    const returned={route_id:'old',attempt_id:'a1',at:'2027-01-02T20:00:00Z',reason:'ausente',motoboy_name:'Teste'};
+    const item={id:'r18-return',route_id:'',completed:false,updated_at:'2027-01-02T20:00:01Z',return_to_store:returned};
+    await firestore.setDoc(firestore.doc(db,'deliveries',item.id),item);
+    const stored=(await firestore.getDocFromServer(firestore.doc(db2,'deliveries',item.id))).data();
+    // O emulador pode manter a ordem de escrita; a produção ordena as chaves. As duas formas têm de passar.
+    const ordered=Object.fromEntries(Object.keys(stored.return_to_store).sort().map(key=>[key,stored.return_to_store[key]]));
+    for(const value of [stored,{...stored,return_to_store:ordered}])
+      guards.assertRemoteDeliveryTransition(item,value,{return_to_store:null,route_id:'next'},{id:'next',status:'aberta'},true);
+    await firestore.deleteDoc(firestore.doc(db,'deliveries',item.id));
+    console.log('R18 RETURN ROUNDTRIP PASS');
+  }
   // MASTER-R02b: run the real form loop, capture customer inputs and read each committed delivery.
   const page=fs.readFileSync('app/entregas/nova/page.tsx','utf8');
   const start=page.indexOf('const deliveriesToCreate:Delivery[]=[];');
@@ -141,17 +155,18 @@ async function main(){
   const drafts=['Centro','Brasil',undefined,'Centro','Brasil'].map((neighborhood,i)=>({
     address:i===4?street+' - Brasil, Patos de Minas - MG':street,neighborhood,
     ifoodId:String(930010+i),orderId:String(6010+i),customerName:'Teste '+i,customerCharge:'30',
-    observation:'',drinks:'',notifyWhatsapp:false
+    observation:'',drinks:'',notifyWhatsapp:false,deliveryFee:['gratis','R:5,50','','R:','R:5,50'][i]
   }));
   const expected=[street+' - Centro',street+' - Brasil',street,street+' - Centro',street+' - Brasil'];
   const contacts=[];
   const context={drafts,canonicalizeOperationalAddress,cleanStreet:canonicalizeOperationalAddress(street,'Centro').address,
     crypto:globalThis.crypto,origin:'ifood',fulfillmentMode:'delivery',routeId:batchRoute.id,now:stamp,
     parseMoney:Number,explicitBrazilPhone:()=>'',resolvedMapsLink:'',cleanObservation:'',selectedCustomerId:'',
-    temporaryCustomerId:'',stopSource:null,placeSelection:null,excludeFromReports:false,excludeCustomerMetrics:false,
-    isUrgent:false,platformManaged:true,platformPaymentRecord:()=>({is_paid:true,payment_method:'pix'}),
-    recordActionLatency:()=>{},deliveryImportDocumentId:identity.deliveryImportDocumentId,
+    temporaryCustomerId:'',addressComplement:'',addressReference:'',stopSource:null,placeSelection:null,excludeFromReports:false,excludeCustomerMetrics:false,
+    isUrgent:false,platformManaged:true,externalCourier:true,storeReceipt:false,platformPaymentRecord:()=>({is_paid:true,payment_method:'pix'}),
+    recordActionLatency:()=>{},deliveryImportDocumentId:identity.deliveryImportDocumentId,originalInboxLink:{current:null},
     reconcileBeverageCatalogLinks:()=>[],ownerOrderContext:null,
+    feeField:load('lib/operation/delivery-fee.ts').feeField,
     findOrCreateCustomer:async(name,fields)=>{contacts.push(fields.address);return ''}};
   const code=ts.transpileModule('(async()=>{'+page.slice(start,end)+'return deliveriesToCreate;})()',
     {compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
@@ -170,6 +185,7 @@ async function main(){
     assert.equal(stored.ifood_id,drafts[i].ifoodId);
     assert.equal(stored.address_string,expected[i]);
     assert.equal(stored.stop_group_id,item.stop_group_id);
+    assert.equal(stored.charged_delivery_fee,[0,5.5,undefined,undefined,5.5][i],'taxa: grátis é zero, não informada fica ausente');
   }
   console.log('MASTER-R02b PASS: customer inputs, separate neighborhoods, missing neighborhood, batch readback');
   const raw99={...order(99),origin:'food99',order_id:'0535',fulfillment_mode:'pickup',customer_name:'Cliente de teste',value:50,customer_charge:50};
@@ -210,6 +226,49 @@ async function main(){
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'routes','sequence-custom'))).data().name,'Entrega especial');
   await assertFails(firestore.getDocFromServer(firestore.doc(outsider,'route_sequence_claims',sequence.routeSequenceClaimKey('sequence-driver',day))));
   console.log('GOLD ROUTE SEQUENCE: real transaction, concurrent suggestions, legacy observation, driver/day isolation, manual custom name and owner-only passed.');
+  // INBOX-RES-08/09/10/11: real store closures and independent Firestore readback.
+  // The synthetic flag only admits the already-tested epoch encoding into this owner-only
+  // emulator; production admission is still independently tested with real epoch rules.
+  const realParser=load('lib/operation/marketplace-text-parser.ts');
+  const builder=load('lib/operation/inboxBatch.ts'),finance=load('lib/delivery-finance.ts');
+  const inboxRoute={...localRoute,id:'inbox-res-2027-route',created_at:'2027-01-01T15:00:00Z',createdAt:'2027-01-01T15:00:00Z',updated_at:'2027-01-01T15:00:00Z'};
+  await firestore.setDoc(firestore.doc(db,'routes',inboxRoute.id),inboxRoute);
+  const oldDay='2026-12-31',newDay='2027-01-01',now=newDay+'T15:00:00Z';
+  const toCreate=[],specs=[];
+  for(let i=0;i<30;i++){
+    const source=['ifood','food99','keeta'][i%3],external=i%2===0,number=String(8100+i);
+    const amount=i%5===0?'90 pago':i%5===1?'pago 90':i%5===2?'35\nCupom 16':i%5===3?'90,50':'R$ 90';
+    const parsed=realParser.parseUniversalOrders(number+(source==='ifood'?' '+String(87650000+i):'')+'\n\nCliente sintético '+String.fromCharCode(65+i%26)+'\n\n'+amount+'\nKuat 2L\n\nRua das Flores, 100 - Centro',source)[0].parsed;
+    if(!external)parsed.paymentMethod='pix'; // operator explicitly chose method for store collections
+    const draft={id:'legacy-'+i,dayKey:oldDay,createdAt:oldDay+'T15:00:00Z',updatedAt:oldDay+'T15:00:00Z',source,sourceEvidence:true,status:'ready',rawText:'fixture',parsed,confidence:100,missingFields:[]};
+    const modes={ifood:'dfl',food99:'platform',keeta:'platform',[source]:external?'platform':'dfl'};
+    const plan=builder.planInboxLaunch(draft,modes);assert.equal(plan.kind,'batch',source+' '+amount);
+    const item=builder.buildInboxDelivery(draft,{mode:plan.mode,routeId:inboxRoute.id,customerId:'',now,revision:'bot-v1-'+crypto.randomUUID(),manualId:'legacy-manual-'+i});
+    assert.equal(identity.deliveryImportDocumentId(item),item.id,'canonical ID stable at store boundary');
+    toCreate.push(item);specs.push({source,external,parsed,amount});
+  }
+  assert.equal(new Set(toCreate.map(x=>x.id)).size,30);
+  const importedStore=setup(db,{routes:[inboxRoute],allowEpoch:true});
+  await importedStore.batch(toCreate);
+  const serverRead=await evidence(db2,toCreate);
+  for(const [i,result] of serverRead.entries()){
+    const item=result.data,want=specs[i];assert(result.exists&&!result.fromCache&&!result.hasPendingWrites);
+    assert.equal(item.id,toCreate[i].id);assert.equal(item.created_at,now);assert.equal(item.drinks,'KUAT 2L');
+    const coupon=want.amount.includes('Cupom')?16:0,charge=coupon?35:want.amount==='90,50'?90.5:90;
+    assert.equal(item.customer_charge,charge);assert.equal(item.value,charge+coupon);assert.equal(item.ifood_subsidy??0,coupon);
+    assert.equal(finance.directDueCents(item),want.external||want.parsed.isPaid?0:Math.round(charge*100));
+    if(want.external){assert.equal(item.receipt_authority,'platform');assert.equal(item.payment_state,'platform_managed');assert.equal(finance.platformPaid(item),true);}
+    if(want.source==='ifood')assert.equal(item.ifood_id,want.parsed.ifoodId);else assert(item.id.endsWith(oldDay));
+  }
+  assert.equal(api.classifyDeliveryAttempt({orders:toCreate},serverRead),'confirmed');
+  const repeat=toCreate.find(x=>x.origin==='food99'&&x.fulfillment_mode==='external_delivery');
+  await assert.rejects(()=>setup(db2,{allowEpoch:true}).single(repeat),/já registrado/);
+  const freshDay={...repeat,id:identity.deliveryImportDocumentId({...repeat,id:undefined},newDay),manual_contact_revision:'bot-v1-'+crypto.randomUUID()};
+  await importedStore.single(freshDay);
+  assert.equal((await evidence(db2,[freshDay]))[0].exists,true);
+  assert.deepEqual((await evidence(db2,[repeat]))[0].data,serverRead.find(x=>x.id===repeat.id).data);
+  console.log('INBOX RES: 30 real store transactions/readback, 3 origins, configured receipt authority, coupon, stable commercial day, duplicate/repeated order PASS');
+
   console.log('GUARDIAN_IV_CREATION_EMULATOR: real transaction, no pre-ACK projection, lost ACK, same-ID race, atomic conflict, cache failure and owner-only PASS');
  }finally{await env.cleanup();}
 }

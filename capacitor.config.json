@@ -2,6 +2,7 @@
   "appId": "com.dfl.entregas",
   "appName": "DFL Entregas",
   "webDir": "out",
+  "backgroundColor": "#09090b",
   "bundledWebRuntime": false,
   "plugins": {
     "GoogleAuth": {
@@ -18,7 +19,7 @@
       "style": "LIGHT"
     },
     "LocalNotifications": {
-      "iconColor": "#F59E0B",
+      "iconColor": "#38BDF8",
       "smallIcon": "ic_stat_dfl"
     }
   }

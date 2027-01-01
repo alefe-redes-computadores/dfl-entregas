@@ -1,7 +1,7 @@
 /** Pure presentation: never changes rates, cash authority or financial snapshots. */
 export function receiptCounts(orders:number,visits:number,routes?:number){
  const parts=[orders+' '+(orders===1?'pedido':'pedidos')];
- if(visits!==orders)parts.push(visits+' '+(visits===1?'visita remunerável':'visitas remuneráveis'));
+ if(visits!==orders)parts.push(visits+' '+(visits===1?'parada':'paradas'));
  if(routes!==undefined)parts.push(routes+' '+(routes===1?'rota':'rotas'));
  return parts.join(' · ');
 }
@@ -10,7 +10,13 @@ export function receiptRouteHeading(label:string,orders:number,visits:number){re
 export const RECEIPT_PAGE_ROWS=72;
 export const RECEIPT_DETAIL_BUDGET=950;
 export const RECEIPT_DETAIL_SCALE=.8;
-export function receiptRowHeight(row:{type:string}):number{return row.type==='header'?46:'meta' in row?52:40;}
+/** Linha longa (cliente com nome extenso) ocupa duas linhas em vez de ser cortada. */
+export const RECEIPT_WRAP_CHARS=42;
+export function receiptNeedsWrap(row:{type:string}):boolean{return 'meta' in row&&'line' in row&&String((row as {line?:unknown}).line||'').length>RECEIPT_WRAP_CHARS;}
+export function receiptRowHeight(row:{type:string}):number{return row.type==='header'?52:'meta' in row?(receiptNeedsWrap(row)?104:72):46;}
+export function receiptWrapTwo(line:string,fits:(value:string)=>boolean):[string,string]{const words=line.split(/\s+/);let first=words.shift()||'';while(words.length&&fits(first+' '+words[0]))first+=' '+words.shift();return [first,words.join(' ')];}
+/** Forma de pagamento como se lê, nunca o código interno. */
+export function receiptPaymentLabel(method?:string|null):string{const labels:Record<string,string>={dinheiro:'Dinheiro',pix:'Pix',cartao:'Cartão',cartao_credito:'Crédito',cartao_debito:'Débito'};return labels[String(method||'')]||'A conferir';}
 export function receiptDetailHeight(rows:readonly {type:string}[]):number{
  const sum=rows.reduce((height,row)=>height+receiptRowHeight(row),0);
  if(rows.length>RECEIPT_PAGE_ROWS||sum>RECEIPT_DETAIL_BUDGET)throw Error('Página do comprovante excede limite seguro');

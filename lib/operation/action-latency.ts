@@ -142,7 +142,7 @@ export function summarizeActionLatencies(samples: readonly ActionLatencySample[]
 export function actionLatencyDiagnosticText(samples: readonly ActionLatencySample[]): string {
   const rows = summarizeActionLatencies(sanitizeActionLatencies(samples));
   return ['DFL Entregas · tempos locais (últimas 60 ações, sem IDs)',
-    ...rows.map((row) => `${row.label}: ${row.total} registros; ${row.confirmed} confirmados; ${row.failures} falhas/parciais; ${row.confirmed ? `média ${row.averageMs}ms; P50 ${row.p50Ms}ms; P90 ${row.p90Ms}ms; P95 ${row.p95Ms === null ? 'amostra insuficiente' : row.p95Ms+'ms'}` : 'sem confirmação medida'}; lentos ${row.slow}`),
+    ...rows.map((row) => `${row.label}: ${row.total} ${row.total===1?'registro':'registros'}; ${row.confirmed} ${row.confirmed===1?'confirmado':'confirmados'}; ${row.failures} falhas/parciais; ${row.confirmed ? `média ${row.averageMs}ms; P50 ${row.p50Ms}ms; P90 ${row.p90Ms}ms; P95 ${row.p95Ms === null ? 'amostra insuficiente' : row.p95Ms+'ms'}` : 'sem confirmação medida'}; lentos ${row.slow}`),
     rows.length ? 'Medição do cliente, não diagnóstico completo de rede/servidor.' : 'Sem amostras nesta instalação.',
   ].join('\n');
 }

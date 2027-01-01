@@ -23,11 +23,11 @@ export function LocationPermissionGuide({ code, compact = false }: {
           : 'No navegador ou PWA, abra as permissões deste site (ícone ao lado do endereço) e permita Localização. Se já estiver bloqueada, redefina a permissão do site.'}
       </p>
       {native && (
-        <p className="mt-2 text-[10px] leading-relaxed text-zinc-400">
+        <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">
           Se Localização não aparecer nas permissões do aplicativo, instale o próximo APK atualizado; esta versão pode não declarar a permissão no Android.
         </p>
       )}
-      <p className="mt-2 text-[10px] text-zinc-400">
+      <p className="mt-2 text-[11px] text-zinc-400">
         Alternativa: salve coordenadas exatas ou um link do Google Maps nas configurações da Loja.
       </p>
     </div>

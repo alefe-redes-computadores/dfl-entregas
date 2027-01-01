@@ -1,5 +1,5 @@
 /** DFL R250 — evidence-only owner readiness. No side effects or PII. */
-import { commercialState, iso, r74MarketplaceConsent, type Raw, type TrackingEvent, type PublicProjection, type TrackingStatus } from './core';
+import { commercialState, hasCurrentAttempt, iso, r74MarketplaceConsent, type Raw, type TrackingEvent, type PublicProjection, type TrackingStatus } from './core';
 
 export type ReadinessLevel = 'ready_for_internal_review' | 'needs_attention' | 'blocked';
 export type ReadinessSignal = { code: string; severity: 'info' | 'warning' | 'blocker'; label: string };
@@ -14,8 +14,9 @@ export type TrackingInspection = {
     fulfillment: 'delivery' | 'pickup' | 'counter' | 'external_delivery';
   };
   readiness: { level: ReadinessLevel; signals: ReadinessSignal[]; source: 'confirmed_server_snapshot'; last_confirmed_at: string | null };
-  gate: { code_enabled: boolean; customer_access_certified: boolean; mode: string; kill_switch: boolean; public_tracking: boolean; issue_tracking_link: boolean; origin_eligible: boolean; site_connected: false; real_notifications: false };
+  gate: { code_enabled: boolean; customer_access_certified: boolean; mode: string; kill_switch: boolean; public_tracking: boolean; issue_tracking_link: boolean; origin_eligible: boolean; reusable_link?: boolean; site_connected: false; real_notifications: false };
   public_projection: PublicProjection | null;
+  link?: { state: 'active' | 'revoked'; grant_id?: string; opens: number; last_opened_at: string | null } | null;
   events: Array<{id: string; kind: string; at: string; source: string}>;
 };
 const str = (v: unknown, length = 90) => typeof v === 'string' ? v.trim().slice(0,length) : '';
@@ -25,7 +26,7 @@ export function readinessOrigin(d: Raw): TrackingInspection['delivery']['origin'
 export function readinessStatus(d: Raw, route: Raw | null, accepted: boolean): TrackingStatus {
   if (commercialState(d.site_order_status) === 'cancelled' || d.operational_dismissed_at != null) return 'cancelled';
   if (d.completed === true && iso(d.completed_at)) return 'delivered';
-  if (Array.isArray(d.delivery_attempts) && d.delivery_attempts.length && d.completed !== true) return 'delivery_issue';
+  if (hasCurrentAttempt(d)) return 'delivery_issue';
   if (route && d.route_id === route.id && (iso(route.started_at) || iso(route.departure_time))) return 'out_for_delivery';
   if (route && d.route_id === route.id) return 'assigned';
   const commercial = commercialState(d.site_order_status);
@@ -36,7 +37,7 @@ export function inspectReadiness(input: {
   delivery: Raw; route: Raw | null; canonicalKey: string; accepted: boolean;
   tenantValid: boolean; events: TrackingEvent[]; projection: PublicProjection | null;
   codeEnabled: boolean; customerCertified: boolean; capability: {
-    mode: string; kill_switch: boolean; public_tracking: boolean; issue_tracking_link?: boolean; origin_eligible: boolean;
+    mode: string; kill_switch: boolean; public_tracking: boolean; issue_tracking_link?: boolean; origin_eligible: boolean; reusable_link?: boolean;
   } | null;
 }): TrackingInspection {
   const { delivery:d, route, events, projection } = input;
@@ -69,7 +70,7 @@ export function inspectReadiness(input: {
     readiness:{level:hasBlocker?'blocked':hasWarning?'needs_attention':'ready_for_internal_review',signals,source:'confirmed_server_snapshot',last_confirmed_at:lastConfirmed},
     gate:{code_enabled:input.codeEnabled,customer_access_certified:input.customerCertified,mode:input.capability?.mode||'OFF',
       kill_switch:input.capability?.kill_switch!==false,public_tracking:input.capability?.public_tracking===true,issue_tracking_link:input.capability?.issue_tracking_link===true,
-      origin_eligible:input.capability?.origin_eligible===true,site_connected:false,real_notifications:false},
+      origin_eligible:input.capability?.origin_eligible===true,reusable_link:input.capability?.reusable_link===true,site_connected:false,real_notifications:false},
     public_projection:projection,
     events:events.slice(-30).map(e=>({id:e.id,kind:e.kind,at:e.at,source:e.source})),
   };

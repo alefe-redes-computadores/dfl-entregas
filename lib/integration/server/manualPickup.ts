@@ -1,8 +1,11 @@
 import 'server-only';
+import { recipientOptedOut } from '@/lib/integration/server/customerPreference';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from './admin';
 import { planManualPickup, manualPickupRecipientAccess, isManualMarketplacePickup, type ManualPickupReason } from '../manualPickupPolicy';
 import type { Delivery } from '@/types';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
+import { refusedByIsolation } from '@/lib/environment-isolation';
 
 export type ManualPickupResult = {
   status: 'off' | 'skipped' | 'queued' | 'duplicate' | 'failed';
@@ -23,7 +26,7 @@ const site = () => {
   if (!raw || !secret) return null;
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:' || !['dafamilialanches.com.br', 'www.dafamilialanches.com.br', 'dafamilialanches.vercel.app'].includes(url.hostname)) return null;
+    if (url.protocol !== 'https:' || !['dafamilialanches.com.br', 'www.dafamilialanches.com.br', 'dafamilialanches.vercel.app'].includes(url.hostname)||refusedByIsolation(url)) return null;
     return {url: `${url.origin}/api/integration/manual-messaging`, secret};
   } catch { return null; }
 };
@@ -70,6 +73,7 @@ export async function notifyManualPickup(deliveryId: string, reason: ManualPicku
   if (!plan.eligible) return {status:'skipped',reason:plan.reason};
   const recipient = manualPickupRecipientAccess(process.env,plan.phone);
   if (!recipient.allowed) return {status:recipient.status,reason:recipient.reason};
+  if (await recipientOptedOut(plan.phone)) return {status:'skipped',reason:'customer_opted_out'};
 
   const transitionKey = sha(JSON.stringify({v:2,deliveryId,reason,occurredAt:plan.occurredAt}));
   const eventId = `manual-msg-v2__${plan.eventType}__${deliveryId}__${transitionKey}`;
@@ -108,7 +112,7 @@ export async function notifyManualPickup(deliveryId: string, reason: ManualPicku
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),14000);
     try {
-      const response=await fetch(target.url,{method:'POST',headers:{'content-type':'application/json',
+      const response=await siteFetch(target.url,{method:'POST',headers:{'content-type':'application/json',
         'x-dfl-timestamp':timestamp,'x-dfl-signature':signature,'x-dfl-event-id':eventId},
         body,cache:'no-store',signal:controller.signal});
       const parsed=await response.json().catch(()=>null) as {ok?:boolean;queued?:boolean;duplicate?:boolean}|null;

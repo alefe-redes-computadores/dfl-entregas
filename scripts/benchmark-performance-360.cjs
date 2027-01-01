@@ -10,7 +10,7 @@ if(process.argv.includes('--assets')){
  walk('out');const groups={};for(const f of files){const ext=path.extname(f.path)||'(none)';const g=groups[ext]??={files:0,bytes:0};g.files++;g.bytes+=f.size;}
  write('static-assets.json',{commit:identity(),scope:'synthetic static export; uncompressed bytes, not APK or network transfer',files:files.length,totalBytes:files.reduce((s,f)=>s+f.size,0),groups,largest:files.sort((a,b)=>b.size-a.size).slice(0,20)});process.exit(0);
 }
-const allowed=new Set(['lib/operation/collection-lookup-index.ts','lib/operation/searchR99.ts','lib/operation/assistant-search-premium.ts','lib/operation/operational-write-journal.ts']);
+const allowed=new Set(['lib/operation/collection-lookup-index.ts','lib/operation/searchR99.ts','lib/operation/assistant-search-premium.ts','lib/operation/operational-write-journal.ts','lib/operation/neighborhood-intelligence.ts','lib/operation-region.ts','lib/delivery-presentation.ts','lib/operational-address.ts']);
 function loader(ref){const cache=new Map();function load(file){
  assert(allowed.has(file),'Unexpected import '+file);if(cache.has(file))return cache.get(file).exports;
  const src=ref?cp.execFileSync('git',['show',ref+':'+file],{encoding:'utf8'}):fs.readFileSync(file,'utf8');
@@ -29,10 +29,12 @@ function fixtures(n){
  const motoboys=Array.from({length:10},(_,i)=>({id:'m-'+i,name:'Entregador '+i,active:true}));return {deliveries,customers,routes,products,motoboys};}
 function stats(values){const v=[...values].sort((a,b)=>a-b),q=p=>+v[Math.ceil(v.length*p)-1].toFixed(4);return {samples:v.length,p50Ms:q(.5),p95Ms:v.length>=20?q(.95):null,p99Ms:v.length>=100?q(.99):null,minMs:v[0],maxMs:q(1)};}
 function paired(first,second){for(let i=0;i<12;i++){first(i);second(i);}const times=[[],[]];for(let i=0;i<120;i++){for(const [fn,j] of i%2?[[second,1],[first,0]]:[[first,0],[second,1]]){const t=performance.now();fn(i);times[j].push(performance.now()-t);}}return {baseline:stats(times[0]),candidate:stats(times[1])};}
+// Rótulo "Pedido X · Nome" é só apresentação: desfeito antes de comparar itens, ordem, pontuação e texto.
+const unlabel=rows=>rows.map(r=>{const found=r.kind==='delivery'&&/^(Pedido [^·]+?) · (.+)$/.exec(r.title);return found?{...r,title:found[2],detail:[found[1],r.detail].filter(Boolean).join(' · ')}:r;});
 const measures=[];
 for(const n of [100,1000,8000]){
  const d=fixtures(n),queries=['100033','Cliente Sintético 12','Rua Sintética 2','Produto 42','Rota 7','não existe','Sintético','Rua','Pedidos às 15:00','Pedidos por volta das 15:30','pedido 100033','1000'];
- for(const q of queries)for(const cap of [1,12,40])for(const scope of [undefined,'delivery','customer','route','stock','motoboy'])assert.deepEqual(s2.searchAssistantSnapshotPremium(q,d,cap,scope),s1.searchAssistantSnapshotPremium(q,d,cap,scope),'search parity '+q+' '+cap+' '+scope);
+ for(const q of queries)for(const cap of [1,12,40])for(const scope of [undefined,'delivery','customer','route','stock','motoboy'])assert.deepEqual(unlabel(s2.searchAssistantSnapshotPremium(q,d,cap,scope)),s1.searchAssistantSnapshotPremium(q,d,cap,scope),'search parity '+q+' '+cap+' '+scope);
  for(const k of ['r-0','r-49','unknown'])assert.deepEqual(b.deliveriesForRouteIndexed(d.deliveries,k),a.deliveriesForRouteIndexed(d.deliveries,k),'route parity');
  const warm=(api,i)=>{for(let j=0;j<100;j++)assert(api.findByIdIndexed(d.customers,'c-'+((i+j)%d.customers.length)));};
  const cold=(api,i)=>{const rows=d.deliveries.slice();api.findByIdIndexed(rows,'delivery-'+(i%n));api.deliveriesForRouteIndexed(rows,'r-'+i%50);};

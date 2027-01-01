@@ -1,7 +1,7 @@
 // R309 — Cadastro assistido: telefone sugere, proprietario decide.
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, MapPin, Phone, ShieldCheck, UsersRound, X } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
@@ -11,6 +11,7 @@ import { findExistingCustomer, normalizeCustomerName } from '@/lib/customer-iden
 import { customerAddresses, customerPhones } from '@/lib/customer-contact-book';
 import { customerPhoneLinkSuggestions, manualCustomerContactPatch } from '@/lib/customer-link-review';
 import { useAppStore } from '@/store/useAppStore';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import type { Customer } from '@/types';
 
 type Review = {value:CustomerFormValue; candidates:Customer[]};
@@ -22,6 +23,8 @@ export default function NewCustomerPage() {
   const customers=useAppStore(state=>state.customers);
   const [busy,setBusy]=useState(false);
   const [review,setReview]=useState<Review|null>(null);
+  const reviewRef=useRef<HTMLElement>(null);
+  useOperationalDialog(reviewRef,()=>{if(!busy)setReview(null);},{enabled:Boolean(review),priority:110});
 
   const createSeparate=async(value:CustomerFormValue)=>{
     setBusy(true);
@@ -74,10 +77,10 @@ export default function NewCustomerPage() {
     <PageHeader title="Novo cliente" subtitle="Um cliente, vários endereços" to="/clientes"/>
     <CustomerForm submitLabel="Conferir e cadastrar cliente" busy={busy} onSubmit={save}/>
     {review&&<div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/75 px-3 pb-4 backdrop-blur-sm sm:items-center" role="presentation">
-      <section role="dialog" aria-modal="true" aria-labelledby="r309-review-title" className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-zinc-700 bg-zinc-950 p-4 shadow-2xl">
+      <section ref={reviewRef} role="dialog" aria-modal="true" aria-labelledby="r309-review-title" className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-zinc-700 bg-zinc-950 p-4 shadow-2xl">
         <header className="flex items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-500/10 text-amber-300"><UsersRound size={20}/></div>
-          <div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-widest text-amber-400">Possível cadastro existente</p><h2 id="r309-review-title" className="mt-1 text-lg font-black text-zinc-100">Evitar cliente duplicado</h2></div>
+          <div className="min-w-0 flex-1"><p className="text-[11px] font-bold text-amber-400">Possível cadastro existente</p><h2 id="r309-review-title" className="mt-1 text-lg font-black text-zinc-100">Evitar cliente duplicado</h2></div>
           <button type="button" disabled={busy} onClick={()=>setReview(null)} aria-label="Voltar para edição" className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-700 text-zinc-300"><X size={18}/></button>
         </header>
         <p className="mt-3 text-xs leading-relaxed text-zinc-400">Encontramos telefone ou identidade de endereço já cadastrados. Um telefone pode ser compartilhado por várias pessoas: confirme o nome completo antes de reaproveitar. Nenhuma unificação é automática.</p>
@@ -87,8 +90,8 @@ export default function NewCustomerPage() {
             const existingAddresses=customerAddresses(customer);
             return <div key={customer.id} className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
               <p className="truncate text-sm font-black text-zinc-100">{customer.name}</p>
-              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><Phone size={12}/>{customerPhones(customer).length} contato(s)</p>
-              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><MapPin size={12}/>{existingAddresses.length} endereço(s) — {customer.address||'Sem principal'}</p>
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><Phone size={12}/>{customerPhones(customer).length} {(customerPhones(customer).length)===1?'contato':'contatos'}</p>
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><MapPin size={12}/>{existingAddresses.length} {existingAddresses.length===1?'endereço':'endereços'} — {customer.address||'Sem principal'}</p>
               {!exactName&&<p className="mt-2 text-[11px] text-amber-300">Nome diferente. Telefone compartilhado não autoriza vínculo.</p>}
               <button type="button" disabled={busy||!exactName} onClick={()=>void link(customer.id)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 text-xs font-black text-zinc-950 disabled:opacity-40"><ShieldCheck size={15}/>Usar este cliente e adicionar endereços <ArrowRight size={14}/></button>
             </div>;
@@ -98,7 +101,7 @@ export default function NewCustomerPage() {
           <button type="button" disabled={busy} onClick={()=>setReview(null)} className="min-h-12 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-xs font-bold text-zinc-200">Voltar e conferir</button>
           <button type="button" disabled={busy} onClick={()=>void createSeparate(review.value)} className="min-h-12 rounded-xl border border-amber-500/40 bg-amber-500/10 px-2 text-xs font-black text-amber-300">É outra pessoa · criar separado</button>
         </div>
-        <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Adicionar endereço mantém os pedidos antigos, o endereço principal e o histórico. Para trocar o principal, edite o cliente posteriormente.</p>
+        <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">Adicionar endereço mantém os pedidos antigos, o endereço principal e o histórico. Para trocar o principal, edite o cliente posteriormente.</p>
       </section>
     </div>}
   </div>;

@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const ts=require('typescript');
 let count=0;
 function test(label,fn){try{fn();console.log('OK:',label);count++;}catch(e){console.error('FALHOU:',label,e);process.exitCode=1;}}
-function loadTs(file){const src=fs.readFileSync(file,'utf8');const compiled=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const m=new Module(file,module);m.filename=file;m.paths=module.paths;m._compile(compiled,file);return m.exports;}
+function loadTs(file){const src=fs.readFileSync(file,'utf8');const compiled=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const m=new Module(file);m.filename=file;m.paths=module.paths;const native=m.require.bind(m);m.require=id=>id.startsWith('@/')?loadTs(id.slice(2)+'.ts'):native(id);m._compile(compiled,file);return m.exports;}
 const places=loadTs('lib/operation/neighborhood-intelligence.ts');
 const advice=loadTs('lib/operation/customer-payment-guidance.ts');
 const map=places.neighborhoodForReport;
@@ -24,5 +24,5 @@ test('Ranking de bairros usa normalizacao e NAO altera clientes',()=>{const src=
 test('Intelligence nao envia mensagem nem registra pagamento',()=>{const src=fs.readFileSync('app/mais/inteligencia/page.tsx','utf8');assert.ok(src.includes('isSuperadminUid'));assert.ok(!/\b(sendWhatsapp|sendMessage|updateDoc|runTransaction|setDoc)\b/.test(src));});
 test('Dashboard integra inteligencia, auditoria e orientacao financeira',()=>{const more=fs.readFileSync('app/mais/page.tsx','utf8'),reports=fs.readFileSync('app/relatorios/page.tsx','utf8'),clients=fs.readFileSync('app/clientes/inteligencia/page.tsx','utf8');assert.ok(more.includes("router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))"));assert.ok(reports.includes('<NeighborhoodAuditPanel customers={customers} />'));assert.ok(clients.includes('customerPaymentGuidance'));});
 test('PRE-APK conserva suite anterior e inclui P11',()=>{const s=fs.readFileSync('scripts/pre-apk.cjs','utf8');assert.ok(s.includes('test-r299-p10a-future-route.cjs'));assert.ok(s.includes('test-r299-p11-intelligence-macro.cjs'));assert.ok(s.includes('test-r299-tracking-auto-p9.cjs'));});
-test('Graficos apresentam categorias sem truncar texto nos resumos',()=>{const s=fs.readFileSync('components/reports/ReportChartCard.tsx','utf8');assert.ok(s.includes('Valores legíveis:'));assert.ok(s.includes('break-words'));assert.ok(s.includes('chartData.some(item => item.label.length > 15)'));});
+test('Graficos apresentam categorias sem truncar texto nos resumos',()=>{const s=fs.readFileSync('components/reports/ReportChartCard.tsx','utf8');const bars=fs.readFileSync('components/charts/ShareBars.tsx','utf8');assert.ok(s.includes('Valores legíveis:')&&s.includes('<ShareBars'));assert.ok(bars.includes('break-words')&&!bars.includes('truncate'));});
 if(!process.exitCode)console.log(`R299 P11: ${count} contratos direcionados aprovados, sem rede nem Firestore.`);
