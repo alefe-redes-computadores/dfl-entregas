@@ -726,9 +726,9 @@ export default function DeliveryInboxPage() {
             }
           }}
         />}
-        {reviewing&&<InboxBatchSheet progress={batch.progress} routes={openRoutes} onClose={()=>{setReviewing(false);setSingleBatchIds(null);}} onConfirm={orders=>void launchSelected(orders)}
+        {reviewing&&<InboxBatchSheet today={today} progress={batch.progress} routes={openRoutes} onClose={()=>{setReviewing(false);setSingleBatchIds(null);}} onConfirm={orders=>void launchSelected(orders)}
           onCreateRoute={()=>{keepContext();router.push(withCurrentOperationalReturnTo('/rotas/nova',true));}}
-          items={batchDrafts.map(draft=>({id:draft.id,label:draftLabel(draft),channel:sourceChannel[draft.source],mode:plans.get(draft.id)!.mode,value:draftValue(draft),destination:draft.parsed.address||''}))}/>}
+          items={batchDrafts.map(draft=>({id:draft.id,label:draftLabel(draft),channel:sourceChannel[draft.source],mode:plans.get(draft.id)!.mode,value:draftValue(draft),destination:draft.parsed.address||'',dayKey:draft.dayKey}))}/>}
         </div>}
       </div>
     </main>

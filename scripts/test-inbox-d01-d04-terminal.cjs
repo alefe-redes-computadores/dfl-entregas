@@ -185,4 +185,17 @@ assert.deepEqual(merged.distinctFrom, ['other-1'], 'INBOX-RES-14 preserves disti
 assert.ok(labScript.includes('dfl:lab-confirm-destination'), 'RT03 dispatches destination confirmation');
 assert.ok(labScript.includes("RT03: satisfied checklist and destination enables departure"), 'RT03 asserts unblocked departure enabled');
 
-console.log('OK: D01–D04 + INBOX-RES-12..18 + RT03 terminal behavioral contract PASS');
+// 9. TC01: cross-day operational date authority requires explicit confirmation without rewriting original commercial identity
+assert.ok(batchSheet.includes('data-cross-day-warning'), 'TC01 cross-day warning rendered');
+assert.ok(batchSheet.includes('Confirmo lançar na operação de hoje'), 'TC01 explicit operator acknowledgement');
+assert.ok(batchSheet.includes('needsCrossDayAck'), 'TC01 confirm button blocked until acknowledged');
+assert.ok(inboxPage.includes('dayKey:draft.dayKey'), 'TC01 original dayKey passed to InboxBatchSheet');
+assert.ok(inboxPage.includes('today={today}'), 'TC01 today passed to InboxBatchSheet');
+
+// 10. TC03: Android Back button closes only the topmost inbox surface without losing underlying screen/data
+assert.ok(batchSheet.includes('useOperationalDialog(panel, dismiss, { priority: 320'), 'TC03 InboxBatchSheet priority 320');
+assert.ok(analyzedSheet.includes('useOperationalDialog(panel, onClose, { priority: 325'), 'TC03 InboxAnalyzedSheet priority 325');
+assert.ok(guidedReview.includes('useOperationalDialog(panel, onClose, { priority: 330'), 'TC03 InboxGuidedReview priority 330');
+assert.ok(batchSheet.includes('const dismiss = () => { if (!busy) onClose(); };'), 'TC03 busy launch protected from back dismiss');
+
+console.log('OK: D01–D04 + INBOX-RES-12..18 + TC01/TC02/TC03 terminal behavioral contract PASS');

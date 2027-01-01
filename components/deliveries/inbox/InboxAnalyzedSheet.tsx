@@ -95,7 +95,7 @@ export function InboxAnalyzedSheet({
         aria-label="Pedidos analisados"
         className="mx-auto flex h-full w-full max-w-md flex-col"
       >
-        <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-900 bg-zinc-950/95 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-900 bg-zinc-950/95 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur">
           <button
             ref={closeRef}
             type="button"
@@ -113,7 +113,7 @@ export function InboxAnalyzedSheet({
           >
             <X size={20} />
           </button>
-        </header>
+        </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
           <div className="grid grid-cols-3 gap-2">
