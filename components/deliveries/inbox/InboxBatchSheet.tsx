@@ -53,9 +53,7 @@ export function InboxBatchSheet({ items, routes, progress, today, onClose, onCon
         {previousDayItems.length > 0 && (
           <div role="alert" data-cross-day-warning className="space-y-2 rounded-2xl border border-amber-500/30 bg-amber-500/[.08] p-3 text-xs text-amber-100">
             <p className="font-bold text-amber-200">
-              {previousDayItems.length === 1
-                ? '1 pedido é de data anterior.'
-                : `${previousDayItems.length} pedidos são de datas anteriores.`}
+              {`${previousDayItems.length} ${previousDayItems.length === 1 ? 'pedido é de data anterior.' : 'pedidos são de datas anteriores.'}`}
             </p>
             <p className="text-amber-100/85">
               O identificador comercial original é preservado, mas o lançamento entra na operação de hoje ({today}). Confira antes de confirmar.
