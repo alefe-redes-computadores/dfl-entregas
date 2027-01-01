@@ -39,7 +39,7 @@ ok(p.isKeetaCommercialId('K-12345'),'formato ID não assume seis dígitos');
 ok(!p.isKeetaCommercialId(''),'sem ID bloqueia gravação');
 ok(!p.isKeetaCommercialId('123/456'),'sem barras em ID comercial');
 
-const inbox=load('lib/delivery-inbox.ts',{'@/lib/ifood-parser-quality':loadPure('lib/ifood-parser-quality.ts'),'@/lib/operation/marketplace-text-parser':loadPure('lib/operation/marketplace-text-parser.ts')});
+const inbox=load('lib/delivery-inbox.ts',{'@/lib/ifood-parser-quality':loadPure('lib/ifood-parser-quality.ts'),'@/lib/operation/marketplace-text-parser':loadPure('lib/operation/marketplace-text-parser.ts'),'@/lib/operation/delivery-import-identity':load('lib/operation/delivery-import-identity.ts')});
 ok(!read('lib/delivery-inbox.ts').includes("from '@/lib/keeta-order'"),'Caixa independente de import Keeta em contratos legados offline');
 equal(inbox.inferInboxSource(raw,item),'keeta','inferência explícita Keeta');
 equal(inbox.inferInboxSource('Pedido 123456',noGuess),'texto','texto não vira Keeta por palpite');

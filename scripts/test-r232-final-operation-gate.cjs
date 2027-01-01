@@ -46,7 +46,7 @@ const multiExpression=page.match(/deliveriesToCreate\.push\(\{id:(.*?)(?=,route_
 ok(Boolean(singleExpression&&multiExpression),'expressões de identidade individual e multipedido localizadas');
 function formId(expression,scope){
   let fallbackCalls=0;
-  const id=vm.runInNewContext(expression,{...scope,deliveryImportDocumentId:identity,createManualDeliveryId:()=>{fallbackCalls++;return 'dfl-test-fallback';}});
+  const id=vm.runInNewContext(expression,{index:0,originalInboxLink:{current:null},...scope,deliveryImportDocumentId:identity,createManualDeliveryId:()=>{fallbackCalls++;return 'dfl-test-fallback';}});
   return {id,fallbackCalls};
 }
 const now='2026-12-12T01:00:00.000Z';
@@ -60,6 +60,11 @@ for(const draft of [{orderId:'1234',ifoodId:'987654321'},{orderId:'4321',ifoodId
   const canonical=identity({origin:'ifood',order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,created_at:now});
   ok(result.id===(canonical??'dfl-test-fallback')&&result.fallbackCalls===(canonical?0:1),'multipedido usa documento canônico ou fallback forte');
 }
+const recoveredLink={current:{dayKey:'2026-12-10'}};
+ok(formId(singleExpression,{origin:'food99',orderId:'123456',now,originalInboxLink:recoveredLink}).id.endsWith('2026-12-10'),'rascunho individual mantém data comercial');
+const recoveredDraft={orderId:'4321',ifoodId:''};
+ok(formId(multiExpression,{origin:'ifood',draft:recoveredDraft,now,index:0,originalInboxLink:recoveredLink}).id.endsWith('2026-12-10'),'primeiro pedido do rascunho conserva a data');
+ok(formId(multiExpression,{origin:'ifood',draft:recoveredDraft,now,index:1,originalInboxLink:recoveredLink}).id===identity({origin:'ifood',order_id:'4321',created_at:now}),'pedido adicional conserva sua própria data');
 ok(/const deliveryToCreate:Delivery=\{\s*id\s*:\s*manualDeliveryId\s*,/.test(page)&&page.includes('await addDelivery(deliveryToCreate)')&&page.includes('kickManualCreated(manualDeliveryId)')&&page.includes("kickManualPickup(manualDeliveryId, 'created')"),'gravação individual e mensagens usam o mesmo ID');
 ok(page.includes('await addDeliveries(deliveriesToCreate)')&&page.includes('kickManualCreated(deliveriesToCreate[0].id)')&&page.includes("kickManualPickup(deliveriesToCreate[0].id,'created')"),'lote e mensageria compartilham o ID canônico da linha');
 ok(!page.includes('id:Date.now().toString()') && !page.includes('id:index===0?Date.now().toString()'),'caminhos antigos de ID temporal excluídos');

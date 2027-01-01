@@ -80,6 +80,7 @@ assert(page.includes('pendingAttempt=recovery.reserve([deliveryToCreate],submitt
 assert(page.indexOf('localDraft.stop();\n      if(pendingAttempt)recovery.confirm(pendingAttempt);')>page.indexOf('await addDeliveries(deliveriesToCreate)'));
 assert(hook.indexOf('finishLinkedInboxDraft(localStorage,entry.attempt.inbox')<hook.indexOf('finishDeliveryAttempt(localStorage,entry)'));
 const inboxApi=load('lib/delivery-inbox.ts',name=>{
+ if(name==='@/lib/operation/delivery-import-identity')return identity;
  if(name==='@/lib/ifood-parser-quality'||name==='@/lib/operation/marketplace-text-parser')return new Proxy({},{get:()=>()=>{throw Error('unexpected parser invocation');}});
  throw Error('unexpected dependency '+name);
 });

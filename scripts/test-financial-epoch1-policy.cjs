@@ -44,7 +44,7 @@ for(const enabled of [false,true]){
  const prefix=enabled?'dfl-epoch1:':'';
  const draft=loadEpoch('lib/operation/delivery-form-draft.ts',enabled);
  const attempts=loadEpoch('lib/operation/delivery-creation-recovery.ts',enabled,{'./delivery-import-identity':identity,'./delivery-form-draft':draft});
- const inbox=loadEpoch('lib/delivery-inbox.ts',enabled,{'@/lib/ifood-parser-quality':{},'@/lib/operation/marketplace-text-parser':{}});
+ const inbox=loadEpoch('lib/delivery-inbox.ts',enabled,{'@/lib/ifood-parser-quality':{},'@/lib/operation/marketplace-text-parser':{},'@/lib/operation/delivery-import-identity':identity});
  const purchase=loadEpoch('lib/operation/purchase-draft-authority.ts',enabled);
  assert.equal(draft.deliveryFormDraftKey('owner','scope'),prefix+'dfl:delivery-form:v1:owner:scope');
  assert.equal(inbox.DELIVERY_INBOX_PREFIX,prefix+'dfl-delivery-inbox-v1:');

@@ -41,6 +41,7 @@ for(let seed=0;seed<12;seed++){
 const inbox=readModule('lib/delivery-inbox.ts',{
  '@/lib/ifood-parser-quality':loadPure('lib/ifood-parser-quality.ts'),
  '@/lib/operation/marketplace-text-parser':loadPure('lib/operation/marketplace-text-parser.ts'),
+ '@/lib/operation/delivery-import-identity':loadPure('lib/operation/delivery-import-identity.ts'),
 });
 verify(inbox.DELIVERY_INBOX_PREFIX==='dfl-delivery-inbox-v1:','Build legado preserva o namespace da caixa');
 const mk=(id,ifoodId,orderId,source='ifood')=>({id,source,rawText:'texto',parsed:{ifoodId,orderId,customerName:'M',address:'Rua A'}});
