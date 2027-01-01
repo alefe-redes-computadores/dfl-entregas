@@ -7,7 +7,7 @@ import type { DeliveryInboxDraft } from '@/lib/delivery-inbox';
 import { parseInboxMoney } from '@/lib/delivery-inbox';
 import type { Delivery, FulfillmentMode, OrderOrigin } from '@/types';
 import { defaultMarketplaceFulfillment, marketplaceLogisticsProvider, type MarketplaceDeliveryModes } from '@/lib/operation/marketplace-modes';
-import { isPrepaidPlatformOrigin, paymentStateForInput, platformEncoding, platformPaymentRecord, platformPrepaidEvidence } from '@/lib/delivery-finance';
+import { isPrepaidPlatformOrigin, paymentStateForInput, platformEncoding, platformPaymentRecord, importedPlatformPaid } from '@/lib/delivery-finance';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
 import { deliverySearchMapLink } from '@/lib/operation/delivery-create-fastlane';
 import { explicitBrazilPhone } from '@/lib/phone';
@@ -30,7 +30,18 @@ export function draftValue(draft: Pick<DeliveryInboxDraft, 'parsed'>): number {
   return Math.max(0, parseInboxMoney(draft.parsed.customerCharge || draft.parsed.value));
 }
 
+/** Review the pending draft against the current preference, without rewriting persisted
+ * source evidence. A later preference change never touches a launched order. */
+export function inboxDraftForMode(draft: DeliveryInboxDraft, modes?: Partial<MarketplaceDeliveryModes>): DeliveryInboxDraft {
+  if(draft.status!=='ready'&&draft.status!=='review')return draft;
+  const origin=draftOrigin(draft);
+  const mode=defaultMarketplaceFulfillment(modes,origin);
+  if(mode!=='external_delivery'||!importedPlatformPaid(origin,mode,draft.parsed)||!draft.missingFields.includes('forma de pagamento'))return draft;
+  const missingFields=draft.missingFields.filter(field=>field!=='forma de pagamento');
+  return {...draft,missingFields,status:missingFields.length||draft.duplicateDeliveryId||draft.importConflicts?.length?'review':'ready'};
+}
 export function planInboxLaunch(draft: DeliveryInboxDraft, modes?: Partial<MarketplaceDeliveryModes>): InboxLaunchPlan {
+  draft = inboxDraftForMode(draft,modes);
   const origin = draftOrigin(draft);
   const mode = defaultMarketplaceFulfillment(modes, origin);
   const parsed = draft.parsed;
@@ -48,10 +59,10 @@ export function planInboxLaunch(draft: DeliveryInboxDraft, modes?: Partial<Marke
   if (mode === 'delivery' && !parsed.address?.trim()) return individual('Falta o endereço');
   if (origin === 'food99' && !/^(?:\d{4}|\d{6})$/.test(parsed.orderId || '')) return individual('Confira o número do pedido');
   if (origin === 'keeta' && !isKeetaCommercialId(parsed.orderId || '')) return individual('Confira o número do pedido');
-  // iFood entregue pela plataforma: quem recebeu é decisão própria no cadastro.
-  if (origin === 'ifood' && mode === 'external_delivery') return individual('Informe quem recebe o pagamento');
   if (origin === 'ifood' && !parsed.orderId?.trim()) return individual('Confira o número do pedido');
-  const prepaid = platformPrepaidEvidence(origin, parsed);
+  if (origin === 'ifood' && !/^\d{8}$/.test(parsed.ifoodId||'')) return individual('Confira o ID iFood');
+  const prepaid = importedPlatformPaid(origin, mode, parsed);
+  if (mode === 'external_delivery' && !prepaid) return individual('Confira pagamento e troco');
   if (mode !== 'external_delivery' && !prepaid && (!parsed.paymentMethod || parsed.paymentReview)) return individual('Escolha a forma de pagamento');
   return { kind: 'batch', mode, value };
 }
@@ -79,7 +90,7 @@ export function buildInboxDelivery(draft: DeliveryInboxDraft, context: InboxBuil
   const parsed = draft.parsed;
   const { mode, now } = context;
   const external = mode === 'external_delivery';
-  const prepaid = platformPrepaidEvidence(origin, parsed);
+  const prepaid = importedPlatformPaid(origin, mode, parsed);
   const platformManaged = external || (isPrepaidPlatformOrigin(origin) && prepaid);
   const informed = prepaid ? parsed.paymentMethod ?? null : null;
   const charge = draftValue(draft);

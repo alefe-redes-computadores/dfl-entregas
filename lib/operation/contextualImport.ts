@@ -5,7 +5,7 @@
  * Regra para formulários e leitores novos: ver AGENTS.md ("Importação contextual").
  */
 import { orderReviewFields } from '@/lib/ifood-parser-quality';
-import { platformPrepaidEvidence } from '@/lib/delivery-finance';
+import { importedPlatformPaid } from '@/lib/delivery-finance';
 import { formatBrazilPhone } from '@/lib/phone';
 import type { ParsedIfoodOrder } from '@/lib/ifood-order-parser';
 
@@ -103,10 +103,10 @@ const digitsMoney = (raw: string) => {
 };
 
 /** Leitura do texto no formato do formulário. Informação ambígua não entra. */
-export function incomingFromOrder(origin: string, parsed: ParsedIfoodOrder, formatFee: (fee: string) => string = fee => fee): ImportState {
+export function incomingFromOrder(origin: string, parsed: ParsedIfoodOrder, formatFee: (fee: string) => string = fee => fee, mode?:string): ImportState {
   const marketplaceId = origin === 'ifood';
   const charge = parsed.customerCharge || parsed.value;
-  const platform = platformPrepaidEvidence(origin, parsed);
+  const platform = importedPlatformPaid(origin,mode,parsed);
   const state: ImportState = {
     orderId: parsed.orderId, ifoodId: marketplaceId ? parsed.ifoodId : '', confirmationCode: marketplaceId ? parsed.confirmationCode : '',
     customerName: parsed.customerName, phone: parsed.phone ? formatBrazilPhone(parsed.phone) : '', address: parsed.address, mapsLink: parsed.mapsLink,

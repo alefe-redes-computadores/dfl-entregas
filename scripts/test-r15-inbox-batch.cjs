@@ -27,7 +27,7 @@ for(const source of ['keeta','food99','ifood','loja','whatsapp']){
 // Plataforma entrega: sem rota e pagamento da plataforma, sem inventar forma.
 for(const source of ['keeta','food99']){
   const order=build(draft(source,{orderId:'123456',paymentMethod:undefined}),platform);
-  assert.equal(order.route_id,'');assert.equal(order.fulfillment_mode,'external_delivery');assert.equal(order.payment_method,null);assert.equal(order.is_paid,false);
+  assert.equal(order.route_id,'');assert.equal(order.fulfillment_mode,'external_delivery');assert.equal(order.payment_method,null);assert.equal(order.is_paid,false);assert.equal(order.receipt_authority,'platform');
 }
 // Pago pela plataforma não vira Pix.
 const prepaid=build(draft('keeta',{isPaid:true,paymentMethod:'pix'}),dfl);
@@ -40,7 +40,8 @@ assert.equal(build(draft('whatsapp'),dfl).manual_commercial_channel,'whatsapp');
 const reason=(d,modes=dfl)=>{const plan=batch.planInboxLaunch(d,modes);assert.notEqual(plan.kind,'batch');return plan.reason;};
 assert.match(reason(draft('keeta',{paymentMethod:undefined})),/pagamento/);
 assert.match(reason(draft('keeta',{address:''})),/endereço/);
-assert.match(reason(draft('ifood'),platform),/quem recebe/);
+assert.match(reason(draft('ifood'),platform),/ID iFood/);
+assert.equal(build(draft('ifood',{ifoodId:'12345678',paymentMethod:undefined}),platform).receipt_authority,'platform');
 assert.match(reason(draft('food99',{orderId:'12'})),/número/);
 assert.match(reason(draft('loja',{financialReview:true})),/valor/);
 assert.match(reason(draft('loja',{phone:'123'})),/telefone/);

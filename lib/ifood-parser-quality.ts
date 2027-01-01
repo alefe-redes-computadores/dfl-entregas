@@ -1,4 +1,4 @@
-import { platformPrepaidEvidence } from '@/lib/delivery-finance';
+import { platformPrepaidEvidence, importedPlatformPaid } from '@/lib/delivery-finance';
 import { findDetachedIfoodIdentifiers, type ParsedIfoodOrder } from '@/lib/ifood-order-parser';
 
 export type IfoodParseQuality = {
@@ -152,8 +152,8 @@ export function orderReviewFields(order:ParsedIfoodOrder,source:string,mode?:str
  if(source==='ifood'&&!/^\d{8}$/.test(order.ifoodId))fields.push('ID iFood');
  if((mode!=='counter'&&!order.customerName)||order.identityReview)fields.push('cliente');
  if((!order.customerCharge&&!order.value)||order.financialReview)fields.push('valor');
- if(order.paymentReview||(!order.paymentMethod&&!platformPrepaidEvidence(source,order)&&!(mode==='external_delivery'&&(source==='keeta'||source==='food99'))))fields.push('forma de pagamento');
- if(order.cashChangeReview)fields.push('troco');
+ if(order.paymentReview||(!order.paymentMethod&&!importedPlatformPaid(source,mode,order)))fields.push('forma de pagamento');
+ if(order.cashChangeReview||(mode==='external_delivery'&&order.changeFor))fields.push('troco');
  if(mode==='delivery'&&!order.address&&!order.mapsLink)fields.push('endereço');
  if(!order.orderId&&!order.customerName&&!order.customerCharge&&!order.value&&!order.phone&&!order.address&&!order.mapsLink)fields.push('texto não interpretado');
  return fields;

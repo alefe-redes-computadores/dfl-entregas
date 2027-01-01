@@ -32,6 +32,11 @@ export const isPrepaidPlatformOrigin = (origin: unknown): boolean => origin === 
 /** Regra do proprietário: "pago" vindo de plataforma não vira Pix nem Dinheiro. Contradição não classifica. */
 export const platformPrepaidEvidence = (origin: unknown, read: {isPaid?: boolean; paymentReview?: boolean; changeFor?: string}): boolean =>
   isPrepaidPlatformOrigin(origin) && read.isPaid === true && !read.paymentReview && !read.changeFor;
+/** Import only: the configured fulfillment of the new order supplies receipt authority.
+ * Do not reinterpret historical records or hide explicit contradictory payment evidence. */
+export const importedPlatformPaid = (origin: unknown, mode: string | undefined, read: {isPaid?: boolean; paymentReview?: boolean; changeFor?: string}): boolean =>
+  isPrepaidPlatformOrigin(origin) && !read.paymentReview && !read.changeFor &&
+  (mode === 'external_delivery' || platformPrepaidEvidence(origin, read));
 export const platformPaymentRecord = () => ({payment_method:null,payment_state:'platform_managed' as const,is_paid:false});
 /** O registro proposto é o formato canônico da plataforma para a modalidade, sem rebaixar "pago". */
 export function isCanonicalPlatformEncoding(previous: Delivery, next: Delivery): boolean {

@@ -143,7 +143,7 @@ export function RouteSequenceSheet({ mode, onMode, routeName, origin, originLabe
           </div>}
         </div>
 
-        <footer className="shrink-0 border-t border-zinc-800 px-5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-3">
+        <footer className="shrink-0 border-t border-zinc-800 px-5 pb-[calc(10px+max(var(--dfl-safe-bottom),var(--dfl-native-navigation-fallback)))] pt-3">
           {smart && changed && longer && <label className="mb-2 flex min-h-11 items-center gap-2 text-xs font-bold text-amber-300"><input type="checkbox" checked={acceptLonger} onChange={event => onAcceptLonger(event.target.checked)} />Confirmo que o percurso total fica {formatDistance(review!.total - current!.total)} maior.</label>}
           {changed ? <>
             <button type="button" onClick={onApply} disabled={busy || stale || (smart && longer && !acceptLonger)} className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3.5 text-sm font-black text-zinc-950 disabled:opacity-40">

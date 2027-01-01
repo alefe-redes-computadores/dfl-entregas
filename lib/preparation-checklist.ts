@@ -1,5 +1,6 @@
 import type { Delivery, PreparationReviewTask } from '@/types';
 import { componentLabel, compositionLine, distributionLabels, extraLabel } from './operation/order-composition';
+import { parseBeverageTokens } from './operation/beverage-normalization';
 
 export type PreparationItem = { key: string; label: string; details?: string[]; kind?: 'note' };
 
@@ -7,12 +8,17 @@ const clean = (value: string) => value.replace(/\s+/g, ' ').trim();
 const text = (value: unknown) => clean(String(value ?? ''));
 const quantity = (value: unknown) => Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : 1;
 
-/** Site snapshot is authoritative. The derived drinks summary must not duplicate its lines. */
+/** Kitchen tasks exclude beverages; the original beverage field remains the expedition authority. */
 export function preparationItems(delivery: Pick<Delivery, 'site_order_commercial' | 'manual_order_items' | 'drinks' | 'drinks_manual_override'>): PreparationItem[] {
   // `marks` preserva a identidade histórica das marcações; `details` é o que se lê.
   const rows: {label:string; details:string[]; marks?:string[]; identity?:string}[] = [];
   const snapshot = delivery.site_order_commercial;
   const siteItems = snapshot?.items;
+  const beverageNames=new Set(parseBeverageTokens(delivery.drinks||'').map(token=>token.name));
+  const knownDrink=(value:string)=>{
+    const tokens=parseBeverageTokens(value);
+    return tokens.length===1&&beverageNames.has(tokens[0].name);
+  };
   if (Array.isArray(siteItems) && siteItems.length) {
     for (const item of siteItems) {
       const name = text(item?.name);
@@ -28,10 +34,12 @@ export function preparationItems(delivery: Pick<Delivery, 'site_order_commercial
         if (name) marks.push('Adicional: '+name);
       }
       const line = compositionLine(item);
+      // Standalone drinks are represented by the expedition field, never a kitchen task.
+      if(knownDrink(name)&&!line.components.some(component=>!component.drink&&!knownDrink(component.name))&&!line.extras.length)continue;
       const distribution = line.distribution ? distributionLabels(line.distribution) : [];
       // Trocar quem recebe o quê reabre a conferência; pedidos sem distribuição mantêm a marcação.
       marks.push(...distribution);
-      const details = [...line.components.map(componentLabel), ...line.extras.map(extra => 'Adicional: '+extraLabel(extra)), ...distribution];
+      const details = [...line.components.filter(component=>!component.drink&&!knownDrink(component.name)).map(componentLabel), ...line.extras.map(extra => 'Adicional: '+extraLabel(extra)), ...distribution];
       const common = [
         ...(line.incomplete ? ['Composição incompleta no registro — conferir cadastro'] : []),
         ...(line.observation ? ['Observação: '+line.observation] : []),
@@ -42,15 +50,13 @@ export function preparationItems(delivery: Pick<Delivery, 'site_order_commercial
     }
     const note = text(snapshot?.order_note);
     if(note) rows.push({label:'Observação do pedido',details:[note],identity:'order-note'});
-    const override = text(delivery.drinks);
-    if(delivery.drinks_manual_override === true && override) rows.push({label:'Bebidas ajustadas na operação',details:[override],identity:'manual-drinks'});
+    // Operator beverage overrides remain on the order and departure checklist.
   } else {
     for (const line of String(delivery.manual_order_items ?? '').split(/\n|;/)) {
       const label = clean(line);
-      if (label) rows.push({label,details:[]});
+      if (label&&!knownDrink(label)) rows.push({label,details:[]});
     }
-    const drinks = text(delivery.drinks);
-    if (drinks && !rows.some(row => row.label.toLowerCase() === drinks.toLowerCase())) rows.push({label:drinks,details:[]});
+    // Do not add the separate beverage field to the kitchen list.
   }
   const seen = new Map<string, number>();
   return rows.map(({label,details,marks,identity}) => {

@@ -94,7 +94,7 @@ export function readOrderFields(source: FieldReaderSource, raw: string): ParsedI
   const totals = new Set<number>(), loose = new Set<number>(), changes = new Set<number>();
   const lone: string[] = [], districts: string[] = [], complements: string[] = [], paymentText: string[] = [];
   let invalidAmount = false;
-  const coupons = new Set<number>();
+  const coupons = new Set<number>(), explicitCoupons = new Set<number>();
 
   const settle = (tail: string) => { if (tail.trim()) paymentText.push(tail); };
   for (let index = 0; index < lines.length; index += 1) {
@@ -139,7 +139,7 @@ export function readOrderFields(source: FieldReaderSource, raw: string): ParsedI
       }
       if (field === 'discount') {
         const coupon = amountOf(value, true);
-        if (coupon && coupon !== 'invalid' && coupon.cents > 0) coupons.add(coupon.cents);
+        if (coupon && coupon !== 'invalid' && coupon.cents > 0) { coupons.add(coupon.cents); if(/^cupom\b/i.test(line))explicitCoupons.add(coupon.cents); }
         continue;
       }
       const amount = amountOf(value, true);
@@ -157,9 +157,12 @@ export function readOrderFields(source: FieldReaderSource, raw: string): ParsedI
 
     const bareId = line.match(source === 'food99' ? /^#?(\d{6}|\d{4})$/ : /^(?:#([A-Z0-9][A-Z0-9-]{2,39})|(\d{3,6}))$/i);
     if (bareId) { const id = bareId[1] || bareId[2]; if (/\d/.test(id)) ids.add(id); continue; }
-    const amount = amountOf(line, false);
+    const prefixedPaid=line.match(/^pago\s+(.+)$/i);
+    const compactAmount=Boolean(ids.size&&(names.size||lone.length===1)&&/^\d{1,3}(?:\s+pago)?$/i.test(line));
+    const paidTail=/^\d{1,6}\s+pago$/i.test(line);
+    const amount = amountOf(prefixedPaid?prefixedPaid[1]:line, compactAmount||paidTail||Boolean(prefixedPaid));
     if (amount === 'invalid') { invalidAmount = true; continue; }
-    if (amount) { if (amount.cents > 0) loose.add(amount.cents); settle(amount.tail); continue; }
+    if (amount) { if (amount.cents > 0) loose.add(amount.cents); settle(amount.tail); if(prefixedPaid)settle('pago'); continue; }
     if (PHONE.test(line)) { phones.add(line.replace(/\D/g, '')); continue; }
     if (isStreet(line)) { addresses.add(line); continue; }
     if (DRINK.test(line)) { order.drinks.push(line.slice(0, 150)); continue; }
@@ -198,6 +201,13 @@ export function readOrderFields(source: FieldReaderSource, raw: string): ParsedI
   const amounts = totals.size ? totals : loose;
   if (invalidAmount || amounts.size > 1) order.financialReview = true;
   else if (amounts.size === 1) { order.customerCharge = brl([...amounts][0]); order.value = gross ? brl(gross) : order.customerCharge; }
+
+  if(explicitCoupons.size>1)order.financialReview=true;
+  if(explicitCoupons.size===1&&order.customerCharge&&!totals.size&&!order.financialReview&&!gross&&!order.subsidy){
+    const coupon=[...explicitCoupons][0];
+    order.subsidy=brl(coupon);
+    order.value=brl([...amounts][0]+coupon);
+  }
 
   const payment = paymentText.join(' \n ');
   const methods = [/(?<![\p{L}])pix(?![\p{L}])/iu.test(payment) && 'pix', /cart[aã]o|cr[eé]dito|d[eé]bito/i.test(payment) && 'cartao',

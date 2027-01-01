@@ -1055,6 +1055,17 @@ export function parseIfoodOrderText(
   const charges=moneyEvidence('(?:cliente\\s+paga|valor\\s+a\\s+(?:cobrar|receber|pagar)|a\\s+cobrar|cobrar|valor\\s+do\\s+cliente)').filter(value=>value!=='0,00');
   const subsidies=moneyEvidence('(?:cupom(?:\\s+ifood)?|subs[ií]dio|desconto\\s+ifood|ifood\\s+paga|ifood\\s+subsidia)');
   const totals=moneyEvidence('(?:valor\\s+total|total(?:\\s+do\\s+pedido)?|valor\\s+bruto)');
+  // Compact format: the exact commercial pair plus a separately recognized customer
+  // and the immediately following amount establish its role, never an address or ID.
+  const compactHeader=lines.findIndex(line=>Boolean(explicitIfoodHeader(line)));
+  const compactName=compactHeader>=0&&Boolean(result.customerName)&&normalizedComparable(lines[compactHeader+1]||'')===normalizedComparable(result.customerName);
+  const compactLine=compactName?lines[compactHeader+2]:'';
+  const compactMatch=compactLine?.match(/^(?:(pago)\s+)?(R\$\s*)?(\d{1,6}(?:[.,]\d{1,2})?)(?:\s+(pago))?$/i);
+  if(compactMatch&&(compactMatch[1]||compactMatch[2]||compactMatch[4]||/[.,]/.test(compactMatch[3])||compactMatch[3].length<=3)){
+    const compactAmount=currency(numberValue(compactMatch[3]));
+    if(!charges.includes(compactAmount))charges.push(compactAmount);
+  }
+
   // O valor escrito junto da forma ("2,00 (Dinheiro)", "Pix: 12,00") é a cobrança
   // do cliente, com ou sem "R$". Total e cupom continuam separados.
   const tenders=tenderEvidence(lines);

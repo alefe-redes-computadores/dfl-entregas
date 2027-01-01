@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { preparationItems, preparationProgress, togglePreparationKey } from '../../lib/preparation-checklist';
 const items = preparationItems({ manual_order_items: '5x Uai\nMolhos e acompanhamentos;5x Uai', drinks: '1x Refrigerante 2L' } as never);
-assert.deepEqual(items.map(i => i.label), ['5x Uai', 'Molhos e acompanhamentos', '5x Uai', '1x Refrigerante 2L']);
-assert.equal(new Set(items.map(i => i.key)).size, 4, 'chaves únicas mesmo com linhas repetidas');
+assert.deepEqual(items.map(i => i.label), ['5x Uai', 'Molhos e acompanhamentos', '5x Uai']);
+assert.equal(new Set(items.map(i => i.key)).size, 3, 'chaves únicas mesmo com linhas repetidas');
 let checked: string[] = [];
 checked = togglePreparationKey(checked, items[0].key);
 assert.equal(preparationProgress(items, checked).done, 1);
@@ -12,11 +12,14 @@ assert.equal(preparationProgress(items, ['item-removido']).done, 0, 'marca órf�
 const site = preparationItems({ site_order_commercial: { items: [{ name: 'Uai', quantity: 2 }] }, drinks: '' } as never);
 assert.deepEqual(site.map(i => i.label), ['2x Uai']);
 assert.deepEqual(preparationItems({} as never), []);
+assert.deepEqual(preparationItems({drinks:'Kuat 2L'} as never),[]);
+assert.deepEqual(preparationItems({manual_order_items:'Uai;Kuat 2L',drinks:'Kuat 2L'} as never).map(i=>i.label),['Uai']);
+assert.deepEqual(preparationItems({site_order_commercial:{items:[{name:'Kuat 2L',quantity:1},{name:'Uai',quantity:1}]},drinks:'Kuat 2L'} as never).map(i=>i.label),['1x Uai']);
 console.log('preparation-checklist: OK');
 const rich = {site_order_commercial:{items:[{name:'Combo',quantity:2,components:[{name:'Lanche',quantity:2},{name:'Refrigerante',quantity:2}],selected_addons:[{name:'Queijo'}],observation:'Sem cebola'}],order_note:'Separar embalagens'},drinks:'2x Refrigerante'};
 const before = preparationItems(rich as never);
 assert.equal(before.length,2,'bebida derivada não duplica combo');
-assert.deepEqual(before[0].details,['2x Lanche','2x Refrigerante','Adicional: Queijo','Observação: Sem cebola']);
+assert.deepEqual(before[0].details,['2x Lanche','Adicional: Queijo','Observação: Sem cebola']);
 const changed = structuredClone(rich);
 changed.site_order_commercial.items[0].observation='Sem tomate';
 const after = preparationItems(changed as never);

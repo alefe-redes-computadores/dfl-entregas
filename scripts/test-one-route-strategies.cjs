@@ -60,3 +60,7 @@ for(const [name,points] of Object.entries(scenarios)){
  for(const key of ['shortest','earliest'])assert.equal(locked[key][order.length-1],order[order.length-1].id,name+': parada fixada não se move');
 }
 console.log('ONE route strategies PASS');
+
+// UX-RES-03: the same preview footer reserves the larger native/CSS bottom inset (not both).
+assert(fs.readFileSync('components/routes/RouteSequenceSheet.tsx','utf8').includes('max(var(--dfl-safe-bottom),var(--dfl-native-navigation-fallback))'));
+assert(fs.readFileSync('app/globals.css','utf8').includes("html[data-dfl-platform='android'] { --dfl-native-navigation-fallback: 48px; }"));

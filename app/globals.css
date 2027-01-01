@@ -91,6 +91,7 @@ h1, h2, h3, h4, h5, h6 {
   --dfl-safe-top: env(safe-area-inset-top, 0px);
   --dfl-safe-bottom: env(safe-area-inset-bottom, 0px);
   --dfl-native-statusbar-fallback: 0px;
+  --dfl-native-navigation-fallback: 0px;
   --dfl-nav-height: 4.85rem;
 
   /*
@@ -100,6 +101,9 @@ h1, h2, h3, h4, h5, h6 {
    */
   --dfl-app-width: 100%;
 }
+
+/* Android WebView may report a zero CSS safe-area with three-button navigation. */
+html[data-dfl-platform='android'] { --dfl-native-navigation-fallback: 48px; }
 
 @media (min-width: 640px) {
   :root {

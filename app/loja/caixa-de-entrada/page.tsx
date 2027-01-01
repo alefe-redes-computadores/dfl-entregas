@@ -39,7 +39,7 @@ import { DeliveryOriginBadge, originAccent } from '@/components/deliveries/Deliv
 import { DeliveryCreationRecovery } from '@/components/deliveries/DeliveryCreationRecovery';
 import { InboxBatchSheet } from '@/components/deliveries/inbox/InboxBatchSheet';
 import { useInboxBatchLaunch, draftLabel } from '@/hooks/useInboxBatchLaunch';
-import { draftValue, inboxBatchSummary, planInboxLaunch, type InboxBatchResult, type InboxLaunchPlan } from '@/lib/operation/inboxBatch';
+import { draftValue, inboxBatchSummary, inboxDraftForMode, planInboxLaunch, type InboxBatchResult, type InboxLaunchPlan } from '@/lib/operation/inboxBatch';
 import { routeChoice } from '@/lib/operation/routeChoice';
 import { dateKey, routeOperationalDateKey } from '@/lib/operational-time';
 import { currentOpenShift } from '@/lib/operation/shift-context';
@@ -202,7 +202,9 @@ export default function DeliveryInboxPage() {
   }, [deliveries, drafts, storageFailed]);
 
   const yesterday=(()=>{const day=new Date();day.setDate(day.getDate()-1);return dateKey(day);})();
-  const periodDrafts=useMemo(()=>drafts.filter(draft=>period==='all'||draft.dayKey===(period==='today'?today:yesterday)),[drafts,period,today,yesterday]);
+  const storeSettings = useAppStore((state) => state.storeSettings);
+  const effectiveDrafts=useMemo(()=>drafts.map(draft=>inboxDraftForMode(draft,storeSettings.marketplaceDeliveryModes)),[drafts,storeSettings.marketplaceDeliveryModes]);
+  const periodDrafts=useMemo(()=>effectiveDrafts.filter(draft=>period==='all'||draft.dayKey===(period==='today'?today:yesterday)),[effectiveDrafts,period,today,yesterday]);
   const pendingCount=useMemo(()=>classifyInboxDrafts(drafts).active.length,[drafts]);
   const { active, ready, review, launched, discarded } = useMemo(
     () => classifyInboxDrafts(periodDrafts), [periodDrafts],
@@ -331,7 +333,6 @@ export default function DeliveryInboxPage() {
 
   const reload = readDrafts;
   const batch = useInboxBatchLaunch(reload);
-  const storeSettings = useAppStore((state) => state.storeSettings);
   const routes = useAppStore((state) => state.routes);
   const [reviewing,setReviewing] = useState(false);
   const [failures,setFailures] = useState<InboxBatchResult[]>([]);
@@ -677,6 +678,7 @@ function DraftCard({
             {good&&<Check size={12} strokeWidth={3} className="shrink-0 text-emerald-400" aria-hidden="true"/>}
             <span className={good?'text-emerald-300':duplicate?'text-red-300':'text-amber-300'}>{state}</span>
             {plan&&<span className="whitespace-nowrap text-zinc-500">{modeLabel[plan.mode]}</span>}
+            {plan&&!draft.parsed.financialReview&&price&&<span className="text-zinc-400">{draft.parsed.paymentReview||(plan.mode==='external_delivery'&&draft.parsed.changeFor)?'Pagamento a confirmar':plan.mode==='external_delivery'?'Pago pela plataforma · a cobrar R$ 0,00':draft.parsed.isPaid?'Pago · a cobrar R$ 0,00':'A cobrar R$ '+price}</span>}
           </p>
         </div>
         <div className="shrink-0 text-right">
@@ -726,4 +728,3 @@ function DraftCard({
     </article>
   );
 }
-
