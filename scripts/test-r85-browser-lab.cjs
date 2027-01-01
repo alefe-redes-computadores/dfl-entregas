@@ -511,14 +511,14 @@ try{
     await blockedStart.waitFor();
     if(/Confirme /.test(await blockedStart.textContent()||'')){
       assert(await blockedStart.isDisabled(),'F07: unconfirmed destination keeps departure disabled');
-      // Cenário B: satisfeito o destino obrigatório, o checklist é reconferido e a saída é liberada.
+      // Cenário B: satisfeito o destino obrigatório, o alerta desaparece e o checklist é reconferido.
       await page.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-confirm-destination')));
-      await page.waitForTimeout(150);
+      await dialog.getByText(/Confirme a localização de/).waitFor({state:'hidden',timeout:10000});
       const nextCount=await tasks.count();
       for(let n=0;n<nextCount;n++) if(!await tasks.nth(n).isChecked()) await tasks.nth(n).click();
     }
     const start=dialog.getByRole('button',{name:'Tudo conferido · Iniciar rota',exact:true});
-    await start.waitFor();
+    await start.waitFor({timeout:15000});
     assert(await start.isEnabled(),'RT03: satisfied checklist and destination enables departure');
     await start.scrollIntoViewIfNeeded();
     await progress.evaluate(async bar=>{

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import {
   Boxes,
   Check,
@@ -96,6 +97,7 @@ export function StockProductPicker({
   const [busy, setBusy] = useState(false);
   // A trava síncrona cobre dois toques antes de React atualizar o botão.
   const createBusyRef = useRef(false);
+  useOperationalDialog(dialogRef, () => { if (busy || createBusyRef.current) return; if (creating) setCreating(false); else setOpen(false); }, { enabled: open, priority: 120 });
 
   const selected =
     allProducts.find((product) => product.id === value) ||

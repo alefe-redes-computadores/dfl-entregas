@@ -1,7 +1,7 @@
 // R309 — Cadastro assistido: telefone sugere, proprietario decide.
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, MapPin, Phone, ShieldCheck, UsersRound, X } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
@@ -11,6 +11,7 @@ import { findExistingCustomer, normalizeCustomerName } from '@/lib/customer-iden
 import { customerAddresses, customerPhones } from '@/lib/customer-contact-book';
 import { customerPhoneLinkSuggestions, manualCustomerContactPatch } from '@/lib/customer-link-review';
 import { useAppStore } from '@/store/useAppStore';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import type { Customer } from '@/types';
 
 type Review = {value:CustomerFormValue; candidates:Customer[]};
@@ -22,6 +23,8 @@ export default function NewCustomerPage() {
   const customers=useAppStore(state=>state.customers);
   const [busy,setBusy]=useState(false);
   const [review,setReview]=useState<Review|null>(null);
+  const reviewRef=useRef<HTMLElement>(null);
+  useOperationalDialog(reviewRef,()=>{if(!busy)setReview(null);},{enabled:Boolean(review),priority:110});
 
   const createSeparate=async(value:CustomerFormValue)=>{
     setBusy(true);
@@ -74,7 +77,7 @@ export default function NewCustomerPage() {
     <PageHeader title="Novo cliente" subtitle="Um cliente, vários endereços" to="/clientes"/>
     <CustomerForm submitLabel="Conferir e cadastrar cliente" busy={busy} onSubmit={save}/>
     {review&&<div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/75 px-3 pb-4 backdrop-blur-sm sm:items-center" role="presentation">
-      <section role="dialog" aria-modal="true" aria-labelledby="r309-review-title" className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-zinc-700 bg-zinc-950 p-4 shadow-2xl">
+      <section ref={reviewRef} role="dialog" aria-modal="true" aria-labelledby="r309-review-title" className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-zinc-700 bg-zinc-950 p-4 shadow-2xl">
         <header className="flex items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-500/10 text-amber-300"><UsersRound size={20}/></div>
           <div className="min-w-0 flex-1"><p className="text-[11px] font-bold text-amber-400">Possível cadastro existente</p><h2 id="r309-review-title" className="mt-1 text-lg font-black text-zinc-100">Evitar cliente duplicado</h2></div>

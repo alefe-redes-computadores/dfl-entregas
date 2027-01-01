@@ -1,17 +1,19 @@
 'use client';
 import {FieldRequirement} from '@/components/ui/FieldRequirement';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MapPin, Phone, X, Check, ArrowRight, Plus } from 'lucide-react';
 import type { Customer, CustomerPhone, CustomerAddress } from '@/types';
 import { customerPhones, customerAddresses } from '@/lib/customer-contact-book';
 import { formatBrazilPhone } from '@/lib/phone';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 
 import type {CustomerDestinationChoice} from '@/components/deliveries/CustomerAutocomplete';
 import {confirmedPlaceAddress} from '@/lib/customer-places';
 import {initialDeliveryAddressId} from '@/lib/operation/delivery-form-draft';
 interface Props { customer:Customer; initialDestination?:CustomerDestinationChoice; onClose:()=>void; onConfirm:(phone:CustomerPhone|undefined,address:CustomerAddress|undefined)=>void; onAddAddress?:(address:string,makePrimary:boolean)=>Promise<CustomerAddress|undefined>; onUseTemporary?:(phone:CustomerPhone|undefined,address:string)=>void; addressRequired?:boolean; }
 export function CustomerDestinationSheet({customer,initialDestination,onClose,onConfirm,onAddAddress,onUseTemporary,addressRequired=true}:Props){
+  const panelRef = useRef<HTMLElement>(null);
   const phones=customerPhones(customer),catalogAddresses=customerAddresses(customer);
   let selectedPlaceAddress:CustomerAddress|undefined;
   if(initialDestination){try{selectedPlaceAddress=confirmedPlaceAddress(customer,initialDestination.address.id,initialDestination.address.address);}catch{/* stale binding cannot be applied */}}
@@ -47,11 +49,11 @@ export function CustomerDestinationSheet({customer,initialDestination,onClose,on
     setAddressId(initialDeliveryAddressId(addresses,selectedPlaceAddress?.id));
     setAddedAddress(undefined);setShowAdd(false);setQuery('');
   }, [customer.id,initialDestination?.bindingId]);
-  useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};document.addEventListener('keydown',esc);return()=>document.removeEventListener('keydown',esc);},[onClose]);
+  useOperationalDialog(panelRef, () => { if (!adding) onClose(); }, { priority: 310 });
   // Portal: um modal aberto dentro de um card transformado nao pode ficar preso a ele.
   if (typeof document === 'undefined') return null;
-  return createPortal(<div className="fixed inset-0 z-[310] flex items-end justify-center overflow-hidden bg-black/75 backdrop-blur-sm" onClick={onClose}>
-    <section role="dialog" aria-modal="true" aria-label={`Contatos e endereços de ${customer.name}`} onClick={e=>e.stopPropagation()} className="dfl-bottom-sheet safe-bottom max-h-[calc(100dvh-12px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[28px] border border-zinc-700 bg-zinc-950 p-4 pb-[max(34px,env(safe-area-inset-bottom))] shadow-2xl">
+  return createPortal(<div className="fixed inset-0 z-[310] flex items-end justify-center overflow-hidden bg-black/75 backdrop-blur-sm" onClick={() => { if (!adding) onClose(); }}>
+    <section ref={panelRef} role="dialog" aria-modal="true" aria-label={`Contatos e endereços de ${customer.name}`} onClick={e=>e.stopPropagation()} className="dfl-bottom-sheet safe-bottom max-h-[calc(100dvh-12px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[28px] border border-zinc-700 bg-zinc-950 p-4 pb-[max(34px,env(safe-area-inset-bottom))] shadow-2xl">
       <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-zinc-700"/>
       <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-black text-emerald-400">Dados do pedido</p><h2 className="mt-1 truncate text-lg font-black text-zinc-100">{customer.name}</h2><p className="mt-1 text-xs leading-relaxed text-zinc-400">Cliente existente identificado. Escolha os dados deste pedido; o cadastro padrão só muda mediante ação explícita.</p></div><button onClick={onClose} aria-label="Fechar" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 text-zinc-400"><X size={19}/></button></div>
       {initialDestination&&<p role="status" className="mt-3 rounded-xl border border-sky-500/25 bg-sky-500/[.06] p-3 text-xs text-sky-200">{selectedPlaceAddress?(addressId===selectedPlaceAddress.id?'Destino selecionado: '+initialDestination.unitLabel:'Outro endereço selecionado; a unidade anterior não será vinculada.'):'O vínculo deste destino mudou. Feche e consulte o local novamente.'}</p>}

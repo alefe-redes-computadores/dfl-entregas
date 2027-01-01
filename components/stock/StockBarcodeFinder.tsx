@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Barcode, Camera, CameraOff, Search, X, CheckCircle2 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import type { StockProduct } from '@/types';
 
 type DetectedBarcode = { rawValue?: string };
@@ -22,6 +23,7 @@ export function StockBarcodeFinder({ products, onSelect, compact = false }: {
   const [scanning, setScanning] = useState(false);
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState('');
+  const dialogRef = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const frame = useRef<number | null>(null);
@@ -109,6 +111,8 @@ export function StockBarcodeFinder({ products, onSelect, compact = false }: {
     }
   };
 
+  useOperationalDialog(dialogRef, () => { stop(); setOpen(false); }, { enabled: open, priority: 340 });
+
   return <>
     {compact
       ? <button type="button" aria-label="Buscar por código de barras" onClick={() => { setOpen(true); setMessage(''); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-emerald-500/20 bg-emerald-500/[.07] text-emerald-300 active:scale-[.98]"><Barcode size={17}/></button>
@@ -116,7 +120,7 @@ export function StockBarcodeFinder({ products, onSelect, compact = false }: {
       <Barcode size={17}/> Buscar código de barras
     </button>}
     {open && typeof document !== 'undefined' && createPortal(<div role="dialog" aria-modal="true" aria-label="Localizar produto por código de barras" className="fixed inset-0 z-[340] flex items-end justify-center overflow-hidden bg-black/80 px-3 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))] backdrop-blur-sm">
-      <section className="max-h-[calc(100dvh-24px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[28px] border border-zinc-700 bg-zinc-950 p-4 shadow-2xl">
+      <section ref={dialogRef} className="max-h-[calc(100dvh-24px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[28px] border border-zinc-700 bg-zinc-950 p-4 shadow-2xl">
         <div className="flex items-center justify-between"><div><p className="text-[11px] font-black text-emerald-400">Busca rápida</p><h2 className="mt-1 font-heading text-lg font-black text-zinc-100">Código de barras</h2></div><button type="button" onClick={() => { stop(); setOpen(false); }} aria-label="Fechar leitor" className="grid h-11 w-11 place-items-center rounded-xl bg-zinc-900"><X size={18}/></button></div>
         <p className="mt-2 text-[11px] text-zinc-500">Leitura local do código salvo no cadastro, sem consulta externa e sem gravar estoque.</p>
         <div className="mt-3 overflow-hidden rounded-2xl border border-zinc-800 bg-black"><video ref={video} playsInline muted className={`aspect-[4/3] w-full object-cover ${scanning ? '' : 'hidden'}`}/>{!scanning && <div className="grid h-28 place-items-center text-zinc-600"><CameraOff size={24}/></div>}</div>

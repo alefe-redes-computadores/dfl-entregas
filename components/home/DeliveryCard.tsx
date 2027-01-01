@@ -8,6 +8,7 @@ import { amountBR } from '@/lib/format-money';
 import { DeliveryOriginBadge } from '@/components/deliveries/DeliveryOriginBadge';
 
 import { useEffect, useMemo, useState, useRef } from 'react';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -156,6 +157,10 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [attemptOpen, setAttemptOpen] = useState(Boolean(attemptOnly));
+  const moveSheetRef = useRef<HTMLDivElement>(null);
+  const attemptDialogRef = useRef<HTMLElement>(null);
+  useOperationalDialog(moveSheetRef, () => setMoveSheetOpen(false), { enabled: moveSheetOpen, priority: 330 });
+  useOperationalDialog(attemptDialogRef, () => { if (!attemptBusy) setAttemptOpen(false); }, { enabled: attemptOpen, priority: 330 });
   useEffect(() => { if (attemptOnly && !attemptOpen) attemptOnly.onClose(); }, [attemptOnly, attemptOpen]);
   const [attemptReason, setAttemptReason] = useState<DeliveryAttemptReason>('customer_absent');
   const [attemptTargetId, setAttemptTargetId] = useState(delivery.id);
@@ -846,7 +851,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const attemptSheet = <>
       {attemptOpen && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[330] flex items-end justify-center overflow-hidden bg-black/80 px-3 pt-6 backdrop-blur-sm sm:items-center" onClick={() => { if (!attemptBusy) setAttemptOpen(false); }} role="presentation">
-          <section role="dialog" aria-modal="true" aria-label="Registrar tentativa de entrega" className="max-h-[calc(100dvh-20px)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-[24px] border border-amber-500/25 bg-zinc-950 p-4 pb-[max(34px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[24px]" onClick={event => event.stopPropagation()}>
+          <section ref={attemptDialogRef} role="dialog" aria-modal="true" aria-label="Registrar tentativa de entrega" className="max-h-[calc(100dvh-20px)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-[24px] border border-amber-500/25 bg-zinc-950 p-4 pb-[max(34px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[24px]" onClick={event => event.stopPropagation()}>
             <h3 className="text-base font-black text-zinc-100">Registrar tentativa</h3>
             {(() => {
               const selected = pendingGroupedDeliveries.find(item => item.id === attemptTargetId);
@@ -1535,7 +1540,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
 
       {moveSheetOpen && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[330] flex items-end justify-center overflow-hidden bg-black/80 px-3 pt-[max(16px,env(safe-area-inset-top))] sm:items-center" role="presentation" onClick={() => setMoveSheetOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Mover ou fixar parada" className="w-full max-w-lg max-h-[calc(100dvh-20px)] overflow-y-auto overscroll-contain rounded-t-[24px] border border-zinc-700 bg-[#171717] p-4 pb-[max(34px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[24px]" onClick={(event) => event.stopPropagation()}>
+          <div ref={moveSheetRef} role="dialog" aria-modal="true" aria-label="Mover ou fixar parada" className="w-full max-w-lg max-h-[calc(100dvh-20px)] overflow-y-auto overscroll-contain rounded-t-[24px] border border-zinc-700 bg-[#171717] p-4 pb-[max(34px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[24px]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between"><div><p className="text-sm font-black text-zinc-100">Mover / Fixar parada</p><p className="text-[11px] text-zinc-400">{position || 1}ª posição · {groupedDeliveries.length} {groupedDeliveries.length===1?'pedido':'pedidos'}</p></div><button type="button" className="rounded-xl border border-zinc-700 p-2 text-zinc-300" onClick={() => setMoveSheetOpen(false)}><X size={18}/></button></div>
             <button type="button" className="mb-3 w-full rounded-xl border border-amber-500/25 bg-amber-500/[.06] p-3 text-left text-xs font-bold text-amber-200" disabled={reorderBusy} onClick={(event) => {void toggleStopLock(event);}}>{orderLocked ? 'Destravar esta posição' : 'Fixar esta posição'}</button>
             <div className="grid grid-cols-3 gap-2">

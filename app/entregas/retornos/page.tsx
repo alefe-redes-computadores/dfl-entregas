@@ -1,9 +1,10 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CalendarClock, CheckCircle2, RotateCcw, Truck, MessageCircle } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { isSyntheticOperationalRoute } from '@/lib/operational-time';
 import { useRedeliveryDecision } from '@/hooks/useRedeliveryDecision';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -41,6 +42,8 @@ export default function DeliveryReturnsPage(){
   const [updating,setUpdating]=useState<string|null>(null);
   const [confirmId,setConfirmId]=useState<string|null>(null);
   const [reinserting,setReinserting]=useState<string|null>(null);
+  const confirmPanelRef=useRef<HTMLElement>(null);
+  useOperationalDialog(confirmPanelRef,()=>{if(!busy)setConfirmId(null);},{enabled:Boolean(confirmId),priority:100});
   const pending=useMemo(()=>deliveries.filter(needsRedeliveryDecision)
     .sort((a,b)=>(a.return_to_store?.at||'').localeCompare(b.return_to_store?.at||'')),[deliveries]);
   const openRoutes=routes.filter(r=>r.status==='aberta' && !isSyntheticOperationalRoute(r));
@@ -126,7 +129,7 @@ export default function DeliveryReturnsPage(){
     {confirmId&&<div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/80 p-3 pb-[calc(env(safe-area-inset-bottom)+.75rem)] backdrop-blur-sm sm:items-center"
       onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)setConfirmId(null);}}
       onKeyDown={event=>{if(event.key==='Escape'&&!busy){event.stopPropagation();setConfirmId(null);}}}>
-      <section role="dialog" aria-modal="true" aria-labelledby="r73-return-title" className="w-full max-w-md space-y-4 rounded-[24px] border border-amber-400/30 bg-zinc-950 p-5 shadow-2xl">
+      <section ref={confirmPanelRef} role="dialog" aria-modal="true" aria-labelledby="r73-return-title" className="w-full max-w-md space-y-4 rounded-[24px] border border-amber-400/30 bg-zinc-950 p-5 shadow-2xl">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-500/10 text-amber-300"><RotateCcw size={22}/></span><div><p className="text-[11px] font-black text-amber-300">Conferência da operação</p><h2 id="r73-return-title" className="text-base font-black text-zinc-100">Reinserir na rota?</h2></div></div>
         <p className="text-xs leading-relaxed text-zinc-300">{confirmDelivery?.customer_name||'Pedido'} será reinserido em <strong className="text-amber-200">{confirmTarget?.name||'rota não disponível'}</strong>. A operação não marca entrega concluída, não cria nova venda{confirmDelivery&&currentRedeliveryRequest(confirmDelivery)?.fee_state==='accepted'?'. A taxa aceita pelo cliente deve ser cobrada na entrega.':' e não cobra o cliente.'}</p>
         <p className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 text-[11px] text-zinc-400">Confira a rota antes de confirmar. Se a seleção mudou, cancele e escolha novamente.</p>

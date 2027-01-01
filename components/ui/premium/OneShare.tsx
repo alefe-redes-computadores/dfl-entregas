@@ -1,7 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { ChevronRight, Info, X } from 'lucide-react';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 
 /**
  * ONE SHARE: casca e linhas canônicas de compartilhamento (acerto, rota, checklist).
@@ -12,9 +13,11 @@ export function OneShareSheet({ title, subtitle, note, busy, onClose, children, 
   /** Nome acessível quando difere do título visível. */
   label?: string;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useOperationalDialog(panelRef, () => { if (!busy) onClose(); }, { priority: 310 });
   return (
     <div className="fixed inset-0 z-[310] flex flex-col justify-end overflow-hidden bg-black/80" onClick={() => { if (!busy) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={label || title} onClick={(event) => event.stopPropagation()}
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={label || title} onClick={(event) => event.stopPropagation()}
         className="dfl-bottom-sheet safe-bottom mx-auto flex max-h-[calc(100dvh-12px)] w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-t-[28px] bg-zinc-950 px-5 pt-3 pb-[max(28px,env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,.5)]">
         <div aria-hidden="true" className="mx-auto mb-2 h-1.5 w-11 shrink-0 rounded-full bg-zinc-700" />
         <div className="flex items-start justify-between gap-3">

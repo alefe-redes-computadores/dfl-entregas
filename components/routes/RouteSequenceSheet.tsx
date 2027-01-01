@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, ChevronDown, ChevronUp, Circle, Clock, Info, ListOrdered, Lock, MapPin, MapPinned, Route as RouteIcon, X, Zap } from 'lucide-react';
 import { sequenceMetrics, type RoutePlan } from '@/lib/operation/route-strategies';
 import { distanceMeters, formatDistance, type LatLngPoint } from '@/lib/maps';
 import type { RoadMatrix } from '@/lib/route-intelligence';
 import { RouteSequenceLine } from '@/components/routes/RouteSequenceLine';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 
 export type SequenceRow = { id: string; title: string; neighborhood: string; address: string; orders: number; locked: boolean; urgent: boolean; point: LatLngPoint | null; deliveryId?: string; approximatePoint?: boolean };
 export type SequenceMode = 'manual' | 'ligeiro';
@@ -23,6 +24,8 @@ export function RouteSequenceSheet({ mode, onMode, routeName, origin, originLabe
   onApply: () => void; onRestore: () => void; onRetry: () => void; onClose: () => void; notice?: ReactNode;
 }) {
   const [explain, setExplain] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useOperationalDialog(dialogRef, () => { if (!busy) onClose(); }, { priority: 310 });
   const smart = mode === 'ligeiro';
   const ids = rows.map(row => row.id);
   const weights = new Map(rows.map(row => [row.id, row.orders] as const));
@@ -59,7 +62,7 @@ export function RouteSequenceSheet({ mode, onMode, routeName, origin, originLabe
 
   return (
     <div className="fixed inset-0 z-[310] flex flex-col justify-end overflow-hidden bg-black/85 backdrop-blur-sm animate-in fade-in">
-      <div role="dialog" aria-modal="true" aria-label="Sequência da rota" className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-12px)] min-h-0 flex-col overflow-hidden rounded-t-[28px] border-t border-zinc-800 bg-[#141416]">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Sequência da rota" className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-12px)] min-h-0 flex-col overflow-hidden rounded-t-[28px] border-t border-zinc-800 bg-[#141416]">
         <header className="flex items-center gap-3 px-5 pb-3 pt-5">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-500/12 text-emerald-300"><RouteIcon size={21} aria-hidden="true" /></span>
           <div className="min-w-0 flex-1">

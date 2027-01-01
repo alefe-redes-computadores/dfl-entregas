@@ -7,6 +7,7 @@ import { reallocationTargets } from '@/lib/operation/reallocation';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { addressDetailsLine } from '@/lib/operation/address-reference';
 import { ReallocateSheet } from '@/components/operation/ReallocateSheet';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { OrderCancellationSheet, REFUND_METHODS } from '@/components/operation/OrderCancellationSheet';
 import { cancellationChannel, settleCancellationRefund } from '@/lib/operation/order-cancellation';
 import { writeClipboardText } from '@/lib/native/clipboard';
@@ -185,6 +186,8 @@ function DeliveryDetailsContent() {
   const [isMarkingReady, setIsMarkingReady] = useState(false);
   const [isMarkingKitchen, setIsMarkingKitchen] = useState(false);
   const [confirmCardPaymentOpen, setConfirmCardPaymentOpen] = useState(false);
+  const confirmCardPaymentRef = useRef<HTMLElement>(null);
+  useOperationalDialog(confirmCardPaymentRef, () => { if (!confirmCardPaymentBusy) setConfirmCardPaymentOpen(false); }, { enabled: confirmCardPaymentOpen, priority: 180 });
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [handoverReason, setHandoverReason] = useState('');
   const [confirmCardPaymentBusy, setConfirmCardPaymentBusy] = useState(false);
@@ -776,7 +779,7 @@ function DeliveryDetailsContent() {
       )}
       {confirmCardPaymentOpen && (
         <div role="dialog" aria-modal="true" aria-label="Confirmar pagamento da retirada" className="fixed inset-0 z-[180] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm" onClick={() => { if (!confirmCardPaymentBusy) setConfirmCardPaymentOpen(false); }}>
-          <section className="w-full max-w-md rounded-[24px] border border-amber-500/25 bg-zinc-950 p-5 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(event) => event.stopPropagation()}>
+          <section ref={confirmCardPaymentRef} className="w-full max-w-md rounded-[24px] border border-amber-500/25 bg-zinc-950 p-5 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(event) => event.stopPropagation()}>
             <p className="text-[11px] font-black text-amber-400">Conferência do cartão</p>
             <h3 className="mt-2 text-base font-black text-zinc-100">O pagamento foi recebido?</h3>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">Confirme somente depois de verificar a aprovação na maquininha. A retirada já está concluída; esta ação registra apenas a quitação financeira.</p>

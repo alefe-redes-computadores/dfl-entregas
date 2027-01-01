@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { AlertCircle, CalendarClock, ChevronDown, CheckCircle2, Inbox, MapPin, Plus, Route as RouteIcon, ShieldCheck, ShoppingBag, X, History, Link2, ArrowUpRight } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { dateKey, routeOperationalDateKey } from '@/lib/operational-time';
 import {currentOpenShift} from '@/lib/operation/shift-context';
 import { siteInboxProjection, type SiteInboxState } from '@/lib/operation/siteInboxPolicy';
@@ -139,7 +140,10 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
   const [archiveReason,setArchiveReason]=useState('');
   const [archiveBusy,setArchiveBusy]=useState(false);
   const archiveLock=useRef(false);
-  const clearArchive=()=>{setArchiveId(null);setArchiveReason('');setReconciliationMode(false);setManualReferenceId('');setManualReferenceConfirmed(false);};
+  const archivePanelRef=useRef<HTMLDivElement>(null);
+  const archiveCancelRef=useRef<HTMLButtonElement>(null);
+  const clearArchive=()=>{if(archiveBusy||archiveLock.current)return;setArchiveId(null);setArchiveReason('');setReconciliationMode(false);setManualReferenceId('');setManualReferenceConfirmed(false);};
+  useOperationalDialog(archivePanelRef,clearArchive,{enabled:Boolean(archiveId),priority:340,initialFocus:archiveCancelRef});
   const requestArchive=(delivery:Delivery,mode:'archive'|'manual'='archive')=>{
     if (archiveLock.current || delivery.source_system!=='dfl_site' || delivery.route_id?.trim() || delivery.completed || delivery.operational_dismissed_at) return;
     clearArchive();setReconciliationMode(mode==='manual');setArchiveId(delivery.id);
@@ -239,7 +243,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
   };
   return <section className="space-y-3" aria-label="Pedidos recebidos do Site">
     {archiveId && typeof document !== 'undefined' && createPortal(<div className="fixed inset-0 z-[340] flex items-center justify-center overflow-hidden bg-black/80 px-3 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true" aria-label="Confirmar arquivamento operacional">
-      <div className="max-h-[calc(100dvh-24px)] w-full max-w-md space-y-3 overflow-y-auto overscroll-contain rounded-3xl border border-zinc-700 bg-zinc-900 p-4 shadow-2xl">
+      <div ref={archivePanelRef} className="max-h-[calc(100dvh-24px)] w-full max-w-md space-y-3 overflow-y-auto overscroll-contain rounded-3xl border border-zinc-700 bg-zinc-900 p-4 shadow-2xl">
         <h3 className="text-base font-black text-zinc-100">{reconciliationMode?'Já lancei este pedido manualmente':'Arquivar pedido da operação?'}</h3>
         <p className="text-xs leading-relaxed text-zinc-300">{reconciliationMode?'Compare com a entrega manual real. Isto só arquiva a cópia do Site na operação; não mexe na rota existente, no pagamento nem no cliente.':'O pedido sairá da Caixa ativa e continuará no histórico operacional.'} <strong>Não cancela o Site, não envia mensagens e não registra entrega.</strong></p>
         {reconciliationMode?<div className="space-y-2">
@@ -265,7 +269,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
           <span className="mt-1 block text-[11px] font-normal text-zinc-500">Mínimo 8 caracteres · {archiveReason.trim().length}/240</span>
         </label>}
         <div className="flex gap-2">
-          <button type="button" disabled={archiveBusy} onClick={clearArchive} className="min-h-11 flex-1 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200">Voltar</button>
+          <button ref={archiveCancelRef} type="button" disabled={archiveBusy} onClick={clearArchive} className="min-h-11 flex-1 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200">Voltar</button>
           <button type="button" disabled={archiveBusy||(reconciliationMode?!(manualReferenceId&&manualReferenceConfirmed):archiveReason.trim().length<8)} onClick={()=>void confirmArchive()} className="min-h-11 flex-1 rounded-xl border border-amber-500/40 bg-amber-500/15 text-xs font-black text-amber-200 disabled:opacity-40">{archiveBusy?'Registrando...':reconciliationMode?'Preservar no histórico':'Confirmar arquivamento'}</button>
         </div>
       </div>

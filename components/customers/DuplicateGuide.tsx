@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, CheckCircle2, ChevronDown, ChevronRight, History, Link2, MapPin, ShieldAlert, ShieldCheck, UserRound, Users, Zap } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { PremiumButton } from '@/components/ui/premium';
 import { customerIdentityRequest } from '@/lib/integration/client/customerIdentity';
 import { customerAddresses, customerContactPayload, customerPhones } from '@/lib/customer-contact-book';
@@ -129,8 +130,11 @@ export function DuplicateGuide({ item, position, total, remaining, canMerge, onM
   const ligeiro = (text: string) => <div><p className="flex items-center gap-2 text-sm font-semibold text-sky-300"><Zap size={17} aria-hidden="true" />Ligeiro</p><p className="mt-1 pl-[25px] text-sm leading-relaxed text-zinc-200">{text}</p></div>;
   const checked = (text: string) => <li key={text} className="flex items-center gap-2.5 text-sm text-zinc-200"><CheckCircle2 size={16} className="shrink-0 text-emerald-300" aria-hidden="true" />{text}</li>;
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useOperationalDialog(dialogRef, () => { if (busy) return; if (step === 'preview') setStep('review'); else onClose(); }, { priority: 100 });
+
   return (
-    <div role="dialog" aria-modal="true" aria-label="Unificar clientes" data-duplicate-guide={step} className="fixed inset-0 z-[100] overflow-y-auto bg-zinc-950">
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Unificar clientes" data-duplicate-guide={step} className="fixed inset-0 z-[100] overflow-y-auto bg-zinc-950">
       <div className="mx-auto flex min-h-full max-w-md flex-col gap-5 px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+.75rem)]">
         <PageHeader title="Unificar clientes" to="/clientes/duplicados" onBack={() => (step === 'preview' ? setStep('review') : onClose())} globalSearch={false}
           action={<span className="text-xs tabular-nums text-zinc-400">{position} de {total}</span>} />

@@ -9,6 +9,7 @@ import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { addressNoteDefault } from '@/lib/customer-relationship-notes';
 import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector, ReceiptAuthorityChoice, type ReceiptChoice } from '@/components/deliveries/DeliveryOriginBadge';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
 import { DeliveryFeeField } from '@/components/deliveries/form/DeliveryFeeField';
 import { feeFromInput, feeInputFrom } from '@/lib/operation/delivery-fee';
@@ -213,6 +214,8 @@ const [routeId, setRouteId] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [moveWholeStop, setMoveWholeStop] = useState(true);
   const [confirmMoveStopOpen,setConfirmMoveStopOpen]=useState(false);
+  const confirmMoveStopRef=useRef<HTMLElement>(null);
+  useOperationalDialog(confirmMoveStopRef,()=>{moveStopApproved.current=false;setConfirmMoveStopOpen(false);},{enabled:confirmMoveStopOpen,priority:129});
   const moveStopApproved=useRef(false);
   const editFormRef=useRef<HTMLFormElement>(null);
   const hydratedDeliveryId = useRef<string | null>(null);
@@ -1192,7 +1195,7 @@ const [routeId, setRouteId] = useState('');
 
       {confirmMoveStopOpen && (
         <div className="fixed inset-0 z-[129] flex items-end bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:justify-center" onClick={()=>{moveStopApproved.current=false;setConfirmMoveStopOpen(false);}}>
-          <section role="dialog" aria-modal="true" aria-labelledby="r84-confirm-route-stop" className="w-full max-w-sm rounded-[28px] border border-violet-500/30 bg-zinc-950 p-5 shadow-2xl" onClick={event=>event.stopPropagation()}>
+          <section ref={confirmMoveStopRef} role="dialog" aria-modal="true" aria-labelledby="r84-confirm-route-stop" className="w-full max-w-sm rounded-[28px] border border-violet-500/30 bg-zinc-950 p-5 shadow-2xl" onClick={event=>event.stopPropagation()}>
             <p className="text-[11px] font-black text-violet-300">Conferência de transferência</p>
             <h2 id="r84-confirm-route-stop" className="mt-2 text-lg font-black leading-snug text-zinc-50">Mover {sameStopDeliveries.length} {sameStopDeliveries.length===1?'pedido':'pedidos'} da mesma parada?</h2>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">Todos serão movidos juntos para a rota escolhida. Nenhuma baixa, mensagem ou pagamento é alterado por esta confirmação.</p>
