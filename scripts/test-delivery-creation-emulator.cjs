@@ -253,7 +253,7 @@ async function main(){
   const serverRead=await evidence(db2,toCreate);
   for(const [i,result] of serverRead.entries()){
     const item=result.data,want=specs[i];assert(result.exists&&!result.fromCache&&!result.hasPendingWrites);
-    assert.equal(item.id,toCreate[i].id);assert.equal(item.created_at,now);assert.equal(item.drinks,'Kuat 2L');
+    assert.equal(item.id,toCreate[i].id);assert.equal(item.created_at,now);assert.equal(item.drinks,'KUAT 2L');
     const coupon=want.amount.includes('Cupom')?16:0,charge=coupon?35:want.amount==='90,50'?90.5:90;
     assert.equal(item.customer_charge,charge);assert.equal(item.value,charge+coupon);assert.equal(item.ifood_subsidy??0,coupon);
     assert.equal(finance.directDueCents(item),want.external||want.parsed.isPaid?0:Math.round(charge*100));
