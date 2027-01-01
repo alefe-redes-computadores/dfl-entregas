@@ -134,6 +134,7 @@ export function findInboxDuplicate(
   deliveries: readonly Delivery[],
   source: DeliveryInboxSource = parsed.ifoodId ? 'ifood' : 'texto',
   distinctFrom: readonly string[] = [],
+  draftDay?: string,
 ): InboxDuplicate | null {
   if (distinctFrom.length) deliveries = deliveries.filter((delivery) => !distinctFrom.includes(delivery.id));
   const ifoodId = parsed.ifoodId.replace(/\D/g, '');
@@ -145,7 +146,7 @@ export function findInboxDuplicate(
     const existingIfood = (delivery.ifood_id || '').replace(/\D/g, '');
     const existingOrder = source === 'keeta' ? (delivery.order_id || '').trim().toUpperCase() : (delivery.order_id || '').replace(/\D/g, '');
 
-    if (ifoodId && existingIfood === ifoodId) {
+    if (source === 'ifood' && ifoodId && existingIfood === ifoodId) {
       return {
         id: delivery.id,
         reason: `ID iFood ${ifoodId} já lançado`,
@@ -156,9 +157,10 @@ export function findInboxDuplicate(
       orderId &&
       existingOrder === orderId &&
       (source === 'ifood' || source === 'food99' || source === 'keeta') &&
-      delivery.origin === source
+      delivery.origin === source &&
+      !(source === 'ifood' && ifoodId && existingIfood && ifoodId !== existingIfood)
     ) {
-      const incomingDay = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+      const incomingDay = draftDay || spDay(new Date().toISOString());
       const existingDate = delivery.created_at || delivery.createdAt || delivery.updated_at || '';
       const existingTimestamp = existingDate ? new Date(existingDate) : null;
       const existingDay = existingTimestamp && !Number.isNaN(existingTimestamp.getTime())
@@ -167,7 +169,7 @@ export function findInboxDuplicate(
       if (existingDay === incomingDay) {
         return {
           id: delivery.id,
-          reason: `Pedido #${orderId} já lançado hoje`,
+          reason: `Pedido #${orderId} já lançado nessa data`,
         };
       }
     }
@@ -175,17 +177,15 @@ export function findInboxDuplicate(
 
   // Sem plataforma identificada, o mesmo número no mesmo dia é só um alerta: o operador decide.
   if (orderId && source !== 'ifood' && source !== 'food99' && source !== 'keeta') {
-    const today = spDay(new Date().toISOString());
+    const today = draftDay || spDay(new Date().toISOString());
     const match = deliveries.find((delivery) => (delivery.order_id || '').replace(/\D/g, '') === orderId &&
       !['ifood', 'food99', 'keeta'].includes(String(delivery.origin)) &&
       spDay(delivery.created_at || delivery.createdAt || delivery.updated_at || '') === today);
-    if (match) return { id: match.id, reason: `Número #${orderId} já usado hoje`, weak: true };
+    if (match) return { id: match.id, reason: `Número #${orderId} já usado nessa data`, weak: true };
   }
 
   if (name && address) {
-    const incomingDay = new Date().toLocaleDateString('en-CA', {
-      timeZone: 'America/Sao_Paulo',
-    });
+    const incomingDay = draftDay || spDay(new Date().toISOString());
     const incomingCharge = parseInboxMoney(parsed.customerCharge);
 
     const match = deliveries.find((delivery) => {
@@ -232,7 +232,7 @@ export function findInboxDuplicate(
       return {
         id: match.id,
         reason:
-          'Mesmo cliente, endereço e valor já foram lançados hoje',
+          'Mesmo cliente, endereço e valor já foram lançados nessa data',
         weak: true,
       };
     }
@@ -257,9 +257,9 @@ export function flagRepeatedInboxDrafts(drafts: readonly DeliveryInboxDraft[]): 
       status: current.status === 'review' && !current.missingFields.length ? 'ready' : current.status } : current;
     const order = draft.parsed.orderId.trim().toUpperCase();
     const ifoodId = draft.parsed.ifoodId.replace(/\D/g, '');
-    if ((!order && !ifoodId) || draft.status === 'launched') return draft;
+    if ((!order && !ifoodId) || draft.status === 'launched' || draft.status === 'discarded') return draft;
     // O ID da plataforma identifica o pedido sozinho; sem ele, número e valor.
-    const key = ifoodId ? `id:${ifoodId}` : `${order}|${parseInboxMoney(draft.parsed.customerCharge).toFixed(2)}`;
+    const key = ifoodId && draft.source === 'ifood' ? `id:ifood:${ifoodId}` : `${draft.source}|${draft.dayKey}|${order}|${parseInboxMoney(draft.parsed.customerCharge).toFixed(2)}`;
     const original = first.get(key);
     if (!original) { first.set(key, draft.id); return draft; }
     if (draft.duplicateDeliveryId || draft.distinctFrom?.includes(BATCH_REPEAT + original)) return draft;
@@ -282,7 +282,7 @@ export function reconcileInboxDraftsWithDeliveries(
   const checked = drafts.map((draft) => {
     if ((draft.duplicateDeliveryId && !draft.duplicateDeliveryId.startsWith(BATCH_REPEAT)) || draft.status === 'launched' ||
         draft.status === 'discarded' || draft.status === 'launching') return draft;
-    const duplicate = findInboxDuplicate(draft.parsed, deliveries, draft.source, draft.distinctFrom);
+    const duplicate = findInboxDuplicate(draft.parsed, deliveries, draft.source, draft.distinctFrom, draft.dayKey);
     if (!duplicate) return draft;
     changed = true;
     return {
@@ -306,7 +306,7 @@ export function createInboxDraft(
   selectedSource?: DeliveryInboxSource,
 ): DeliveryInboxDraft {
   const source = selectedSource || inferInboxSource(raw, parsed);
-  const duplicate = findInboxDuplicate(parsed, deliveries, source);
+  const duplicate = findInboxDuplicate(parsed, deliveries, source, [], dayKey);
   const missingFields = missingFieldsFor(source, parsed);
   const now = new Date().toISOString();
   const {sourceText,...storedParsed}=parsed;
@@ -342,7 +342,7 @@ export function reinterpretInboxDraft(previous: DeliveryInboxDraft, next: Delive
   if (!parsed.drinks.length) parsed.drinks = previous.parsed.drinks;
   if (!parsed.observations.length) parsed.observations = previous.parsed.observations;
   const missingFields = missingFieldsFor(next.source, parsed);
-  return { ...next, parsed, missingFields, id: previous.id, createdAt: previous.createdAt, rawText: previous.rawText,
+  return { ...next, parsed, missingFields, dayKey: previous.dayKey, id: previous.id, createdAt: previous.createdAt, rawText: previous.rawText,
     distinctFrom: previous.distinctFrom, importConflicts: previous.importConflicts, confidence: missingFields.length ? 0 : 100,
     status: next.duplicateDeliveryId || missingFields.length || previous.importConflicts?.length ? 'review' : 'ready' };
 }
@@ -426,6 +426,69 @@ export function saveInboxDay(day: DeliveryInboxDay) {
     `${DELIVERY_INBOX_PREFIX}${day.dayKey}`,
     JSON.stringify(day),
   );
+}
+
+/** Read across existing date buckets in the current storage namespace; never copy or delete a bucket. */
+export function loadAllInboxDrafts(): DeliveryInboxDraft[] {
+  if (typeof window === 'undefined') return [];
+  const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+    .filter((key): key is string => Boolean(key?.startsWith(DELIVERY_INBOX_PREFIX)))
+    .sort().reverse();
+  const result: DeliveryInboxDraft[] = [];
+  const ids = new Set<string>();
+  for (const key of keys) {
+    const dayKey = key.slice(DELIVERY_INBOX_PREFIX.length);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) continue;
+    const raw = localStorage.getItem(key);
+    if (raw === null) continue;
+    const value = JSON.parse(raw) as DeliveryInboxDay;
+    if (value.version !== 1 || value.dayKey !== dayKey || !Array.isArray(value.drafts))
+      throw Error('Uma data da Caixa precisa de conferência.');
+    for (let index = 0; index < value.drafts.length; index++) {
+      const draft = normalizeInboxDraft(value.drafts[index], dayKey, index);
+      if (!draft || draft.dayKey !== dayKey || ids.has(draft.id))
+        throw Error('Identidade de rascunho precisa de conferência.');
+      ids.add(draft.id);
+      result.push(draft);
+    }
+  }
+  return result;
+}
+
+/** Only changed rows are written to their original bucket. Stale snapshots never overwrite ACKs. */
+export function persistInboxDraftChanges(previous: readonly DeliveryInboxDraft[], next: readonly DeliveryInboxDraft[]): void {
+  const before = new Map(previous.map(draft => [draft.id, draft]));
+  const changes = new Map<string, DeliveryInboxDraft[]>();
+  const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  for (const draft of next) {
+    const old = before.get(draft.id);
+    if (old && old.dayKey !== draft.dayKey) throw Error('A data original do rascunho não pode mudar.');
+    if (equal(old, draft)) continue;
+    changes.set(draft.dayKey, [...(changes.get(draft.dayKey) || []), draft]);
+  }
+  const writes: {key:string; raw:string|null; encoded:string}[] = [];
+  for (const [dayKey, rows] of changes) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) throw Error('Data de rascunho inválida.');
+    const key = DELIVERY_INBOX_PREFIX + dayKey;
+    const raw = localStorage.getItem(key);
+    const day: DeliveryInboxDay = raw === null ? { version:1, dayKey, drafts:[] } : JSON.parse(raw);
+    if (day.version !== 1 || day.dayKey !== dayKey || !Array.isArray(day.drafts)) throw Error('Data da Caixa inválida.');
+    for (const row of rows) {
+      const matches = day.drafts.map((item,i) => ({item:normalizeInboxDraft(item,dayKey,i),i})).filter(entry=>entry.item?.id===row.id);
+      const expected = before.get(row.id);
+      if (matches.length > 1 || (expected ? !equal(matches[0]?.item, expected) : matches.length !== 0))
+        throw Error('Um rascunho mudou. Confira a Caixa antes de repetir.');
+      if (expected) day.drafts[matches[0].i] = row;
+      else day.drafts.unshift(row);
+    }
+    writes.push({key,raw,encoded:JSON.stringify(day)});
+  }
+  for (const write of writes) if (localStorage.getItem(write.key) !== write.raw) throw Error('A Caixa mudou.');
+  for (const write of writes) {
+    if (localStorage.getItem(write.key) !== write.raw) throw Error('A Caixa mudou.');
+    localStorage.setItem(write.key,write.encoded);
+    if (localStorage.getItem(write.key) !== write.encoded) throw Error('O rascunho não foi confirmado.');
+  }
 }
 
 /**
@@ -569,9 +632,9 @@ export function finishLinkedInboxDraft(storage:Pick<Storage,'getItem'|'setItem'>
 
 export const strongDraftKey = (draft: DeliveryInboxDraft) => {
   const ifoodId = (draft.parsed.ifoodId || '').replace(/\D/g, '');
-  if (ifoodId) return `ifood:${ifoodId}`;
+  if (ifoodId && draft.source === 'ifood') return `ifood:${ifoodId}`;
   const order = (draft.parsed.orderId || '').trim().toLocaleLowerCase('pt-BR');
-  return order && ['ifood','food99','keeta'].includes(draft.source) ? `order:${draft.source}:${order}` : null;
+  return order && ['ifood','food99','keeta'].includes(draft.source) ? `order:${draft.source}:${draft.dayKey}:${order}` : null;
 };
 
 /** Nada some dentro do mesmo lote: o repetido entra e é alertado por flagRepeatedInboxDrafts.
@@ -583,7 +646,7 @@ export function dedupeInboxImport(
   const strongKey = strongDraftKey;
   const seen = new Set(existing.map(strongKey).filter((key): key is string => Boolean(key)));
   const textKeys = new Set(existing.filter(draft => !strongKey(draft))
-    .map(draft => `${draft.rawText}|${normalizeInboxText(draft.parsed.customerName)}|${normalizeInboxText(draft.parsed.address)}`));
+    .map(draft => `${draft.dayKey}|${draft.rawText}|${normalizeInboxText(draft.parsed.customerName)}|${normalizeInboxText(draft.parsed.address)}`));
   const unique: DeliveryInboxDraft[] = [];
   let skipped = 0;
   for (const draft of incoming) {
@@ -593,10 +656,11 @@ export function dedupeInboxImport(
     } else {
       // Só usa texto + identidade fraca para impedir reimportação de outro lote,
       // nunca para colapsar dois pedidos legítimos dentro do MESMO lote.
-      const weak = `${draft.rawText}|${normalizeInboxText(draft.parsed.customerName)}|${normalizeInboxText(draft.parsed.address)}`;
+      const weak = `${draft.dayKey}|${draft.rawText}|${normalizeInboxText(draft.parsed.customerName)}|${normalizeInboxText(draft.parsed.address)}`;
       if (textKeys.has(weak)) { skipped += 1; continue; }
     }
     unique.push(draft);
   }
   return { unique, skipped };
 }
+

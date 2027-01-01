@@ -128,7 +128,7 @@ const tests=[
   'scripts/test-one-revision-fence.cjs',
   'scripts/test-one-local-snapshot.cjs', 'scripts/test-v17-3-r2-recovery-action.cjs', 'scripts/test-reverse-worker-runtime-v1.mjs', 'scripts/test-one-shift-closing.cjs', 'scripts/test-v17-1-route-fastlane.cjs', 'scripts/test-v17-2-targeted-route-fastlane.cjs', 'scripts/test-v17-3-isolated-reverse-fastlane.cjs',
   'scripts/test-one-address-reference.cjs',
-  'scripts/test-one-inbox-recovery.cjs',
+  'scripts/test-one-inbox-recovery.cjs', 'scripts/test-inbox-cross-day-recovery.cjs',
   'scripts/test-one-site-local-first.cjs',
   'scripts/test-one-preparation-domain.cjs',
   'scripts/test-ligeiro-returns-signal-20261221.cjs',
@@ -534,3 +534,4 @@ if(failed){
   process.exit(1);
 }
 console.log(`\nPRE-APK: ${tests.length} suítes concluídas sem erro.`);
+

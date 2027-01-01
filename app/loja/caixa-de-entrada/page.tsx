@@ -52,7 +52,6 @@ import { useAppStore } from "@/store/useAppStore";
 import { parseUniversalOrders } from '@/lib/operation/marketplace-text-parser';
 import { knownOperationalNeighborhoods } from "@/lib/address-quality";
 import {
-  cleanupDeliveryInbox,
   createInboxDraft,
   parseInboxMoney,
   confirmDistinctInboxDraft,
@@ -62,9 +61,9 @@ import {
   flagRepeatedInboxDrafts,
   findInboxDuplicate,
   reconcileInboxDraftsWithDeliveries,
-  loadInboxDay,
+  loadAllInboxDrafts,
   recoverInterruptedInboxDrafts,
-  saveInboxDay,
+  persistInboxDraftChanges,
   type DeliveryInboxDraft,
   INBOX_HANDOFF_KEY,
 } from "@/lib/delivery-inbox";
@@ -143,7 +142,9 @@ export default function DeliveryInboxPage() {
   const importLock = useRef(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [view, setView] = useState<InboxView>('todos');
-  const filterDraft=useFilterDraft({view});
+  const [period,setPeriod]=useState<'all'|'today'|'yesterday'>('all');
+  const filterDraft=useFilterDraft({view,period});
+  const [storageFailed,setStorageFailed]=useState(false);
   const [inboxSearch,setInboxSearch] = useState(() => params.get('q')?.slice(0,110) || '');
   const [visibleLimit, setVisibleLimit] = useState(OPERATION_FIRST_BATCH);
   useEffect(() => setVisibleLimit(Math.max(OPERATION_FIRST_BATCH, resume.current.limit)), [view, today]);
@@ -159,41 +160,52 @@ export default function DeliveryInboxPage() {
     [customers],
   );
 
+  const readDrafts = () => {
+    try {
+      const original = loadAllInboxDrafts();
+      const recovered = recoverInterruptedInboxDrafts({version:1,dayKey:today,drafts:original}).drafts;
+      persistInboxDraftChanges(original,recovered);
+      setDrafts(recovered);
+      setStorageFailed(false);
+    } catch {
+      setStorageFailed(true);
+      toast.error('Não foi possível conferir a Caixa.', {description:'Os dados originais foram preservados. Não recadastre pedidos até conferir.'});
+    }
+  };
   useEffect(() => {
-    cleanupDeliveryInbox(today);
-
-    const recovered = recoverInterruptedInboxDrafts(
-      loadInboxDay(today),
-    );
-
-    saveInboxDay(recovered);
-    setDrafts(recovered.drafts);
+    readDrafts();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today]);
 
   const persist = (list: DeliveryInboxDraft[]) => {
+    if(storageFailed) throw Error('Caixa não conferida.');
     const next = flagRepeatedInboxDrafts(list);
-    saveInboxDay({
-      version: 1,
-      dayKey: today,
-      drafts: next,
-    });
-    setDrafts(next);
+    try {
+      persistInboxDraftChanges(drafts,next);
+      setDrafts(loadAllInboxDrafts());
+    } catch(error) {
+      readDrafts();
+      throw error;
+    }
   };
 
-  // R199: sincronizacao de outro dispositivo pode mudar a elegibilidade
-  // de rascunhos locais depois da importacao. Nao gera consultas extras.
+  // R199: reconciliar sem substituir um recibo de lançamento mais recente.
   useEffect(() => {
-    if (!deliveries.length || !drafts.length) return;
-    // Lê o armazenamento atual: um lançamento pode ter encerrado rascunhos desde o último render.
-    const current = loadInboxDay(today).drafts;
-    const next = reconcileInboxDraftsWithDeliveries(current, deliveries);
-    if (next === current) return;
-    setDrafts(next);
-    saveInboxDay({ version: 1, dayKey: today, drafts: next });
-  }, [deliveries, drafts, today]);
+    if (!deliveries.length || !drafts.length || storageFailed) return;
+    try {
+      const current = loadAllInboxDrafts();
+      const next = reconcileInboxDraftsWithDeliveries(current, deliveries);
+      if (next === current) return;
+      persistInboxDraftChanges(current,next);
+      setDrafts(loadAllInboxDrafts());
+    } catch { setStorageFailed(true); }
+  }, [deliveries, drafts, storageFailed]);
 
+  const yesterday=(()=>{const day=new Date();day.setDate(day.getDate()-1);return dateKey(day);})();
+  const periodDrafts=useMemo(()=>drafts.filter(draft=>period==='all'||draft.dayKey===(period==='today'?today:yesterday)),[drafts,period,today,yesterday]);
+  const pendingCount=useMemo(()=>classifyInboxDrafts(drafts).active.length,[drafts]);
   const { active, ready, review, launched, discarded } = useMemo(
-    () => classifyInboxDrafts(drafts), [drafts],
+    () => classifyInboxDrafts(periodDrafts), [periodDrafts],
   );
   const viewFilteredDrafts = useMemo(
     () => inboxViewDrafts({ active, ready, review, launched, discarded }, view),
@@ -220,7 +232,7 @@ export default function DeliveryInboxPage() {
   const processText = async () => {
     setImportOpen(true);
     // Lock synchronously: the native haptic awaits before React can disable the button.
-    if (importLock.current) return;
+    if (importLock.current || storageFailed) return;
     const raw = text.trim();
 
     if (!raw) {
@@ -317,17 +329,17 @@ export default function DeliveryInboxPage() {
     toast.success(text.trim() ? 'Texto acrescentado abaixo. Agora toque em Analisar.' : 'Texto colado. Agora toque em Analisar.');
   };
 
-  const reload = () => setDrafts(loadInboxDay(today).drafts);
+  const reload = readDrafts;
   const batch = useInboxBatchLaunch(reload);
   const storeSettings = useAppStore((state) => state.storeSettings);
   const routes = useAppStore((state) => state.routes);
   const [reviewing,setReviewing] = useState(false);
   const [failures,setFailures] = useState<InboxBatchResult[]>([]);
   // Conferir uma tentativa antiga encerra o rascunho no armazenamento: reler.
-  useEffect(()=>{if(!batch.progress)setDrafts(loadInboxDay(today).drafts);},[batch.recovery.entries.length,batch.progress,today]);
+  useEffect(()=>{if(!batch.progress)reload();},[batch.recovery.entries.length,batch.progress,today]);
   const plans = useMemo(()=>new Map(active.map(draft=>[draft.id,planInboxLaunch(draft,storeSettings.marketplaceDeliveryModes)])),[active,storeSettings.marketplaceDeliveryModes]);
   const eligible = active.filter(draft=>plans.get(draft.id)?.kind==='batch'&&!batch.uncertain.has(draft.id));
-  const selected = eligible.filter(draft=>!unselected.includes(draft.id));
+  const selected = storageFailed?[]:eligible.filter(draft=>!unselected.includes(draft.id));
   const selectedValue = selected.reduce((sum,draft)=>sum+draftValue(draft),0);
   const visibleEligible = filteredDrafts.filter(draft=>eligible.includes(draft));
   const allVisibleSelected = visibleEligible.length>0&&visibleEligible.every(draft=>!unselected.includes(draft.id));
@@ -348,7 +360,7 @@ export default function DeliveryInboxPage() {
 
   const launchSelected = async (orders:{id:string;routeId:string}[]) => {
     setFailures([]);
-    const results = await batch.launch(today,orders);
+    const results = await batch.launch(today,orders.map(order=>({...order,dayKey:drafts.find(draft=>draft.id===order.id)?.dayKey||today})));
     if(!results.length)return;
     reload();
     setReviewing(false);
@@ -359,11 +371,11 @@ export default function DeliveryInboxPage() {
   };
 
   const launch = (draft: DeliveryInboxDraft) => {
-    if (draft.source==='texto'||draft.status === 'launching' || draft.status === 'launched' || draft.status === 'discarded') return;
+    if (storageFailed || draft.source==='texto'||draft.status === 'launching' || draft.status === 'launched' || draft.status === 'discarded') return;
     if (batch.uncertain.has(draft.id)) { toast.warning('Há uma tentativa sem confirmação.', {description:'Confira o quadro no topo antes de repetir.'}); return; }
     // Ultima verificacao local: o efeito de reconciliacao pode nao ter
     // renderizado ainda quando a entrega chegou da nuvem.
-    const freshDuplicate = findInboxDuplicate(draft.parsed, useAppStore.getState().deliveries, draft.source, draft.distinctFrom);
+    const freshDuplicate = findInboxDuplicate(draft.parsed, useAppStore.getState().deliveries, draft.source, draft.distinctFrom, draft.dayKey);
     if (freshDuplicate && !draft.duplicateDeliveryId) {
       persist(drafts.map((item) => item.id === draft.id ? {
         ...item, status: 'review' as const,
@@ -398,7 +410,7 @@ export default function DeliveryInboxPage() {
 
     keepContext();
     router.push(
-      withCurrentOperationalReturnTo(`/entregas/nova?inboxDraft=${encodeURIComponent(draft.id)}&inboxDay=${encodeURIComponent(today)}`,true),
+      withCurrentOperationalReturnTo(`/entregas/nova?inboxDraft=${encodeURIComponent(draft.id)}&inboxDay=${encodeURIComponent(draft.dayKey)}`,true),
     );
   };
 
@@ -420,7 +432,7 @@ export default function DeliveryInboxPage() {
     toast.info("Rascunho descartado.", {
       action: {
         label: "Desfazer",
-        onClick: () => persist(before),
+        onClick: () => { try { const fresh=loadAllInboxDrafts(); const original=before.find(item=>item.id===id); const discarded=fresh.find(item=>item.id===id); if(original&&discarded?.status==='discarded'){persistInboxDraftChanges(fresh,fresh.map(item=>item.id===id?{...original,updatedAt:new Date().toISOString()}:item));reload();} } catch {toast.error('Não foi possível desfazer. Confira a Caixa.');} },
       },
     });
   };
@@ -453,7 +465,7 @@ export default function DeliveryInboxPage() {
 
       <div className="mx-auto max-w-2xl space-y-3 pt-3">
         <nav aria-label="Fontes da Caixa de Entrada" className="grid grid-cols-2 gap-2">
-          {([['site','Site',Globe,siteBacklog.total,'bg-blue-600'],['manual','Importar',ClipboardPaste,active.length,'bg-teal-700']] as const).map(([key,label,Icon,count,tone])=><button key={key} type="button" onClick={()=>setChannel(key)} aria-pressed={channel===key} aria-label={count?`${label}, ${count} ${count===1?'pendente':'pendentes'}`:label}
+          {([['site','Site',Globe,siteBacklog.total,'bg-blue-600'],['manual','Importar',ClipboardPaste,pendingCount,'bg-teal-700']] as const).map(([key,label,Icon,count,tone])=><button key={key} type="button" onClick={()=>setChannel(key)} aria-pressed={channel===key} aria-label={count?`${label}, ${count} ${count===1?'pendente':'pendentes'}`:label}
             className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl text-sm font-bold ${channel===key?tone+' text-white':'bg-white/[.05] text-zinc-400'}`}>
             <Icon size={20} strokeWidth={1.75} aria-hidden="true"/>{label}<span className="tabular-nums text-xs">{count}</span></button>)}
         </nav>
@@ -467,12 +479,14 @@ export default function DeliveryInboxPage() {
           <div className="space-y-3"><SiteInboxPanel focusedId={focusedSiteOrder} openHistoryOnLoad={params.get('historico')==='1'}/><SitePlanningPreview /><FutureRoutePlanPanel/><ReservationAuditPanel/></div></>:<div className="space-y-4">
         {(importOpen||active.length===0||text.trim())?<PlatformImport origin={importSource==='auto'?'loja':importSource} text={text} onText={setText} onPaste={paste} onRead={processText} inputRef={textRef} rows={4}
           label="Texto dos pedidos" pasteLabel="Colar" placeholder="Cole um ou vários pedidos para analisar..."
-          actionTone="bg-teal-700 text-white" actionLabel={processing ? 'Analisando...' : 'Analisar pedidos'} actionDisabled={processing || !text.trim()}
+          actionTone="bg-teal-700 text-white" actionLabel={processing ? 'Analisando...' : 'Analisar pedidos'} actionDisabled={processing || storageFailed || !text.trim()}
           hint={importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'iFood, 99Food, Keeta ou WhatsApp. A origem é reconhecida pelo texto.':'O texto é lido como o canal escolhido.'}
           note="Você revisa antes de cadastrar; nada vira entrega sozinho."
           selector={<div role="group" aria-label="Plataforma de origem do texto" className="grid grid-cols-4 gap-1 rounded-2xl bg-zinc-950/60 p-1">
             {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,name])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl text-[11px] font-black ${importSource===key?importTone[key]:'text-zinc-400'}`}>{name}</button>)}
           </div>} />:<div className="flex items-baseline justify-between gap-2 px-1"><h2 className="text-sm font-bold text-zinc-50">Pedidos salvos</h2><span className="text-xs tabular-nums text-zinc-400">{active.length} {active.length===1?'pendente':'pendentes'}</span></div>}
+        {storageFailed&&<section role="alert" className="rounded-2xl border border-amber-500/30 p-3 text-xs text-amber-200">Não foi possível conferir os dados salvos. Não recadastre pedidos. <button type="button" onClick={reload} className="min-h-11 font-bold underline">Conferir novamente</button></section>}
+        <div className="flex items-center gap-2"><label htmlFor="inbox-period" className="text-xs text-zinc-400">Período</label><select id="inbox-period" value={period} onChange={event=>setPeriod(event.target.value as typeof period)} className="min-h-11 flex-1 rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-xs text-zinc-100"><option value="all">Todas as datas</option><option value="today">Hoje</option><option value="yesterday">Ontem</option></select>{period!=='all'&&<span className="text-xs text-zinc-400">{pendingCount-active.length} fora do período</span>}</div>
         {!batch.progress&&<DeliveryCreationRecovery recovery={batch.recovery} busy={false}/>}
         {failures.length>0&&<section role="alert" aria-label="Pedidos não lançados" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.06] p-3 text-xs">
           <p className="font-bold text-amber-200">Não lançados · continuam na Caixa</p>
@@ -499,7 +513,7 @@ export default function DeliveryInboxPage() {
 
         {launched.length > 0 && (
           <p role="status" className="px-1 text-[11px] font-semibold text-zinc-400">
-            {launched.length} {launched.length === 1 ? 'pedido lançado' : 'pedidos lançados'} hoje
+            {launched.length} {launched.length === 1 ? 'pedido lançado' : 'pedidos lançados'} no período
           </p>
         )}
 
@@ -522,11 +536,11 @@ export default function DeliveryInboxPage() {
           ))}
         </nav>
 
-<div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({view:'todos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setView(next.view))} className="min-h-11 rounded-xl bg-violet-500 text-xs font-black text-white">Aplicar</button></div></FilterSheet>}
+<div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({view:'todos',period:'all'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>{setView(next.view);setPeriod(next.period);})} className="min-h-11 rounded-xl bg-violet-500 text-xs font-black text-white">Aplicar</button></div></FilterSheet>}
         {filteredDrafts.length === 0 ? (
           <PremiumEmptyState
             icon={<Inbox size={20} />}
-            title={active.length === 0 ? (launched.length ? 'Importação concluída' : 'Tudo em dia') : 'Nada nesta seleção'}
+            title={storageFailed ? 'Conferência pendente' : active.length === 0 && !pendingCount ? (launched.length ? 'Importação concluída' : 'Tudo em dia') : 'Nada nesta seleção'}
             action={active.length === 0 ? <button type="button" onClick={() => { const field = textRef.current; field?.scrollIntoView({ behavior: 'smooth', block: 'center' }); field?.focus(); }} className="min-h-11 rounded-xl bg-violet-500/15 px-4 text-xs font-bold text-violet-200">Colar pedidos</button> : undefined}
             description={active.length === 0
               ? 'Cole os pedidos acima; os rascunhos aparecerão aqui após a análise.'
@@ -549,7 +563,7 @@ export default function DeliveryInboxPage() {
                 onSource={(source)=>{
                    const interpreted=parseUniversalOrders(draft.rawText,source,{knownNeighborhoods:neighborhoods,knownCustomerNames});
                    if(interpreted.length!==1||interpreted[0].source!==source){toast.warning('Confira a origem e o texto original antes de continuar.');return;}
-                   const revised=createInboxDraft(interpreted[0].parsed,draft.rawText,today,deliveries,0,source);
+                   const revised=createInboxDraft(interpreted[0].parsed,draft.rawText,draft.dayKey,deliveries,0,source);
                    try{persist(drafts.map(item=>item.id===draft.id?reinterpretInboxDraft(item,revised):item));}
                    catch{toast.error('Não foi possível guardar a revisão. O rascunho anterior foi preservado.');}
                  }}
@@ -578,7 +592,7 @@ export default function DeliveryInboxPage() {
         {discarded.length > 0 && (
           <details className="rounded-2xl border border-zinc-900 bg-zinc-900/25 p-3">
             <summary className="cursor-pointer text-[11px] font-black text-zinc-600">
-              Descartados hoje
+              Descartados no período
             </summary>
 
             <div className="mt-2 space-y-2">
@@ -712,3 +726,4 @@ function DraftCard({
     </article>
   );
 }
+

@@ -36,7 +36,7 @@ export function useInboxBatchLaunch(onStep: () => void) {
     const store = useAppStore.getState();
     const plan = planInboxLaunch(draft, store.storeSettings.marketplaceDeliveryModes);
     if (plan.kind !== 'batch') return fail(plan.reason);
-    if (findInboxDuplicate(draft.parsed, store.deliveries, draft.source, draft.distinctFrom)) return fail('Pedido já lançado. Confira antes de repetir');
+    if (findInboxDuplicate(draft.parsed, store.deliveries, draft.source, draft.distinctFrom, draft.dayKey)) return fail('Pedido já lançado. Confira antes de repetir');
     const shift = currentOpenShift(store.storeSettings, new Date())?.date || dateKey(new Date());
     if (plan.mode === 'delivery' && !store.routes.some(route => route.id === routeId && route.status === 'aberta' && routeOperationalDateKey(route) === shift))
       return fail('A rota não está mais aberta. Escolha outra');
@@ -77,14 +77,14 @@ export function useInboxBatchLaunch(onStep: () => void) {
     }
   }
 
-  async function launch(day: string, orders: readonly { id: string; routeId: string }[]): Promise<InboxBatchResult[]> {
+  async function launch(day: string, orders: readonly { id: string; routeId: string; dayKey?: string }[]): Promise<InboxBatchResult[]> {
     if (flight.current) return [];
     flight.current = true;
     const results: InboxBatchResult[] = [];
     try {
       setProgress({ done: 0, total: orders.length });
       for (const order of orders) {
-        results.push(await launchOne(day, order.id, order.routeId));
+        results.push(await launchOne(order.dayKey || day, order.id, order.routeId));
         setProgress({ done: results.length, total: orders.length });
         onStep();
       }
@@ -97,3 +97,4 @@ export function useInboxBatchLaunch(onStep: () => void) {
 
   return { launch, progress, uncertain, recovery };
 }
+
