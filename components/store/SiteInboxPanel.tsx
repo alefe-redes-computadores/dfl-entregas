@@ -167,7 +167,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
     archiveLock.current=true;setArchiveBusy(true);
     try{
       await archiveSiteDelivery(archiveId,reason);
-      setEditing(null);clearArchive();
+      setEditing(null);archiveLock.current=false;clearArchive();
       toast.success('Pedido preservado no histórico.',{description:'Sem nova rota, sem cancelar no Site e sem informar entrega ao cliente.'});
     }catch(error){toast.error('Não foi possível arquivar.',{description:error instanceof Error?error.message:'Confira a sincronização.'});}
     finally{archiveLock.current=false;setArchiveBusy(false);}

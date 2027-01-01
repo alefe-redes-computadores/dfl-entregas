@@ -181,8 +181,10 @@ assert.equal(merged.parsed.paymentMethod, 'pix', 'INBOX-RES-14 preserves payment
 assert.deepEqual(merged.launchedDeliveryIds, ['del-existing-1'], 'INBOX-RES-14 preserves launchedDeliveryIds');
 assert.deepEqual(merged.distinctFrom, ['other-1'], 'INBOX-RES-14 preserves distinctFrom');
 
-// 8. Route exit test (ZERO FALSE GREEN): requires BOTH blocked and unblocked scenarios
+// 8. Route exit test (ZERO FALSE GREEN): requires BOTH blocked and unblocked scenarios unconditionally
 assert.ok(labScript.includes('dfl:lab-confirm-destination'), 'RT03 dispatches destination confirmation');
+assert.ok(!labScript.includes("if(/Confirme /.test(await blockedStart.textContent()||''))"), 'RT03 never skips scenario A behind an if guard');
+assert.ok(labScript.includes("name:/^Confirme \\d+ destinos? antes de sair$/"), 'RT03 unconditionally requires blocked destination button');
 assert.ok(labScript.includes("RT03: satisfied checklist and destination enables departure"), 'RT03 asserts unblocked departure enabled');
 
 // 9. TC01: cross-day operational date authority requires explicit confirmation without rewriting original commercial identity
@@ -198,4 +200,97 @@ assert.ok(analyzedSheet.includes('useOperationalDialog(panel, onClose, { priorit
 assert.ok(guidedReview.includes('useOperationalDialog(panel, onClose, { priority: 330'), 'TC03 InboxGuidedReview priority 330');
 assert.ok(batchSheet.includes('const dismiss = () => { if (!busy) onClose(); };'), 'TC03 busy launch protected from back dismiss');
 
-console.log('OK: D01–D04 + INBOX-RES-12..18 + TC01/TC02/TC03 terminal behavioral contract PASS');
+// 11. SiteInboxPanel archive confirmation: executes real clearArchive/confirmArchive lines for busy Back, success close (archive & manual), and error stay-open
+const siteInbox = read('components/store/SiteInboxPanel.tsx');
+const clearArchiveMatch = siteInbox.match(/const clearArchive=\(\)=>\{[^;]+;[^}]+\};/);
+const confirmArchiveMatch = siteInbox.match(/const confirmArchive=async\(\)=>\{([\s\S]*?)\n  \};/);
+assert.ok(clearArchiveMatch, 'SiteInboxPanel clearArchive found');
+assert.ok(confirmArchiveMatch, 'SiteInboxPanel confirmArchive found');
+assert.ok(
+  siteInbox.includes('setEditing(null);archiveLock.current=false;clearArchive();'),
+  'SiteInboxPanel releases archiveLock before clearArchive on success',
+);
+
+async function runArchiveScenario({ reconciliationMode, shouldFail }) {
+  let archiveId = 'site-order-1';
+  let archiveReason = 'Pedido duplicado no caixa';
+  let archiveBusy = false;
+  let editing = 'site-order-1';
+  let manualReferenceId = reconciliationMode ? 'manual-1' : '';
+  let manualReferenceConfirmed = reconciliationMode;
+  let recMode = reconciliationMode;
+  let successCount = 0;
+  let errorCount = 0;
+  const archiveLock = { current: false };
+  let resolveSend;
+  let rejectSend;
+  const sendPromise = new Promise((res, rej) => { resolveSend = res; rejectSend = rej; });
+  const deliveries = [{ id: 'site-order-1', source_system: 'dfl_site' }];
+  const manualRows = [{ id: 'manual-1' }];
+  const env = {
+    get archiveId() { return archiveId; },
+    get archiveReason() { return archiveReason; },
+    get archiveBusy() { return archiveBusy; },
+    get reconciliationMode() { return recMode; },
+    get manualReferenceId() { return manualReferenceId; },
+    get manualReferenceConfirmed() { return manualReferenceConfirmed; },
+    archiveLock,
+    manualRows,
+    deliveries,
+    setArchiveId: (v) => { archiveId = v; },
+    setArchiveReason: (v) => { archiveReason = v; },
+    setArchiveBusy: (v) => { archiveBusy = v; },
+    setEditing: (v) => { editing = v; },
+    setReconciliationMode: (v) => { recMode = v; },
+    setManualReferenceId: (v) => { manualReferenceId = v; },
+    setManualReferenceConfirmed: (v) => { manualReferenceConfirmed = v; },
+    siteManualArchiveReason: (id) => `ref-manual=${id}; conciliado`,
+    archiveSiteDelivery: () => sendPromise,
+    toast: {
+      warning: (m) => { throw new Error('unexpected warning: ' + m); },
+      success: () => { successCount += 1; },
+      error: () => { errorCount += 1; },
+    },
+  };
+  const body = `
+    ${clearArchiveMatch[0]}
+    const confirmArchive = async () => { ${confirmArchiveMatch[1]} };
+    return { clearArchive, confirmArchive };
+  `;
+  const fns = new Function(...Object.keys(env), body)(...Object.values(env));
+  const pending = fns.confirmArchive();
+  assert.equal(archiveLock.current, true, 'archiveLock held while sending');
+  assert.equal(archiveBusy, true, 'archiveBusy true while sending');
+  // Simulating Android Back during async send: must NOT close dialog.
+  fns.clearArchive();
+  assert.equal(archiveId, 'site-order-1', 'Back during archive send does NOT close modal');
+  if (shouldFail) rejectSend(new Error('network down'));
+  else resolveSend();
+  await pending;
+  return { archiveId, editing, archiveBusy, archiveLock: archiveLock.current, successCount, errorCount };
+}
+
+(async () => {
+  const okArchive = await runArchiveScenario({ reconciliationMode: false, shouldFail: false });
+  assert.equal(okArchive.archiveId, null, 'Arquivar closes confirmation after success');
+  assert.equal(okArchive.editing, null, 'Arquivar clears editing after success');
+  assert.equal(okArchive.successCount, 1, 'Arquivar emits success toast');
+  assert.equal(okArchive.archiveLock, false, 'Arquivar releases lock');
+  assert.equal(okArchive.archiveBusy, false, 'Arquivar clears busy');
+
+  const okManual = await runArchiveScenario({ reconciliationMode: true, shouldFail: false });
+  assert.equal(okManual.archiveId, null, 'Já lancei manualmente closes confirmation after success');
+  assert.equal(okManual.editing, null, 'Já lancei manualmente clears editing after success');
+  assert.equal(okManual.successCount, 1, 'Já lancei manualmente emits success toast');
+
+  const failArchive = await runArchiveScenario({ reconciliationMode: false, shouldFail: true });
+  assert.equal(failArchive.archiveId, 'site-order-1', 'Failed archive keeps confirmation modal open');
+  assert.equal(failArchive.errorCount, 1, 'Failed archive emits error toast');
+  assert.equal(failArchive.archiveLock, false, 'Failed archive releases lock');
+  assert.equal(failArchive.archiveBusy, false, 'Failed archive clears busy');
+
+  console.log('OK: D01–D04 + INBOX-RES-12..18 + TC01/TC02/TC03 + SiteInboxPanel archive close PASS');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
