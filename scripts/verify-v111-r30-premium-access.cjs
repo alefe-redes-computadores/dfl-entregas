@@ -22,7 +22,7 @@ for(const [pat,label] of [
  ['role="dialog"','diálogo sem alerta nativo'],['aria-modal="true"','acessibilidade do diálogo'],
  ['requirePhrase','frase explícita para ações críticas'],['disabled={!confirmable}','confirmação travada até preencher frase'],
  ['onCancel','cancelamento sempre disponível'],['onConfirm','ação só por interação explícita'],
- ['event.key === \'Escape\'','fechamento por teclado'],
+ ['useOperationalDialog(','fechamento por teclado'],
  ])ok(dialog.includes(pat),label);
 ok(touch.includes('Capacitor.isNativePlatform()')&&touch.includes('Haptics.impact')&&touch.includes('catch(() => undefined)'),
  'feedback tátil leve e seguro, somente no nativo');
