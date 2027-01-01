@@ -491,7 +491,7 @@ export default function DeliveryInboxPage() {
         <div role="group" aria-label="Período dos rascunhos" className="grid grid-cols-3 gap-1 rounded-xl bg-zinc-950/60 p-1">
           {([['all','Todas as datas'],['today','Hoje'],['yesterday','Ontem']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={period===key} onClick={()=>setPeriod(key)} className={`min-h-11 rounded-lg px-1 text-xs font-semibold ${period===key?'bg-violet-500/20 text-violet-200':'text-zinc-400'}`}>{label}</button>)}
         </div>
-        {period!=='all'&&pendingCount>active.length&&<p className="px-1 text-xs text-zinc-400">{pendingCount-active.length} pendente(s) fora do período</p>}
+        {period!=='all'&&pendingCount>active.length&&<p className="px-1 text-xs text-zinc-400">{pendingCount-active.length} {pendingCount-active.length===1?'pendente':'pendentes'} fora do período</p>}
         {!batch.progress&&<DeliveryCreationRecovery recovery={batch.recovery} busy={false}/>}
         {failures.length>0&&<section role="alert" aria-label="Pedidos não lançados" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.06] p-3 text-xs">
           <p className="font-bold text-amber-200">Não lançados · continuam na Caixa</p>
