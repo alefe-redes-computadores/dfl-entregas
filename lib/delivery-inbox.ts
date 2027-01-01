@@ -4,6 +4,7 @@ import type { DeliveryInboxLink } from '@/lib/operation/delivery-creation-recove
 import type { ParsedIfoodOrder } from '@/lib/ifood-order-parser';
 import { orderReviewFields } from '@/lib/ifood-parser-quality';
 import {orderTextOrigin} from '@/lib/operation/marketplace-text-parser';
+import { deliveryImportIdentityDay } from '@/lib/operation/delivery-import-identity';
 
 export type DeliveryInboxSource = 'ifood' | 'food99' | 'keeta' | 'whatsapp' | 'loja' | 'texto';
 export type DeliveryInboxStatus =
@@ -161,11 +162,7 @@ export function findInboxDuplicate(
       !(source === 'ifood' && ifoodId && existingIfood && ifoodId !== existingIfood)
     ) {
       const incomingDay = draftDay || spDay(new Date().toISOString());
-      const existingDate = delivery.created_at || delivery.createdAt || delivery.updated_at || '';
-      const existingTimestamp = existingDate ? new Date(existingDate) : null;
-      const existingDay = existingTimestamp && !Number.isNaN(existingTimestamp.getTime())
-        ? new Intl.DateTimeFormat('en-CA', { timeZone:'America/Sao_Paulo', year:'numeric', month:'2-digit', day:'2-digit' }).format(existingTimestamp)
-        : '';
+      const existingDay = deliveryImportIdentityDay({...delivery,created_at:delivery.created_at||delivery.createdAt||delivery.updated_at});
       if (existingDay === incomingDay) {
         return {
           id: delivery.id,
@@ -206,12 +203,7 @@ export function findInboxDuplicate(
       const existingTimestamp = new Date(existingDate);
       if (Number.isNaN(existingTimestamp.getTime())) return false;
 
-      const existingDay = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'America/Sao_Paulo',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(existingTimestamp);
+      const existingDay = deliveryImportIdentityDay({...delivery,created_at:existingDate});
 
       if (existingDay !== incomingDay) return false;
 

@@ -273,6 +273,9 @@ const sameExternalDelivery = (left: Delivery, right: Delivery) => {
   const right99 = right.origin === 'food99' ? (right.order_id || '').replace(/\D/g, '') : '';
   const rightKeeta = right.origin === 'keeta' ? (right.order_id || '').trim().toUpperCase() : '';
   if (!(left99 && right99 && left99 === right99) && !(leftKeeta && rightKeeta && leftKeeta === rightKeeta)) return false;
+  // Rascunhos recuperados mantêm a data comercial no ID; a data operacional é a do cadastro.
+  const leftCanonical=deliveryImportDocumentId(left),rightCanonical=deliveryImportDocumentId(right);
+  if(leftCanonical&&rightCanonical)return leftCanonical===rightCanonical;
   const leftDate = deliveryDate(left);
   const rightDate = deliveryDate(right);
   return Boolean(leftDate && rightDate && dateKey(leftDate) === dateKey(rightDate));

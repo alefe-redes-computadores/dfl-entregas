@@ -113,7 +113,7 @@ export function buildInboxDelivery(draft: DeliveryInboxDraft, context: InboxBuil
       };
 
   return {
-    id: deliveryImportDocumentId({ origin, order_id: orderId, ifood_id: ifoodId, created_at: now }) ?? context.manualId,
+    id: deliveryImportDocumentId({ origin, order_id: orderId, ifood_id: ifoodId, created_at: now }, draft.dayKey) ?? context.manualId,
     route_id: mode === 'delivery' ? context.routeId : '',
     fulfillment_mode: mode,
     logistics_provider: marketplaceLogisticsProvider(origin, mode),

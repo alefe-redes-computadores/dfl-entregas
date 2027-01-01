@@ -15,6 +15,13 @@ execFileSync('tar',['-xf',archive,'-C',app]);
 fs.rmSync(archive);
 fs.symlinkSync(path.join(root,'node_modules'),path.join(app,'node_modules'),'dir');
 const patch=(p,s)=>fs.writeFileSync(path.join(app,p),s);
+// Real RouteSequenceSheet in disposable archive; only fixture data and synthetic CSS insets.
+fs.mkdirSync(path.join(app,'app/r85-inbox-sequence-fixture'),{recursive:true});
+patch('app/r85-inbox-sequence-fixture/page.tsx',`'use client';
+import {RouteSequenceSheet} from '@/components/routes/RouteSequenceSheet';
+const rows=Array.from({length:20},(_,i)=>({id:'fixture-'+i,title:'Parada '+(i+1),neighborhood:'Centro',address:'Rua sintética, '+(i+1),orders:1,locked:false,urgent:false,point:null}));
+export default function Fixture(){return <RouteSequenceSheet mode="manual" onMode={()=>{}} routeName="Rota sintética" origin={null} originLabel="Loja" rows={rows} previousIds={[...rows].reverse().map(row=>row.id)} matrix={null} isRoad={false} plan={null} stale={false} busy={false} edited={true} acceptLonger={false} onAcceptLonger={()=>{}} onMove={()=>{}} onStrategy={()=>{}} onApply={()=>{}} onRestore={()=>{}} onRetry={()=>{}} onClose={()=>{}}/>;}`);
+
 // Override only the transport boundary in this disposable archive; production source is untouched.
 {
  const p='lib/operation/client/live-health-client.ts',src=fs.readFileSync(path.join(app,p),'utf8');
@@ -308,6 +315,30 @@ try{
     await isolated.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort('blockedbyclient'));
     const fixture=await isolated.newPage();fixture.setDefaultTimeout(25000);fixture.setDefaultNavigationTimeout(90000);
     return {fixture,close:()=>isolated.close()};
+  }
+
+  if(width===320){
+    const fixture=await isolatedFormPage(),f=fixture.fixture;
+    try{
+      await f.goto(base+'/r85-inbox-sequence-fixture',{waitUntil:'domcontentloaded',timeout:120000});
+      const dialog=f.getByRole('dialog',{name:'Sequência da rota'});await dialog.waitFor();
+      for(const inset of [0,24,64]){
+        const result=await dialog.evaluate((node,inset)=>{
+          document.documentElement.dataset.dflPlatform='android';
+          document.documentElement.style.setProperty('--dfl-safe-bottom',inset+'px');
+          const header=node.querySelector('header'),footer=node.querySelector('footer'),body=header.nextElementSibling;
+          const before=body.scrollTop;body.scrollTop=body.scrollHeight;
+          const rect=footer.getBoundingClientRect(),b=body.getBoundingClientRect(),button=footer.querySelector('button:last-child').getBoundingClientRect();
+          return {padding:parseFloat(getComputedStyle(footer).paddingBottom),bottom:rect.bottom,bodyBottom:b.bottom,footerTop:rect.top,buttonBottom:button.bottom,viewport:innerHeight,scrolled:body.scrollTop>before,overflow:body.scrollHeight>body.clientHeight};
+        },inset);
+        assert.equal(result.padding,10+Math.max(inset,48),'inset applied once, not added to fallback');
+        assert(result.bodyBottom<=result.footerTop+1&&result.buttonBottom<=result.viewport-Math.max(inset,48)+1&&result.bottom<=result.viewport+1,'buttons outside simulated navigation and no body overlap');
+        assert(result.overflow,'long route body scrollable');
+        if(inset===0)assert(result.scrolled,'actual internal scroll');
+        await f.screenshot({path:path.join(artifacts,'route-sequence-android-simulated-'+inset+'.png')});
+      }
+      console.log('UX-RES-03 actual component browser layout with simulated Android insets PASS; physical WebView not certified');
+    }finally{await fixture.close();}
   }
   page.on('pageerror',error=>console.error('R85_BROWSER_PAGE_ERROR',error.stack||error.message));
   const perfStart=process.hrtime.bigint();
@@ -990,7 +1021,7 @@ try{
         const pasted=discovery.locator('[data-dfl-parser-input]');
         await pasted.fill('0535\n\n50.00\n\nBeatriz Aparecida da Silva');
         const preview=discovery.locator('[data-marketplace-preview]');
-        for(const label of ['0535','R$ 50,00','Beatriz Aparecida da Silva','Pela plataforma'])await preview.getByText(label,{exact:true}).waitFor();
+        for(const label of ['0535','R$ 50,00','Beatriz Aparecida da Silva','Pago pela plataforma'])await preview.getByText(label,{exact:true}).waitFor();
         assert.equal(await preview.getByText('Revisar',{exact:true}).count(),0);
         await preview.screenshot({path:path.join(artifacts,'vii-parser-'+source+'-'+width+'.png')});
         await pasted.fill('');
